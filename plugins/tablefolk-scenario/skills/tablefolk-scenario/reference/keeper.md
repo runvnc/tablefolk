@@ -79,7 +79,9 @@ goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 kobolds, 2 spiders.
 | skeleton | skeleton | 2 | 10 | trains |
 
 On rails (code, no model) a creature's day is: the council or a call to arms
-first; then heroes (it is a fighter: the core sends it at them); on strike, it
+first (each to its own square: bodies never stack in a one-square tunnel); then heroes
+(it goes for the nearest and strikes: code closes in itself, since the core's fighters wait for a line
+of sight a tunnel's corner hides); on strike, it
 sulks in the lair; hungry (0.55), it eats in the hatchery; tired (0.7), it
 sleeps in a lair bed until rested; else its work. Imps are always on rails:
 gold in hand to the treasury, then marked work (digging, claiming, traps),
@@ -123,8 +125,8 @@ said so go).
 The `heroes` threat kind (a knight with a sword, an adventurer with a dagger and a mage with
 bare hands, 6 health each) comes from the place `hero_gate` at 21:00 every night
 (`"threats": [{ "kind": "heroes" }]`; `tablefolkThreats.now('heroes')` at
-once). A hero goes for the creatures and imps within 6.5 squares (the core's
-raid), else for the heart, striking it for 4. They retreat when half are down.
+once). A hero closes in on the creatures and imps within 6.5 squares and
+strikes, else goes for the heart, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
 A spike trap does 5 to the first hero on it. A hero struck down goes to the
 prison if there is room, else the imps take 15 gold from it.
 
@@ -135,7 +137,7 @@ prison if there is room, else the imps take 15 gold from it.
 | ✋ Hand | free | a creature or imp | lifts it out of the world (up to 8 held, -2 happiness); 👇 Drop puts them down around a square |
 | 👋 Slap | free | anyone | 1 damage; a creature or imp works about twice as fast for a game hour, a creature -6 happiness (and may say so) |
 | ✚ Heal | 10 | a creature or imp | full health, +3 happiness |
-| 🚩 Call to arms | 5 | a square | every creature goes to the flag and fights what comes near, for two game hours or until 🏳 Call off |
+| 🚩 Call to arms | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the heart), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |
 
 Possession is not built.

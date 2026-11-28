@@ -399,7 +399,8 @@ export default function (api) {
     const k = K(), raid = heroes();
     // a call to arms: to the spot, and fight what comes near it
     if (rally && rally.until > gm()) {
-      const near = raid.filter(h => dist(posOf(h), posOf(g)) < 8).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
+      // (what comes near the flag, and anyone at the heart: the heart is never left to them)
+      const near = raid.filter(h => dist(posOf(h), posOf(g)) < 8 || dist(posOf(h), heart()) < 3.5).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
       if (near) { k.setDoing(g, s, `fighting ${near.id}`); return { ms: await closeAndStrike(g, near, (x, z) => J().walkTo(g, x, z)) }; }
       k.setDoing(g, s, 'answering the call to arms');
       if (g.pose?.mode === 'lie') k.wake(g, s);
@@ -605,8 +606,10 @@ export default function (api) {
     // else for the heart
     const h = heart();
     if (dist(posOf(c), h) > 1.9) { if (!c.turnMove) ctx.walkTo(h.x + (Math.random() - .5), h.z + 1.5); return true; }
+    if (performance.now() - (lastBlow.get(c.id) || 0) < 1500 / (W.tablefolkModes?.speed || 1)) { await new Promise(r => setTimeout(r, 500)); return true; }
+    lastBlow.set(c.id, performance.now());
     clip(c, 'attack'); api.sound('hit', c);
-    const hp = R.heart(-4); api.resource('heart', -4);
+    const hp = R.heart(-2); api.resource('heart', -2);
     badge(c, 'strikes the heart!');
     if (hp <= 0 && !api.flag('keeper_fallen')) { api.flag('keeper_fallen', true); narrate('The dungeon heart shatters. The heroes have won, and your dungeon is lost.'); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'fallen' } })); }
     else if (hp % 20 === 0 || hp < 20) toast(`The heart is under attack! (${hp} left)`, 'warn');
