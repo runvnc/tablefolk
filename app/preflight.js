@@ -102,7 +102,7 @@
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261121a'],
     ['trade.js?v=20261024c'],
-    ['procgen.js?v=20261128a'],
+    ['procgen.js?v=20261128b'],
     ['scenario.js?v=20261127e'],
     ['sections.js?v=20261121c'],
     ['registry.js?v=20261120b'],

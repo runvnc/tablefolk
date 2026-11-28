@@ -103,10 +103,15 @@ is the scenario skill's `server.md`; this is how it works inside.
   a warning), not all on its centre. Villages clear the trees, rocks and
   yard things the generator scattered on a closed building's squares (the
   lot is grass on the grid; the model is an object), after the fact so the
-  random stream is unchanged. Both were found 2026-11-28 from "no way to
+  random stream is unchanged. A bed or double bed (`safeCell(..., long)`)
+  counts the squares either side of it along z as well (the game's pathing
+  blocks them: half its 2 m length plus .2): they stay off doors and the
+  room's way through, else (a small room) at least off the doors; a bed "in"
+  the mining town's tavern stood inside its door and sealed it ("no way to
+  the apple barrel"). All three were found 2026-11-28 from "no way to
   the oak tree" in `scenario-smoke.mjs` runs of agent-built worlds: 178
   work targets under buildings over 120 seeds, and a windmill, a chest and
-  the wheat on one garden square. Test: `node tools/worldgen-reach-test.mjs`.
+  the wheat on one garden square, and the bed in the tavern's doorway. Test: `node tools/worldgen-reach-test.mjs`.
 - `reviseScenario` (`POST /api/revise`): big fixed layouts keep their
   objects on the server (`mergeKept`); the model answers with edit
   commands (`remove_objects`/`move_objects`/`add_objects`, `paint_area`/

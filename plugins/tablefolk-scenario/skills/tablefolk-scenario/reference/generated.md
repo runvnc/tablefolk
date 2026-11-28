@@ -133,6 +133,7 @@ generated the first time the player goes in ([things.md](things.md#sections-worl
   furnished is moved to a free cell of the same place. When a place is
   full (a small garden all crops), its things go on the nearest free
   squares just outside it; a big thing (a windmill) wants a roomy place.
+  A bed is two squares long: neither end goes by a door.
 - In a generated village with nothing placed by hand (no `x`/`z` on objects,
   no `at` on characters), each walk-in building's room is sized to the
   building model it wears from outside, and a few barrels, crates, sacks or

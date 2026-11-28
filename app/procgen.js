@@ -780,7 +780,10 @@
   // (beds, anvils, cauldrons, workbenches, chests, barrels, crates, benches,
   // stools and chairs: the evening's seats; a table or a bookcase may stand closed in)
   const USE_GLYPHS = new Set(['Z', 'a', 'o', 'w', '&', 'h', 'm', 'B', 'C', ']', '|', 'n', 's', 'z']);
-  function safeCell(gen, p, occupied, blocked) {
+  // long: a bed, whose body (about 2 m along z) the game's pathing (app.js isBlocked: half its size + .2)
+  // counts on the squares either side of it along z too: a bed by the tavern's door sealed the tavern
+  // (2026-11-28, "no way to the apple barrel"): those squares are kept off doors and the room's way through
+  function safeCell(gen, p, occupied, blocked, long = false) {
     const W = gen.size[0], H = gen.size[1], x0 = Math.floor((W - 1) / 2), z0 = Math.floor((H - 1) / 2);
     const rc = (x, z) => [z + z0, x0 - x], g = gen.grid;
     const inP = (r, c) => r >= p.r0 && r <= p.r1 && c >= p.c0 && c <= p.c1;
@@ -803,11 +806,14 @@
       const before = reach(null).seen; return used.filter(([rr, cc]) => sideIn(before, rr, cc));
     };
     let usable = usableNow();
+    const spanOf = (r, c) => long ? [[r, c], [r - 1, c], [r + 1, c]].filter(([rr, cc], i) => !i || walk(rr, cc)) : [[r, c]];
+    const offDoor = span => !span.some(([sr, sc]) => g[sr]?.[sc] === '+' || N4.some(([dr, dc]) => { const ch = g[sr + dr]?.[sc + dc]; return ch === '+' || (!inP(sr + dr, sc + dc) && walk(sr + dr, sc + dc)); }));
     // strict: the room stays in one piece too (a small room may only manage the sides)
     const ok = (r, c, strict = true) => {
       // not beside a door or an opening out of the place
-      if (N4.some(([dr, dc]) => { const ch = g[r + dr]?.[c + dc]; return ch === '+' || (!inP(r + dr, c + dc) && walk(r + dr, c + dc)); })) return false;
-      const { cells, entries, seen } = reach(new Set([r + ',' + c]));
+      const span = spanOf(r, c);
+      if (!offDoor(span)) return false;
+      const { cells, entries, seen } = reach(new Set(span.map(q => q.join(','))));
       if (!cells.length || !entries.length || (strict && !cells.every(([rr, cc]) => seen.has(rr + ',' + cc)))) return false;
       // the new thing, and every thing in the place that could be used before, keep a reachable free side
       return sideIn(seen, r, c) && usable.every(([rr, cc]) => sideIn(seen, rr, cc));
@@ -822,7 +828,9 @@
     let spot = null;
     if (good.length) { const room = good.slice(0, 12).map(after), want = Math.min(2, Math.max(...room)); spot = good[room.findIndex(n => n >= want)]; }
     spot = spot || order.find(([x, z]) => ok(...rc(x, z), false));
-    if (spot) blocked.add(rc(...spot).join(','));
+    // a bed in a room too small for both rules: at least its ends off the doors
+    if (!spot && long) spot = order.find(([x, z]) => offDoor(spanOf(...rc(x, z)))) || null;
+    if (spot) { const [r, c] = rc(...spot); blocked.add(r + ',' + c); if (long) for (const dr of [-1, 1]) if (walk(r + dr, c)) { blocked.add((r + dr) + ',' + c); occupied.add(spot[0] + ',' + (spot[1] + dr)); } }
     return spot || null;
   }
 
@@ -928,7 +936,7 @@
       // a picture goes on a wall: a free square with a wall beside it
       // (scenario.js hangs it on that wall); anything else where it blocks no way in
       const walled = o.type === 'picture' ? free.find(([x, z]) => besideWall(gen, x, z)) : null;
-      let spot = walled || (o.type !== 'picture' && safeCell(gen, p, occupied, blocked)) || free[0];
+      let spot = walled || (o.type !== 'picture' && safeCell(gen, p, occupied, blocked, /^(double_)?bed$/.test(o.type))) || free[0];
       // a full place (a garden all crops, a room already furnished): the nearest free square just
       // outside it, not its centre again (a windmill, a chest and the wheat "in" the garden all
       // stood on one square, the wheat inside the windmill: 2026-11-28)

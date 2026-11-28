@@ -5,7 +5,8 @@
 // grid under it still grass), and objects "in" a full place (a garden all crops) all on its
 // centre square. Checked here: no work target under a building on many seeds, a full place's
 // things spread beside it, and the builder's reach check sees a building's squares and tells
-// what is unreachable (worldgen-living.js reach / livingWorld).
+// what is unreachable (worldgen-living.js reach / livingWorld); a bed's ends (the game blocks a
+// square either side of it along z) are kept off a door: one sealed the mining town's tavern.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import '../app/procgen.js';
@@ -15,6 +16,7 @@ let n = 0, failed = 0;
 const t = (name, f) => { n++; try { f(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, '\n ', e.message); } };
 // what yields firewood, stone or food (uses.js stock) and stations jobs walk to
 const TARGET = /tree|pine|^logs?$|boulder|mossy_rock|crystals|pumpkin|tall_grass|apple_barrel|chest|barrel|crate|anvil|cauldron|workbench|target|dummy/;
+const FLOOR = new Set([',', ':', '^', '=', '_', 'R', 'E', 'Q', 'U']);   // procgen.js FLOOR_GLYPHS
 const GLYPH = { '%': 'tree', r: 'boulder', d: 'logs', g: 'pumpkin', k: 'target', J: 'dummy', '|': 'apple_barrel', h: 'chest', B: 'barrel', C: 'crate', a: 'anvil', o: 'cauldron', w: 'workbench' };
 function underBuildings(scn) {
   const sc = P.applyToScenario(JSON.parse(JSON.stringify(scn))).scenario, W = sc.size[0], H = sc.size[1], x0 = Math.floor((W - 1) / 2), z0 = Math.floor((H - 1) / 2);
@@ -51,6 +53,18 @@ t('things "in" a full garden are not stacked on one square', () => {
   assert.equal(mine.length, 3);
   assert.equal(new Set(mine.map(o => o.x + ',' + o.z)).size, 3, mine.map(o => `${o.type}@${o.x},${o.z}`).join(' '));
   assert.ok(r.warnings.some(w => /no free square in garden/.test(w)), r.warnings.join(' | '));
+});
+t('a bed "in" a room keeps its ends off the door (the game blocks a square either side of it along z)', () => {
+  // the mining town's bed "in" the tavern stood inside its door: the bed's foot end sealed the tavern
+  const bad = [];
+  const cases = [JSON.parse(fs.readFileSync(new URL('./fixtures/mining-town-top.json', import.meta.url)))];
+  for (let seed = 1; seed <= 30; seed++) cases.push({ generate: { kind: 'village', seed, buildings: 7, places: ['tavern', 'house'] }, objects: [{ type: 'bed', in: 'tavern' }, { type: 'bed', in: 'tavern' }, { type: 'double_bed', in: 'house' }] });
+  for (const scn of cases) {
+    const sc = P.applyToScenario(JSON.parse(JSON.stringify(scn))).scenario, W = sc.size[0], H = sc.size[1], x0 = Math.floor((W - 1) / 2), z0 = Math.floor((H - 1) / 2);
+    const ch = (x, z) => sc.grid[z + z0]?.[x0 - x];
+    for (const o of sc.objects) if (/^(double_)?bed$/.test(o.type) && o.in) for (const dz of [-1, 0, 1]) if (!dz || FLOOR.has(ch(o.x, o.z + dz))) for (const [ax, az] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (ch(o.x + ax, o.z + dz + az) === '+') bad.push(`seed ${scn.generate.seed ?? 'town'}: ${o.type}@${o.x},${o.z} by the door at ${o.x + ax},${o.z + dz + az}`);
+  }
+  assert.deepEqual([...new Set(bad)].slice(0, 6), []);
 });
 t('reach: a building model blocks its squares, not only its centre', () => {
   const base = { generate: { kind: 'village', seed: 3, buildings: 6, extras: false, models: false }, player: { at: [0, 0] } };

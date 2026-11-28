@@ -92,7 +92,7 @@ for `launch-chrome.sh`, then click `#micBtn` twice.
 Work targets (no browser): `node tools/worldgen-reach-test.mjs` checks that
 generated villages leave nothing under a closed building (120 seeds and the
 agent-built mining town, `tools/fixtures/mining-town-top.json`), that a full
-place's things are not stacked, and the builder's `reach` and its repairs
+place's things are not stacked, beds' ends stay off doors, and the builder's `reach` and its repairs
 (server.md, living worlds).
 
 Reply parsing (no browser): `node tools/browser-test/reply-parse-test.mjs` checks
