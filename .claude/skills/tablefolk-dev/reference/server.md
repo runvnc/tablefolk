@@ -239,6 +239,17 @@ is the scenario skill's `server.md`; this is how it works inside.
     against a server (`WHERE=cloud|server MODEL= SECTIONS=3 SHAPE=region`):
     build, one change, one review round, the worlds saved for
     `scenario-smoke.mjs`.
+  - Browser checks 2026-11-28 (headless test Chrome, DeepSeek V4.1 Flash):
+    `agent-world-test.mjs` with `WHERE=cloud SECTIONS=3` (a fishing village,
+    marsh, smugglers' cave: built, one change 9 steps $0.0025) and `WHERE=own
+    SECTIONS=2 SHAPE=levels` (a keep and its crypt: 33 steps $0.009, change 5
+    steps $0.0013), no page errors; `scenario-smoke.mjs` on the four saved
+    worlds (load, live, no errors) and `tools/browser-test/sections-walk.mjs`
+    (follows every link out and back with `tablefolkScenario.travel`: every
+    section reached, its characters there); the form's toggle, sections,
+    shape and Look it over boxes by screenshot for cloud, own, Gemma
+    (agent greyed) and Bonsai (agent on, Look it over shown). `get_scenario`
+    with a section key returns that section (DeepSeek asked for "cave").
 - Every result is saved in `generated/` (`recent` feeds the admin page).
 - **Sections in the builder** (`app/builder.js`, `app/map-editor.js`): the
   section being edited is `secPath` (subworlds keys down from the top);

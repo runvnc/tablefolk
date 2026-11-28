@@ -319,7 +319,8 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
           goal: () => s.goal || null, threats: () => s.threats || [], sections: () => ({ links: s.links || [], subworlds: Object.fromEntries(Object.entries(s.subworlds || {}).map(([k, v]) => [k, { title: v.title, generate: v.generate, agents: (v.agents || []).map(a => a.id) }])) }) };
         if (parts[part]) return ok({ [part]: parts[part]() }, null, false);
         const a = (s.agents || []).find(x => x.id === part);
-        return a ? ok({ character: a }, null, false) : no(`no part "${part}" (summary, all, meta, map, agents, objects, events, goal, threats, sections, or a character id)`);
+        if (!a && !ctx.section) { const k = sectionKey(s, part); if (k) return ok({ section: k, scenario: { ...s.subworlds[k], objects: (s.subworlds[k].objects || []).map((o, i) => ({ i, ...o })) }, note: 'use "section": "' + k + '" with the other tools' }, null, false); }
+        return a ? ok({ character: a }, null, false) : no(`no part "${part}" (summary, all, meta, map, agents, objects, events, goal, threats, sections, a section key, or a character id)`);
       }
       case 'get_catalog': {
         const w = String(args.what || 'all');

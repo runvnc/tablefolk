@@ -103,6 +103,7 @@ t('map tools take "section"; ids unique across the world; world fields only on t
   assert.ok(ws('character', { action: 'update', id: 'tom', section: 'wood', fields: { secret: 'He saw the queen.' } }).result.ok);
   assert.equal(ws('get_scenario', { section: 'wood', part: 'agents' }).result.agents[0].id, 'tom');
   assert.ok(ws('get_scenario', {}).result.summary.sections.some(x => /^den .*queen/.test(x)));
+  assert.equal(ws('get_scenario', { part: 'den' }).result.section, 'den');
 });
 t('preview and validate the whole world; one section alone', () => {
   const p = ws('preview', {}).result.preview; assert.equal(p.sections.length, 3); assert.ok(p.sections[1].ways[0].includes('den')); assert.match(p.report.join(' '), /3 reachable/);
