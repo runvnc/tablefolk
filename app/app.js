@@ -4478,14 +4478,14 @@ function shortList(details){
   }
   return out;
 }
-// A lean turn prompt (characters above rails: assisted, guided, free; ?lean=0 turns it off): no
+// A lean turn prompt (characters above rails: assisted, guided, free; ?lean=1 / ?lean=0 force it on / off): no
 // "Nearby visible objects" list (the "Around you" lines already name every thing with its steps and square), a one-line
 // header, no use(...) help at the end (its take/put part is in the command list, the stable prefix) and no "Your last
 // few turns" (the history has them). On Inkling 2 Mini's free day these were ~300 of the ~1,860 tokens read past the
-// shared rules each call (brains.md, "Fewer prompt tokens"). Off by default until full days and the evals show it costs
-// no quality (2026-11-27): ?lean=1 turns it on for characters above rails.
+// shared rules each call (brains.md, "Fewer prompt tokens"). On by default only for brains whose entry says `lean: true`
+// (agent-brain.js; measured 2026-11-28: Inkling 2 Mini lost nothing, Bonsai 2.5 27B a little: off there).
 function leanPrompt(g){
-  try { const v=new URLSearchParams(location.search).get('lean'); if(v!=='1') return false; } catch { return false; }
+  try { const v=new URLSearchParams(location.search).get('lean'); if(v==='0') return false; if(v!=='1' && !window.tablefolkBrainInfo?.()?.lean) return false; } catch { return false; }
   const lv=window.tablefolkAgency?.level?.(g);
   return !!lv && lv!=='rails';
 }

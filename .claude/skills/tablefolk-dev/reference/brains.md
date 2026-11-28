@@ -1615,7 +1615,7 @@ card class; Bonsai 2.5 27B stays the 10 GB+ pick. In the world builder's agent m
 works (two of three builds passed, 22-23 steps in ~5 minutes after a 75 s first step) but
 is no reason to change the builder's default either.
 
-### Fewer prompt tokens, two calls at once (2026-11-27, later; partly measured)
+### Fewer prompt tokens, two calls at once (2026-11-27, later; measured 2026-11-28)
 
 **What a free call read** (Inkling's free day on `free-two-by-the-hearth`, 86 prompts, ~3.1 characters a
 token): rules 908 tokens (the shared checkpoint), identity 113, history 449, and the last message ~1,200:
@@ -1668,6 +1668,44 @@ after day, after with one call at a time (`llmpar=1`), the evals, Bonsai (before
 `bonsaisessions=3`). Steps: `tools/cloud-gpu/levers-queue.sh` (kind:model:tag:query). Until the
 day with `llmpar=1` is measured, `parallel: 2` is the shipped default only on that one smoke run's
 evidence: set it to 1 if the after-par1 day turns out faster.
+
+**Measured 2026-11-28: is the lean prompt worth its quality?** (one rented RTX 4080 SUPER 16 GB, driver 610.57,
+Chrome 158, `levers-queue.sh` with `work/inkling-levers/q4.sh`; results and logs in `work/inkling-levers/lean-check/`.
+The lean prompt and its history anchor were opt-in (`?lean=1`) then, so "before" is the default and "after" adds
+`lean=1`; Inkling's before day is the 2026-11-27 one, run with `wpin=0`, so its speed columns mix in the per-character
+slots; the quality columns do not.) The judge (deepseek-v4.1-flash, `judge.mjs`) was run three times on each day;
+the scores are the means (one judging of the same transcript moves by up to 0.5).
+
+| free day, 24 min, `free-two-by-the-hearth` | Inkling before | Inkling lean | Bonsai 2.5 before | Bonsai 2.5 lean |
+|---|---|---|---|---|
+| judge c / p / u / s (3 judgings) | 3.2 / 3.5 / 3.3 / 2.8 | 3.3 / 3.3 / 4.0 / 3.0 | 3.8 / 4.3 / 4.7 / 3.3 | 4.0 / 4.0 / 4.5 / 3.0 |
+| malformed replies | 1% | 0% | 1% | 1% |
+| prompt tokens a call (mean) | 2,804 | 2,706 | 2,384 | 2,221 (-7%) |
+| read a call (mean / median) | 1,985 / 1,951 | 1,282 / 939 | (Bonsai reads its whole prompt) | |
+| a call median / p90 | 13.8 / 18.2 s | 8.0 / 13.3 s | 7.6 / 8.8 s | 7.2 / 8.5 s |
+| a turn median; turns | 23.6 s; 100 | 13.2 s; 117 | 12.6 s; 164 | 9.9 s; 161 |
+| model-chosen; self-started; surprises | 87%; 28; 9 | 89%; 12; 8 | 91%; 36; 23 | 92%; 29; 21 |
+| wasted; reply depth | 33%; 0.32 | 16%; 0 | 5%; 0.45 | 3%; 0.54 |
+| hungry at the end; meals ada/bram | Bram 0.58; 3/2 | none; 3/3 | none; 3/2 | none; 2/2 |
+| the 36 evals (RUNS=2) | 32/36 | 33/36 | 35/36 | 34/36 (dagger 1/2) |
+
+**Decided:** the lean prompt is on by default for **Inkling 2 Mini** only (`lean: true` in its agent-brain.js
+entry, read by `leanPrompt`; `?lean=0` turns it off, `?lean=1` on for any brain): judge within noise (purposefulness
+up), no more malformed replies, one more eval won, half the wasted turns, nobody hungry. **Bonsai 2.5 stays off**:
+personality, purposefulness and surprise each 0.2-0.3 lower, one eval fewer, for only 7% fewer prompt tokens and
+0.4 s a call; all within noise, but nothing it gains pays for the risk. Not checked: whether the evals ran above
+rails (they run at Auto: guided from the check, so the lean prompt should have applied; the logs keep no prompts).
+
+**The other levers, same box:**
+- Inkling, two calls at once (`lean=1&llmpar=2`): turns 117 -> 76, a turn 13.2 -> 22.7 s, a call 8.0 -> 21.3 s
+  (writing 27.4 -> 16.5 tok/s, reading 172 -> 108), model-chosen 89% -> 56%, Ada hungry at the end; judge 4.0 /
+  4.0 / 4.5 / 3.5 (one judging). `parallel: 1` stays.
+- Bonsai, three sessions (`lean=1&bonsaisessions=3`): a call 7.2 -> 4.7 s median (p90 5.9), a turn 9.9 -> 5.8 s,
+  turns 161 -> 183, malformed 0%, judge 4.0 / 4.5 / 4.5 / 3.0 (one judging); but **the card peaked at 15.9 GB of 16**
+  (11.4 with one session): faster, but not a default before its memory is bounded.
+- Capability check v4 (fresh profile): Inkling 7/10, 19.5 tok/s, busy passed, a turn 9.6 s -> guided, needs (and
+  danger, temper) in code ("slow turns"); Bonsai 2.5 7/10 (missed sums, danger, busy), 40 tok/s, a turn 5.6 s ->
+  guided, danger and needs in code.
 
 ## SenseNova-Loop-9B (SenseTime, 2026-11-22): best check score yet, too slow in Chrome as shipped
 

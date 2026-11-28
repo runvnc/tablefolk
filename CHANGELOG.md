@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-11-28
+
+- **The lean turn prompt is on by default for Inkling 2 Mini** (measured on a rented 16 GB card: a full free day judged within noise, no more malformed replies, 33/36 evals against 32, turns 23.6 -> 13.2 s with the per-character slots); Bonsai 2.5 27B keeps the full prompt (a little lower on the judge and one eval fewer, for 7% fewer tokens). `?lean=0` / `?lean=1` force it off / on. Two calls at once for Inkling measured slower again (parallel stays 1); Bonsai with three sessions is faster but peaked at 15.9 GB of 16. brains.md "Fewer prompt tokens, two calls at once".
+
 ## 2026-11-27
 
 - **KTX2 textures for the building kit: tried, kept off.** They take a quarter of the graphics memory (hearthvale at high: the kit's textures 116 to 29 MB, about 130 MB in all with its pieces), but the compact kind visibly dulled and blotched the roof shingles, and the kind that looks the same makes the kit's download about four times larger (3.6 to ~14 MB at high) and its textures ready later. The tools and an opt-in (`?ktx2=1`) stay; the game now asks the graphics card for its compressed texture formats and counts them right in its memory estimate.
