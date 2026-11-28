@@ -79,8 +79,14 @@ is the scenario skill's `server.md`; this is how it works inside.
   sellers, and a reachability pass from the player's start (`reach`:
   unreachable homes or workplaces are problems for the model; unreachable
   beds, stores and stations, ones sharing a square, and ones with no free
-  side reachable (`reach().side`, four neighbours) are moved to a free cell
-  of their place). Each
+  side reachable (`reach().side`, the eight squares round it, as jobs.js
+  `reachableBeside`) are moved to a free cell of their place when placed
+  by hand at `x`/`z`, else told in a note; `reach` blocks every square a
+  closed building model covers (`BUILDING_HALF`, half its size plus .2 as
+  app.js `isBlocked`), not only its centre, and small loose things (bones,
+  skulls, books) do not block. `built()` tags each of the scenario's own
+  objects with its index through the copy, so a repair edits the original
+  (before 2026-11-28 the repair edited a copy and never took). Each
   repair is a line in `notes`, returned as `repairs` (and saved with the
   generation). Without `generate` a living world is a problem for the model
   (one room); an edit (`fresh` false) only touches a world that is already
@@ -92,7 +98,15 @@ is the scenario skill's `server.md`; this is how it works inside.
   a small room that cannot stay in one piece keeps at least the sides.
   Objects at an `x`/`z` take their squares first; one that lands on the
   map's own furniture or another placed thing moves to a free cell of its
-  place (a warning).
+  place (a warning). A place with no free cell left (a garden all crops)
+  puts its `in` things on the nearest free squares round it (`freeNear`,
+  a warning), not all on its centre. Villages clear the trees, rocks and
+  yard things the generator scattered on a closed building's squares (the
+  lot is grass on the grid; the model is an object), after the fact so the
+  random stream is unchanged. Both were found 2026-11-28 from "no way to
+  the oak tree" in `scenario-smoke.mjs` runs of agent-built worlds: 178
+  work targets under buildings over 120 seeds, and a windmill, a chest and
+  the wheat on one garden square. Test: `node tools/worldgen-reach-test.mjs`.
 - `reviseScenario` (`POST /api/revise`): big fixed layouts keep their
   objects on the server (`mergeKept`); the model answers with edit
   commands (`remove_objects`/`move_objects`/`add_objects`, `paint_area`/

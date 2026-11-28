@@ -77,7 +77,8 @@ flowers and boulders. Options: `"buildings"` (3-14), `"size"`, `"style"`.
 Buildings get thatched roofs ([board.md](board.md)). The grass left over is
 built up with closed buildings you can't enter (an inn, stone and tall houses,
 a mill house, a sawmill, a blacksmith's, barracks, a gazebo), each facing the
-nearest road, and varied trees (pines, oaks, autumn trees); `"style":
+nearest road (nothing is left under them: no tree or woodpile hidden
+inside a building), and varied trees (pines, oaks, autumn trees); `"style":
 "hamlet"` (or `"farming"`) puts barns, a silo, a coop and hay there instead;
 `"extras": false` leaves the grass bare.
 
@@ -129,7 +130,9 @@ generated the first time the player goes in ([things.md](things.md#sections-worl
   `in` is always built. Things go one to a square, by a wall, never in a
   doorway, and every bed, station and store keeps a free side reachable
   from the door. An object given `x`/`z` on a square the map already
-  furnished is moved to a free cell of the same place.
+  furnished is moved to a free cell of the same place. When a place is
+  full (a small garden all crops), its things go on the nearest free
+  squares just outside it; a big thing (a windmill) wants a roomy place.
 - In a generated village with nothing placed by hand (no `x`/`z` on objects,
   no `at` on characters), each walk-in building's room is sized to the
   building model it wears from outside, and a few barrels, crates, sacks or

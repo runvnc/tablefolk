@@ -89,6 +89,12 @@ whole microphone path: `CHROME_EXTRA="--use-fake-ui-for-media-stream
 --use-fake-device-for-media-stream --use-file-for-fake-audio-capture=<wav>"`
 for `launch-chrome.sh`, then click `#micBtn` twice.
 
+Work targets (no browser): `node tools/worldgen-reach-test.mjs` checks that
+generated villages leave nothing under a closed building (120 seeds and the
+agent-built mining town, `tools/fixtures/mining-town-top.json`), that a full
+place's things are not stacked, and the builder's `reach` and its repairs
+(server.md, living worlds).
+
 Reply parsing (no browser): `node tools/browser-test/reply-parse-test.mjs` checks
 `app/llm_js/reply-clean.js`: a stray quote after a command's bracket
 (`say("...")". walk(tam)`, Raon-1 nano) and code-style endings split into

@@ -320,7 +320,7 @@
     // a mill house...) on the grass left over, before the trees, each facing
     // the nearest road; "style": "hamlet" (or "farming") puts barns, a silo and a
     // coop there instead; "extras": false leaves the grass bare.
-    const extraObjs = [];
+    const extraObjs = [], lots = [];
     if (opts.extras !== false) {
       const at0 = toBoard(W, H), farming = /hamlet|farm/i.test(String(opts.style || ''));
       const kinds = farming ? ['small_barn', 'barn', 'chicken_coop', 'silo', 'stone_house', 'open_barn', 'hay'] : ['inn', 'stone_house', 'tall_house', 'mill_house', 'gazebo', 'stone_house', 'tall_house', 'sawmill', 'blacksmith', 'barracks', 'fantasy_house'];
@@ -337,7 +337,7 @@
         if (!free(r - h, c - h, r + h, c + h)) continue;
         let grass = true; for (let rr = r - h; rr <= r + h; rr++) for (let cc = c - h; cc <= c + h; cc++) if (g[rr][cc] !== ',') grass = false;
         if (!grass) continue;
-        const [x, z] = at0(r, c); extraObjs.push({ type, x, z, ry: +RY[facing(r, c)].toFixed(4) });
+        const [x, z] = at0(r, c); extraObjs.push({ type, x, z, ry: +RY[facing(r, c)].toFixed(4) }); lots.push([r, c, h]);
         mark(r - h - 1, c - h - 1, r + h + 1, c + h + 1); n++;
       }
     }
@@ -346,6 +346,11 @@
     for (let i = 0, n = Math.round(W * H / 30), tries = 0; i < n && tries < 2000; tries++) { const r = R.int(1, H - 2), c = R.int(1, W - 2); if (open(r, c)) { g[r][c] = R.next() < .72 ? '%' : (R.next() < .6 ? '*' : 'r'); i++; } }
     // Yard things: carts, woodpiles, a training yard by the guardhouse.
     for (let i = 0, n = Math.max(2, Math.round(W * H / 160)), tries = 0; i < n && tries < 1000; tries++) { const r = R.int(1, H - 2), c = R.int(1, W - 2); if (open(r, c)) { g[r][c] = R.pick(['V', 'd', 'd', 'g', 'k', 'J']); i++; } }
+    // nothing under a closed building: the trees, rocks and woodpiles above go on grass the
+    // building's squares are (objects, not glyphs), and the model's body covers them: a woodcutter
+    // walked at a tree inside the inn ("no way to the oak tree", 2026-11-28). Cleared after the
+    // fact, so the random stream (and every other village) stays as it was.
+    for (const [r0, c0, h] of lots) for (let r = r0 - h; r <= r0 + h; r++) for (let c = c0 - h; c <= c0 + h; c++) if (g[r]?.[c] != null && g[r][c] !== ',' && !FLOOR_GLYPHS.has(g[r][c])) g[r][c] = ',';
     const at = toBoard(W, H), count = {};
     const named = places.map(p => {
       count[p.kind] = (count[p.kind] || 0) + 1;
@@ -749,6 +754,21 @@
     return out.sort((a, b) => a[2] - b[2]).map(([x, z]) => [x, z]);
   }
 
+  // the nearest free floor square in the rings round a place (up to 4 out)
+  function freeNear(gen, p, occupied) {
+    const at = toBoard(gen.size[0], gen.size[1]), cr = (p.r0 + p.r1) / 2, cc = (p.c0 + p.c1) / 2;
+    for (let d = 1; d <= 4; d++) {
+      const ring = [];
+      for (let r = p.r0 - d; r <= p.r1 + d; r++) for (let c = p.c0 - d; c <= p.c1 + d; c++) {
+        if (r > p.r0 - d && r < p.r1 + d && c > p.c0 - d && c < p.c1 + d) continue;
+        if (!FLOOR_GLYPHS.has(gen.grid[r]?.[c])) continue;
+        const [x, z] = at(r, c);
+        if (!occupied.has(x + ',' + z)) ring.push([x, z, Math.abs(r - cr) + Math.abs(c - cc)]);
+      }
+      if (ring.length) return ring.sort((a, b) => a[2] - b[2])[0].slice(0, 2);
+    }
+    return null;
+  }
   // A free cell of a place where a thing can stand without blocking the way
   // in (not beside a door or an opening) or cutting the room in two: every
   // other floor cell of the place stays reachable from its ways in. Walls
@@ -908,7 +928,12 @@
       // a picture goes on a wall: a free square with a wall beside it
       // (scenario.js hangs it on that wall); anything else where it blocks no way in
       const walled = o.type === 'picture' ? free.find(([x, z]) => besideWall(gen, x, z)) : null;
-      const spot = walled || (o.type !== 'picture' && safeCell(gen, p, occupied, blocked)) || free[0] || p.center;
+      let spot = walled || (o.type !== 'picture' && safeCell(gen, p, occupied, blocked)) || free[0];
+      // a full place (a garden all crops, a room already furnished): the nearest free square just
+      // outside it, not its centre again (a windmill, a chest and the wheat "in" the garden all
+      // stood on one square, the wheat inside the windmill: 2026-11-28)
+      if (!spot) { spot = freeNear(gen, p, occupied); if (spot) warnings.push(`object ${o.type}: no free square in ${p.id}; put beside it`); }
+      spot ||= p.center;
       occupied.add(spot[0] + ',' + spot[1]);
       return { ...o, x: spot[0], z: spot[1] };
     }).filter(Boolean);

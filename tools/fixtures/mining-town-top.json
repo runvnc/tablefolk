@@ -1,0 +1,235 @@
+{
+ "title": "Farrow's Rest",
+ "generate": {
+  "kind": "village",
+  "buildings": 7,
+  "places": [
+   "square",
+   "tavern",
+   "smithy",
+   "temple",
+   "guardhouse",
+   "shop",
+   "house",
+   "house 2"
+  ],
+  "houses": {
+   "tavern": {
+    "style": "stone_timber",
+    "roof": "tile",
+    "storeys": 2,
+    "sign": true,
+    "porch": true
+   },
+   "house": {
+    "style": "stone_cottage",
+    "roof": "thatch",
+    "chimney": "left"
+   },
+   "house 2": {
+    "style": "plaster_timber",
+    "roof": "shingle"
+   },
+   "smithy": {
+    "style": "plank_barn",
+    "roof": "shingle"
+   },
+   "guardhouse": {
+    "style": "stone_timber",
+    "roof": "shingle",
+    "storeys": 2,
+    "sign": true
+   },
+   "temple": {
+    "style": "stone_cottage",
+    "roof": "tile",
+    "porch": true
+   }
+  }
+ },
+ "agents": [
+  {
+   "model": "dwarf",
+   "job": "smith",
+   "home": "house 1",
+   "workplace": "smithy",
+   "style": "soot-caked dwarf smith",
+   "ttsVoiceId": "pack:dwarf_m",
+   "wield": "war_hammer",
+   "hp": 16,
+   "inventory": {
+    "gold": 12,
+    "items": [
+     "iron sword",
+     "pick"
+    ]
+   },
+   "personality": "Hollis, the town smith, wide as a barrel and twice as loud. ",
+   "secret": "The knocking came up through the smithy floor two nights ago and you stayed awake with your hammer on your knee.",
+   "allowed": [
+    "say",
+    "walk",
+    "face",
+    "emote",
+    "give",
+    "sell",
+    "attack",
+    "wield"
+   ],
+   "id": "hollis",
+   "in": "smithy"
+  },
+  {
+   "allowed": [
+    "say",
+    "walk",
+    "face",
+    "emote",
+    "give",
+    "sell"
+   ],
+   "home": "tavern",
+   "in": "square",
+   "inventory": {
+    "gold": 20,
+    "items": [
+     "mushroom stew",
+     "black ale"
+    ]
+   },
+   "job": "innkeeper",
+   "model": "villager_woman",
+   "personality": "Mira, who keeps the Bell and Hammer and knows every rumour i",
+   "secret": "You still hold Foreman Garet's tab, and you know he left two of the crew up top on purpose.",
+   "ttsVoiceId": "pack:innkeeper_f",
+   "workplace": "tavern",
+   "id": "mira"
+  },
+  {
+   "allowed": [
+    "say",
+    "walk",
+    "face",
+    "emote",
+    "give",
+    "spell.spark"
+   ],
+   "home": "temple",
+   "inventory": {
+    "gold": 6,
+    "items": [
+     "potion",
+     "book"
+    ]
+   },
+   "job": "healer",
+   "model": "witch",
+   "personality": "Brenna, the temple healer, grey-haired and careful with her ",
+   "secret": "The temple's oldest book has a drawing of a crowned corpse under the Ironspine, and the names of the seam the miners just broke.",
+   "skills": [
+    "healing",
+    "magic"
+   ],
+   "ttsVoiceId": "pack:crone_f",
+   "workplace": "temple",
+   "id": "brenna",
+   "in": "temple"
+  },
+  {
+   "allowed": [
+    "say",
+    "walk",
+    "face",
+    "emote",
+    "attack",
+    "wield",
+    "give"
+   ],
+   "home": "guardhouse",
+   "hp": 15,
+   "in": "square",
+   "job": "guard",
+   "model": "guard",
+   "personality": "Oswin, the last watchman of Farrow's Rest, tired and short w",
+   "secret": "You saw a skeleton walk out of the shaft head three nights ago and said it was a stray dog.",
+   "ttsVoiceId": "pack:captain_m",
+   "wield": "spear",
+   "workplace": "guardhouse",
+   "id": "oswin"
+  }
+ ],
+ "objects": [
+  {
+   "in": "shop",
+   "items": [
+    {
+     "name": "bread",
+     "qty": 2
+    },
+    {
+     "name": "firewood",
+     "qty": 1
+    },
+    {
+     "name": "lantern",
+     "qty": 1
+    }
+   ],
+   "gold": 5,
+   "type": "chest"
+  },
+  {
+   "in": "tavern",
+   "text": "Hollis - the knocking is under your floor now. It counts. I am going down with the crew. If I am not up in three days, do not send anyone after me. - G.",
+   "title": "A scrap nailed to the beam",
+   "type": "note"
+  },
+  {
+   "in": "tavern",
+   "prompt": "A grey mountain over a lantern-lit mine shaft",
+   "style": "sign",
+   "title": "The Bell and Hammer",
+   "type": "picture"
+  },
+  {
+   "in": "garden",
+   "text": "THE SHAFT IS CLOSED BY ORDER OF THE TOWN. NO ONE GOES BELOW THE FIRST TIMBER.",
+   "wall": "north",
+   "type": "note"
+  },
+  {
+   "type": "chest",
+   "in": "smithy",
+   "items": []
+  },
+  {
+   "type": "cauldron",
+   "in": "tavern"
+  },
+  {
+   "type": "bookcase",
+   "in": "temple"
+  },
+  {
+   "type": "target",
+   "in": "guardhouse"
+  },
+  {
+   "type": "bed",
+   "in": "tavern"
+  },
+  {
+   "type": "bed",
+   "in": "temple"
+  }
+ ],
+ "player": {
+  "name": "Traveller",
+  "gold": 14,
+  "items": [
+   "lantern",
+   "pick"
+  ],
+  "model": "adventurer"
+ }
+}

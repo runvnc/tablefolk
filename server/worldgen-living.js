@@ -26,6 +26,9 @@ const KIND_TYPES = {
 };
 const ADD_TYPE = { anvil: 'anvil', cauldron: 'cauldron', workbench: 'workbench', train: 'target', read: 'bookcase', chop: 'oak_tree', mine: 'mossy_rock', field: 'tall_grass', hunt: 'bear_trap', fish: 'lily_pad' };
 const OUTDOOR_KIND = new Set(['chop', 'mine', 'field', 'hunt', 'fish']);
+// the squares a closed building model covers either side of its centre, [across, deep] (the game blocks
+// half its size plus .2 round it: app.js isBlocked; the models' sizes as procgen.js MODEL_FOOT)
+export const BUILDING_HALF = { inn: [3, 4], blacksmith: [3, 3], barracks: [3, 2], stable: [3, 2], barn: [3, 4], big_barn: [3, 4], house: [2, 2], fantasy_house: [2, 2], tall_house: [2, 3], stone_house: [2, 2], mill_house: [2, 2], sawmill: [2, 2], open_barn: [2, 2], small_barn: [2, 2], silo_barn: [2, 2], windmill: [1, 1], stone_windmill: [1, 1], silo: [1, 1], chicken_coop: [1, 1], gazebo: [1, 1] };
 const STORES = new Set(['chest', 'iron_chest', 'barrel', 'crate', 'iron_crate']);
 const BEDS = new Set(['bed', 'double_bed']);
 const FOOD_THINGS = new Set(['apple_barrel', 'apple_crate', 'carrot_crate', 'tall_grass', 'pumpkin', 'bear_trap', 'lily_pad']);
@@ -61,11 +64,14 @@ const PRESSURE_GOALS = ['survived_days', 'stock_at_least', 'threat_defeated', 'a
 
 // build the map as the game will (procgen), and index what is where
 function built(s) {
-  const r = Procgen.applyToScenario(JSON.parse(JSON.stringify(s)));
+  // (each of the scenario's own objects carries its index through the copy, so a repair can move the original)
+  const copy = JSON.parse(JSON.stringify(s));
+  (copy.objects || []).forEach((o, i) => { if (o && typeof o === 'object') o.__i = i; });
+  const r = Procgen.applyToScenario(copy);
   const sc = r.scenario, W = sc.size[0], H = sc.size[1], x0 = Math.floor((W - 1) / 2), z0 = Math.floor((H - 1) / 2);
   const things = [];
   sc.grid.forEach((row, rr) => [...row].forEach((ch, cc) => { const t = GLYPH[ch] || (sc.legend?.[ch] ? String(sc.legend[ch]).split(' on ')[0].trim() : null); if (t && !FLOOR.has(ch)) things.push({ type: t, x: x0 - cc, z: rr - z0, grid: true }); }));
-  for (const o of sc.objects || []) if (o && Number.isFinite(+o.x)) things.push({ type: o.type, x: +o.x, z: +o.z, src: o });
+  for (const o of sc.objects || []) if (o && Number.isFinite(+o.x)) things.push({ type: o.type, x: +o.x, z: +o.z, src: Number.isInteger(o.__i) ? s.objects[o.__i] : null, at: Number.isInteger(o.__i) && Number.isFinite(+s.objects[o.__i]?.x) });
   const inP = (p, t) => p && t.x >= p.x0 - .5 && t.x <= p.x1 + .5 && t.z >= p.z0 - .5 && t.z <= p.z1 + .5;
   return { r, sc, things, inP, W, H, x0, z0 };
 }
@@ -73,7 +79,10 @@ function built(s) {
 // what the player cannot reach: cells walked from the player's start over floor (grid) and free squares (objects block)
 export function reach(s) {
   const b = built(s), { sc, W, H, x0, z0 } = b;
-  const blockedObj = new Set((sc.objects || []).filter(o => o && Number.isFinite(+o.x) && !['light', 'tile', 'note', 'picture', 'coin_pile', 'key', 'potion', 'scroll', 'flowers', 'grass_tuft', 'tall_grass', 'heather', 'flower_patch', 'fern', 'bear_trap', 'lily_pad', 'torch'].includes(o.type)).map(o => Math.round(+o.x) + ',' + Math.round(+o.z)));
+  const blockedObj = new Set((sc.objects || []).filter(o => o && Number.isFinite(+o.x) && !['light', 'tile', 'note', 'picture', 'coin_pile', 'key', 'potion', 'scroll', 'flowers', 'grass_tuft', 'tall_grass', 'heather', 'flower_patch', 'fern', 'bear_trap', 'lily_pad', 'torch', 'bone', 'skull', 'coin_pouch', 'crown', 'book'].includes(o.type)).map(o => Math.round(+o.x) + ',' + Math.round(+o.z)));
+  // a closed building model (an inn, a barn) covers the squares round its centre, not just that one
+  // (unturned, as the game's isBlocked has it)
+  for (const o of sc.objects || []) { const h = BUILDING_HALF[o?.type]; if (!h || !Number.isFinite(+o.x)) continue; const bx = Math.round(+o.x), bz = Math.round(+o.z), q = h; for (let dx = -q[0]; dx <= q[0]; dx++) for (let dz = -q[1]; dz <= q[1]; dz++) blockedObj.add((bx + dx) + ',' + (bz + dz)); }
   const walk = (x, z) => { const rr = z + z0, cc = x0 - x, ch = sc.grid[rr]?.[cc]; if (ch == null) return false; if (blockedObj.has(x + ',' + z)) return false; return FLOOR.has(ch) || (sc.legend?.[ch] && !/wall|water|sea|lava/.test(sc.legend[ch]) && /^(carpet|tile|concrete|flagstone|sand|grass|dirt|stone|wood)/.test(sc.legend[ch])); };
   const start = sc.player?.at || [0, 0], seen = new Set(), q = [[Math.round(start[0]), Math.round(start[1])]];
   seen.add(q[0].join(','));
@@ -81,8 +90,8 @@ export function reach(s) {
   const near = t => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].some(([dx, dz]) => seen.has((Math.round(t.x) + dx) + ',' + (Math.round(t.z) + dz)));
   // (a place counts as reached when one of its squares is, or one right beside it: a 3x1 strip in front of a barn may be all hay and chests)
   const placeReached = p => { for (let x = Math.ceil(p.x0) - 1; x <= p.x1 + 1; x++) for (let z = Math.ceil(p.z0) - 1; z <= p.z1 + 1; z++) if (seen.has(x + ',' + z)) return true; return false; };
-  // a thing someone uses: a free square on one of its four sides is reachable
-  const side = t => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => seen.has((Math.round(t.x) + dx) + ',' + (Math.round(t.z) + dz)));
+  // a thing someone uses: a free square beside it (corners too: jobs.js reachableBeside, uses.js REACH 1.9) is reachable
+  const side = t => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dz]) => seen.has((Math.round(t.x) + dx) + ',' + (Math.round(t.z) + dz)));
   return { b, near, side, placeReached, seen };
 }
 
@@ -241,8 +250,11 @@ export function livingWorld(s, { prompt = '', fresh = false, notes = [] } = {}) 
     const bad = R.b.things.filter(t => USED(t) && (twice.has(t) || !R.side(t)));
     for (const t of bad) {
       const o = t.src, why = twice.has(t) ? 'sharing a square' : 'with no free side to reach';
-      if (o && s.objects?.includes(o)) { delete o.x; delete o.z; const p = R.b.r.places.find(q => R.b.inP(q, t)); if (p) { o.in = p.id; note(`${o.type} ${why} moved to a free square in ${p.id}`); } else note(`${o.type} at ${t.x},${t.z} ${why}`); }
-      else note(`unreachable: ${t.type} at ${t.x},${t.z} (${why})`);
+      // one placed by hand (x, z) goes to a free square of the place it stands in; one put "in" a place
+      // already got procgen's best square there (or beside it): told, the model may move it
+      const p = o && t.at && R.b.r.places.find(q => R.b.inP(q, t));
+      if (p) { delete o.x; delete o.z; o.in = p.id; note(`${o.type} at ${t.x},${t.z} ${why}: moved to a free square in ${p.id}`); }
+      else note(`unreachable: ${t.type} at ${t.x},${t.z} (${why})${o?.in ? ` in ${o.in}: put it in a roomier place` : ''}`);
     }
   } catch (e) { note('reachability check skipped: ' + e.message); }
   return problems;
