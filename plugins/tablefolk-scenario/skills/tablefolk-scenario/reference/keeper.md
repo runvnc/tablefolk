@@ -56,7 +56,7 @@ open:
 | treasury | gold piles as it fills | 40 gold a square | kobolds (9) |
 | training room | dummies | training: a session every game hour at a dummy, 1 gold and 1 xp; levels 2-5 at 4, 10, 18, 30 xp (+3 health, +25% wage each) | orc warriors (9) |
 | library | bookcases, lecterns | research: a session every 45 game minutes, 2 points per level; 20 unlocks ⚡ Lightning | warlocks (9) |
-| workshop | anvils, workbenches | crafting: a session every game hour, 1 point per level; a trap every 6 | a troll (9) |
+| workshop | anvils, workbenches | crafting: a session every game hour, 1 point per level; a trap every 6 | dark dwarves (9) |
 | prison | cages, chains | a hero struck down is dragged here (one per square) and rises as a skeleton in your service two game hours later | spiders (6) |
 
 ## Creatures
@@ -64,16 +64,16 @@ open:
 They come through the **portal** (a turning purple ring) when a room big
 enough for their kind is finished, a bed is free in a lair and there is a
 hatchery: at once after the room is done, then at most one a game hour, the
-specialists first (orc, warlock, troll, kobold, spider, then goblins). Each
+first a goblin, then the specialists (orc, warlock, dark dwarf, kobold, spider), then more goblins. Each
 kind's limit is one per its room's size (9 squares: one, 18: two) up to 3
-goblins, 2 orcs, 2 warlocks, 1 troll, 2 kobolds, 2 spiders.
+goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 kobolds, 2 spiders.
 
 | kind | body | wage | health | work |
 |---|---|---|---|---|
 | goblin | goblin | 4 | 10 | trains |
 | orc warrior | orc | 8 | 14 | trains |
 | warlock | cultist | 10 | 9 | studies in the library |
-| troll | troll | 7 | 18 | crafts in the workshop |
+| dark dwarf | dwarf | 7 | 14 | crafts in the workshop |
 | kobold | kobold | 6 | 8 | guards the treasury |
 | spider | spider | 3 | 8 | keeps the prison |
 | skeleton | skeleton | 2 | 10 | trains |

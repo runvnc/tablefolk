@@ -397,8 +397,6 @@ export default function (api) {
     const c = creature(g); if (!c) return null;
     if (c.leaving) return leave(g, s);
     const k = K(), raid = heroes();
-    // the council: everyone to the heart
-    if (council?.members.includes(g.id)) { k.setDoing(g, s, 'at the council'); const h = heart(); if (dist(posOf(g), h) > 2.6) { const r = await k.goTo(g, s, h.x, h.z + 2, 'the heart'); return { ms: r.ms || 2000 }; } return { ms: 2000 }; }
     // a call to arms: to the spot, and fight what comes near it
     if (rally && rally.until > gm()) {
       const near = raid.filter(h => dist(posOf(h), posOf(g)) < 8).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
@@ -416,6 +414,8 @@ export default function (api) {
       k.setDoing(g, s, `fighting ${foe.id}`);
       return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) };
     }
+    // the council: everyone to the heart
+    if (council?.members.includes(g.id)) { k.setDoing(g, s, 'at the council'); const h = heart(), kk = (s.keeper ||= {}); if (kk.councilFor !== council) { kk.councilFor = council; const a = Math.random() * 6.28; kk.councilAt = api.freeCell(Math.round(h.x + 1.8 * Math.cos(a)), Math.round(h.z + 1.8 * Math.sin(a)), 1) || h; } if (dist(posOf(g), kk.councilAt) > 1.2 && dist(posOf(g), h) > 2.6) { const r = await k.goTo(g, s, kk.councilAt.x, kk.councilAt.z, 'the heart'); return { ms: r.ms || 2000 }; } return { ms: 2000 }; }
     const m = m0(g), above = words(g);
     if (R.striking(g.id)) { k.setDoing(g, s, 'on strike'); if (Math.random() < .15) grumble(g, 'strike'); const lair = roomsOf('lair')[0]; if (lair) { const w = await goRoom(g, s, lair, 'the lair'); if (w) return w; } return { ms: 5000 }; }
     if (g.pose?.mode === 'lie' && (m?.tired ?? 0) > .05) return rest(g, s);
@@ -545,17 +545,17 @@ export default function (api) {
   }
 
   // ---------------------------------------------------------------- arrivals
-  const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix'], orc: ['gorza', 'thrak', 'urga'], warlock: ['morvane', 'ilsabet', 'quill'], troll: ['bonk', 'grumm'], kobold: ['yip', 'skree', 'tik'], spider: ['skitter', 'webb'], skeleton: ['rattle', 'bones', 'clatter', 'marrow'] };
+  const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix'], orc: ['gorza', 'thrak', 'urga'], warlock: ['morvane', 'ilsabet', 'quill'], dwarf: ['durin', 'grimbo'], kobold: ['yip', 'skree', 'tik'], spider: ['skitter', 'webb'], skeleton: ['rattle', 'bones', 'clatter', 'marrow'] };
   const PERSON = {
     goblin: 'a goblin: cheerful, greedy and quick to complain; loves the hatchery and gold.',
     orc: 'an orc warrior: proud, gruff, lives to fight and train; despises slackers and late wages.',
     warlock: 'a warlock: cold, clever, ambitious; studies forbidden books and expects to be paid well for it.',
-    troll: 'a troll: slow, strong and patient; likes hammering at the workshop and hates being rushed.',
+    dwarf: 'a dark dwarf: dour, strong and patient; likes hammering at the workshop and hates being rushed.',
     kobold: 'a kobold: twitchy and suspicious; guards the treasury and counts every coin twice.',
     spider: 'a giant spider: silent, watchful; keeps the prison.',
     skeleton: 'a skeleton raised from a fallen hero: grim, obedient, rattles when it walks.',
   };
-  const WEAPON = { goblin: 'dagger', orc: 'axe', warlock: 'staff', kobold: 'dagger', skeleton: 'sword' };
+  const WEAPON = { goblin: 'dagger', orc: 'axe', warlock: 'staff', dwarf: 'war hammer', kobold: 'dagger', skeleton: 'sword' };
   let arrivalSoon = false, lastArrival = -1e9;
   // one at a time (two spawns at once took the same name: two characters with one id)
   let arriving = Promise.resolve();

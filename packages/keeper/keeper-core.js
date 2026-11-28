@@ -37,13 +37,13 @@ export const KINDS = {
   goblin:   { body: 'goblin',   label: 'goblin',      wants: 'lair',     minSize: 9, limit: 3, wage: 4,  hp: 10, work: 'train',    temper: 'cheerful' },
   orc:      { body: 'orc',      label: 'orc warrior', wants: 'training', minSize: 9, limit: 2, wage: 8,  hp: 14, work: 'train',    temper: 'gruff' },
   warlock:  { body: 'cultist',  label: 'warlock',     wants: 'library',  minSize: 9, limit: 2, wage: 10, hp: 9,  work: 'research', temper: 'plain' },
-  troll:    { body: 'troll',    label: 'troll',       wants: 'workshop', minSize: 9, limit: 1, wage: 7,  hp: 18, work: 'craft',    temper: 'gruff' },
+  dwarf:    { body: 'dwarf',    label: 'dark dwarf',  wants: 'workshop', minSize: 9, limit: 2, wage: 7,  hp: 14, work: 'craft',    temper: 'gruff' },
   kobold:   { body: 'kobold',   label: 'kobold',      wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 8,  work: 'guard',    temper: 'timid' },
   spider:   { body: 'spider',   label: 'spider',      wants: 'prison',   minSize: 9, limit: 2, wage: 3,  hp: 8,  work: 'guard',    temper: 'plain' },
   skeleton: { body: 'skeleton', label: 'skeleton',    wants: null,       minSize: 0, limit: 9, wage: 2,  hp: 10, work: 'train',    temper: 'plain' },
 };
 // who comes first when several rooms would draw someone (after a first goblin): the specialists, then goblins
-export const ARRIVAL_ORDER = ['orc', 'warlock', 'troll', 'kobold', 'spider', 'goblin'];
+export const ARRIVAL_ORDER = ['orc', 'warlock', 'dwarf', 'kobold', 'spider', 'goblin'];
 export const ROOM_KINDS = ['lair', 'hatchery', 'treasury', 'training', 'library', 'workshop', 'prison'];
 
 // what a creature's words at the council mean

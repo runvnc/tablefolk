@@ -61,8 +61,8 @@ ok('4 training sessions: level 2, wage up 25%', R.get('orc1').level === before +
 let un = [];
 for (let i = 0; i < 10; i++) un.push(...R.research('warlock1').unlocked);
 ok('research: 10 sessions at level 1 unlock lightning (20 points)', un.includes('lightning') && R.unlocked('lightning'), R.researchPoints());
-R.add('troll1', 'troll');
-let made = 0; for (let i = 0; i < 6; i++) made += R.craft('troll1').made;
+R.add('dwarf1', 'dwarf');
+let made = 0; for (let i = 0; i < 6; i++) made += R.craft('dwarf1').made;
 ok('the workshop: a trap every 6 points', made === 1 && R.traps() === 1 && R.useTrap() && R.traps() === 0);
 ok('the heart takes damage, never below 0', R.heart(-30) === 70 && R.heart(-200) === 0);
 const d = R.data(), R2 = createKeeper({ now }); R2.load(d);
