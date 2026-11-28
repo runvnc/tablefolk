@@ -49,7 +49,11 @@ ok('an hour: a hungry one loses happiness; one below the line leaves (bad luck)'
 
 // council words
 const cases = [['I will wait one more pay day, keeper.', 'wait'], ['We stop work until we are paid!', 'strike'], ['I am leaving. Find another fool.', 'leave'],
-  ['Pay us or I walk out of this hole.', 'leave'], ['No more work for nothing. Down tools!', 'strike'], ['Patience, brothers. The keeper has always paid.', 'wait'], ['Gold, gold, gold.', null]];
+  ['Pay us or I walk out of this hole.', 'leave'], ['No more work for nothing. Down tools!', 'strike'], ['Patience, brothers. The keeper has always paid.', 'wait'], ['Gold, gold, gold.', null],
+  // Gemma E2B's own words at a council (2026-11-28)
+  ['I will not wait another day for this paltry payment.', null], ["I will not wait. I'll stop working until my gold is in my hands, or I'll find my own way out of this mess.", 'strike'],
+  ["Hmph. No gold? I'll wait, but if I'm still broke when they're done, I'll leave this dump and find a place that pays.", 'wait'],
+  ['I will wait for the gold. The work is done, and a due is a due.', 'wait'], ["I won't leave, keeper. Not yet.", 'wait'], ["I won't stay another night in this hole.", 'leave'], ['No gold, no work.', 'strike'], ['The silence in the stone is deafening. I will not wait. I will depart and seek more lucrative endeavors.', 'leave']];
 for (const [w, s] of cases) ok(`stanceOf "${w}"`, stanceOf(w) === s, stanceOf(w));
 ok('vote: 2 strike 1 wait -> strike', vote(['strike', 'strike', 'wait']).outcome === 'strike');
 ok('vote: a tie goes to the milder', vote(['leave', 'wait']).outcome === 'wait');

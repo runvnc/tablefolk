@@ -120,6 +120,14 @@ the milder): wait (those who said leave may still go, one at most), strike
 (everyone stops work for two game hours, or until paid), or leave (those who
 said so go).
 
+Above rails the words decide the stance (`stanceOf`): the first of leave / strike / wait a speech takes; a "no"
+before the word turns it ("I will not wait" takes no side and the mood decides, "I won't leave" waits, "I won't
+stay" leaves); a threat ("...or I leave") leaves, or strikes when it also says so. Checked with Gemma 4 E2B
+(`tools/browser-test/keeper-speech-check.mjs`, two councils twice, 2026-11-28): every speech read as it says
+after the fix (two had been misread as wait). Note the brain's own cap: E2B on "auto" runs the creatures on
+rails (templated lines); `?autonomy=guided` (or the scenario's guided group on a stronger brain) gives their own
+words: complaints in 0.4-3 s each with E2B.
+
 ## Heroes
 
 The `heroes` threat kind (knights with swords, adventurers with daggers and mages with staves, in turn) comes

@@ -74,11 +74,17 @@ export function musterReady({ atMuster = 0, total = 0, heroToHeart = 99, rules =
 }
 
 // what a creature's words at the council mean
-const LEAVE = /\b(leav(e|ing)|quit|go home|desert|walk out|find (another|a new) (master|keeper)|done with (you|this)|i'?m off|be gone|pack (up|my))\b/i;
-const STRIKE = /\b(strike|stop (all )?work|down tools|lay down|refuse to work|no more work|not (lift|dig|train|work)|sit (here|idle)|work for nothing)\b/i;
-const WAIT = /\b(wait|patien(ce|t)|give (him|her|it|the keeper|them) time|one more (day|chance)|next pay ?day|trust|loyal|i'?ll stay|we stay)\b/i;
+const LEAVE = /\b(leav(e|ing)|quit|go home|desert|walk out|find (another|a new|my own) (master|keeper|dungeon|place|way out)|way out of (here|this)|done with (you|this)|i'?m (off|gone|out of here)|be gone|pack (up|my)|depart(ing)?|seek(ing)? (my fortune|more|another|a better|work|employment)|elsewhere|take my leave|STAYNOT)\b/i;
+const STRIKE = /\b(strike|stop(ping)? (all )?work(ing)?|down tools|lay down|refuse to work|no more work|no gold,? no work|(not|won'?t|will not) (lift|dig|train|work)|sit (here|idle)|work for nothing)\b/i;
+const WAIT = /\b(wait|patien(ce|t)|give (him|her|it|the keeper|them) time|one more (day|chance)|next pay ?day|trust|loyal|i'?ll stay|we stay|LEAVENOT)\b/i;
+// a "no" before the word turns it: "I will not wait" takes no side, "I won't leave" waits, "I won't stay" leaves
+// (Gemma E2B at the council, 2026-11-28: "I will not wait. I'll stop working until my gold is in my hands" read as wait)
+const NOT = String.raw`\b(?:will not|won'?t|not|never|no longer|can'?t|cannot|refuse to|not going to)\s+(?:\w+\s+)?`;
+const unsay = t => t.replace(new RegExp(NOT + String.raw`(?:wait|waiting)\b`, 'gi'), ' ')
+  .replace(new RegExp(NOT + String.raw`(?:leave|leaving|go|quit|desert)\b`, 'gi'), ' LEAVENOT ')
+  .replace(new RegExp(NOT + String.raw`(?:stay|staying)\b`, 'gi'), ' STAYNOT ');
 export function stanceOf(words) {
-  const t = String(words || ''); if (!t.trim()) return null;
+  const t = unsay(String(words || '')); if (!t.trim()) return null;
   // the first that takes a side decides (a "wait... or I leave" is a threat to leave)
   const at = [[LEAVE, 'leave'], [STRIKE, 'strike'], [WAIT, 'wait']].map(([re, s]) => { const m = t.match(re); return m ? { s, i: m.index } : null; }).filter(Boolean);
   if (!at.length) return null;
