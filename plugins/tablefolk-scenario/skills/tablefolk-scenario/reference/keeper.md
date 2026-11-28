@@ -52,7 +52,7 @@ open:
 | room | furniture | what it does | draws (squares) |
 |---|---|---|---|
 | lair | beds (two squares long) down every other column | a bed for each creature; no free bed, no newcomers | goblins (9) |
-| hatchery | sacks, apple barrels | a meal for every 2 squares, one back an hour for every 3 squares | (needed by all) |
+| hatchery | crates and barrels of food | a meal for every 2 squares, one back an hour for every 3 squares | (needed by all) |
 | treasury | gold piles as it fills | 40 gold a square | kobolds (9) |
 | training room | dummies | training: a session every game hour at a dummy, 1 gold and 1 xp; levels 2-5 at 4, 10, 18, 30 xp (+3 health, +25% wage each) | orc warriors (9) |
 | library | bookcases, lecterns | research: a session every 45 game minutes, 2 points per level; 20 unlocks ⚡ Lightning | warlocks (9) |

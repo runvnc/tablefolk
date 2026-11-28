@@ -179,7 +179,7 @@ export default function (api) {
       for (let x = x0; x <= x1; x += 2) for (let z = z0 + 1; z <= z1 - 1; z += 3) if (has(x, z - 1) && has(x, z) && has(x, z + 1) && put('bed', x, z, {})) beds++;
       if (!beds) for (const c of cells.slice(0, 1)) if (put('hay', c.x, c.z, {})) beds++;
     }
-    if (kind === 'hatchery') { for (const c of odd) put(pick(['sacks', 'apple_barrel']), c.x, c.z, {}); hatch.set(id, { food: Math.max(2, Math.floor(cells.length / 2)), max: Math.max(2, Math.floor(cells.length / 2)), grow: 0 }); }
+    if (kind === 'hatchery') { for (const c of odd) put(pick(['carrot_crate', 'apple_barrel']), c.x, c.z, {}); hatch.set(id, { food: Math.max(2, Math.floor(cells.length / 2)), max: Math.max(2, Math.floor(cells.length / 2)), grow: 0 }); }
     if (kind === 'training') for (const c of odd) put('dummy', c.x, c.z, {});
     if (kind === 'library') odd.forEach((c, i) => put(i % 3 === 2 ? 'lectern' : 'bookcase', c.x, c.z, {}));
     if (kind === 'workshop') odd.forEach((c, i) => put(i % 2 ? 'workbench' : 'anvil', c.x, c.z, {}));
