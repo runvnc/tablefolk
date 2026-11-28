@@ -15,7 +15,7 @@
   },
 
   "jobs": {
-    "keeper_imp": { "name": "Imp", "match": "\\bimp\\b", "hours": [0, 24], "sleep": [0, 0], "fights": false, "gold": 0,
+    "keeper_imp": { "name": "Imp", "match": "\\bimp\\b", "hours": [0, 24], "sleep": [0, 0], "fights": true, "gold": 0,
       "steps": [{ "wander": true }], "fallback": [{ "idle": "pace" }] },
     "keeper_creature": { "name": "Creature", "match": "\\b(goblin|orc|warlock|dwarf|kobold|spider|skeleton)\\b", "hours": [0, 24], "sleep": [0, 0], "fights": true, "gold": 0,
       "skills": ["keeper_creature"], "steps": [{ "wander": true }], "fallback": [{ "idle": "pace" }] }

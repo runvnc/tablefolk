@@ -14,6 +14,8 @@
 //   council:   stanceOf(words) -> 'wait' | 'strike' | 'leave' | null; R.stance(id) (by mood); vote(stances)
 //   time:      R.hour({ hungry: [ids with no food], sleepless: [ids with no bed] }) -> { changes, leave, sulk }
 //   heart:     R.heart(delta) -> hp (0 = the dungeon falls)
+//   raids:     heroParty({ day, creatures: [{ kind, level }] }) -> { heroes: [{ kind, hp, dmg }] }; musterReady({ atMuster, total,
+//              heroToHeart }) (RAID: the numbers; tools/keeper-raid-sim.mjs and browser-test/keeper-raid-test.mjs measure them)
 //   save:      R.data() / R.load(x)
 export const RULES = {
   happyStart: 70, loyalStart: 50,
@@ -32,19 +34,44 @@ export const RULES = {
   goldPerVein: 30, heartGold: 100, treasuryPerCell: 40,
   heartHp: 100,
 };
-// creature kinds: the body, the room that draws them (and how big it must be), wage, health, their work
+// creature kinds: the body, the room that draws them (and how big it must be), wage, health, a blow's damage (their
+// weapon in keeper.js, combat.js's numbers: dagger 2, axe 3, staff 2, war hammer 4, sword 3, a spider's fangs 2), their work
 export const KINDS = {
-  goblin:   { body: 'goblin',   label: 'goblin',      wants: 'lair',     minSize: 9, limit: 3, wage: 4,  hp: 10, work: 'train',    temper: 'cheerful' },
-  orc:      { body: 'orc',      label: 'orc warrior', wants: 'training', minSize: 9, limit: 2, wage: 8,  hp: 14, work: 'train',    temper: 'gruff' },
-  warlock:  { body: 'cultist',  label: 'warlock',     wants: 'library',  minSize: 9, limit: 2, wage: 10, hp: 9,  work: 'research', temper: 'plain' },
-  dwarf:    { body: 'dwarf',    label: 'dark dwarf',  wants: 'workshop', minSize: 9, limit: 2, wage: 7,  hp: 14, work: 'craft',    temper: 'gruff' },
-  kobold:   { body: 'kobold',   label: 'kobold',      wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 8,  work: 'guard',    temper: 'timid' },
-  spider:   { body: 'spider',   label: 'spider',      wants: 'prison',   minSize: 9, limit: 2, wage: 3,  hp: 8,  work: 'guard',    temper: 'plain' },
-  skeleton: { body: 'skeleton', label: 'skeleton',    wants: null,       minSize: 0, limit: 9, wage: 2,  hp: 10, work: 'train',    temper: 'plain' },
+  goblin:   { body: 'goblin',   label: 'goblin',      wants: 'lair',     minSize: 9, limit: 3, wage: 4,  hp: 10, dmg: 2, work: 'train',    temper: 'cheerful' },
+  orc:      { body: 'orc',      label: 'orc warrior', wants: 'training', minSize: 9, limit: 2, wage: 8,  hp: 14, dmg: 3, work: 'train',    temper: 'gruff' },
+  warlock:  { body: 'cultist',  label: 'warlock',     wants: 'library',  minSize: 9, limit: 2, wage: 10, hp: 9,  dmg: 2, work: 'research', temper: 'plain' },
+  dwarf:    { body: 'dwarf',    label: 'dark dwarf',  wants: 'workshop', minSize: 9, limit: 2, wage: 7,  hp: 14, dmg: 4, work: 'craft',    temper: 'gruff' },
+  kobold:   { body: 'kobold',   label: 'kobold',      wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 8,  dmg: 2, work: 'guard',    temper: 'timid' },
+  spider:   { body: 'spider',   label: 'spider',      wants: 'prison',   minSize: 9, limit: 2, wage: 3,  hp: 8,  dmg: 2, work: 'guard',    temper: 'plain' },
+  skeleton: { body: 'skeleton', label: 'skeleton',    wants: null,       minSize: 0, limit: 9, wage: 2,  hp: 10, dmg: 3, work: 'train',    temper: 'plain' },
 };
 // who comes first when several rooms would draw someone (after a first goblin): the specialists, then goblins
 export const ARRIVAL_ORDER = ['orc', 'warlock', 'dwarf', 'kobold', 'spider', 'goblin'];
 export const ROOM_KINDS = ['lair', 'hatchery', 'treasury', 'training', 'library', 'workshop', 'prison'];
+
+// ---- hero raids: how strong a party comes, and how the creatures meet it (tools/keeper-raid-sim.mjs measures both)
+export const RAID = {
+  share: .42, perDay: .06, maxShare: .8,   // the party's strength (health x damage) against the creatures': 42% on day 1, +6% a day, at most 80%
+  minHeroes: 2, maxHeroes: 6, hp: 6, hpPerDay: 1, maxHp: 14,   // heroes: 6 health on day 1, +1 a day after (at most 14)
+  musterRadius: 2.6, musterShare: .6, heartAlarm: 5, cornered: 1.6,   // the muster at the heart (see musterReady)
+};
+// the party, by the dungeon and the day: [{ kind: 'knight' | 'adventurer' | 'mage', hp, dmg }]
+//   creatures: [{ kind, level }] (those who would fight)
+const HEROES = [{ kind: 'knight', dmg: 3 }, { kind: 'adventurer', dmg: 2 }, { kind: 'mage', dmg: 2 }];
+export function heroParty({ day = 1, creatures = [], rules = {} } = {}) {
+  const P = { ...RAID, ...rules }, d = Math.max(1, day | 0);
+  const strength = creatures.reduce((a, c) => { const k = KINDS[c.kind]; return k ? a + (k.hp + 3 * ((c.level || 1) - 1)) * k.dmg : a; }, 0);
+  const hp = Math.min(P.maxHp, P.hp + P.hpPerDay * (d - 1)), share = Math.min(P.maxShare, P.share + P.perDay * (d - 1));
+  const per = hp * (HEROES.reduce((a, h) => a + h.dmg, 0) / HEROES.length);
+  const n = Math.max(P.minHeroes, Math.min(P.maxHeroes, Math.round(strength * share / per)));
+  return { heroes: Array.from({ length: n }, (_, i) => ({ ...HEROES[i % HEROES.length], hp })), strength, share, hp };
+}
+// the creatures go in together: when most of them stand at the heart, or a hero comes near it (a creature a hero
+// reaches on its way fights back: RAID.cornered)
+export function musterReady({ atMuster = 0, total = 0, heroToHeart = 99, rules = {} } = {}) {
+  const P = { ...RAID, ...rules };
+  return total > 0 && (atMuster >= Math.max(1, Math.ceil(total * P.musterShare)) || heroToHeart < P.heartAlarm);
+}
 
 // what a creature's words at the council mean
 const LEAVE = /\b(leav(e|ing)|quit|go home|desert|walk out|find (another|a new) (master|keeper)|done with (you|this)|i'?m off|be gone|pack (up|my))\b/i;

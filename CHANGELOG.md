@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-11-28
 
+- **Keeper: fair hero raids.** The party is sized to the dungeon and the day (its strength 42% of the creatures' on day 1, +6% a day; 2-6 heroes, 6 health +1 a day); the creatures muster at the heart and go in together; the imps flee from the heroes; heroes go for creatures before imps; mages carry staves. A core fix under it: a fighter hit in a raid no longer stops to pick over each blow as an event (jobs.js eventPick; the heroes had swung 71 times to the creatures' 10). Measured in the game (`keeper-raid-test.mjs`, 3 raids each): 5 creatures on day 1 won 3/3 with 4.3 of 5 creatures and 2.7 of 3 imps left (before: the dungeon fell in one of two, 1.5 creatures left); 7 creatures on day 3 3/3, 5.3 left; 5 on day 4 3/3, 4.7 left. keeper.md "Heroes"; `node tools/keeper-raid-sim.mjs`.
 - **The lean turn prompt is on by default for Inkling 2 Mini** (measured on a rented 16 GB card: a full free day judged within noise, no more malformed replies, 33/36 evals against 32, turns 23.6 -> 13.2 s with the per-character slots); Bonsai 2.5 27B keeps the full prompt (a little lower on the judge and one eval fewer, for 7% fewer tokens). `?lean=0` / `?lean=1` force it off / on. Two calls at once for Inkling measured slower again (parallel stays 1); Bonsai with three sessions is faster but peaked at 15.9 GB of 16. brains.md "Fewer prompt tokens, two calls at once".
 
 ## 2026-11-27

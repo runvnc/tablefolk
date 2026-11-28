@@ -12,11 +12,12 @@
 //   resources     gold (the treasury and the heart hold it), heart (the dungeon heart's health)
 //   bar           Creatures (the list: mood, level, wage, what they do; rooms, research, traps), Pay wages,
 //                 Drop (while the hand holds someone), Call off (a call to arms), Pause / Speed
-//   threats       heroes (packages' threat kind; their turn: for the creatures near, else the heart)
+//   threats       heroes (packages' threat kind, sized by keeper-core heroParty; their turn: for the creatures near, else
+//                 the heart); in a raid creatures muster at the heart and go in together, imps flee
 //   cards         keeper_creature (mood, wage, pay day, what it wants)
 // Map conventions: walls are rock; the scenario's grid letter "g" (legend: wall) marks gold veins; places "heart",
 // "portal" and "hero_gate"; the grid's outer ring cannot be dug.
-import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote } from './keeper-core.js';
+import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 
 export default function (api) {
   const W = window, J = () => W.tablefolkJobs, K = () => J()?.kit, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
@@ -393,7 +394,7 @@ export default function (api) {
   async function urgent(g, s, j) {
     if (!on) return null;
     if (held.includes(g)) return { ms: 1500 };
-    if (isImp(g)) { if (heroes().some(h => dist(posOf(h), posOf(g)) < 3.5)) return null; return impWork(g, s, j); }
+    if (isImp(g)) { if (heroes().length) return flee(g, s); return impWork(g, s, j); }
     const c = creature(g); if (!c) return null;
     if (c.leaving) return leave(g, s);
     const k = K(), raid = heroes();
@@ -408,12 +409,14 @@ export default function (api) {
       if (dist(posOf(g), kk.rallyAt) > 1.2) { const r = await k.goTo(g, s, kk.rallyAt.x, kk.rallyAt.z, 'the call to arms'); if (r.fail) kk.rallyAt = null; return { ms: Math.min(2500, r.ms || 2000) }; }
       return { ms: 2000 };
     }
-    // heroes in the dungeon: at the nearest (the core's fighters wait for a line of sight a tunnel's corner hides)
+    // heroes in the dungeon: muster at the heart, then go in together (one at a time, as they came from their rooms,
+    // three heroes cut them down one by one); a creature a hero reaches on its way fights back. At the nearest:
+    // code closes in itself (the core's fighters wait for a line of sight a tunnel's corner hides)
     if (raid.length) {
       const foe = raid.slice().sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
       if (g.pose?.mode === 'lie') k.wake(g, s);
-      k.setDoing(g, s, `fighting ${foe.id}`);
-      return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) };
+      if (charged(foe) || dist(posOf(foe), posOf(g)) < RAID.cornered) { k.setDoing(g, s, `fighting ${foe.id}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
+      return muster(g, s, raid);
     }
     // the council: everyone to the heart
     if (council?.members.includes(g.id)) { k.setDoing(g, s, 'at the council'); const h = heart(), kk = (s.keeper ||= {}); if (kk.councilFor !== council) { kk.councilFor = council; const a = Math.random() * 6.28; kk.councilAt = api.freeCell(Math.round(h.x + 1.8 * Math.cos(a)), Math.round(h.z + 1.8 * Math.sin(a)), 1) || h; } if (dist(posOf(g), kk.councilAt) > 1.2 && dist(posOf(g), h) > 2.6) { const r = await k.goTo(g, s, kk.councilAt.x, kk.councilAt.z, 'the heart'); return { ms: r.ms || 2000 }; } return { ms: 2000 }; }
@@ -426,6 +429,54 @@ export default function (api) {
     if (R.happy(g.id) < R.rules.complainBelow && Math.random() < .06) grumble(g);
     return work(g, s, c);
   }
+  // ---- a raid: the creatures muster at the heart and go in together; the imps flee
+  // (the charge holds for the rest of the raid once given: the group spreads as it fights)
+  function charged(foe) {
+    const gr = foe?._threat?.group; if (!gr) return true;
+    if (gr.keeperCharge) return true;
+    const h = heart(), all = creatures().filter(o => !held.includes(o)), raid = heroes();
+    const at = all.filter(o => dist(posOf(o), h) < RAID.musterRadius + .4).length;
+    const near = Math.min(99, ...raid.map(r => dist(posOf(r), h)));
+    if (musterReady({ atMuster: at, total: all.length, heroToHeart: near })) { gr.keeperCharge = true; narrate(near < RAID.heartAlarm ? 'The heroes are at the heart: the creatures fall on them!' : `The creatures have gathered at the heart (${at}), and go out together to meet the heroes.`); }
+    return !!gr.keeperCharge;
+  }
+  async function muster(g, s, raid) {
+    const k = K(), h = heart(), kk = (s.keeper ||= {});
+    k.setDoing(g, s, 'gathering at the heart against the heroes');
+    if (!kk.musterAt || kk.musterFor !== raid[0]?._threat?.group) {
+      kk.musterFor = raid[0]?._threat?.group;
+      const a = Math.random() * 6.28, r = 1 + Math.random() * 1.2;
+      kk.musterAt = api.freeCell(Math.round(h.x + r * Math.cos(a)), Math.round(h.z + r * Math.sin(a)), 2) || h;
+    }
+    if (dist(posOf(g), kk.musterAt) > 1.2 && dist(posOf(g), h) > RAID.musterRadius - .4) { const r = await k.goTo(g, s, kk.musterAt.x, kk.musterAt.z, 'the heart'); if (r.fail) kk.musterAt = null; return { ms: Math.min(2000, r.ms || 1500) }; }
+    return { ms: 900 };
+  }
+  // an imp in a raid: away from the heroes (behind the heart while they are far from it, else the open square
+  // farthest from them); one a hero has caught strikes back
+  async function flee(g, s) {
+    const k = K(), raid = heroes(), p = posOf(g), kk = (s.keeper ||= {});
+    const foe = raid.slice().sort((a, b) => dist(posOf(a), p) - dist(posOf(b), p))[0];
+    if (dist(posOf(foe), p) < 1.5) { k.setDoing(g, s, `cornered by ${foe.id}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
+    const away = c => Math.min(...raid.map(r => dist(posOf(r), c)));
+    if (!kk.fleeTo || away(kk.fleeTo) < 4 || gm() - (kk.fleeAt || 0) > 20) {
+      const h = heart(), safe = away(h) > 8;
+      const cands = [...roomsOf().flatMap(r => r.cells), ...['heart', 'cavern'].flatMap(id => { const q = placeNamed(id), o = []; if (q?.x0 != null) for (let x = Math.ceil(q.x0); x <= q.x1; x++) for (let z = Math.ceil(q.z0); z <= q.z1; z++) o.push({ x, z }); return o; })]
+        .filter(c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z));
+      const score = c => safe ? -dist(c, h) * 2 + Math.min(away(c), 12) : away(c) - dist(c, p) * .15;
+      kk.fleeTo = cands.sort((a, b) => score(b) - score(a))[Math.floor(Math.random() * 3)] || h; kk.fleeAt = gm();
+    }
+    k.setDoing(g, s, 'hiding from the heroes');
+    if (dist(p, kk.fleeTo) > 1.2) { const r = await k.goTo(g, s, kk.fleeTo.x, kk.fleeTo.z, 'safety'); if (r.fail) kk.fleeTo = null; return { ms: Math.min(1500, r.ms || 1200) }; }
+    return { ms: 1000 };
+  }
+  // the heroes' party for tonight, by the dungeon and the day (keeper-core heroParty): the threat kind's count and health
+  const raidDay = () => W.tablefolkKeeper?.dayOverride || W.tablefolkClock?.now?.()?.day || 1;
+  function scaleRaid() {
+    const p = heroParty({ day: raidDay(), creatures: R.list().filter(c => !c.leaving).map(c => ({ kind: c.kind, level: c.level })) });
+    const kind = W.tablefolkThreats?.KINDS?.heroes; if (kind) { kind.count = p.heroes.length; kind.hp = p.hp; }
+    return p;
+  }
+
   // above rails: our activities among the others
   function options(g, s, j) {
     if (!on || isImp(g)) return [];
@@ -595,25 +646,30 @@ export default function (api) {
       return 900;
     }
     try { W.setCharacterFacing?.(g, new (BAB().Vector3)(Math.sign(p.x - posOf(g).x), 0, Math.sign(p.z - posOf(g).z))); } catch {}
+    // (combat.js measures reach between the drawn bodies, which lag the squares while they walk: no swing at the air)
+    const seen = Math.hypot(g.root.position.x - foe.root.position.x, g.root.position.z - foe.root.position.z);
+    if (seen > (W.tablefolkCombat?.REACH ?? 1.6)) return 400;
     if (performance.now() - (lastBlow.get(g.id) || 0) > 1500 / (W.tablefolkModes?.speed || 1)) { lastBlow.set(g.id, performance.now()); try { api.combat.attack(g, foe.id); } catch (e) { console.warn('[keeper] attack', e); } }
     return 1300;
   }
   async function heroTurn(c, ctx) {
-    if (!c._keeperArmed) { c._keeperArmed = true; const w = /knight|guard/.test(c.charModel) ? 'sword' : /mage|wizard/.test(c.charModel) ? null : 'dagger'; if (w) try { api.give(c, w, 1); api.combat.wield(c, w); } catch {} }
-    // creatures or imps near: fight them (the core's raid)
-    const prey = api.state.characters.filter(o => !o.defeated && !o._threat && (R.get(o.id) || isImp(o)) && !held.includes(o) && dist(posOf(o), posOf(c)) < 6.5).sort((a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)));
-    if (prey.length) { const ms = await closeAndStrike(c, prey[0], (x, z) => ctx.walkTo(x, z)); await new Promise(r => setTimeout(r, Math.min(ms, 900))); return true; }
+    if (!c._keeperArmed) { c._keeperArmed = true; const w = /knight|guard/.test(c.charModel) ? 'sword' : /mage|wizard/.test(c.charModel) ? 'staff' : 'dagger'; if (w) try { api.give(c, w, 1); api.combat.wield(c, w); } catch {} }
+    // creatures near: fight them; imps only when there is no creature near (or one is in reach: they flee)
+    const by = (a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)), mine = o => !o.defeated && !o._threat && !held.includes(o);
+    const crs = creatures().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 6.5);
+    const prey = crs.length ? crs.concat(imps().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : imps().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4).sort(by);
+    // (no waiting here: live.js runs one turn at a time, and a hero's 0.9 s held up every creature's turn)
+    if (prey.length) { await closeAndStrike(c, prey[0], (x, z) => ctx.walkTo(x, z)); return true; }
     // else for the heart
     const h = heart();
     if (dist(posOf(c), h) > 1.9) { if (!c.turnMove) ctx.walkTo(h.x + (Math.random() - .5), h.z + 1.5); return true; }
-    if (performance.now() - (lastBlow.get(c.id) || 0) < 1500 / (W.tablefolkModes?.speed || 1)) { await new Promise(r => setTimeout(r, 500)); return true; }
+    if (performance.now() - (lastBlow.get(c.id) || 0) < 1500 / (W.tablefolkModes?.speed || 1)) return true;
     lastBlow.set(c.id, performance.now());
     clip(c, 'attack'); api.sound('hit', c);
     const hp = R.heart(-2); api.resource('heart', -2);
     badge(c, 'strikes the heart!');
     if (hp <= 0 && !api.flag('keeper_fallen')) { api.flag('keeper_fallen', true); narrate('The dungeon heart shatters. The heroes have won, and your dungeon is lost.'); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'fallen' } })); }
     else if (hp % 20 === 0 || hp < 20) toast(`The heart is under attack! (${hp} left)`, 'warn');
-    await new Promise(r => setTimeout(r, 900));
     return true;
   }
   const prisoners = new Map();   // hero id -> { since, x, z }
@@ -798,6 +854,7 @@ export default function (api) {
       if (h !== lastPaydayHour && h > startHour && (h - startHour) % R.rules.paydayHours === 0) { lastPaydayHour = h; payday().catch(e => console.warn('[keeper] payday', e)); }
     }
     if (rally && rally.until <= t) callOff();
+    if (!heroes().length) scaleRaid();
     arrivals();
     B()?.render?.();
     if (panelOpen && !document.getElementById('tfPickBar')?.hidden && document.querySelector('#tfPickBar .keeperPanel')) showPanel();
@@ -859,7 +916,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   };
   // what tests and other packages may read
   W.tablefolkKeeper = { rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
-    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday };
+    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
     resources: {

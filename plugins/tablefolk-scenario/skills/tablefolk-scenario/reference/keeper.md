@@ -80,10 +80,10 @@ goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 kobolds, 2 spiders.
 
 On rails (code, no model) a creature's day is: the council or a call to arms
 first (each to its own square: bodies never stack in a one-square tunnel); then heroes
-(it goes for the nearest and strikes: code closes in itself, since the core's fighters wait for a line
-of sight a tunnel's corner hides); on strike, it
+(it musters at the heart, then goes for the nearest with the others and strikes: code closes in itself, since the
+core's fighters wait for a line of sight a tunnel's corner hides); on strike, it
 sulks in the lair; hungry (0.55), it eats in the hatchery; tired (0.7), it
-sleeps in a lair bed until rested; else its work. Imps are always on rails:
+sleeps in a lair bed until rested; else its work. Imps are always on rails (in a raid they flee: see Heroes):
 gold in hand to the treasury, then marked work (digging, claiming, traps),
 else back to the heart. Above rails (a brain loaded; the scenario's
 `creatures` group is `"guided"`) only the urgent needs (hunger 0.85,
@@ -122,13 +122,24 @@ said so go).
 
 ## Heroes
 
-The `heroes` threat kind (a knight with a sword, an adventurer with a dagger and a mage with
-bare hands, 6 health each) comes from the place `hero_gate` at 21:00 every night
-(`"threats": [{ "kind": "heroes" }]`; `tablefolkThreats.now('heroes')` at
-once). A hero closes in on the creatures and imps within 6.5 squares and
-strikes, else goes for the heart, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
-A spike trap does 5 to the first hero on it. A hero struck down goes to the
-prison if there is room, else the imps take 15 gold from it.
+The `heroes` threat kind (knights with swords, adventurers with daggers and mages with staves, in turn) comes
+from the place `hero_gate` at 21:00 every night (`"threats": [{ "kind": "heroes" }]`;
+`tablefolkThreats.now('heroes')` at once). The party is sized to the dungeon (keeper-core's `heroParty`): its
+strength (health x damage) is 42% of the creatures' on day 1, 6% more each day (at most 80%), 2 to 6 heroes
+of 6 health on day 1 and 1 more each day (at most 14); it is set on the threat kind every quarter hour while no
+raid is on.
+
+- **The creatures muster at the heart** and go in together: once most of them (60%) stand there, or a hero comes
+  within 5 squares of the heart, they all fall on the nearest hero (the charge holds for the rest of the raid).
+  A creature a hero reaches on its way fights back. A call to arms overrides the muster (they fight at the flag).
+- **The imps flee**: behind the heart while the heroes are far from it, else to the open square farthest from
+  them; one a hero catches strikes back.
+- **Heroes** go for the creatures within 6.5 squares (imps only when no creature is near, or one is in reach),
+  else for the heart, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
+
+A spike trap does 5 to the first hero on it. A hero struck down goes to the prison if there is room, else the
+imps take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids with no game;
+`tools/browser-test/keeper-raid-test.mjs` measures them in the game.
 
 ## The powers
 

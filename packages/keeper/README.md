@@ -13,7 +13,7 @@ the scenario skill's `reference/keeper.md`.
 | file | what |
 |---|---|
 | `tablefolk.json` | the manifest: the `keeper_creature` skill (its card), the `keeper_imp` and `keeper_creature` jobs, the `heroes` threat kind, raid lines, the module |
-| `keeper-core.js` | the rules with no game in them: creature kinds and what draws them, happiness and loyalty, wages and pay day, training levels, research, the workshop's traps, the council's vote, the heart (`node tools/keeper-rules-test.mjs`) |
+| `keeper-core.js` | the rules with no game in them: creature kinds and what draws them, happiness and loyalty, wages and pay day, training levels, research, the workshop's traps, the council's vote, the heart, the heroes' party and the muster (`node tools/keeper-rules-test.mjs`; raids: `node tools/keeper-raid-sim.mjs`) |
 | `keeper.js` | the module: rock drawn as blocks with gold veins, the heart and the portal; the designation kinds (dig, seven rooms, trap); imps and creatures on rails (job hooks) and above rails (activities); pay day, the council; arrivals; the heroes' turn and the prison; five powers; the Creatures panel; time controls; the overhead camera |
 
 What it uses from the game: `designations` (with the kind fields `ground`,
@@ -28,4 +28,5 @@ What it uses from the game: `designations` (with the kind fields `ground`,
 Tests: `node tools/keeper-rules-test.mjs` (the rules) and
 `node tools/browser-test/keeper-test.mjs` (the game with no model: digging,
 every room, the creatures they draw, needs and work, a pay day paid and one
-missed with its council, a hero raid, every power).
+missed with its council, a hero raid, every power); `tools/browser-test/keeper-raid-test.mjs` (raids on a built dungeon: won, heroes down, creatures and imps left);
+`tools/browser-test/keeper-speech-check.mjs` (complaints and councils with a real model: the stance read from each speech).

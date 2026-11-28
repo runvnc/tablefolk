@@ -81,7 +81,7 @@
     ['live.js?v=20261127b'],
     ['director.js?v=20261127a'],
     ['clock.js?v=20261127a'],
-    ['jobs.js?v=20261127d'],
+    ['jobs.js?v=20261128b'],
     ['threats.js?v=20261127a'],
     ['chatter.js?v=20261121b'],
     ['autonomy-profile.js?v=20261127c'],

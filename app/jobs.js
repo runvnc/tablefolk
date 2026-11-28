@@ -1388,6 +1388,9 @@
     // someone walking past is nothing to stop for; the player at its workplace is a stranger to greet
     const stranger = approach && !!pn && events.some(l => l.toLowerCase().includes(pn));
     if (approach && !stranger) { clearPending(g, cfg); return { ms: 2000 }; }
+    // a fighter in a raid: every blow it takes is an event, and a pick a blow left it standing still while the
+    // raiders struck (Keeper, 2026-11-28: heroes swung 71 times to the creatures' 10); its turn goes on the raid
+    if (fighter(g, j) && window.tablefolkThreats?.active?.().length) { clearPending(g, cfg); return tick(g); }
     // agency.js: above rails, the model chooses how it reacts (tempers, calls for help, events)
     const A = window.tablefolkAgency;
     if (A && A.level(g) !== 'rails') return A.eventPick(g, s, j, { events, stranger, clear: () => clearPending(g, cfg) });
