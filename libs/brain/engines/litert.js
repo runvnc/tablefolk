@@ -92,12 +92,19 @@ addEventListener('pagehide', () => {
 });
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
-function call(type, payload = {}, { onProgress, onToken } = {}) {
+// signal (an AbortSignal): when it aborts, the worker is asked to stop this request (a generation:
+// cancelled while it writes, skipped while it waits behind another); the promise still settles only
+// when the worker answers, so a caller waiting on it knows when the engine has really let go
+function call(type, payload = {}, { onProgress, onToken, signal } = {}) {
   const id = nextId++;
   const w = getWorker();
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress, onToken });
     w.postMessage({ id, type, ...payload });
+    if (signal) {
+      const stop = () => { if (pending.has(id) && worker === w) w.postMessage({ id: nextId++, type: 'cancel', target: id }); };
+      if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+    }
   });
 }
 
@@ -209,8 +216,9 @@ export function setCacheBackend() {
 export const litertClient = {
   async generate(messages, opts, onToken) {
     // functions (a caller's onToken in opts) cannot be posted to the worker
-    const plainOpts = Object.fromEntries(Object.entries(opts || {}).filter(([, v]) => typeof v !== 'function'));
-    const data = await call('generate', { messages, opts: plainOpts, streaming: !!onToken }, { onToken });
+    // (nor an AbortSignal: it goes to call(), which asks the worker to stop the generation)
+    const plainOpts = Object.fromEntries(Object.entries(opts || {}).filter(([k, v]) => typeof v !== 'function' && k !== 'signal'));
+    const data = await call('generate', { messages, opts: plainOpts, streaming: !!onToken }, { onToken, signal: opts?.signal || null });
     // Thinking mode: the reasoning is split off the answer in the worker;
     // surface it for the UI log without mixing it into the command text.
     if (data.thinking) {

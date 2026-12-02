@@ -20,6 +20,20 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     ("Input token ids are too long") retries with none. Without that, every
     turn after the first overflow failed.
   - The game's temperature and top-p are passed to the engine.
+  - **An answer's cap** (`max_tokens`) is set on the conversation as the
+    library's `maxOutputTokens` (a live conversation is used again only with
+    the same cap), and an answer streamed past cap + 16 chunks is cut as a
+    backstop. Before 2026-12-02 the worker ignored `max_tokens`: a pick asking
+    for 4 tokens could write to the end of the window. Every generation is
+    streamed inside the worker (the page gets tokens only when it asked), so
+    the worker reads the page's messages between chunks.
+  - **Cancel**: `litert.js` `call(..., { signal })` posts `{ type: 'cancel',
+    target }` when the signal aborts; the worker stops the generation being
+    written (stream cancel, the conversation dropped, no retry, no history)
+    or skips one still waiting in its `serialize` queue. The page's request
+    settles only when the worker answers, so the caller knows when the engine
+    let go. `tools/browser-test/litert-cancel-test.mjs` runs the worker's
+    script in Node against a fake engine.
 - **Gemma 4 E2B with sight** (`gemma4-e2b-vision`): the full multimodal
   `gemma-4-E2B-it.litertlm` (2.6 GB; the web builds are text-only) on
   `@litert-lm/core@0.19.0-nightly.20261023` with `visionBackend: GPU`
@@ -327,8 +341,43 @@ costs graphics memory only where the engine allocates its KV cache up front
 | `worldgen-own.js` review round | answer | 6000 | as above | reasoning models think inside it |
 | `server/generate.js`, `worldgen-core.js` (the server's own model) | answer | 17000, 17000-24000, 6000 | unchanged | the owner's configured endpoint; these are also the fallbacks above |
 | character turns (`agent-brain.js` 256, simple 70, thinking 512/1536/4096; vision 160; mind/jobs 80-120; menus 6) | answer | | unchanged | the shape of a turn (one command line), not memory; the endpoint's window is the server's |
+| `litert-worker.js` (every LiteRT-LM model) | answer | none: `max_tokens` was ignored | the caller's `max_tokens` as `maxOutputTokens` (2026-12-02), cut at cap + 16 chunks as a backstop | a `jobs.js` pick (4 tokens, greedy) could write minutes and stall the queue: "Model calls: the queue, give-ups, the Calls tab" |
 
-## A character's turn
+## Model calls: the queue, give-ups, the Calls tab (2026-12-02)
+
+Every model call goes through `modes-core.js` `createModelCalls`
+(world-integration.js wraps `manager.decide`): the queue (`createQueue`: the
+player's conversation, priority 2, first; `slots` from the brain's `parallel`),
+a give-up after 2 minutes, and a timeline of the last 40 calls
+(`window.tablefolkModelCalls.calls()`: agentId, kind, priority, queued, started,
+first token, ended, engine done, outcome, what was ahead when it was queued,
+what the engine was still on when it started). The debug panel's **Calls** tab
+(Ctrl+Shift+D, `debug-panel.js`) shows it; a give-up logs a line naming what
+was ahead of the call and what the engine is still on (console `[model]`, the
+game log, This device).
+
+The stall it came from (Gemma 4 E2B, a reader "kestrel", the player talking to
+it): `[reply] kestrel turn done 205308 ms` after "the model did not answer in
+2 minutes", then its reply appeared anyway. Cause, reproduced with stubs
+(`tools/browser-test/model-calls-test.mjs`, `litert-cancel-test.mjs`):
+
+1. a `jobs.js` pick (`max_tokens: 4`, temperature 0) went to the LiteRT worker,
+   which ignored `max_tokens`: it could write on to the end of the window;
+2. the queue gave the pick up after 120 s and let its slot go at once, but the
+   worker kept writing it (nothing told it to stop);
+3. the player's reply to kestrel, queued behind the pick (~85 s), then started
+   on its own 120 s clock while the worker was still on the pick, so it waited
+   in the worker's own queue and was given up too (85 + 120 = 205 s);
+4. the turn failed with kestrel's line still pending, so `replyNow` ran another
+   round at once, which answered (the reply that "appeared").
+
+The fix: the cap goes to the engine (above); a given-up call's `AbortSignal`
+aborts (the LiteRT worker cancels it); its slot is held until the engine has
+let go, or 10 s more (an engine with no cancel, or one that hangs), so the next
+call's clock starts on a free engine. Not measured with the real model yet:
+what the pick actually wrote is in the worker's console line `RAW LiteRT
+OUTPUT` (and now the Calls tab shows how long each call ran).
+
 
 `world-integration.js` `runAgentTurn(g)` (one turn at a time, behind a turn
 lock that is let go while its model call runs; the lock and the model queue

@@ -73,7 +73,7 @@
     ['packages.js?v=20261127b'],
     ['embed.js?v=20261202a'],
     ['books.js?v=20261202c'],
-    ['debug-panel.js?v=20261202c'],
+    ['debug-panel.js?v=20261202e'],
     ['mind.js?v=20261127b'],
     ['uses.js?v=20261122a'],
     ['roles.js?v=20261120c'],
@@ -87,7 +87,7 @@
     ['chatter.js?v=20261121b'],
     ['autonomy-profile.js?v=20261127c'],
     ['agency.js?v=20261127e'],
-    ['modes-core.js?v=20261127d'],
+    ['modes-core.js?v=20261202b'],
     ['modes.js?v=20261127h'],
     ['plan-core.js?v=20261127f'],
     ['orders-core.js?v=20261127c'],
@@ -110,7 +110,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261106a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261202d', 'module'],
+    ['llm_js/world-integration.js?v=20261202f', 'module'],
   ];
 
   function browserSummary() {

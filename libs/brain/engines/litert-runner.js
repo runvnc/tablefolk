@@ -48,6 +48,7 @@ export async function generate(engine, prompt, opts = {}) {
       onToken: onToken,
       extra_body: { enable_thinking: enableThinking },
       agentId: opts.agentId || 'default',
+      signal: opts.signal || null,   // an AbortSignal: the worker stops the generation (litert.js)
     };
 
     debugLog?.('LiteRT request config', { model: getCurrentModel(), max_tokens: maxTokens, temperature, message_count: opts.messages.length, streaming: !!onToken });
@@ -77,6 +78,7 @@ export async function generate(engine, prompt, opts = {}) {
     top_p: 0.95,
     onToken: onToken,
     agentId: opts.agentId || 'default',
+    signal: opts.signal || null,
   };
 
   debugLog?.('LiteRT request config', {

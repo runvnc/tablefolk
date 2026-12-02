@@ -13,7 +13,7 @@
  *              active area takes one turn, in order, and the clock jumps "turnMinutes"
  *
  *   tablefolkModesCore = { MODES, normalize, normalizeWhen, options, situational, resolve, mayThink,
- *     turnOrder, createEncounter, independent, createQueue, createLock, createBudget }
+ *     turnOrder, createEncounter, independent, createQueue, createModelCalls, createLock, createBudget }
  */
 (function (root) {
   const MODES = ['living', 'adventure', 'turns'];
@@ -132,6 +132,67 @@
       get order() { return waiting.slice().sort((a, b) => b.prio - a.prio || a.seq - b.seq).map(j => j.tag); },
     };
   }
+  // The model calls (world-integration.js wraps manager.decide in this): the queue above, a call given up after
+  // giveUpMs, and a timeline of the last `keep` calls for the debug panel's Calls tab (debug-panel.js).
+  //   decide(agent) -> the engine's answer; agent: { agentId, priority, kind (what the call is for), onToken, ... }
+  //   The engine gets agent.signal (an AbortSignal, aborted when the call is given up: litert.js cancels the
+  //   generation in its worker). The call's slot is held until the engine has really let go of it (or graceMs
+  //   more): the next call used to start, on its own clock, while the engine still wrote the given-up one, and
+  //   waited behind it until it was given up in turn (kestrel's reply behind a pick, Gemma E2B, 2026-12-02).
+  //   calls() -> [{ n, agentId, kind, prio, queuedAt, startedAt, firstTokenAt, endedAt, engineDoneAt, outcome,
+  //     ahead: [what was running or queued before it when it was queued], busyAtStart: [given-up calls the engine
+  //     was still on when it started], error }]
+  //   onGiveUp(call, line): the line names what was ahead of it and what the engine is still on
+  function createModelCalls({ decide, slots = 1, giveUpMs = 120000, graceMs = 10000, keep = 40, now = () => Date.now(), onChange = () => {}, onGiveUp = () => {} } = {}) {
+    const Q = createQueue({ slots }), list = [], open = new Set(); let n = 0;
+    const secs = ms => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
+    const label = c => `${c.agentId} (${c.kind}${c.prio ? ', priority ' + c.prio : ''}, ` + (c.startedAt == null ? `queued ${secs(now() - c.queuedAt)} ago` : c.outcome === 'running' ? `running ${secs(now() - c.startedAt)}` : `${c.outcome} ${secs(now() - c.endedAt)} ago, the engine still on it after ${secs(now() - c.startedAt)}`) + ')';
+    const changed = () => { try { onChange(); } catch {} };
+    function decideQueued(agent = {}) {
+      const c = { n: ++n, agentId: String(agent.agentId || 'default'), kind: String(agent.kind || (agent.raw ? 'raw' : 'turn')), prio: +agent.priority || 0,
+        queuedAt: now(), startedAt: null, firstTokenAt: null, endedAt: null, engineDoneAt: null, outcome: 'queued', error: null, ahead: [], busyAtStart: [] };
+      c.ahead = [...open].filter(o => o.startedAt != null || o.prio >= c.prio).map(label);
+      list.push(c); if (list.length > keep) list.shift();
+      open.add(c); changed();
+      return new Promise((resolve, reject) => {
+        Q.push(() => new Promise(slotDone => {
+          c.startedAt = now(); c.outcome = 'running';
+          c.busyAtStart = [...open].filter(o => o !== c && o.startedAt != null && o.endedAt != null).map(label);
+          changed();
+          const ac = typeof AbortController === 'function' ? new AbortController() : null;
+          let answered = false, grace = 0;
+          const onToken = agent.onToken ? (...a) => { if (c.firstTokenAt == null) { c.firstTokenAt = now(); changed(); } return agent.onToken(...a); } : agent.onToken;
+          const engineDone = () => { c.engineDoneAt = now(); open.delete(c); clearTimeout(timer); clearTimeout(grace); slotDone(); changed(); };
+          const timer = setTimeout(() => {
+            if (answered) return;
+            answered = true; c.endedAt = now(); c.outcome = 'gave up';
+            const busy = [...open].filter(o => o !== c && o.startedAt != null).map(label);
+            const line = `gave up on ${c.agentId}'s ${c.kind} call after ${secs(c.endedAt - c.startedAt)} (queued ${secs(c.startedAt - c.queuedAt)} before it started)`
+              + (c.ahead.length ? `; ahead of it when queued: ${c.ahead.join(', ')}` : '; nothing was ahead of it when queued')
+              + (c.busyAtStart.length ? `; the engine was still on ${c.busyAtStart.join(', ')} when it started` : '')
+              + (busy.length ? `; still in the engine: ${busy.join(', ')}` : '')
+              + (c.firstTokenAt != null ? `; its first words came after ${secs(c.firstTokenAt - c.startedAt)}` : agent.onToken ? '; no words from it yet' : '');
+            try { onGiveUp(c, line); } catch {}
+            try { ac?.abort(); } catch {}
+            reject(new Error('the model did not answer in ' + (giveUpMs % 60000 ? Math.round(giveUpMs / 1000) + ' s' : giveUpMs / 60000 + ' minutes')));
+            // the engine did not let go (an engine with no cancel, or one that hangs): the queue goes on anyway
+            grace = setTimeout(() => { c.outcome = 'gave up (the engine kept it)'; slotDone(); changed(); }, graceMs);
+            changed();
+          }, giveUpMs);
+          Promise.resolve().then(() => decide({ ...agent, onToken, signal: ac?.signal })).then(v => {
+            engineDone();
+            if (!answered) { answered = true; c.endedAt = now(); c.outcome = 'done'; resolve(v); }
+            else c.outcome = 'gave up (the engine finished it later)';
+          }, e => {
+            engineDone();
+            if (!answered) { answered = true; c.endedAt = now(); c.outcome = 'error'; c.error = String(e?.message || e); reject(e); }
+            else c.outcome = 'gave up' + (/cancel/i.test(String(e?.message || e)) ? ' (cancelled in the engine)' : ' (then failed)');
+          });
+        }), c.prio, agent.agentId || null);
+      });
+    }
+    return { decide: decideQueued, queue: Q, calls: () => list.slice(), get open() { return [...open].map(label); } };
+  }
   // A lock with the same order: acquire(prio) -> release()
   function createLock() {
     const q = createQueue();
@@ -146,5 +207,5 @@
     let left = moves;
     return { get left() { return left; }, get moves() { return moves; }, step() { if (left <= 0) return false; left--; return true; }, reset(n = moves) { moves = n; left = n; } };
   }
-  root.tablefolkModesCore = { MODES, normalize, normalizeWhen, options, situational, resolve, mayThink, turnOrder, createEncounter, independent, createQueue, createLock, createBudget };
+  root.tablefolkModesCore = { MODES, normalize, normalizeWhen, options, situational, resolve, mayThink, turnOrder, createEncounter, independent, createQueue, createModelCalls, createLock, createBudget };
 })(typeof window !== 'undefined' ? window : globalThis);

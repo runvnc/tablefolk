@@ -423,8 +423,12 @@ function prefaceMessages(system, messages, reserve = 0) {
 // lines: "I't", "you's"): without a recommendation it gets the game's
 // temperature and top-p 0.95, top-k 64; other models keep the bundle's.
 const samplerFor = s => (s?.recommended || engineVision) ? { sessionConfig: { samplerParams: { type: 2, p: s?.top_p ?? .95, k: Math.min(64, s?.top_k ?? 64), temperature: Number.isFinite(+s?.temperature) ? Math.max(.05, +s.temperature) : .5 } } } : {};
-async function liveConversation(key, agentId, system, historyOverride = null, sampling, reserve = 0, slim = false) {
-  if (live && live.key === key && live.turns < MAX_TURNS_PER_CONVERSATION && !historyOverride && !slim && live.chars + reserve < charBudget()) {
+// maxOut: the most tokens an answer may have (the caller's max_tokens, set on the conversation as the
+// library's maxOutputTokens): unset, a pick that asked for 4 could write on to the end of the window
+// (minutes on Gemma E2B) while the game's queue gave it up and the next call waited behind it in here.
+// A live conversation is used again only with the same cap.
+async function liveConversation(key, agentId, system, historyOverride = null, sampling, reserve = 0, slim = false, maxOut = 0) {
+  if (live && live.key === key && live.maxOut === maxOut && live.turns < MAX_TURNS_PER_CONVERSATION && !historyOverride && !slim && live.chars + reserve < charBudget()) {
     live.turns += 1; live.chars += reserve;
     return live.conv;
   }
@@ -432,14 +436,20 @@ async function liveConversation(key, agentId, system, historyOverride = null, sa
   let h = histories.get(key);
   if (!h) { h = { agentId: String(agentId || 'default'), system, messages: [] }; histories.set(key, h); }
   const preface = prefaceMessages(system, slim ? [] : (historyOverride || h.messages), reserve);
-  const conv = await engine.createConversation({ preface: { messages: preface }, ...samplerFor(sampling) });
-  live = { key, conv, turns: 1, chars: sizeOf(preface) + reserve };
+  const sessionConfig = { ...(samplerFor(sampling).sessionConfig || {}), ...(maxOut > 0 ? { maxOutputTokens: maxOut } : {}) };
+  const conv = await engine.createConversation({ preface: { messages: preface }, ...(Object.keys(sessionConfig).length ? { sessionConfig } : {}) });
+  live = { key, conv, turns: 1, chars: sizeOf(preface) + reserve, maxOut };
   return conv;
 }
 
 // One generate at a time: overlapping sends on the shared engine stalled for
 // minutes in testing.
 let queue = Promise.resolve();
+// The generation being written ({ key, conv, cancelled, stop }) and the ones cancelled while they
+// waited (keys: page tag + request id). The page cancels a call it gave up on (litert.js call(), signal).
+let running = null;
+const cancelledEarly = new Set();
+const cancelledError = () => Object.assign(new Error('cancelled: the page gave this call up'), { cancelled: true });
 function serialize(fn) {
   const run = queue.then(fn, fn);
   queue = run.catch(() => {});
@@ -496,6 +506,8 @@ async function generateText(messages, opts, onToken) {
   try {
     return await runTurn(systemContent, chatMessages, promptText, opts, onToken, thinking);
   } catch (err) {
+    // cancelled by the page: its conversation is dropped (it stopped mid-answer), no second try
+    if (err?.cancelled || running?.cancelled) { await dropLive(); throw err?.cancelled ? err : cancelledError(); }
     // A conversation that errored is unusable; retry once on a rebuilt one.
     console.warn('[litert-worker] generation failed, retrying on a rebuilt conversation', err);
     await dropLive();
@@ -513,7 +525,8 @@ async function runTurn(systemContent, chatMessages, promptText, opts, onToken, t
   const agentId = String(opts.agentId || 'default');
   const key = agentId + ':' + (thinking ? 'think:' : '') + hashSystemPrompt(systemContent || '');
   // room for the prompt and about 1000 characters of answer
-  const conversation = await liveConversation(key, agentId, systemContent, thinking ? chatMessages.slice(0, -1) : null, { temperature: opts.temperature, top_p: opts.top_p, top_k: opts.top_k, recommended: opts.recommended }, promptText.length + 1000, !!opts._slim);
+  const maxOut = Math.max(0, Math.floor(+opts.max_tokens || 0));
+  const conversation = await liveConversation(key, agentId, systemContent, thinking ? chatMessages.slice(0, -1) : null, { temperature: opts.temperature, top_p: opts.top_p, top_k: opts.top_k, recommended: opts.recommended }, promptText.length + 1000, !!opts._slim, maxOut);
   try {
     const out = await sendTurn(conversation, promptText, opts, onToken);
     if (!thinking) {
@@ -541,22 +554,34 @@ async function sendTurn(conversation, promptText, opts, onToken) {
     agentId: opts.agentId || 'default', streaming: !!onToken, thinking: !!opts.extra_body?.enable_thinking, promptText,
   });
 
+  // Always streamed (the page's onToken only when it asked): between chunks the worker reads the page's
+  // messages, so a cancel stops it; and an answer is cut at max_tokens even if the library ignored the cap
+  // (a chunk is a token or more: cap + 16 chunks is only a backstop)
+  if (running) { if (running.cancelled) throw cancelledError(); running.conv = conversation; }
+  const cap = Math.max(0, Math.floor(+opts.max_tokens || 0));
+  let chunks = 0, cut = false;
   try {
-    if (onToken) {
-      const stream = conversation.sendMessageStreaming(userMessage(promptText));
-      for await (const chunk of stream) {
+    const reader = conversation.sendMessageStreaming(userMessage(promptText)).getReader();
+    const stopped = new Promise(r => { if (running) running.stop = r; });
+    try {
+      for (;;) {
+        const next = await Promise.race([reader.read(), stopped.then(() => ({ stopped: true }))]);
+        if (next.stopped || running?.cancelled) throw cancelledError();
+        if (next.done) break;
+        const chunk = next.value;
         channelText += messageChannels(chunk);
         const text = messageText(chunk);
         if (text) fullText += text;
         // Show only the answer while streaming; a placeholder while thinking.
-        const visible = splitThinking(fullText).text;
-        onToken(visible || ((channelText || /<\|channel/i.test(fullText)) ? '(thinking...)' : ''));
+        if (onToken) { const visible = splitThinking(fullText).text; onToken(visible || ((channelText || /<\|channel/i.test(fullText)) ? '(thinking...)' : '')); }
+        if (cap && ++chunks > cap + 16) { cut = true; break; }
       }
-    } else {
-      const response = await conversation.sendMessage(userMessage(promptText));
-      fullText = messageText(response);
-      channelText = messageChannels(response);
+    } finally {
+      // (a cancel or the cut: the library's stream cancel stops the generation in the engine)
+      if (cut || running?.cancelled) { try { await reader.cancel(); } catch {} }
+      else { try { reader.releaseLock(); } catch {} }
     }
+    if (cut) { console.warn('[litert-worker] answer cut at', chunks, 'chunks (max_tokens', cap + ')'); await dropLive(); }
   } catch (err) {
     console.error('[litert-worker] ERROR FROM LiteRT conversation:', err);
     throw err;
@@ -756,8 +781,20 @@ async function handle(e, post, tag) {
       if (!engine) throw new Error('LiteRT-LM engine not loaded');
       const { messages, opts, streaming } = e.data;
       const onToken = streaming ? (fullText) => reply({ type: 'token', text: fullText }) : null;
-      const { text, thinking } = await serialize(() => generateText(messages, opts || {}, onToken));
+      const key = tag + id;
+      const { text, thinking } = await serialize(async () => {
+        if (cancelledEarly.delete(key)) throw cancelledError();
+        running = { key, conv: null, cancelled: false, stop: null };
+        try { return await generateText(messages, opts || {}, onToken); } finally { running = null; }
+      });
       reply({ type: 'result', data: { text, thinking } });
+    } else if (type === 'cancel') {
+      // the page gave a generation up: stop it while it is written, skip it while it waits
+      const key = tag + e.data.target;
+      if (running?.key === key) { running.cancelled = true; try { running.conv?.cancel(); } catch {} running.stop?.(); }
+      else { cancelledEarly.add(key); if (cancelledEarly.size > 200) cancelledEarly.delete(cancelledEarly.values().next().value); }
+      console.warn('[litert-worker] cancel', key, running?.key === key ? '(was writing)' : '(waiting or done)');
+      reply({ type: 'result', data: {} });
     } else if (type === 'see') {
       // One picture, one question, its own short conversation (the live one
       // is dropped first: one KV cache): what a character sees when it looks.

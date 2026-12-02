@@ -376,6 +376,8 @@ export function createAgentBrainManager(config = {}) {
         onToken: onToken,
         debugLog: (msg, data) => onDebug(msg, data),
         agentId: agent.agentId || 'default',
+        // aborted when the game gives the call up (modes-core.js createModelCalls): LiteRT stops it in its worker
+        signal: agent.signal || null,
       });
     } catch (err) {
       console.error('[tablefolk-brain] ERROR AFTER SENDING REQUEST TO LLM:', err);

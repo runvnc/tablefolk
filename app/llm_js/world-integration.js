@@ -1,7 +1,7 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
-import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261128a';
+import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261202a';
 import { localClient } from '../../libs/brain/engines/openai.js';
-import { installDevConsole } from './dev-console.js?v=20261128a';
+import { installDevConsole } from './dev-console.js?v=20261202a';
 import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached, litertClient } from '../../libs/brain/engines/litert.js';
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261030g';
 import { hasBonsai2Cached, clearBonsai2Cache } from '../../libs/brain/engines/bonsai2.js';
@@ -725,21 +725,30 @@ async function main() {
   // wllama-fast build): its server reads and writes both in one graph (1.43x the tokens a second; brains.md "Two
   // characters' calls at once"); the player's call still goes first (modes-core.js). ?llmpar=N overrides.
   const parallelCalls = () => { const v = +new URLSearchParams(location.search).get('llmpar'); return v >= 1 ? v : manager.getSupportedModels().find(m => m.key === manager.getModelKey())?.parallel || 1; };
-  { const decide = manager.decide.bind(manager), Q = window.tablefolkModesCore?.createQueue?.({ slots: parallelCalls });
+  { const decide = manager.decide.bind(manager), core = window.tablefolkModesCore;
     // (window.tablefolkDecideSecs: the model's own seconds per call, without the wait: agency.js budgets turns by it)
     // (a call that never comes back, Gemma 4 12B on LiteRT with an above-rails prompt, is given up after
-    // two minutes: the caller gets an error and the world goes on instead of stopping for good)
+    // two minutes: the caller gets an error and the world goes on instead of stopping for good; the engine is told
+    // to stop it (litert.js cancels it in its worker) and the next call starts only once it has, or 10 s later)
+    // (modes-core.js createModelCalls: the timeline of the last calls, window.tablefolkModelCalls, the debug panel's
+    // Calls tab; a give-up's log line names what was ahead of it and what the engine is still on)
     const GIVE_UP = 120000;
+    const timed = agent => { const t0 = performance.now(); return decide(agent).finally(() => { const a = window.tablefolkDecideSecs ||= []; a.push((performance.now() - t0) / 1000); if (a.length > 30) a.shift(); }); };
     // (?llmqueue=0: calls overlap as before, to diagnose an engine: tools/browser-test/llm-sweep.mjs)
-    const call = agent => { const t0 = performance.now(); return Promise.race([decide(agent), new Promise((_, no) => setTimeout(() => no(new Error('the model did not answer in 2 minutes')), GIVE_UP))]).finally(() => { const a = window.tablefolkDecideSecs ||= []; a.push((performance.now() - t0) / 1000); if (a.length > 30) a.shift(); }); };
-    if (Q && new URLSearchParams(location.search).get('llmqueue') !== '0') { manager.decide = agent => Q.push(() => call(agent), +agent.priority || 0, agent.agentId || null); window.tablefolkModelQueue = Q; } }
+    if (core?.createModelCalls && new URLSearchParams(location.search).get('llmqueue') !== '0') {
+      const MC = core.createModelCalls({ decide: timed, slots: parallelCalls, giveUpMs: GIVE_UP, graceMs: 10000,
+        onChange: () => { try { window.dispatchEvent(new CustomEvent('tablefolk-model-calls')); } catch {} },
+        onGiveUp: (c, line) => { console.warn('[model] ' + line); appendLog('model: ' + line); window.tablefolkDiag?.note?.('brain', line); } });
+      manager.decide = agent => MC.decide(agent);
+      window.tablefolkModelQueue = MC.queue; window.tablefolkModelCalls = MC;
+    } }
   installDevConsole(() => manager);
   // The active brain (in-page LiteRT or an endpoint) as an OpenAI-style client:
   // tablefolkLLM.chat.completions.create({ messages, stream }) from anywhere.
   window.tablefolkLLM = localClient({
     // temperature 0 means greedy (the model's recommended sampling otherwise wins)
     // (thinking: true asks a model that reasons to think first: agency.js plans and emergencies, a small budget)
-    generate: (messages, opts, onToken) => manager.decide({ messages, raw: true, agentId: opts.agentId || 'api', maxTokens: opts.max_tokens, temperature: opts.temperature, greedy: opts.temperature === 0, enableThinking: !!opts.thinking, priority: +opts.priority || 0, onToken: onToken ? t => onToken(t) : null }),
+    generate: (messages, opts, onToken) => manager.decide({ messages, raw: true, agentId: opts.agentId || 'api', kind: opts.kind || (opts.agentId === 'pick' ? 'pick' : 'raw'), maxTokens: opts.max_tokens, temperature: opts.temperature, greedy: opts.temperature === 0, enableThinking: !!opts.thinking, priority: +opts.priority || 0, onToken: onToken ? t => onToken(t) : null }),
   }, { model: 'active-brain' });
   let running = false;
   let stepIndex = 0;
@@ -1223,7 +1232,9 @@ async function main() {
       if (!opt.prefetch && g._prefetch) { console.info('[modes] early turn for', g.id, early ? 'used' : 'dropped: its prompt changed'); window.tablefolkModes?.noteEarly?.(g, !!early); }
       g._prefetch = null;
       // what this model call is for (live-eval --day counts them): jobs.js names its own (agenda, social, choice, danger)
-      if (!early) try { window.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: g._callKind || (hadSpeech ? 'reply' : told ? 'event' : quiet ? 'open' : 'cause') } })); } catch {}
+      const turnKind = g._callKind || (hadSpeech ? 'reply' : told ? 'event' : quiet ? 'open' : 'cause');
+      if (!early) try { window.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: turnKind } })); } catch {}
+      const callKind = (opt.prefetch ? 'early ' : '') + turnKind;   // (the debug panel's Calls tab)
       // Vision (Brain options): what the character sees, as an image on its
       // newest message, for endpoint brains whose model takes images.
       let sendMessages = messages;
@@ -1240,7 +1251,7 @@ async function main() {
       // offer, a fresh request): Bonsai 2 27B won 12/12 hard tasks thinking,
       // 8 without, but a thinking turn takes 10-35 s)
       const ask = extra => manager.decide({
-          agentId: g.id, priority: prio, ...extra,
+          agentId: g.id, priority: prio, kind: callKind, ...extra,
           messages: sendMessages,
           useGrammar: !chatTestMode,
           allowedCommands: allowedTurn,

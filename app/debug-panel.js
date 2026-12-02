@@ -3,6 +3,9 @@
  * mode. Tabs:
  *   Prompt  the selected character's last prompt and reply (world-integration.js
  *           keeps window.tablefolkTurns[id] = { prompt, reply, ms, at })
+ *   Calls   the last model calls, newest first (modes-core.js createModelCalls, window.tablefolkModelCalls):
+ *           who, what for, priority, when queued, the wait, the first words, how long, how it ended, what was
+ *           ahead of it when queued and what the engine was still on when it started (a stall reads off it)
  *   Books   book look-ups (books.js event 'tablefolk-book-lookup')
  *   Log     the game log's last lines (app.js log(): window.tablefolkLogTail)
  *   Device  "This device" notes (diagnostics.js: what loaded, from where, how fast)
@@ -13,6 +16,30 @@
   const lookups = [];
   addEventListener('tablefolk-book-lookup', e => { lookups.push({ at: new Date().toTimeString().slice(0, 8), ...(e.detail || {}) }); if (lookups.length > 60) lookups.shift(); if (box && tab === 'books') render(); });
   addEventListener('tablefolk-turn', () => { if (box && tab === 'prompt') render(); });
+  let callsQueued = 0;
+  addEventListener('tablefolk-model-calls', () => { if (box && tab === 'calls' && !callsQueued) callsQueued = setTimeout(() => { callsQueued = 0; render(); }, 250); });
+  const clock = ms => new Date(ms).toTimeString().slice(0, 8);
+  const sec = ms => ms == null ? '–' : (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
+  function callsBody() {
+    const MC = window.tablefolkModelCalls;
+    if (!MC) return '<p>No model queue (no brain yet, or ?llmqueue=0).</p>';
+    const list = MC.calls().reverse(), now = Date.now(), open = MC.open;
+    const head = `<p class="dbg-muted">${list.length} recent call${list.length === 1 ? '' : 's'} · queued now: ${MC.queue.waiting} · ${open.length ? 'open: ' + esc(open.join('; ')) : 'the engine is free'}</p>`;
+    if (!list.length) return head + '<p>No model calls yet.</p>';
+    return head + list.map(c => {
+      const wait = (c.startedAt ?? now) - c.queuedAt, run = c.startedAt == null ? null : (c.endedAt ?? now) - c.startedAt;
+      const first = c.firstTokenAt != null ? sec(c.firstTokenAt - c.startedAt) : '–';
+      const bad = /gave up|error/.test(c.outcome);
+      return `<pre${bad ? ' style="border-left:3px solid #c55"' : ''}>#${c.n} <b>${esc(c.agentId)}</b> ${esc(c.kind)}${c.prio ? ' · priority ' + c.prio : ''} · ${esc(c.outcome)}${c.error ? ': ' + esc(c.error) : ''}
+`
+        + `queued ${clock(c.queuedAt)} · waited ${sec(wait)} · first words ${first} · ${c.endedAt != null ? 'took' : 'running'} ${sec(run)}`
+        + (c.engineDoneAt != null && c.endedAt != null && c.engineDoneAt - c.endedAt > 500 ? ` · the engine let go ${sec(c.engineDoneAt - c.endedAt)} after` : '')
+        + (c.ahead.length ? `
+ahead when queued: ${esc(c.ahead.join('; '))}` : '')
+        + (c.busyAtStart.length ? `
+the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '</pre>';
+    }).join('');
+  }
   const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function body() {
     const w = window.tablefolk;
@@ -29,6 +56,7 @@
       if (!lookups.length) return `<p>No book look-ups yet. ${Object.keys(window.tablefolkBooks?.books || {}).length ? 'A character looks things up when it has "reads its books" on, carries the book, and is spoken to.' : 'This world has no books.'}</p><p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>`;
       return `<p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>` + lookups.slice().reverse().map(l => `<pre>${esc(l.at)} ${esc(l.text || '')}\nasked: "${esc(l.query || '')}"${l.ms ? ' · ' + l.ms + ' ms' : ''}${(l.found || []).map(h => `\n\n#${h.passage} (${esc(h.book)}): ${esc(h.text || '')}`).join('')}</pre>`).join('');
     }
+    if (tab === 'calls') return callsBody();
     if (tab === 'log') return `<pre>${esc((window.tablefolkLogTail || []).slice(-150).reverse().join('\n'))}</pre>`;
     const notes = window.tablefolkDiag?.notes?.() || [];
     return notes.length ? `<pre>${esc(notes.slice(-80).reverse().map(n => typeof n === 'string' ? n : [n.time || n.at || '', n.area || '', n.text || JSON.stringify(n)].filter(Boolean).join(' ')).join('\n'))}</pre>` : '<p>No notes yet.</p>';
@@ -51,7 +79,7 @@
       #debugPanel .dbg-body{flex:1;overflow:auto;padding:8px}
       #debugPanel pre{white-space:pre-wrap;word-break:break-word;margin:0 0 8px;font:11px/1.35 ui-monospace,monospace;background:rgba(255,255,255,.04);padding:6px;border-radius:4px}
       #debugPanel h4{margin:8px 0 4px;font-size:12px}#debugPanel p{margin:0 0 6px}.dbg-muted{opacity:.7}
-    </style><div class="dbg-head"><div class="dbg-tabs">${[['prompt', 'Prompt'], ['books', 'Books'], ['log', 'Log'], ['device', 'Device']].map(([t, n]) => `<button type="button" data-t="${t}">${n}</button>`).join('')}</div><button type="button" data-copy title="copy this tab's text">copy</button><button type="button" data-x title="close (Ctrl+Shift+D)">✕</button></div><div class="dbg-body"></div>`;
+    </style><div class="dbg-head"><div class="dbg-tabs">${[['prompt', 'Prompt'], ['calls', 'Calls'], ['books', 'Books'], ['log', 'Log'], ['device', 'Device']].map(([t, n]) => `<button type="button" data-t="${t}">${n}</button>`).join('')}</div><button type="button" data-copy title="copy this tab's text">copy</button><button type="button" data-x title="close (Ctrl+Shift+D)">✕</button></div><div class="dbg-body"></div>`;
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.t) { tab = b.dataset.t; render(); box.querySelector('.dbg-body').scrollTop = 0; }
@@ -60,13 +88,14 @@
     });
     box.addEventListener('keydown', e => e.stopPropagation());
     document.body.appendChild(box); render();
-    timer = setInterval(() => { if (tab === 'log' || tab === 'device') render(); }, 1500);
+    timer = setInterval(() => { if (tab === 'log' || tab === 'device' || tab === 'calls') render(); }, 1500);
   }
   function close() { clearInterval(timer); box?.remove(); box = null; }
   addEventListener('keydown', e => {
     if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { e.preventDefault(); box ? close() : open(); }
     else if (e.key === 'Escape' && box) close();
   }, true);
-  if (new URLSearchParams(location.search).get('debug') === '1') addEventListener('load', () => setTimeout(open, 500));
+  // (preflight.js loads this after the page's load event: then at once)
+  if (new URLSearchParams(location.search).get('debug') === '1') { if (document.readyState === 'complete') setTimeout(open, 500); else addEventListener('load', () => setTimeout(open, 500)); }
   window.tablefolkDebugPanel = { open, close };
 })();
