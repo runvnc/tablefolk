@@ -146,7 +146,7 @@
     if (Object.keys(books).length && typeof state !== 'undefined') setTimeout(() => warm(gen, agents), 1000);
   }
   const all = () => Object.values(books);
-  const byName = name => { const n = String(name || '').toLowerCase().trim(); return all().find(b => b.title.toLowerCase() === n || b.id.toLowerCase() === n) || null; };
+  const byName = name => { const n = String(name || '').toLowerCase().trim(); const slugged = n.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); return all().find(b => b.title.toLowerCase() === n || b.id.toLowerCase() === n) || all().find(b => slugged && b.id.toLowerCase().replace(/_\d+$/, '') === slugged.slice(0, 24)) || null; };
   function heldBy(g) {
     if (typeof getBrainConfig !== 'function') return [];
     const items = getBrainConfig(g.id)?.inventory?.items || [], out = new Set();
@@ -246,11 +246,20 @@
   // re-ranker ready at the start, not on the first question (which then fell
   // back to keywords: "broke his arm" shares none with the comfrey passage).
   async function warm(gen, agents) {
-    const E = window.tablefolkEmbed; if (!E || E.state === 'off') return;
+    const E = window.tablefolkEmbed; if (!E) return;
+    // smart memory switched off in Graphics (or the model failed): the books are
+    // searched by keywords only; say so once, where the player can fix it
+    const keywordsOnly = why => {
+      const msg = `This world's books are searched by keywords only: ${why}. Questions in other words than the book's may find nothing.`;
+      window.tablefolkDiag?.note?.('books', msg); console.warn('[books]', msg);
+      if (!new URLSearchParams(location.search).has('art')) window.tablefolkToast?.(msg + (why.startsWith('smart') ? ' Turn it on in Settings → Graphics.' : ''), { duration: 9000 });
+    };
     for (let i = 0; i < 40 && !window.TABLEFOLK_LINK_OPENED && !window.TABLEFOLK_SCENE_READY; i++) await new Promise(r => setTimeout(r, 500));
-    if (!agents.some(a => reads(a))) return;
+    if (!agents.some(a => reads(a)) || gen !== loads) return;
+    if (E.state === 'off') { keywordsOnly('smart memory (the memory model) is off in Graphics'); return; }
     if (E.state !== 'ready') { await E.start?.(); }
-    if (E.state !== 'ready' || gen !== loads) return;
+    if (gen !== loads) return;
+    if (E.state !== 'ready') { if (E.state === 'error') keywordsOnly('the memory model did not load on this device'); return; }
     for (const b of all()) await fillVectors(b);
     try { await E.rerank?.('warm up', ['the re-ranker']); } catch {}
     window.tablefolkDiag?.note?.('books', `ready: ${all().map(b => b.title + ' (' + b.chunks.length + ' passages)').join(', ')}`);

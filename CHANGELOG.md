@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-01
+
+- Books: a world with readers says so (a toast, and a line in "This device") when its books are searched by keywords only, because smart memory is off in Graphics or the memory model failed to load. A book renamed in the builder still matches characters carrying it under its old title (matched by its id).
+
 ## 2026-11-28
 
 - **Keeper: council speeches read right.** `stanceOf` turns a word a "no" stands before ("I will not wait" takes no side, "I won't leave" waits, "I won't stay" leaves) and knows more ways to say strike and leave ("stop working", "no gold, no work", "depart", "find my own way out"); with Gemma 4 E2B two of ten speeches had been read as wait (`tools/browser-test/keeper-speech-check.mjs`). keeper.md.
