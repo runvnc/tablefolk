@@ -20,7 +20,7 @@
 //
 // It speaks at 44.1 kHz; this worker resamples to 24 kHz (the page's audio
 // graph runs at 24 kHz for every engine) with a windowed-sinc filter.
-import { MIRROR, firstReachable } from '../models/index.js';
+import { MIRROR, firstReachable, downloadTracker, sourceLabel } from '../models/index.js';
 const REV = 'd2d142a86b1e6aeb4252679673c86ecd86177bf8';
 const HF_BASE = `https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/${REV}/web/`;
 // Tablefolk's R2 mirror of what this worker uses of that folder (the backbone, the keep2_plain
@@ -73,15 +73,20 @@ async function start() {
   engine = new Worker(new URL('./zonos-web/engine-worker.js', import.meta.url), { type: 'module' });
   codec = new Worker(new URL('./zonos-web/codec-worker.js', import.meta.url), { type: 'module' });
   const ready = Promise.withResolvers();
-  let lastPct = -1, isReady = false;
+  let lastPct = -1, isReady = false, dl = null;
   engine.onmessage = e => {
     const m = e.data || {};
     if (m.type === 'progress') {
       if (!m.total) return;
+      const what = m.models?.includes('spk') ? 'the ZONOS3-Mini voice encoder' : 'ZONOS3-Mini';
+      // a download: where from and how fast (@tablefolk/models downloadTracker); its summary goes to "This device"
+      if (m.fetched > 0) {
+        if (dl?.what !== what) { dl?.done(); dl = downloadTracker(what, base, { onText: t => status(t), onNote: text => postMessage({ type: 'note', area: 'voice', text }) }); dl.what = what; }
+        dl.progress(m.loaded, m.total); return;
+      }
       const pct = Math.floor(100 * m.loaded / m.total); if (pct === lastPct) return; lastPct = pct;
-      const what = m.models?.includes('spk') ? 'its voice encoder' : 'ZONOS3-Mini';
-      status(m.fetched > 0 ? `Downloading ${what} ${pct}% (${(m.loaded / 2 ** 30).toFixed(2)} / ${(m.total / 2 ** 30).toFixed(2)} GB, once)` : `ZONOS3-Mini: loading ${pct}%`);
-    } else if (m.type === 'ready') { isReady = true; ready.resolve(); }
+      status(`ZONOS3-Mini: loading ${pct}%`);
+    } else if (m.type === 'ready') { dl?.done(); dl = null; isReady = true; ready.resolve(); }
     else if (m.type === 'fatal') { if (isReady) postMessage({ type: 'error', fatal: true, error: 'ZONOS3-Mini: ' + m.message }); else ready.reject(new Error(m.message)); }
     else if (m.type === 'res') pending.get(m.id)?.res(m);
     else if (m.type === 'chunk') pending.get(m.id)?.chunk(m.data);
@@ -99,7 +104,11 @@ async function start() {
 async function load(opts = {}) {
   if (engine) return;
   if (opts.base) base = opts.base;
-  else if (opts.mirror !== false) base = await firstReachable([MIRROR_BASE + 'backbone/manifest.json', HF_BASE + 'backbone/manifest.json']).then(u => u.replace(/backbone\/manifest\.json$/, ''));
+  else if (opts.mirror !== false) {
+    base = await firstReachable([MIRROR_BASE + 'backbone/manifest.json', HF_BASE + 'backbone/manifest.json']).then(u => u.replace(/backbone\/manifest\.json$/, ''));
+    if (base === HF_BASE) postMessage({ type: 'note', area: 'voice', text: 'ZONOS3-Mini: the Tablefolk mirror did not answer within 8 s: from Hugging Face' });
+  } else base = HF_BASE;
+  postMessage({ type: 'note', area: 'voice', text: `ZONOS3-Mini's files come from ${sourceLabel(base)} (${new URL(base).host})` });
   if (ZONOS_LANGUAGES[opts.language] || opts.language === 'auto') language = opts.language;
   if (!navigator.gpu) throw new Error('ZONOS3-Mini needs WebGPU, and this browser\'s workers have none');
   status('ZONOS3-Mini: checking the model…');

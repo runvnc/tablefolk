@@ -200,7 +200,7 @@
   const BARK_URLS_ = () => mirrorOk() ? ['https://geebr-models.mindroot.io/underdog-bark-3.0/', BARK_HF] : [BARK_HF];
   // the on-screen readout of downloads (load-status.js)
   const loadEvent = d => window.dispatchEvent(new CustomEvent('tablefolk-load', { detail: { key: 'speech', label: '🎤 Speech input', state: 'loading', ...d } }));
-  let barkWorker = null, barkReady = null, barkId = 0, barkVariant = null, barkIsReady = false, loadPct = 0, loadNote = '', barkWhy = ''; const barkWait = new Map();
+  let barkWorker = null, barkReady = null, barkId = 0, barkVariant = null, barkIsReady = false, loadPct = 0, loadNote = '', loadText = '', barkWhy = ''; const barkWait = new Map();
   function barkLoad() {
     if (barkReady) return barkReady;
     if (barkOk() !== '1') return Promise.reject(new Error('download not approved'));
@@ -210,7 +210,9 @@
       barkWorker = new Worker('/libs/hear/bark-worker.js', { type: 'module' });
       barkWorker.onmessage = e => {
         const m = e.data;
-        if (m.type === 'progress') { loadPct = Math.round(m.fraction * 100); loadNote = m.note || ''; loadEvent({ text: `${loadNote} ${loadPct}%`.trim() }); const b = button(); if (b) { b.title = `speech model: ${m.note} ${loadPct}% (the 🎤 works once it is loaded)`; const tag = b.querySelector('.mic-engine'); if (tag) tag.textContent = loadPct + '%'; } }
+        if (m.type === 'note') { window.tablefolkDiag?.note('speech', m.text); return; }
+        // m.text: the whole line, with the files' source and speed (@tablefolk/models downloadText)
+        if (m.type === 'progress') { loadPct = Math.round(m.fraction * 100); loadNote = m.note || ''; loadText = m.text || ''; loadEvent({ text: m.text || `${loadNote} ${loadPct}%`.trim() }); const b = button(); if (b) { b.title = `speech model: ${m.note} ${loadPct}% (the 🎤 works once it is loaded)`; const tag = b.querySelector('.mic-engine'); if (tag) tag.textContent = loadPct + '%'; } }
         else if (m.type === 'ready') { barkIsReady = true; loadEvent({ text: 'ready: hold 🎤 to talk', state: 'ready' }); window.tablefolkDiag?.note('speech', `Underdog Bark ready on the ${plan.variant === 'q8' ? 'processor' : 'graphics card'}`); res(); }
         else if (m.type === 'text') barkWait.get(m.id)?.resolve(m.text), barkWait.delete(m.id);
         else if (m.type === 'error') { if (m.id != null) barkWait.get(m.id)?.reject(new Error(m.message)), barkWait.delete(m.id); else { barkReady = null; loadEvent({ text: m.message, state: 'error' }); rej(new Error(m.message)); } }
@@ -327,7 +329,7 @@
   function state() {
     const st = button()?.dataset.state;
     return { engine, ready: mode === 'bark' ? barkIsReady : !!mode, error: false,
-      status: st === 'loading' ? `loading ${loadPct ? loadPct + '%' : ''} ${loadNote}`.trim() : st === 'rec' ? 'listening' : mode === 'bark' && !barkIsReady ? (barkOk() === '1' ? 'not loaded yet' : 'downloads on the first 🎤 click (asks first)') : 'ready',
+      status: st === 'loading' ? (loadText || `loading ${loadPct ? loadPct + '%' : ''} ${loadNote}`.trim()) : st === 'rec' ? 'listening' : mode === 'bark' && !barkIsReady ? (barkOk() === '1' ? 'not loaded yet' : 'downloads on the first 🎤 click (asks first)') : 'ready',
       why: mode === 'bark' ? barkWhy : '' };
   }
   window.tablefolkSpeech = { toggle, toWav16k, toPcm16k, detect, barkText, state,

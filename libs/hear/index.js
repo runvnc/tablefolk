@@ -54,7 +54,8 @@ async function barkListener(pick, { onStatus, cpu }) {
   await new Promise((resolve, reject) => {
     w.onmessage = e => {
       const m = e.data;
-      if (m.type === 'progress') onStatus(`${m.note || 'loading'} ${Math.round(m.fraction * 100)}%`);
+      if (m.type === 'progress') onStatus(m.text || `${m.note || 'loading'} ${Math.round(m.fraction * 100)}%`);
+      else if (m.type === 'note') note('hear', m.text);
       else if (m.type === 'ready') resolve();
       else if (m.type === 'text') { wait.get(m.id)?.resolve(m.text); wait.delete(m.id); }
       else if (m.type === 'error') { if (m.id != null) { wait.get(m.id)?.reject(new Error(m.message)); wait.delete(m.id); } else reject(new Error(m.message)); }

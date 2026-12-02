@@ -15,7 +15,7 @@
 //
 //   const engine = await loadBonsai9b(status => ...);
 //   const text = await generateBonsai9b(engine, '', { messages, maxTokens, temperature, onToken });
-import { mirrorAllowed } from '../../models/index.js';
+import { mirrorAllowed, downloadTracker } from '../../models/index.js';
 import { answerOf } from './bonsai2.js';
 
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1';
@@ -46,11 +46,17 @@ export async function loadBonsai9b(onStatus = () => {}, { mirror = mirrorAllowed
   let id = HF_ID, revision = REV;
   if (mirror) { env.remoteHost = MIRROR_HOST; env.remotePathTemplate = '{model}/'; id = MIRROR_ID; revision = 'main'; }
   const done = new Map();
+  // where from and how fast (@tablefolk/models); the summary goes to "This device". (Transformers.js
+  // reports a cached file's progress too: the tracker shows nothing for the first 0.4 s, and its
+  // summary leaves out what came at cache speed.)
+  const cached = await hasBonsai9bCached();
+  const dl = downloadTracker('Bonsai 2 9B', mirror ? MIRROR_HOST + MIRROR_ID : 'https://huggingface.co/' + HF_ID, { lib: 'brain' });
   const progress = p => {
     if (p.status === 'progress' && p.total) {
       done.set(p.file, [p.loaded, p.total]);
       let a = 0, b = 0; for (const [l, t] of done.values()) { a += l; b += t; }
-      onStatus(`downloading Bonsai 2 9B ${Math.floor(100 * a / b)}% (${(a / 2 ** 30).toFixed(2)} GB)`);
+      if (!cached) dl.progress(a, b);
+      onStatus(!cached && dl.meter.ms > 400 ? dl.text() : `loading Bonsai 2 9B ${Math.floor(100 * a / b)}%`);
     } else if (p.status === 'ready') onStatus('preparing Bonsai 2 9B…');
   };
   const tok = await AutoTokenizer.from_pretrained(id, { revision, progress_callback: progress });
@@ -59,6 +65,7 @@ export async function loadBonsai9b(onStatus = () => {}, { mirror = mirrorAllowed
     dtype: { embed_tokens: 'q2f16', decoder_model_merged: 'q2f16' },
   });
   patch(T, model);
+  dl.done();
   onStatus('Bonsai 2 9B ready');
   return { T, tok, model, queue: Promise.resolve(), unload() { try { model.dispose?.(); } catch {} } };
 }

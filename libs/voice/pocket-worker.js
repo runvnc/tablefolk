@@ -1,4 +1,7 @@
 // Pocket TTS ONNX Web Worker
+// Its downloads say where they come from and how fast (status {download: true}),
+// and send a summary for the page's diagnostics: note {area, text}.
+import { downloadTracker, readBody } from "../models/index.js";
 console.log("Pocket TTS Worker Starting...");
 self.postMessage({ type: "status", status: "Worker Thread Started", state: "idle" });
 
@@ -587,13 +590,22 @@ async function loadBundle(language, { initialLoad = false } = {}) {
         graphOptimizationLevel: "all",
     };
 
-    const [encoderRes, textCondRes, flowMainRes, flowFlowRes, decoderRes] = await Promise.all([
-        ort.InferenceSession.create(bundlePath(language, MODEL_STEMS.mimi_encoder), sessionOptions),
-        ort.InferenceSession.create(bundlePath(language, MODEL_STEMS.text_conditioner), sessionOptions),
-        ort.InferenceSession.create(bundlePath(language, MODEL_STEMS.flow_lm_main), sessionOptions),
-        ort.InferenceSession.create(bundlePath(language, MODEL_STEMS.flow_lm_flow), sessionOptions),
-        ort.InferenceSession.create(bundlePath(language, MODEL_STEMS.mimi_decoder), sessionOptions),
-    ]);
+    // the five models fetched here (not by ONNX Runtime) so the download shows its source and speed
+    const dl = downloadTracker(`Pocket-TTS (${language})`, currentBundleDir, {
+        onText: t => postMessage({ type: "status", status: t, state: "loading", download: true }),
+        onNote: text => postMessage({ type: "note", area: "voice", text }),
+    });
+    const modelBytes = async url => {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`${url.split("/").pop()}: HTTP ${r.status}`);
+        dl.expect(+r.headers.get("content-length") || 0);
+        return readBody(r, n => dl.add(n));
+    };
+    const [encoderRes, textCondRes, flowMainRes, flowFlowRes, decoderRes] = await Promise.all(
+        [MODEL_STEMS.mimi_encoder, MODEL_STEMS.text_conditioner, MODEL_STEMS.flow_lm_main, MODEL_STEMS.flow_lm_flow, MODEL_STEMS.mimi_decoder]
+            .map(async stem => ort.InferenceSession.create(await modelBytes(bundlePath(language, stem)), sessionOptions)),
+    );
+    dl.done();
 
     mimiEncoderSession = encoderRes;
     textConditionerSession = textCondRes;

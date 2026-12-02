@@ -14,6 +14,7 @@
  * world-integration.js), window.tablefolkBrowser (browser-check.js),
  * window.tablefolkTTS (pocket-tts-manager.js), window.tablefolkSpeech
  * (speech-input.js), window.TABLEFOLK_GFX (graphics-settings.js).
+ * It also wires "Download models from" (#modelSource) in the This device pane.
  */
 (() => {
   'use strict';
@@ -117,6 +118,34 @@
     if (b.dataset.diag === 'decider') { window.tablefolkDecision?.set?.(b.dataset.v); render(); }
     if (b.dataset.diag === 'copy') navigator.clipboard?.writeText(text()).then(() => window.tablefolkToast?.('report copied'), () => {});
   });
+  // ---- where models download from (Settings → This device, #modelSource): Automatic, the
+  // Tablefolk mirror or Hugging Face; @tablefolk/models sourcePreference through
+  // world-integration.js (window.tablefolkModelSource). Until that module has loaded, the same
+  // rule here (localStorage tablefolkModelSource, ?mirror=1 / ?mirror=0), so an early voice or
+  // speech download already follows the player's choice.
+  const prefNow = () => {
+    const q = new URLSearchParams(location.search).get('mirror');
+    if (/^(1|true|mirror)$/.test(q || '')) return 'mirror';
+    if (/^(0|false|hf)$/.test(q || '')) return 'hf';
+    let v = null; try { v = localStorage.getItem('tablefolkModelSource'); } catch {}
+    return v === 'mirror' || v === 'hf' ? v : 'auto';
+  };
+  window.tablefolkMirrorAllowed ||= () => { const p = prefNow(); return p === 'mirror' || (p === 'auto' && /(^|\.)tablefolk\.world$|^(localhost|127\.0\.0\.1)$/.test(location.hostname)); };
+  window.tablefolkModelSource ||= { get: prefNow, set: v => { try { v === 'mirror' || v === 'hf' ? localStorage.setItem('tablefolkModelSource', v) : localStorage.removeItem('tablefolkModelSource'); } catch {} } };
+  const SOURCE_WORDS = { auto: 'Automatic: the Tablefolk mirror, Hugging Face when the mirror does not answer', mirror: 'the Tablefolk mirror (Cloudflare)', hf: 'Hugging Face (files only Tablefolk hosts still come from its mirror)' };
+  function wireSource() {
+    const sel = document.getElementById('modelSource'); if (!sel || sel.dataset.wired) return;
+    sel.dataset.wired = '1';
+    const fromUrl = new URLSearchParams(location.search).has('mirror');
+    sel.value = window.tablefolkModelSource.get();
+    const hint = document.getElementById('modelSourceNote');
+    if (fromUrl) { sel.disabled = true; if (hint) hint.textContent = 'Set by ?mirror= in the address for this visit.'; }
+    sel.addEventListener('change', () => {
+      window.tablefolkModelSource.set(sel.value);
+      note('device', 'models download from ' + SOURCE_WORDS[sel.value] + ' from now on (models already downloaded stay)');
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireSource); else wireSource();
   setInterval(() => { if (visible()) render(); }, 1500);
   navigator.storage?.estimate?.().then(s => { storage = s; }).catch(() => {});
   window.tablefolkDiag = { note, notes: () => list.slice(), render };

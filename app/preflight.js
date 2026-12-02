@@ -44,9 +44,9 @@
     ['loading.js?v=20261122g'],
     ['world-file.js?v=20261115b'],
     ['tts/voice-sample.js?v=20261115b'],
-    ['tts/pocket-tts-manager.js?v=20261127a'],
+    ['tts/pocket-tts-manager.js?v=20261202a'],
     ['tts/tts-ui.js?v=20261122a'],
-    ['load-status.js?v=20261115a'],
+    ['load-status.js?v=20261202a'],
     ['look.js?v=20261120a'],
     ['sky.js?v=20261120c'],
     ['perf-monitor.js?v=20261018a'],
@@ -71,7 +71,7 @@
     ['fp-hands.js?v=20261114b'],
     ['senses.js?v=20261120d'],
     ['packages.js?v=20261127b'],
-    ['embed.js?v=20261122b'],
+    ['embed.js?v=20261202a'],
     ['books.js?v=20261201b'],
     ['mind.js?v=20261127b'],
     ['uses.js?v=20261122a'],
@@ -95,7 +95,7 @@
     ['designate.js?v=20261127i'],
     ['orders.js?v=20261127g'],
     ['decider.js?v=20261127c'],
-    ['speech-input.js?v=20261122a'],
+    ['speech-input.js?v=20261202a'],
     ['worldgen-own.js?v=20261127c'],
     ['online-brain.js?v=20261112b'],
     ['menus.js?v=20261120a', 'module'],
@@ -109,7 +109,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261106a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261128a', 'module'],
+    ['llm_js/world-integration.js?v=20261202a', 'module'],
   ];
 
   function browserSummary() {

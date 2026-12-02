@@ -30,7 +30,7 @@ export const SIZES = {
   '9B': { repo: 'prism-ml/Ternary-Bonsai-2-9B-gguf', file: 'Ternary-Bonsai-2-9B-PTQ1_0.gguf', mirror: 'https://geebr-models.mindroot.io/bonsai/hf/prism-ml/Ternary-Bonsai-2-9B-gguf/resolve/82265ccc78ddaac4700286a35e9badcc32376dd9/Ternary-Bonsai-2-9B-PTQ1_0.gguf', flag: '_bonsai2_loaded_9B', name: 'Bonsai 2 9B' },   // mirrored on R2 2026-11-27 at Hugging Face revision 82265cc (SHA-256 checked); the fallback stays unpinned
 };
 export const BONSAI2_FILE = SIZES['27B'].file;
-import { mirrorAllowed, local } from '../../models/index.js';
+import { mirrorAllowed, local, downloadTracker } from '../../models/index.js';
 const LOADED = '_bonsai2_loaded';   // the old flag (Bonsai 2 27B); per size: SIZES[size].flag, '1' cached from Hugging Face, 'r2' from the mirror
 const CONTEXT = 8192;   // tokens: the window every measurement was made with (the least it gets)
 
@@ -113,14 +113,19 @@ export async function loadBonsai2(onStatus = () => {}, { context = CONTEXT, size
     } catch {}
   }
   const gb = n => (n / 2 ** 30).toFixed(2);
+  // a download names its source and speed (@tablefolk/models); its summary goes to "This device"
+  const srcUrl = source === S.mirror ? S.mirror : 'https://huggingface.co/' + S.repo;
+  let dl = null;
   const model = await E.Qwen3_5ForConditionalGeneration.from_pretrained(source, {
     file: S.file, mmproj: null, maxLength: context, ...(S.revision && source === S.repo ? { revision: S.revision } : {}),
     onProgress: e => {
-      if (e.kind === 'bytes' && e.total > 0) onStatus(`${e.fromCache ? 'reading cached' : 'downloading'} ${S.name} ${Math.floor(100 * e.loaded / e.total)}% (${gb(e.loaded)} / ${gb(e.total)} GB)`);
+      if (e.kind === 'bytes' && e.total > 0 && !e.fromCache) { dl ||= downloadTracker(S.name, srcUrl, { lib: 'brain' }); dl.progress(e.loaded, e.total); onStatus(dl.text()); }
+      else if (e.kind === 'bytes' && e.total > 0) onStatus(`reading cached ${S.name} ${Math.floor(100 * e.loaded / e.total)}% (${gb(e.loaded)} / ${gb(e.total)} GB)`);
       else if (e.kind === 'tensors') onStatus('preparing ' + S.name + '…');
       else onStatus(e.message || e.status || 'loading ' + S.name);
     },
   });
+  dl?.done();
   local.set(key, source === S.mirror ? 'r2' : '1');
   // (a console line, not onStatus: the status line must end on the caller's "ready")
   if (S.replaces) dropCached(S.replaces).then(n => { if (n) { local.remove(LOADED); console.info('[bonsai2] removed the replaced Bonsai 2 27B from the cache'); } }).catch(() => {});

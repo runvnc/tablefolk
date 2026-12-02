@@ -34,11 +34,19 @@
       worker = new Worker(new URL('embed-worker.js?v=20261115a', location.href), { type: 'module' });
       // the "downloading" toast only for a real download: not when Transformers.js
       // already has the weights in Cache Storage (they still stream in with progress)
-      let toasted = false;
+      let toasted = false, dl = null;
       caches?.open('transformers-cache').then(c => c.keys()).then(ks => { if (ks.some(r => /embeddinggemma/i.test(r.url) && /model_q4\.onnx_data|model_quantized\.onnx_data/.test(r.url))) toasted = true; }).catch(() => {});
       worker.onmessage = e => {
         const d = e.data;
-        if (d.type === 'progress') { api.progress = d.total ? d.loaded / d.total : 0; if (!toasted && d.total > 5e6 && d.loaded < d.total * .5) { toasted = true; window.tablefolkToast?.('Downloading the memory model (EmbeddingGemma, 175 MB, once)…'); } api.progress = d.total ? d.loaded / d.total : 0; return; }
+        if (d.type === 'progress') {
+          // a real download (not the cached copy read back): a load card with its source and speed
+          // (@tablefolk/models downloadTracker, through world-integration.js window.tablefolkModels)
+          if (!toasted && d.total > 5e6 && d.loaded < d.total * .5) { toasted = true; dl = window.tablefolkModels?.downloadTracker('EmbeddingGemma', 'https://huggingface.co/onnx-community/embeddinggemma-2-ONNX', { lib: 'brain', onText: text => window.tablefolkLoad?.set('embed', { label: '🧠 Memory model', text }) }) || null; window.tablefolkToast?.('Downloading the memory model (EmbeddingGemma, 175 MB, once)…'); }
+          dl?.progress(d.loaded, d.total);
+          api.progress = d.total ? d.loaded / d.total : 0; api.text = dl ? dl.text() : ''; return;
+        }
+        if (d.type === 'ready' && dl) { dl.done(); dl = null; window.tablefolkLoad?.set('embed', { label: '🧠 Memory model', text: 'ready', state: 'ready' }); }
+        if (d.type === 'error' && dl) { dl = null; window.tablefolkLoad?.set('embed', { label: '🧠 Memory model', text: d.error, state: 'error' }); }
         if (d.type === 'ready') { api.state = 'ready'; api.device = device = d.device; console.log('[embed] ready on', d.device); resolve(true); return; }
         if (d.type === 'error') { api.state = 'error'; console.warn('[embed]', d.error); resolve(false); return; }
         const w = waiting.get(d.id); if (w) { waiting.delete(d.id); d.error ? w.reject(new Error(d.error)) : w.resolve(d.scores || d.vectors); }

@@ -6,12 +6,15 @@
  *
  * Messages in:  { type: 'load', urls: [base urls to try] }
  *               { type: 'transcribe', id, audio: Float32Array (mono, 16 kHz) }
- * Messages out: { type: 'progress', note, fraction } ... { type: 'ready' }
+ * Messages out: { type: 'progress', note, fraction, text } ... { type: 'ready' }
+ *               text: the whole line, with where the files come from and how fast;
+ *               { type: 'note', text }: a download's summary (host, average speed)
  *               { type: 'text', id, text, ms } | { type: 'error', id?, message }
  * Files are kept in the Cache API (tablefolk-asr-1), so a download happens once.
  */
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
 import { logMel } from './mel.js';
+import { downloadTracker, downloadText } from '../models/index.js';
 
 // fp16 (1.2 GB) on WebGPU where the card has shader-f16 (token-exact with the
 // reference on 19 of 20 clips); else int8 (0.84 GB) on WASM, which reads the
@@ -44,6 +47,8 @@ async function readInto(resp, buf, at, onBytes) {
   const reader = resp.body.getReader();
   for (;;) { const { value, done } = await reader.read(); if (done) break; buf.set(value, at); at += value.length; onBytes(value.length); }
 }
+// this load's download (only files not in the cache): one line, its source and speed
+let dl = null, lastSay = 0;
 async function download(cache, name, urls, weight, base) {
   const hit = await cache.match('/asr/' + name);
   if (hit) return new Uint8Array(await hit.arrayBuffer());
@@ -52,7 +57,13 @@ async function download(cache, name, urls, weight, base) {
     const u = u0.replace(/\/?$/, '/');
     try {
       let buf, got = 0, total = 0;
-      const tick = n => { got += n; say({ type: 'progress', note: `downloading ${name}`, fraction: base + weight * (total ? got / total : 0) }); };
+      dl ||= downloadTracker('Underdog Bark', u, { onNote: text => say({ type: 'note', text }) }); dl.url = u;
+      const tick = n => {
+        got += n; dl.add(n);
+        const t = performance.now(); if (t - lastSay < 200 && got < total) return; lastSay = t;
+        const fraction = base + weight * (total ? got / total : 0);
+        say({ type: 'progress', note: `downloading ${name}`, fraction, text: downloadText('Underdog Bark', u, { loaded: fraction, total: 1, rate: dl.meter.rate, size: false }) });
+      };
       const man = /huggingface\.co/.test(u) ? null : await fetch(u + name + '.parts.json').then(r => r.ok ? r.json() : null).catch(() => null);
       if (man) {
         total = man.size; buf = new Uint8Array(total);
@@ -81,6 +92,7 @@ async function load(urls, force) {
   const cache = await caches.open(CACHE);
   let base = 0; const got = {};
   for (let i = 0; i < files.length; i++) { got[files[i]] = await download(cache, files[i], urls, V.sizes[i], base); base += V.sizes[i]; }
+  dl?.done(); dl = null;
   say({ type: 'progress', note: 'starting the speech model', fraction: 1 });
   enc = await ort.InferenceSession.create(got[V.enc], { executionProviders: [V.ep], externalData: [{ path: V.enc + '_data', data: got[V.enc + '_data'] }] });
   dec = await ort.InferenceSession.create(got[V.dec], { executionProviders: ['wasm'] });

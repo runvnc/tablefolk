@@ -28,7 +28,7 @@ const MODEL_CONFIG = {
 let worker = null, shared = false;
 let nextId = 1;
 // One URL for every page (the game and the world builder), so they share it.
-import { workerUrl, mirrorAllowed, local } from '../../models/index.js';
+import { workerUrl, mirrorAllowed, local, downloadTracker } from '../../models/index.js';
 // next to this module (a blob that loads it when this comes from a CDN)
 const WORKER_URL = workerUrl(new URL('./litert-worker.js', import.meta.url), { module: false });
 // A model this browser has loaded before (so it is in OPFS): the engine runs
@@ -123,9 +123,20 @@ export async function getCapabilityInfo() {
 
 export async function loadModel(modelKey, onProgress) {
   if (!MODEL_CONFIG[modelKey]) throw new Error(`Unknown model: ${modelKey}`);
+  // A download's lines name the source and a smoothed speed (@tablefolk/models downloadTracker);
+  // its summary (host, average speed) goes to the library's notes ("This device" in the game).
+  let dl = null;
   const wrappedProgress = (p) => {
     // Old call sites pass either a plain string or a {phase,percent,text,...}
     // object straight through to onProgress - preserve both shapes exactly.
+    if (p && typeof p === 'object' && p.phase === 'download' && p.url) {
+      if (dl?.url !== p.url) dl = downloadTracker(MODEL_CONFIG[modelKey]?.label?.replace(/ \(.*\)$/, '') || modelKey, p.url, { lib: 'brain' });
+      if (p.receivedBytes != null) {
+        dl.progress(p.receivedBytes, p.totalBytes || 0);
+        const rate = dl.meter.rate, left = rate > 0 && p.totalBytes ? Math.ceil((p.totalBytes - p.receivedBytes) / rate) : null;
+        p = { ...p, text: dl.text() + (left != null ? ` · about ${left > 90 ? Math.round(left / 60) + ' min' : left + ' s'} left` : '') };
+      }
+    } else if (dl && p && typeof p === 'object' && p.phase !== 'download') { dl.done(); dl = null; }
     onProgress?.(p);
   };
   const url = local.get('_model_url:' + modelKey) || '', mirror = mirrorAllowed();

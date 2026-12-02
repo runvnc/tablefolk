@@ -6,7 +6,8 @@
 //        encode_voice {voiceId, audio}, delete_voice, generate {text, voice}, stop
 //   out: status, runtime_info, voices_loaded, bundle_loaded, loaded,
 //        voice_set, voice_encoded, generation_started, audio_chunk(_meta),
-//        generation_metrics, stream_ended, error
+//        generation_metrics, stream_ended, error,
+//        note {area, text} (a line for the page's diagnostics: a download's source and speed)
 //
 // About 36 MB (int8 flow LM, the rest fp32) plus one preset voice's state
 // (~4 MB, fetched alone with a Range request from voices.bin). The voice
@@ -21,6 +22,7 @@
 
 // Cache keys keep the Hugging Face URLs (copies cached from there stay valid);
 // downloads come from our R2 mirror (same bytes), Hugging Face as the fallback.
+import { downloadTracker, readBody } from "../models/index.js";
 const BASE = "https://huggingface.co/maxime/pocket-tts-18m-onnx/resolve/main/english_18m_refl_2026-10/";
 const MIRROR = "https://geebr-models.mindroot.io/pocket-tts/18m/english_18m_refl_2026-10/";
 let useMirror = true;
@@ -52,10 +54,18 @@ async function bytes(name, { range = null, key = BASE + name } = {}) {
     }
     res ||= await fetch(BASE + name, init);
     if (!good(res)) throw new Error(`${name}: HTTP ${res.status}`);
-    const buf = await res.arrayBuffer();
+    // where from and how fast, on the voice's status line; the total in "This device" (download.done)
+    // (during the first load only: a later voice or the encoder is a moment's fetch)
+    const dl = inLoad ? download(res.url) : null;
+    dl?.expect(+res.headers.get("content-length") || 0);
+    const u8 = await readBody(res, n => dl?.add(n));
+    const buf = u8.byteLength === u8.buffer.byteLength ? u8.buffer : u8.slice().buffer;
     try { await cache?.put(key, new Response(buf.slice(0))); } catch {}
     return buf;
 }
+// this load's download (only what comes from the network): one line for all its files
+let dl = null, inLoad = false;
+const download = url => { dl ||= downloadTracker("Pocket-TTS small", url, { onText: t => postMessage({ type: "status", status: t, state: "loading", download: true }), onNote: text => postMessage({ type: "note", area: "voice", text }) }); dl.url = url; return dl; };
 async function session(name, opts = {}) {
     return ort.InferenceSession.create(new Uint8Array(await bytes(name)), { executionProviders: ["wasm"], graphOptimizationLevel: "all", ...opts });
 }
@@ -290,6 +300,7 @@ async function load() {
     const voices = bundle.predefined_voices || Object.keys(bundle.voices || {});
     postMessage({ type: "voices_loaded", voices, defaultVoice: currentVoice, language: "english" });
     postMessage({ type: "bundle_loaded", language: "english", sampleRate: bundle.sample_rate, initialLoad: true });
+    dl?.done(); dl = null;
     status("Ready", "idle");
     postMessage({ type: "model_status", status: "ready", text: "Ready (english, 18M)" });
     postMessage({ type: "loaded" });
@@ -299,7 +310,7 @@ self.onmessage = async e => {
     const { type, data } = e.data || {};
     try {
         // the R2 mirror only where the page allows it (@tablefolk/models mirrorAllowed: tablefolk.world)
-        if (type === "load") { if (data?.mirror === false) useMirror = false; return await load(); }
+        if (type === "load") { if (data?.mirror === false) useMirror = false; inLoad = true; try { return await load(); } finally { inLoad = false; dl = null; } }
         if (type === "set_audio_port") { audioPort = e.ports?.[0] || null; return; }
         if (type === "stop") { generating = false; status("Stopped", "idle"); return; }
         if (type === "set_language") { postMessage({ type: "voices_loaded", voices: bundle?.predefined_voices || [], defaultVoice: currentVoice, language: "english" }); return; }

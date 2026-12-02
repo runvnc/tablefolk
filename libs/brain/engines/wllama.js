@@ -17,7 +17,7 @@
 // 2.3.7 is deliberately left in place and untouched, so a failed experiment
 // here cannot break the working CPU engine.
 import { Wllama } from 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/index.js';
-import { MIRROR, sources, note } from '../../models/index.js';
+import { MIRROR, sources, note, downloadTracker } from '../../models/index.js';
 
 // 3.x ships ONE wasm and takes { default: url }; the old
 // single-thread/multi-thread keys are deprecated.
@@ -42,9 +42,11 @@ function modelUrls(cfg) {
   const mirror = cfg.mirror ? MIRROR + cfg.mirror + cfg.file : cfg.mirrored ? MIRROR + cfg.file : null;
   return sources({ mirror, hf: (cfg.base || HF_BASE) + cfg.file });
 }
+let pickedCached = false;   // the last pick was a copy already in wllama's cache (no download)
 async function pickModelUrl(cfg) {
   const urls = modelUrls(cfg);
-  for (const url of urls) if (await cachedFromUrl(cfg, url)) return url;
+  pickedCached = false;
+  for (const url of urls) if (await cachedFromUrl(cfg, url)) { pickedCached = true; return url; }
   for (const url of urls.slice(0, -1)) {
     try {
       const r = await fetch(url, { cache: 'no-store', headers: { Range: 'bytes=0-0' } });
@@ -268,6 +270,9 @@ export async function loadModel(modelKey, onProgress, opts = {}) {
 
   try {
     const modelUrl = await pickModelUrl(cfg);
+    // a download names its source and speed (@tablefolk/models); its summary goes to "This device"
+    const cached = pickedCached;
+    let dl = null;
     const loadAt = async layers => {
     const W = cfg.js ? (await import(cfg.js)).Wllama : Wllama;
     wllama = new W(cfg.wasm ? { default: cfg.wasm } : WLLAMA3_WASM, { allowOffline: false });
@@ -298,10 +303,12 @@ export async function loadModel(modelKey, onProgress, opts = {}) {
       progressCallback: ({ loaded, total }) => {
         const totalBytes = total || cfg.size;
         const percent = totalBytes ? Math.min(100, (loaded / totalBytes) * 100) : null;
+        if (!cached) { dl ||= downloadTracker(cfg.label.replace(/ \(.*\)$/, ''), modelUrl, { lib: 'brain' }); dl.progress(loaded, totalBytes); }
         onProgress?.({
           phase: 'download',
           percent,
-          text: percent !== null ? `Downloading GGUF: ${percent.toFixed(1)}%` : 'Downloading GGUF...',
+          text: cached ? (percent !== null ? `Loading ${cfg.label} from this browser: ${percent.toFixed(1)}%` : `Loading ${cfg.label} from this browser…`)
+            : dl.text(),
         });
       },
     });
@@ -320,6 +327,7 @@ export async function loadModel(modelKey, onProgress, opts = {}) {
       usedLayers = 0;
       await loadAt(0);
     }
+    dl?.done();
     currentModel = modelKey;
     note('brain', `${cfg.label} loaded on the ${usedLayers > 0 ? 'graphics card' : 'processor'} (${usedLayers > 0 ? usedLayers + ' layers on the GPU' : 'no WebGPU for it here'})`);
     wllama.tablefolkTemplate = cfg.template || 'minicpm';   // on the instance: the runner may import another copy of this module

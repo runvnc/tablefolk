@@ -10,7 +10,7 @@
  *   window.tablefolkLoad.set(key, { label, text, state })   state: loading | ready | error
  *   window.tablefolkLoad.clear(key)
  *
- * Fed by: tablefolkTTS 'status' (Breeze engines only: Pocket loads in a moment)
+ * Fed by: tablefolkTTS 'status' (Breeze and ZONOS; Pocket only while it downloads)
  * and 'upgrade' (Breeze downloading in the background while another voice
  * talks), and window 'tablefolk-load' events from speech-input.js.
  */
@@ -56,8 +56,9 @@
   const hook = () => {
     const tts = window.tablefolkTTS; if (!tts) return;
     const breeze = () => /breeze|zonos/.test(tts.engine || '');
+    // Pocket-TTS too while it downloads (its lines say "Downloading … from …"), then its ready
     const onStatus = ({ text, state }) => {
-      if (!breeze()) return;
+      if (!breeze() && !/^Downloading /.test(String(text || '')) && !(jobs.has('voice') && state !== 'loading')) return;
       if (state === 'loading' || state === 'ready' || state === 'error') set('voice', { label: '🔊 Voice', text: state === 'ready' ? tts.engineLabel() + ' ready' : String(text || '').replace(/\s*\([^)]*\)/g, ''), state });
     };
     tts.addEventListener('status', e => onStatus(e.detail || {}));

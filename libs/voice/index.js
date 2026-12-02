@@ -24,7 +24,7 @@
 // when it fits and allowBreeze is true (default; false for a commercial
 // product: its weights are non-commercial), else Pocket-TTS small. The
 // models download from Hugging Face, or Tablefolk's mirror on tablefolk.world.
-import { createWorker, mirrorAllowed, note } from '../models/index.js';
+import { createWorker, mirrorAllowed, sourcePreference, note } from '../models/index.js';
 import { detectHardware, usableGB } from '../device/index.js';
 
 export const ENGINES = {
@@ -81,6 +81,7 @@ export async function createVoice({ engine = 'auto', voice = null, language = nu
     w.onmessage = e => {
       const m = e.data || {};
       if (m.type === 'status') onStatus(m.status);
+      else if (m.type === 'note') note('voice', m.text);   // a download's source and speed
       else if (m.type === 'bundle_loaded') sampleRate = m.sampleRate || sampleRate;
       else if (m.type === 'voices_loaded') { voices = m.voices || voices; defaultVoice ||= m.defaultVoice; }
       else if (m.type === 'loaded') resolve();
@@ -92,7 +93,7 @@ export async function createVoice({ engine = 'auto', voice = null, language = nu
     };
     w.onerror = e => reject(new Error(e.message || 'voice worker failed'));
   });
-  w.postMessage({ type: 'load', data: { mirror: mirrorAllowed(), language: language || undefined, allowCpu: false } });
+  w.postMessage({ type: 'load', data: { mirror: mirrorAllowed(), source: sourcePreference(), language: language || undefined, allowCpu: false } });
   await waitLoad;
   onStatus(`${E.label} ready`);
 

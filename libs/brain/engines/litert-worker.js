@@ -271,7 +271,9 @@ async function openModelWriter(fileHandle) {
   };
 }
 
-async function downloadModelToOPFS(modelKey, modelUrl, onProgress) {
+async function downloadModelToOPFS(modelKey, modelUrl, onProgress0) {
+  // each report names the URL: litert.js words it with the source and a smoothed speed (@tablefolk/models)
+  const onProgress = p => onProgress0?.({ ...p, url: modelUrl });
   let root = null;
   let writable = null;
   try {

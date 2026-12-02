@@ -9,7 +9,8 @@ import { hasLfm3Cached } from './lfm3-engine.js?v=20261030d';
 import { describeHardware, usableGB, setCardMemory } from '../../libs/device/index.js';
 import { clearModelCache as clearWllamaCache, hasModelCached as hasWllamaCached } from './model-loader-wllama.js?v=20261127a';
 import { clearModelCache as clearWllama3Cache, hasModelCached as hasWllama3Cached } from '../../libs/brain/engines/wllama.js';
-import { setMirror, mirrorAllowed, on as onLibNote } from '../../libs/models/index.js';
+import * as tablefolkModels from '../../libs/models/index.js';
+const { setMirror, mirrorAllowed, on: onLibNote, sourcePreference, setSourcePreference, SOURCE_CHOICES } = tablefolkModels;
 
 // The @tablefolk libraries (libs/) in the game: their mirror rule is
 // tablefolk.world only; the game adds this repository's own server on
@@ -17,6 +18,10 @@ import { setMirror, mirrorAllowed, on as onLibNote } from '../../libs/models/ind
 // input) ask window.tablefolkMirrorAllowed. Their notes go to "This device".
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setMirror(true);
 window.tablefolkMirrorAllowed = () => mirrorAllowed();
+// the player's choice of download source (Settings → This device, diagnostics.js) and the
+// download helpers for classic scripts (embed.js: downloadTracker)
+window.tablefolkModels = tablefolkModels;
+window.tablefolkModelSource = { get: sourcePreference, set: setSourcePreference, choices: SOURCE_CHOICES };
 onLibNote(n => window.tablefolkDiag?.note?.(n.lib, n.text));
 
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }

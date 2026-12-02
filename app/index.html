@@ -149,7 +149,7 @@
       <nav class="settings-links" aria-label="settings">
         <button type="button" data-open="voice"><b>Voice and speech</b><small>speech on or off, voices, the 🎤 microphone</small></button>
         <button type="button" data-open="graphics"><b>Graphics</b><small>quality, window view, what this browser supports</small></button>
-        <button type="button" data-open="device"><b>This device</b><small>graphics card, memory, browser, and every choice of model and fallback</small></button>
+        <button type="button" data-open="device"><b>This device</b><small>graphics card, memory, browser, where models download from, and every choice of model and fallback</small></button>
         <button type="button" data-open="messages"><b>Messages</b><small>everything said and done so far</small></button>
       </nav>
       <div class="section-subtitle">Developer mode</div>
@@ -159,6 +159,11 @@
     <section class="pane" id="pane-device">
       <button type="button" class="pane-back user-only" data-open="settings" aria-label="back to Settings">‹ Settings</button>
       <h2 class="pane-title">This device</h2>
+      <div class="section-subtitle">Downloads</div>
+      <div class="settings-quick">
+        <label>Download models from <select id="modelSource" title="where the models (characters' brain, voices, speech input) download from; each download shows its source and speed"><option value="auto">Automatic</option><option value="mirror">Tablefolk mirror (Cloudflare)</option><option value="hf">Hugging Face</option></select></label>
+      </div>
+      <small class="pane-note" id="modelSourceNote">Automatic uses the Tablefolk mirror and switches to Hugging Face when the mirror does not answer (and, for Breeze TTS 2, when it crawls). Either can be faster depending on where you are. Files only Tablefolk hosts always come from its mirror. Each download's source and speed are listed below under "Decisions and fallbacks".</small>
       <div id="deviceReport"></div>
     </section>
     <section class="pane" id="pane-messages">
@@ -492,7 +497,7 @@
   </div>
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
-  <script src="diagnostics.js?v=20261127b"></script>
-  <script src="preflight.js?v=20261201b"></script>
+  <script src="diagnostics.js?v=20261202a"></script>
+  <script src="preflight.js?v=20261202a"></script>
 </body>
 </html>
