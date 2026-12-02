@@ -6,7 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-01
 
-- Books: a world with readers says so (a toast, and a line in "This device") when its books are searched by keywords only, because smart memory is off in Graphics or the memory model failed to load. A book renamed in the builder still matches characters carrying it under its old title (matched by its id).
+- Books: a world with readers says so (a toast, and a line in "This device") when its books are searched by keywords only, because smart memory is off in Graphics or the memory model failed to load. A book renamed in the builder still matches characters carrying it under its old title (matched by its id). The builder's book card says how many PDF pages had no text (scanned pictures of pages, left out of the book).
 
 ## 2026-11-28
 

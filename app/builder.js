@@ -354,7 +354,7 @@
         <label><span>cover art ${b.cover ? '<button type="button" class="ghost small" data-bookact="nocover">clear</button>' : ''}</span><span style="display:flex;gap:8px;align-items:center">${img(b.cover, 52, 72, b)}<input type="file" accept="image/*" data-bookfile="cover"></span></label>
         <label class="wide"><span>cover picture: what it shows (painted in this browser)</span><span style="display:flex;gap:8px;align-items:center"><input data-bookfield="coverPrompt" value="${esc(b.coverPrompt || '')}" placeholder="${esc([b.title, b.about].filter(Boolean).join(', '))}" style="flex:1"><button type="button" data-bookact="paintCover" ${window.tfPaint ? '' : 'disabled'}>🎨 paint the cover</button></span></label>
         <label><span>spine art ${b.spine ? '<button type="button" class="ghost small" data-bookact="nospine">clear</button>' : ''}</span><span style="display:flex;gap:8px;align-items:center">${img(b.spine, 14, 72, b)}<input type="file" accept="image/*" data-bookfile="spine"></span></label>
-        <p class="muted" style="grid-column:1/-1;margin:0">${(b.chunks || []).length} passages${b.source ? ' from ' + esc(b.source) : ''} · ${b.vectors ? 'indexed by meaning' : 'keywords only (index it below, or the game does it when the model is ready)'} · ${Math.round(JSON.stringify(b).length / 1024)} KB <span data-bookmsg>${esc(bookMsg[id] || '')}</span></p>
+        <p class="muted" style="grid-column:1/-1;margin:0">${(b.chunks || []).length} passages${b.source ? ' from ' + esc(b.source) : ''}${b.emptyPages ? ` · <b style="color:var(--warn,#c80)">${b.emptyPages} of ${b.pages} pages had no text</b> (scanned pictures of pages: not in the book)` : ''} · ${b.vectors ? 'indexed by meaning' : 'keywords only (index it below, or the game does it when the model is ready)'} · ${Math.round(JSON.stringify(b).length / 1024)} KB <span data-bookmsg>${esc(bookMsg[id] || '')}</span></p>
         <label class="wide"><span>replace the text (PDF, .txt, .md)</span><input type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf" data-bookfile="text"></label>
         ${b.vectors ? '' : '<button type="button" data-bookact="index">index by meaning</button>'}
       </div></fieldset>`; }).join('')}
@@ -374,14 +374,14 @@
     const isNew = id === '_new';
     bookSay(id, 'reading ' + file.name + '…');
     const text = await B().extract(file, f => bookSay(id, `reading ${file.name}… ${Math.round(f * 100)}%`));
-    const chunks = B().chunk(text);
+    const chunks = B().chunk(text), st = B().extract.last, empty = st?.empty && st.empty < st.pages ? st.empty : 0;
     if (!chunks.length) throw new Error('no text found in ' + file.name + (/\.pdf$/i.test(file.name) ? ' (a scanned PDF has pictures of pages, not text)' : ''));
     if (chunks.length > 3000) throw new Error(`${file.name} is too long (${chunks.length} passages; up to 3000, about 300 pages)`);
     remember();
     if (isNew) {
       const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 60);
-      id = slug(title); (scn.books ||= {})[id] = { title, chunks, source: file.name }; tabNow = 'books'; render();
-    } else { const b = scn.books[id]; Object.assign(b, { chunks, source: file.name }); delete b.vectors; delete b.dim; delete b.model; render(); }
+      id = slug(title); (scn.books ||= {})[id] = { title, chunks, source: file.name, ...(empty ? { emptyPages: empty, pages: st.pages } : {}) }; tabNow = 'books'; render();
+    } else { const b = scn.books[id]; Object.assign(b, { chunks, source: file.name }); delete b.emptyPages; delete b.pages; if (empty) Object.assign(b, { emptyPages: empty, pages: st.pages }); delete b.vectors; delete b.dim; delete b.model; render(); }
     await indexBook(id);
   }
   document.addEventListener('change', async e => {

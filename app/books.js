@@ -77,9 +77,12 @@
         let s = ''; for (const it of tc.items) { s += it.str; s += it.hasEOL ? '\n' : (it.str && !/\s$/.test(it.str) ? ' ' : ''); }
         pages.push(s.replace(/\n{2,}/g, '\n\n')); onProgress?.(p / doc.numPages);
       }
+      // pages that gave no text (scanned pictures of pages): the builder shows how many
+      extract.last = { pages: doc.numPages, empty: pages.filter(t => t.replace(/\W/g, '').length < 20).length };
       // a line that ends a sentence and starts the next with a capital is a paragraph break
       return pages.join('\n\n').replace(/([.!?:])\n(?=[A-Z])/g, '$1\n\n');
     }
+    extract.last = null;
     return await file.text();
   }
 
