@@ -1204,6 +1204,8 @@ async function main() {
 
 `;
       showPrompt(g.id, displayText, messages[0]?.content || '');
+      // debug-panel.js (Ctrl+Shift+D): each character's last prompt and reply, in any mode
+      try { (window.tablefolkTurns ||= {})[g.id] = { prompt: displayText, reply: null, at: Date.now() }; window.dispatchEvent(new CustomEvent('tablefolk-turn', { detail: { agentId: g.id } })); } catch {}
       // Save base text for streaming overlay
       const promptOut = document.getElementById('promptOut');
       if (promptOut) promptOut.dataset.baseText = displayText;
@@ -1275,6 +1277,7 @@ async function main() {
         window.TABLEFOLK_PAUSE_RENDER = false;
         console.log('[tablefolk-world] render resumed at', new Date().toISOString());
       }
+      try { const t = window.tablefolkTurns?.[g.id]; if (t) { t.reply = line; t.ms = Math.round(performance.now() - decideT0); window.dispatchEvent(new CustomEvent('tablefolk-turn', { detail: { agentId: g.id } })); } } catch {}
       console.log('[tablefolk-world] RAW LLM OUTPUT for agent', g.id, 'at', new Date().toISOString(), 'elapsed ms:', Math.round(performance.now() - decideT0), ':', line);
       // With thinking off, text up to a stray </think> is reasoning (LFM3 and
       // other small models sometimes reason anyway and close the tag).

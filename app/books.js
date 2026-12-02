@@ -273,7 +273,7 @@
     if (!dev) window._tablefolkLogToastMuteUntil = performance.now() + 1000;
     try { window.tablefolk?.appendLog?.(text + ` — asked: "${f.q.slice(0, 80)}"`); } catch {} finally { if (!dev) window._tablefolkLogToastMuteUntil = mute; }
     if (!dev && showLookups()) window.tablefolkToast?.(text, { duration: 4500 });
-    try { window.dispatchEvent(new CustomEvent('tablefolk-book-lookup', { detail: { agentId: g.id, query: f.q, how: f.how, ms: f.ms, found: f.hits.map(h => ({ book: h.book.title, passage: h.i })) } })); } catch {}
+    try { window.dispatchEvent(new CustomEvent('tablefolk-book-lookup', { detail: { agentId: g.id, text, query: f.q, how: f.how, ms: f.ms, found: f.hits.map(h => ({ book: h.book.title, passage: h.i, text: h.text })) } })); } catch {}
   }
   function wireToggle() {
     const box = document.getElementById('showLookups'); if (!box || box._wired) return; box._wired = true;
