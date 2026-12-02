@@ -147,8 +147,8 @@ export function initDemoChat() {
       if (!g) { addMsg("err", "No agent selected. Click a character first."); sendBtn.disabled = false; return; }
       const cfg = world.getBrainConfig(g.id);
       // Set pendingChat exactly like the existing chat panel (sendChatToAgent):
-      // default name 'God', stored as 'God says: <text>'.
-      const name = document.getElementById('chatName')?.value || 'God';
+      // default name 'Traveller', stored as 'Traveller says: <text>'.
+      const name = document.getElementById('chatName')?.value || 'Traveller';
       cfg.pendingChat = (cfg.pendingChat || []).concat([`${name} says: ${text}`]);
       if (cfg.pendingChat.length > 5) cfg.pendingChat = cfg.pendingChat.slice(-5);
       world.setBrainConfig(g.id, cfg);

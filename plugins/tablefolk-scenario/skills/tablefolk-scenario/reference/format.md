@@ -118,7 +118,9 @@ not listed there is dropped (agents and objects keep all their own fields).
 }
 ```
 
-Without `at` the player starts at the south of the board.
+Without `at` the player starts at the south of the board. Without `name`
+(or with no `player` at all) the player is "Traveller", in dev mode too;
+characters hear them by that name.
 
 ## Characters (`agents`)
 

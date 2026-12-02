@@ -114,7 +114,15 @@ a ring in, and the player finds it there. The player does the same with E.
   want that needs a person (food it has to ask or pay for), a goal naming
   someone in earshot, or a temper (below); otherwise it acts.
 - The player picks who they talk to (the selected character, the "to:"
-  picker, or an `@name` prefix); that one answers.
+  picker, or an `@name` prefix); that one answers. `@name` takes the
+  character's id or name in any case, with or without a comma (`@Kestrel,
+  who is Alveric?`); `@name` alone just picks it. A pick you made holds
+  while that character is within 6 squares (walking up to someone and
+  facing them picks them otherwise). The words go into that character's
+  next prompt as speech addressed to it, and the log says so (and, while no
+  brain is loaded yet, that it will answer once one is). In dev mode the
+  lower box runs commands as the selected character; plain words typed there
+  go to the chat.
 - **What a character sees** (its prompt): from where it stands, all round
   (not only the way it faces), up to 13 squares; line of sight always (so
   nobody sees into or out of a building through its walls), and in a `dark`

@@ -989,7 +989,7 @@
       s = r.scenario;
     }
     const out = { v: 1, title: String(s.title || 'Untitled scenario'), subtitle: s.subtitle ? String(s.subtitle) : '', safety: !!s.safety, dark: !!s.dark, lighting: ['night', 'dim'].includes(s.lighting) ? s.lighting : 'bright', intro: s.intro ? String(s.intro) : '', seed: Number.isFinite(+s.seed) ? +s.seed : 1,
-      player: s.player || { name: 'Traveller', gold: 0, items: [] }, allowed: Array.isArray(s.allowed) ? s.allowed : ['say', 'walk', 'face'],
+      player: s.player && typeof s.player === 'object' ? { ...s.player, name: String(s.player.name || '').trim() || 'Traveller' } : { name: 'Traveller', gold: 0, items: [] }, allowed: Array.isArray(s.allowed) ? s.allowed : ['say', 'walk', 'face'],
       agents: (Array.isArray(s.agents) ? s.agents : []).filter(a => a && a.id).map(a => ({ ...a, id: String(a.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'critter' })),
       objects: Array.isArray(s.objects) ? s.objects.filter(o => o && Number.isFinite(+o.x) && Number.isFinite(+o.z)) : [],
       map: Array.isArray(s.map) ? s.map.map(String) : (typeof s.map === 'string' ? s.map.split('\n') : []),

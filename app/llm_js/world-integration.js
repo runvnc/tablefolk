@@ -1181,9 +1181,14 @@ async function main() {
         // mind.js + embed.js: score memories and facts by meaning against what
         // was just said (at most 2.5 s; keyword-only if the model isn't ready)
         await Promise.race([window.tablefolkMind?.prepare?.(g), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
-        // books.js: a reader looks up what was just said in the books it carries (at most 4 s)
+        // books.js: a reader looks up what was just said in the books it carries (at most 4 s; the keyword
+        // search is ready at once, and stands if the search by meaning is still running then)
         await Promise.race([window.tablefolkBooks?.prepare?.(g, cfg), new Promise(r => setTimeout(r, 4000))]).catch(() => {});
+        window.tablefolkBooks?.cutoff?.(g);
+        const spoken = (cfg.pendingChat || []).map(String).filter(l => /^(.+?)\s+says:\s/.test(l));
         const built = buildAgentMessages(world, g, cfg);
+        // dev mode: what this prompt gives it as speech addressed to it (the Prompt panel shows it whole)
+        if (window.TABLEFOLK_DEV && spoken.length) appendLog(`${g.id}'s prompt now has, as speech addressed to it: ${spoken.join(' | ')}`);
         messages = built.messages;
         chatSuffix = built.chatSuffix;
       }
@@ -1563,22 +1568,30 @@ async function main() {
 
   function sendChatToAgent() {
     const input = el('chatInput');
-    const name = el('chatName')?.value || 'God';
+    const name = el('chatName')?.value || 'Traveller';
     let text = input?.value?.trim();
     if (!text) return;
     // "/attack gob1", "/wield sword": the player's own actions (combat.js).
     if (text.startsWith('/') && (window.tablefolkCombat?.playerCommand(text) || window.tablefolkSkills?.playerCommand(text) || window.tablefolkAnimals?.playerCommand(text))) { input.value = ''; return; }
     // a menu is open (menus.js): the words pick one of its choices (typed or said)
     if (window.tablefolkMenu?.active) { input.value = ''; window.tablefolkMenu.offer(text); return; }
-    // "@bram hello" talks to bram (and selects him) whoever is selected.
-    const at = text.match(/^@([A-Za-z0-9_-]+)[\s,:]+(.*)$/s);
-    if (at) {
-      const who = world.getAgents().find(a => a.id.toLowerCase() === at[1].toLowerCase());
-      if (!who) { appendLog('no character called ' + at[1]); window.tablefolkToast?.('no character called ' + at[1], { type: 'error' }); return; }
-      world.selectCharacter(who); text = at[2].trim(); if (!text) return;
+    // "@bram hello", "@Bram, hello", "@old tom: hello" talk to that character (and select it) whoever is
+    // selected: its id or its name, any case, the longest that fits; "@bram" alone only selects it.
+    if (text.startsWith('@')) {
+      const rest = text.slice(1), low = rest.toLowerCase();
+      let who = null, len = 0;
+      for (const a of world.getAgents()) {
+        const c = world.getBrainConfig(a.id) || {};
+        for (const label of [a.id, a.id.replace(/_/g, ' '), c.name, c.displayName].filter(Boolean).map(s => String(s).toLowerCase())) {
+          if (label.length > len && low.startsWith(label) && (low.length === label.length || /[\s,:.!?]/.test(low[label.length]))) { who = a; len = label.length; }
+        }
+      }
+      if (!who) { const w = rest.split(/[\s,:]/)[0]; window.tablefolkToast?.(`No character called "${w}" (${world.getAgents().map(a => a.id).join(', ') || 'none here'})`, { type: 'error' }); return; }
+      world.selectCharacter(who); text = rest.slice(len).replace(/^[\s,:]+/, '').trim();
+      if (!text) { input.value = ''; window.tablefolkToast?.('Talking to ' + who.id); return; }
     }
     const g = world.getSelectedAgent?.();
-    if (!g) { appendLog('no agent selected'); return; }
+    if (!g) { appendLog('no agent selected'); window.tablefolkToast?.('Pick someone to talk to first (click them, or start with @name)', { type: 'error' }); return; }
     // Listeners (scenario safety check) may add a note to this agent's prompt first.
     try { window.dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: g.id, text } })); } catch {}
     const cfg = world.getBrainConfig(g.id);
@@ -1588,14 +1601,20 @@ async function main() {
     if (cfg.pendingChat.length > 5) cfg.pendingChat = cfg.pendingChat.slice(-5);
     world.setBrainConfig(g.id, cfg);
     overhear(world, g, name, text);
-    appendLog(name + ' -> ' + g.id + ': ' + text);
     input.value = '';
     // The character you spoke to answers now. (This used to press "step",
     // which runs characters in turn order: you'd talk to Bram and Hale would
     // answer, while your words waited for Bram's turn.) With the brains
     // running, the loop takes characters with new speech first instead.
     // (turn mode, modes.js: it answers on its turn in the round, after the player ends theirs)
-    if (!running && manager.isLoaded() && !window.tablefolkModes?.holdReplies?.()) replyNow(g);
+    const now = !running && manager.isLoaded() && !window.tablefolkModes?.holdReplies?.();
+    // where the words went, and when they are answered (dev mode: a brain not loaded yet left them
+    // waiting with no sign they had gone anywhere)
+    const when = !manager.isLoaded() ? 'waiting: no brain is loaded yet (load one from the top bar)' : now ? 'answering now' : running ? 'answers on its next turn' : 'answers on its turn';
+    appendLog(`${name} -> ${g.id}: ${text}   [said to ${g.id}: in its next prompt as speech addressed to it; ${when}]`);
+    // (dev mode shows each log line on screen; in play, only a brain still loading is worth a note)
+    if (!window.TABLEFOLK_DEV && !manager.isLoaded()) window.tablefolkToast?.(`${g.id} will answer once the characters' brain has loaded`, { duration: 5000 });
+    if (now) replyNow(g);
   }
   // Someone walked up to a character (senses.js): it may greet them.
   window.addEventListener('tablefolk-approached', e => {
@@ -1654,7 +1673,7 @@ async function main() {
     if (!g) throw new Error('no character to talk to');
     if (text) {
       try { window.dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: g.id, text } })); } catch {}
-      const who = name || el('chatName')?.value || 'God';
+      const who = name || el('chatName')?.value || 'Traveller';
       const cfg = world.getBrainConfig(g.id);
       g._heard = { who: world.getPlayerAvatar?.() || null, at: performance.now() }; convoReset(g.id);
       cfg.pendingChat = (cfg.pendingChat || []).concat([`${who} says: ${text}`]).slice(-5);

@@ -144,6 +144,7 @@
       <div class="settings-quick">
         <label>Sound effects <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".8" title="doors, blows, coins and the like (voices have their own slider)" /></label>
         <label>Activity bubbles <select id="activityBubbles" title="what the others are doing, over their heads (speech always shows)"><option value="nearby">nearby (default)</option><option value="all">all</option><option value="off">off</option></select></label>
+        <label title="a note on screen when a character looks something up in a book it carries, and what it found (always in dev mode; also in Messages and This device)">Show book look-ups <input id="showLookups" type="checkbox" /></label>
       </div>
       <div class="section-subtitle">More</div>
       <nav class="settings-links" aria-label="settings">
@@ -474,7 +475,7 @@
   <div id="scenarioEnd" class="scn-overlay" hidden></div>
   <div id="chatDock" role="region" aria-label="chat">
     <label class="chat-target" id="chatTarget">to: <select id="chatTo" title="who you are talking to (or start a message with @name)"></select></label>
-    <label id="chatNameLabel" class="chat-name-label">Chat name <input id="chatName" type="text" value="God" placeholder="Your name" /></label>
+    <label id="chatNameLabel" class="chat-name-label">Chat name <input id="chatName" type="text" value="Traveller" placeholder="Your name" /></label>
     <label class="chat-name-label dev-only">Your gold <input id="playerGold" type="number" min="0" step="1" value="100" /></label>
     <div id="viewBtns" class="view-btns" hidden>
       <button id="firstPersonBtn" class="fp-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>first person</span><kbd>V</kbd></button>
@@ -492,12 +493,12 @@
       <button id="chatSend" type="button">send</button>
     </div>
     <div class="chat-send-row dev-only">
-      <input id="cmd" type="text" placeholder="command e.g. note(<p>hi</p>)" />
+      <input id="cmd" type="text" placeholder="command as the selected character, e.g. walk n" title="runs a command as the selected character (dev mode); talk in the box above" />
     </div>
   </div>
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
   <script src="diagnostics.js?v=20261202a"></script>
-  <script src="preflight.js?v=20261202a"></script>
+  <script src="preflight.js?v=20261202c"></script>
 </body>
 </html>

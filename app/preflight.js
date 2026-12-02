@@ -52,7 +52,7 @@
     ['perf-monitor.js?v=20261018a'],
     ['graphics-settings.js?v=20261127c'],
     ['terrain-hd.js?v=20261019c'],
-    ['app.js?v=20261128a'],
+    ['app.js?v=20261202b'],
     ['bodies.js?v=20261120c'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261120b'],
@@ -72,7 +72,7 @@
     ['senses.js?v=20261120d'],
     ['packages.js?v=20261127b'],
     ['embed.js?v=20261202a'],
-    ['books.js?v=20261201b'],
+    ['books.js?v=20261202b'],
     ['mind.js?v=20261127b'],
     ['uses.js?v=20261122a'],
     ['roles.js?v=20261120c'],
@@ -103,13 +103,13 @@
     ['skills.js?v=20261121a'],
     ['trade.js?v=20261024c'],
     ['procgen.js?v=20261128b'],
-    ['scenario.js?v=20261127e'],
+    ['scenario.js?v=20261202a'],
     ['sections.js?v=20261121c'],
     ['registry.js?v=20261120b'],
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261106a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261202a', 'module'],
+    ['llm_js/world-integration.js?v=20261202c', 'module'],
   ];
 
   function browserSummary() {

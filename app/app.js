@@ -3282,13 +3282,19 @@ function startTurnMove(g,d,distance=null){
 }
 
 // Walk up to someone and face them: they become who you talk to (the chat
-// box's "to:"), without a click. Not over a pick you made yourself in the
-// last 12 s (clicking, the "to:" list, E); checked 4 times a second.
+// box's "to:"), without a click. Not over a pick you made yourself (clicking,
+// the "to:" list, E, @name): that holds for 12 s, and after that for as long
+// as the one you picked is within 6 squares of you (it used to lapse after
+// 12 s, and the next line went to whoever you happened to face); in dev mode
+// a pick holds until you make another. Checked 4 times a second.
 let autoTargetAt=0;
 function autoChatTarget(){
   const now=performance.now(); if(now-autoTargetAt<250) return; autoTargetAt=now;
   const g=state.playerAvatar; if(!g || g.defeated || window.TABLEFOLK_TABLETOP) return;
-  if(state.selected && now-(state.manualSelectAt||0)<12000) return;
+  if(state.selected && state.manualSelectAt && !state.selected.defeated){
+    const q=state.selected.logicalPos||state.selected.root?.position, pp=g.logicalPos||g.root.position;
+    if(window.TABLEFOLK_DEV || now-state.manualSelectAt<12000 || (q && Math.hypot(q.x-pp.x,q.z-pp.z)<=6)) return;
+  }
   const p=g.logicalPos||g.root.position, y=state.firstPerson?(state.fpYaw??0):null;
   const fx=y!=null?Math.sin(y):-Math.sin(g.root.rotation.y), fz=y!=null?Math.cos(y):-Math.cos(g.root.rotation.y);
   let best=null, bd=Infinity;
@@ -4008,7 +4014,7 @@ function charInventory(g){
   if(cfg.inventory.items.some(i=>typeof i==='string'||!i?.name)) cfg.inventory.items=cfg.inventory.items.filter(i=>i!=null&&(typeof i==='string'||i.name)).map(i=>typeof i==='string'?{name:i,qty:1}:{...i,name:String(i.name)});
   return cfg.inventory;
 }
-function playerName(){ return document.getElementById('chatName')?.value.trim() || 'God'; }
+function playerName(){ return document.getElementById('chatName')?.value.trim() || 'Traveller'; }
 // Text form used by the character setup box: one item per line, with an
 // optional count: "healing potion, 3" (or "healing potion x3").
 function parseInventoryItems(text){
@@ -4221,7 +4227,7 @@ function poseReach(g){
 function give(g,item){
   item=String(item||'').trim().replace(/^["']|["']$/g,'');
   if(!item) return fail(g,'give what, exactly?');
-  const playerName=document.getElementById('chatName')?.value.trim() || 'God';
+  const playerName=document.getElementById('chatName')?.value.trim() || 'Traveller';
   let to='', m=item.match(/^(.*?)\s*(?:,|\bto\b)\s*["']?([\w -]+?)["']?$/i);
   if(m && m[2]){ item=m[1].trim().replace(/^["']|["']$/g,''); to=m[2].trim().toLowerCase(); }
   const other=to && !['you','player','the player',playerName.toLowerCase()].includes(to) ? state.characters.find(c=>c!==g && !c.defeated && c.id.toLowerCase()===to) : null;
@@ -5785,7 +5791,13 @@ function setupUI(){
   installDirectControlHandlers();
   refreshAgentSelect();
   const cmdInp=document.getElementById('cmd');
-  if(cmdInp) cmdInp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&cmdInp.value.trim()){ runCommand(cmdInp.value.trim()); cmdInp.value=''; } });
+  // dev mode's command box runs a command as the selected character; words that are no command
+  // ("hello", "@kestrel hi") go to the chat instead (they used to fail as "unknown command: hello",
+  // so it looked as if you could only talk to "unknown")
+  if(cmdInp) cmdInp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&cmdInp.value.trim()){ const raw=cmdInp.value.trim(); cmdInp.value='';
+    const chat=document.getElementById('chatInput');
+    if(chat && (raw.startsWith('@') || (!/[(]/.test(raw) && parseCommand(raw)?.kind==='unknown'))){ chat.value=raw; document.getElementById('chatSend')?.click(); window.tablefolkToast?.('That box runs commands (walk(n), say("…")) as '+(state.selected?.id||'the selected character')+': your words went to the chat instead', { duration: 5000 }); return; }
+    runCommand(raw); } });
   const allowed=document.getElementById('allowedCommands');
   if(allowed){
     allowed.textContent='';

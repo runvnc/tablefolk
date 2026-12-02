@@ -27,8 +27,11 @@
  * extract(file), chunk(text), embedDocs(chunks), encode(vectors), image().
  *
  *   window.tablefolkBooks.load(books, agents) scenario.js, at the start (readers: model, vectors, re-ranker warmed up)
- *   window.tablefolkBooks.prepare(g, cfg)    before a turn: search
- *   window.tablefolkBooks.urgentLines(g)     after the speech in the prompt
+ *   window.tablefolkBooks.prepare(g, cfg)    before a turn: search (keywords at once, then by meaning)
+ *   window.tablefolkBooks.cutoff(g)          the turn stops waiting: a late search by meaning is dropped
+ *   window.tablefolkBooks.urgentLines(g)     after the speech in the prompt; says what was looked up
+ *                                            (log, This device, a toast in dev mode or with Settings →
+ *                                            "Show book look-ups"; event 'tablefolk-book-lookup')
  *   window.tablefolkBooks.search(book, query) -> [{ i, text, score }]
  *   window.tablefolkBooks.make(scene, x, z, opts)   app.js makeObject('book', ...)
  */
@@ -177,7 +180,7 @@
   async function search(b, query, k = 3, opts = {}) {
     const qt = [...new Set(terms(query))];
     const kw = bm25(b, qt), N = b.chunks.length;
-    const E = window.tablefolkEmbed, semantic = !!(b.vec && E?.state === 'ready' && E.vectors);
+    const E = window.tablefolkEmbed, semantic = !opts.keywordsOnly && !!(b.vec && E?.state === 'ready' && E.vectors);
     let cos = null, mu = 0, sd = 1, qv = null;
     if (semantic) {
       try { [qv] = await E.vectors([Q(query)]); } catch {}
@@ -195,7 +198,7 @@
     // re-rank: a cross-encoder reads the question with each passage (embed-worker.js);
     // its logit is also the gate (> CE_PASS, or well above the other candidates)
     let ce = null;
-    if (E?.rerank && E.state === 'ready' && opts.rerank !== false) { try { ce = await E.rerank(query, cands.map(i => b.chunks[i])); } catch (e) { console.warn('[books] rerank', e); } }
+    if (E?.rerank && E.state === 'ready' && opts.rerank !== false && !opts.keywordsOnly) { try { ce = await E.rerank(query, cands.map(i => b.chunks[i])); } catch (e) { console.warn('[books] rerank', e); } }
     // indirect questions ("my son broke his arm" -> the comfrey passage) score low
     // (-9 .. -3) but stand clear of the rest (-11): measured in books-test.mjs
     const ceMid = ce ? [...ce].sort((x, y) => x - y)[Math.floor(ce.length / 2)] : 0;
@@ -203,7 +206,9 @@
       const c = cos ? cos[i] : 0, zc = cos ? (c - mu) / sd : 0, cov = coverage(b.chunks[i], qt), x = ce ? ce[j] : null;
       // without the cross-encoder: close in meaning (EmbeddingGemma at 256 numbers:
       // passages about the question .70-.89, small talk below .65) or holding most of its words
-      const pass = x != null ? x > CE_PASS || c >= .8 || (x > -9.6 && x - ceMid >= 1.4 && c >= .66) : cos ? (c >= .70 && zc >= 1.2) || (c >= .66 && cov >= .5) || c >= .78 : cov >= .5 && kw[i] > 1;
+      // (or a passage holding three quarters of the question's words: "who is Alveric?" in a novel where
+      // dozens of passages name him scored alike, none stood out, and nothing passed)
+      const pass = x != null ? x > CE_PASS || c >= .8 || (x > -9.6 && x - ceMid >= 1.4 && c >= .66) || (cov >= .75 && kw[i] > 2 && x > -9) : cos ? (c >= .70 && zc >= 1.2) || (c >= .66 && cov >= .5) || c >= .78 : cov >= .5 && kw[i] > 1;
       const score = x != null ? x + .5 * zc : cos ? zc + 1.5 * cov : kw[i] / 4 + 2 * cov;
       return { i, text: b.chunks[i], score, pass, cos: +c.toFixed(3), zc: +zc.toFixed(2), cov: +cov.toFixed(2), ce: x == null ? null : +x.toFixed(2) };
     }).filter(h => h.pass || opts.all).sort((x, y) => y.score - x.score);
@@ -215,28 +220,67 @@
     const lines = (cfg.pendingChat || []).map(l => String(l).match(/^(.+?)\s+says:\s*(.*)$/)).filter(Boolean).map(m => m[2]);
     return lines.slice(-2).join(' ').trim();
   }
+  // A turn waits for the search a few seconds at most (world-integration.js). The keyword search is
+  // ready at once and kept as the answer while the search by meaning runs; one that finishes after
+  // the turn went on is dropped (cutoff), not handed to a later turn about something else. (In a
+  // living world the in-browser brain keeps the graphics card busy with the others' turns, and the
+  // search by meaning waited behind them: a lookup that lost the race used to be lost whole.)
+  const inflight = new Map();   // agent id -> the running lookup's token
   async function prepare(g, cfg) {
     cfg ||= getBrainConfig(g.id);
     if (!reads(cfg)) return;
     const mine = heldBy(g), q = heardNow(cfg);
     if (!mine.length || !q || !terms(q).length) { found.delete(g.id); return; }
+    const token = {}, t0 = performance.now(); inflight.set(g.id, token);
+    const tierK = { basic: 2, capable: 3, ambitious: 4 }[window.tablefolkMind?.tier?.(g)] || 2;
+    const run = async opts => (await Promise.all(mine.map(b => search(b, q, tierK, opts).then(hs => hs.map(h => ({ ...h, book: b }))).catch(() => [])))).flat().sort((x, y) => y.score - x.score).slice(0, tierK);
+    found.set(g.id, { q, hits: await run({ keywordsOnly: true }), how: 'keywords', books: mine });
     const E = window.tablefolkEmbed;
     if (E && E.state !== 'ready' && E.state !== 'off') E.start?.();
-    if (E?.state === 'ready') await Promise.all(mine.map(fillVectors));
-    const tierK = { basic: 2, capable: 3, ambitious: 4 }[window.tablefolkMind?.tier?.(g)] || 2;
-    const per = await Promise.all(mine.map(b => search(b, q, tierK).then(hs => hs.map(h => ({ ...h, book: b }))).catch(() => [])));
-    const hits = per.flat().sort((x, y) => y.score - x.score).slice(0, tierK);
-    found.set(g.id, { q, hits });
-    window.tablefolkDiag?.note?.('books', `${g.id} looked up "${q.slice(0, 60)}": ${hits.length ? hits.map(h => `${h.book.title} #${h.i}`).join(', ') : 'nothing that fits'}`);
+    if (E?.state === 'ready') {
+      await Promise.all(mine.map(fillVectors));
+      const hits = await run();
+      if (inflight.get(g.id) !== token) { window.tablefolkDiag?.note?.('books', `${g.id}: the search by meaning for "${q.slice(0, 50)}" took ${((performance.now() - t0) / 1000).toFixed(1)} s, too late for its turn (its keyword search was used)`); return; }
+      found.set(g.id, { q, hits, how: 'meaning', books: mine });
+    }
+    if (inflight.get(g.id) === token) inflight.delete(g.id);
+    const f = found.get(g.id); if (!f) return; f.ms = Math.round(performance.now() - t0);
+    window.tablefolkDiag?.note?.('books', `${g.id} looked up "${q.slice(0, 60)}" (${f.how}, ${f.ms} ms): ${f.hits.length ? f.hits.map(h => `${h.book.title} #${h.i}`).join(', ') : 'nothing that fits'}`);
   }
+  // the turn goes on without waiting longer: what was found so far stands
+  function cutoff(g) { inflight.delete(g.id); }
   // passages longer than this are cut at a sentence (small prompts)
   const clip = (t, n = 700) => t.length <= n ? t : t.slice(0, n).replace(/[^.!?]*$/, '') || t.slice(0, n);
   function urgentLines(g) {
-    const f = found.get(g.id); if (!f?.hits.length) return [];
-    found.delete(g.id);
+    const f = found.get(g.id); if (!f) return [];
+    found.delete(g.id); announce(g, f);
+    if (!f.hits.length) return [];
     const by = new Map(); for (const h of f.hits) (by.get(h.book) || by.set(h.book, []).get(h.book)).push(h);
     return [...by.entries()].map(([b, hs]) => `Your book "${b.title}"${b.author ? ' by ' + b.author : ''} says about this: ${hs.sort((x, y) => x.i - y.i).map(h => '"' + clip(h.text) + '"').join(' ... ')} Answer from it, in your own words and in character; say so if it does not cover the question.`);
   }
+  // What a character looked up, where the player can see it: the log (dev mode's Debug log, Messages),
+  // "This device", and a note on screen in dev mode or with Settings → "Show book look-ups".
+  // window event 'tablefolk-book-lookup' { agentId, query, how, ms, found: [{ book, passage }] }
+  const SHOW = 'tablefolkShowLookups';
+  const showLookups = () => { try { return localStorage.getItem(SHOW) === '1'; } catch { return false; } };
+  function announce(g, f) {
+    const titles = [...new Set((f.books || f.hits.map(h => h.book)).map(b => '“' + b.title + '”'))].join(', ');
+    const text = f.hits.length
+      ? `📖 ${g.id} looked in ${[...new Set(f.hits.map(h => '“' + h.book.title + '”'))].join(', ')}: ${f.hits.length} passage${f.hits.length > 1 ? 's' : ''} (${f.hits.map(h => '#' + h.i).join(', ')}, by ${f.how || 'keywords'}) went into its prompt`
+      : `📖 ${g.id} looked in ${titles || 'its books'}: nothing about that`;
+    // (the log shows each line as a note on screen in dev mode; in play only with the setting on)
+    const dev = !!window.TABLEFOLK_DEV, mute = window._tablefolkLogToastMuteUntil;
+    if (!dev) window._tablefolkLogToastMuteUntil = performance.now() + 1000;
+    try { window.tablefolk?.appendLog?.(text + ` — asked: "${f.q.slice(0, 80)}"`); } catch {} finally { if (!dev) window._tablefolkLogToastMuteUntil = mute; }
+    if (!dev && showLookups()) window.tablefolkToast?.(text, { duration: 4500 });
+    try { window.dispatchEvent(new CustomEvent('tablefolk-book-lookup', { detail: { agentId: g.id, query: f.q, how: f.how, ms: f.ms, found: f.hits.map(h => ({ book: h.book.title, passage: h.i })) } })); } catch {}
+  }
+  function wireToggle() {
+    const box = document.getElementById('showLookups'); if (!box || box._wired) return; box._wired = true;
+    box.checked = showLookups();
+    box.addEventListener('change', () => { try { box.checked ? localStorage.setItem(SHOW, '1') : localStorage.removeItem(SHOW); } catch {} });
+  }
+  if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireToggle); else wireToggle(); }
   // a hand-written book without vectors: worked out once the model is ready (16 at a time)
   function fillVectors(b) {
     if (b.vec) return Promise.resolve();
@@ -315,5 +359,5 @@
     return proxy;
   }
 
-  window.tablefolkBooks = { load, all, byName, heldBy, reads, prepare, urgentLines, search, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
+  window.tablefolkBooks = { load, all, byName, heldBy, reads, prepare, cutoff, urgentLines, search, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
 })();

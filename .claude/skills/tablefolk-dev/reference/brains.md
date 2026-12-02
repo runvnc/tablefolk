@@ -440,7 +440,14 @@ every give/take/chest path moves it without special cases.
   `tablefolkMind.prepare` (4 s cap) for agents with `readsBooks`; the query is
   the last two "X says:" lines of `pendingChat`. `urgentLines(g)` goes after
   the speech in both prompt paths (`buildAgentMessages` urgent lines and
-  `buildSimpleMessages`), once.
+  `buildSimpleMessages`), once. `prepare` stores the keyword search's hits at
+  once and replaces them with the full search's when that finishes; after
+  the 4 s race the turn calls `cutoff(g)`, and a full search finishing later
+  is dropped with a "too late" note in This device (before, a lookup that
+  lost the race was lost whole, and its hits could land in a later turn).
+  `urgentLines` announces each lookup (`announce`: a log line, a toast in dev
+  mode or with `localStorage.tablefolkShowLookups=1`, Settings → "Show book
+  look-ups"; event `tablefolk-book-lookup`).
 - **Search** (`search(book, q, k, { all, rerank })`): BM25 over stemmed
   content words, cosine against the passage vectors (int8 base64, one scale
   per passage, re-normalised on load; EmbeddingGemma Matryoshka 256), reciprocal
@@ -448,7 +455,11 @@ every give/take/chest path moves it without special cases.
   (`Xenova/ms-marco-MiniLM-L-6-v2` q8 on WASM, in embed-worker.js, loaded on the
   first rerank; ~140 ms for 8 passages). Gate: logit > -1, or cosine >= .8, or
   logit > -9.6 and 1.4 above the candidates' median with cosine >= .66
-  (indirect questions score -9..-3 against -11 for the rest). Without the
+  (indirect questions score -9..-3 against -11 for the rest), or three
+  quarters of the query's words with BM25 > 2 and logit > -9 (a name
+  question in a novel: dozens of passages name him, the logits sit
+  together and none stood out, so nothing passed; not re-measured on
+  `books-test.mjs`). Without the
   cross-encoder: cosine >= .70 and z >= 1.2, or >= .66 with half the query's
   words, or >= .78; without vectors: half the words and BM25 > 1. Measured on
   `tools/browser-test/scenarios/books.json` with `books-test.mjs`: 9 of 9

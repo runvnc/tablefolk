@@ -345,6 +345,14 @@ like anything else, and it is drawn in the world with its own cover and spine.
   ("Your book ... says about this: ..."), and it answers from them in its own
   words. Small talk finds nothing and adds nothing. Give the book away and the
   new owner can answer from it (if it reads); the old one can't.
+- **Seeing what it looked up**: each look-up is a line in the log (Messages;
+  "📖 kestrel looked in “…”: 3 passages (#12, #40, #41, by meaning) went into
+  its prompt", or "nothing about that") and in Settings → This device. In dev
+  mode it shows on screen; in play, turn on Settings → "Show book look-ups".
+  A name question in a novel ("who is Alveric?") finds the passages that
+  name him. When the search by meaning is slow (the graphics card busy with
+  the other characters' turns), the turn goes on after 4 s with the keyword
+  search, and This device says so.
 - Hand-written `chunks` without `vectors` work: keywords at once, meaning once
   the game has worked the vectors out (a fraction of a second for a short
   book).
