@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-01
 
+- **Downloads say where they come from, and how fast; the player can choose the source.** Every model download's line names its source and speed ("Downloading ZONOS3-Mini from the Tablefolk mirror on Cloudflare… 42% · 4.1 MB/s", or "…from Hugging Face…"): the voices (ZONOS3-Mini, Breeze TTS 2, Pocket-TTS), speech input (Underdog Bark), the brains (LiteRT-LM, the llama.cpp GGUFs, Bonsai 2) and the memory model, which now has its own load card. "This device" lists each finished download with its host and average speed. Settings → This device → "Download models from": Automatic (as before: the mirror, Hugging Face when it does not answer), Tablefolk mirror, or Hugging Face (files only Tablefolk hosts still come from its mirror); `?mirror=1` / `?mirror=0` for one visit. In Automatic, Breeze TTS 2 moves its remaining parts to Hugging Face when the mirror crawls (under 1 MB/s for 15 s). `@tablefolk/models`: `sourcePreference`, `downloadTracker`, `downloadText`, `sourceLabel`, `speedMeter`, `slowWatch`, `readBody`. assets.md "Hosting".
 - Books: a world with readers says so (a toast, and a line in "This device") when its books are searched by keywords only, because smart memory is off in Graphics or the memory model failed to load. A book renamed in the builder still matches characters carrying it under its old title (matched by its id). The builder's book card says how many PDF pages had no text (scanned pictures of pages, left out of the book).
 
 ## 2026-11-28

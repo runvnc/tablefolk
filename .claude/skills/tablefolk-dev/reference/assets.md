@@ -653,6 +653,39 @@ libraries download from Hugging Face. Every mirrored file needs a Hugging
 Face source beside it (`sources({ mirror, hf })`, a worker's `fallbackUrl`).
 Files only on R2 (Nemotron's conversion) always come from R2.
 
+**The player's choice and what they see** (2026-12-01). Settings → This
+device → "Download models from": Automatic / Tablefolk mirror / Hugging Face
+(`#modelSource`, wired in `app/diagnostics.js`), kept as
+`tablefolkModelSource` through `@tablefolk/models`
+`sourcePreference()`/`setSourcePreference()`; `?mirror=1` / `?mirror=0`
+wins for the visit (the select is then disabled). `mirrorAllowed()` honours
+it, so every engine that asked it already follows; workers get it in their
+load message (`mirror`, and `source` for Breeze's automatic switch). Hugging
+Face still takes mirror-only files from the mirror (`sources()`, LiteRT's
+missing `fallbackUrl`, the Pocket voice states). Automatic is the old rule:
+the mirror where allowed, Hugging Face when it does not answer an 8 s probe;
+in addition Breeze TTS 2, which fetches 37 parts, sends the parts not yet
+started to Hugging Face when the mirror runs under 1 MB/s (all four lanes
+together) for 15 s and Hugging Face's copy has the same size (a "This device"
+note says so). Not done for ZONOS3-Mini (its vendored engine takes one base
+URL), Underdog Bark (one big file in parts, the rest tiny) or the single-file
+brains. Measured 2026-12-01 from the maintainer's line on a Zonos shard:
+mirror 1.6-4.4 MB/s, its hosts 2/3 4.4-5.9, Hugging Face about 6: neither is
+always faster, hence the choice.
+Every download's line names its source and a speed smoothed over 4 s
+(`downloadTracker` / `downloadText` / `sourceLabel`, e.g. "Downloading
+ZONOS3-Mini from the Tablefolk mirror on Cloudflare… 42% · 410 MB of 980 MB ·
+4.1 MB/s"; no parentheses: `load-status.js` drops them), and its end leaves a
+"This device" note with the model, the host and the average speed (none for
+a copy read back from the browser's cache). Workers send that note as a
+`{type: 'note', text}` message (pocket-tts-manager.js, speech-input.js,
+`@tablefolk/voice`/`hear` forward it). Where each engine reports: the voice
+workers' `status` (Pocket's with `download: true`, shown on the load card
+only while it downloads), Bark's `progress.text`, LiteRT's progress (the
+worker adds `url`, `litert.js` words it), wllama/Bonsai's `onProgress`, the
+memory model (EmbeddingGemma, Hugging Face only) a "🧠 Memory model" card
+from `embed.js` via `window.tablefolkModels`.
+
 The large browser models live in the `geebr-models` R2 bucket
 (Cloudflare, `wrangler`), served under four hostnames
 (`geebr-models[-2|-3|-4].mindroot.io`). Uploads cost the owner money and

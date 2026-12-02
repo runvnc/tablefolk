@@ -69,6 +69,13 @@ Files that exist only on the mirror always come from there. That means
 Tablefolk's own conversions, such as Nemotron 3.5 Bolt E4B; Hugging Face has
 no copy of them.
 
+A player's choice wins over the rule: `setSourcePreference('auto' | 'mirror' |
+'hf')` (kept in localStorage, `<prefix>ModelSource`), or `?mirror=1` / `?mirror=0`
+in the page's address. Downloads report where they come from and how fast:
+`downloadTracker(name, url, { onText })` gives lines like "Downloading X from
+Hugging Face… 42% · 4.1 MB/s" and, when done, a note (`on(fn)`) with the host
+and average speed.
+
 ## Rules for code in libs/
 
 `node tools/libs.mjs check` enforces them, and `build` and `publish` run it
