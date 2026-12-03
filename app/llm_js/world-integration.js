@@ -1438,9 +1438,9 @@ async function main() {
           cfg.messages = (cfg.messages || []).concat([{ role: 'user', content: cl }]);
         }
       }
-      // A new human utterance should not be drowned by old action chatter.
       // books.js: what it looked up stays in its history as a note, not the passages
       { const bn = window.tablefolkBooks?.historyNote?.(g); if (bn) cfg.messages = (cfg.messages || []).concat([{ role: 'user', content: bn }]); }
+      // A new human utterance should not be drowned by old action chatter.
       // Keep it as the latest conversational event after generation as well.
       // trimmed 8 at a time so the prompt's start stays the same between trims (cached prefix)
       if(chatSuffix && cfg.messages?.length>32) cfg.messages=cfg.messages.slice(-24);
