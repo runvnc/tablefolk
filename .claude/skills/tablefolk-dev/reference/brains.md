@@ -534,6 +534,103 @@ every give/take/chest path moves it without special cases.
   passage count) to /api/revise and the own-key revise, and `heavyBooks`
   puts the text back on the answer.
 
+## Book retrieval recall (2026-12-03)
+
+How often a passage that answers the question reaches the prompt, measured on
+a real book: "The King of Elfland's Daughter" (Dunsany 1924, 885 passages,
+mean 482 chars) from a player's world. `tools/books-recall.mjs` (header has the
+command) runs `app/books.js` itself in a vm with `window.tablefolkEmbed` backed
+by the same models in Node (EmbeddingGemma 2 q4: its passage vectors match the
+builder's stored ones at cosine 0.9999; ms-marco MiniLM-L6 q8), and
+re-implements BM25 and the fusions to compare variants.
+
+Test set `tools/browser-test/evals/books-elfland-recall.json`: 120 passages
+(seeded, >= 300 chars), one player question each from DeepSeek V4.1 Flash, 60
+**direct** (names and the passage's words) and 60 **indirect** (paraphrased, no
+distinctive word of the passage: "the young lord", "the magic blade"). A
+second pass (same model) read each question with every passage in the top 20
+of BM25, vectors and two fusions plus the source's neighbours and named the
+others that answer it (`also`; 2.33 relevant passages per question on
+average). A hit = the source or an `also` passage. Cost $0.32 in all.
+
+Recall@k (%), all / direct / indirect:
+
+| method | @1 | @2 | @4 | @8 | @15 | @20 | @30 | MRR |
+|---|---|---|---|---|---|---|---|---|
+| BM25 only | 51/90/12 | 54/93/15 | 58/95/22 | 70/97/43 | 73/97/48 | 74/97/52 | 78/98/58 | .56 |
+| vectors only | 53/67/38 | 64/80/48 | 73/90/55 | 83/97/68 | 88/100/75 | 90/100/80 | 93/100/87 | .63 |
+| RRF k60 (books.js) | 54/85/23 | 60/92/28 | 74/98/50 | 80/98/62 | 88/98/77 | 92/98/85 | 94/100/88 | .63 |
+| RRF, vectors 2x | 53/82/23 | 63/92/33 | 74/98/50 | 84/98/70 | 88/98/78 | 92/100/83 | 93/100/87 | .63 |
+| score min-max a=.5 | 55/92/18 | 59/93/25 | 67/97/37 | 78/98/57 | 83/98/68 | 85/98/72 | 88/98/77 | .62 |
+| score min-max a=.8 | 57/85/28 | 70/93/47 | 80/97/63 | 84/98/70 | 90/100/80 | 91/100/82 | 95/100/90 | .68 |
+| score z a=.5 | 55/92/18 | 57/93/22 | 69/97/42 | 79/97/62 | 84/98/70 | 85/98/72 | 89/98/80 | .62 |
+| score z a=.7 | 56/88/23 | 66/95/37 | 79/98/60 | 88/98/77 | 91/98/83 | 93/100/85 | 93/100/85 | .67 |
+| score z a=.8 | 60/88/32 | 73/95/50 | 79/98/60 | 84/98/70 | 90/100/80 | 91/100/82 | 94/100/88 | .70 |
+| RRF top 8 -> CE+.5z (books.js order) | 63/93/33 | 70/98/42 | 77/98/55 | 80/98/62 | 88/98/77 | 92/98/85 | 94/100/88 | .70 |
+| RRF top 20 -> CE+.5z | 67/93/40 | 74/98/50 | 81/98/63 | 87/98/75 | 91/98/83 | 92/98/85 | 94/100/88 | .74 |
+| RRF top 30 -> CE+.5z | 68/93/43 | 74/98/50 | 80/98/62 | 86/98/73 | 92/98/85 | 93/98/87 | 94/100/88 | .75 |
+| z a=.7 top 8 -> CE+.5z | 64/93/35 | 75/98/52 | 83/98/68 | 88/98/77 | 91/98/83 | 93/100/85 | 93/100/85 | .73 |
+| z a=.7 top 20 -> CE+.5z | 68/93/42 | 74/98/50 | 81/98/63 | 86/98/73 | 91/98/83 | 93/100/85 | 93/100/85 | .74 |
+| books.js search, gated (a turn) | 63/93/33 | 68/98/38 | 73/98/48 | 73/98/48 | (capped at 8 candidates) | | | .67 |
+| books.js, gate on the question | 63/93/33 | 70/98/42 | 77/98/55 | 80/98/62 | | | | .69 |
+| books.js keywords only (model not ready) | 48/90/5 | 49/92/7 | 51/93/8 | 53/95/10 | | | | .49 |
+
+(Min-max a=.3 and z a=.3 are worse than a=.5 everywhere; pure CE order is 1-3
+points under CE+.5z; the full table prints from the tool.) Prompt cost at k
+passages (clipped at 700 chars as `urgentLines` does): @1 470, @2 940, @4
+1,900, @8 3,800, @15 7,200, @20 9,500, @30 14,300 chars.
+
+What it says:
+
+- **Direct questions are solved** by every hybrid (98% by @2). All the
+  differences are on indirect ones, where BM25 alone is near useless (22% @4)
+  and the keywords-only fallback (the first turns before the memory model is
+  ready, or smart memory off) finds 8-10%.
+- **Fusion**: the best first stage is score fusion with z-scores over the
+  whole book, alpha .7 to the vectors (88% @8, indirect 77%), then min-max
+  a=.8 and z a=.8; RRF k60 is last among the hybrids at small k because a
+  BM25 rank-1 on a common name weighs as much as the vector rank-1. RRF with
+  the vectors at 2x closes part of the gap at @8 only. Alpha <= .5 hurts
+  (indirect questions lean on the vectors). Equal-weight RRF catches up from
+  @15 on (it has the deepest tail: 88% indirect @30).
+- **The re-ranker helps on fiction**: never hurts direct, +9-13 points @1 and
+  MRR .63 -> .74. Its pool matters more than anything: re-ranking RRF's top 8
+  (now) leaves @8 at the pool's 80%; a pool of 20 gives 87% @8, 91% @15. On
+  the z a=.7 fusion a pool of 8 is already as good (88% @8) because the
+  pool itself is better; 20 helps @1 only. CE+.5z (books.js's score) beats the
+  logit alone by 1-3 points.
+- **The gate**: never touches direct questions; on indirect ones it passes
+  nothing 6/60 times and drops the right passage in 8 of the 37 where it was a
+  candidate (62% -> 48% @4-8). "Gate on the question" (when anything passes,
+  give the top k ungated) loses nothing against no gate here (the 6 empty
+  ones had no right candidate anyway), so the per-passage gate costs 7-14
+  points for nothing. Small talk was not in this set: `books-test.mjs` still
+  measures that side.
+- **~15 passages for 90%** overall, as in production RAG elsewhere; indirect
+  questions flatten at 83-88% from @15 (the embedding misses the rest).
+- **BM25 weaknesses** (8% of query terms are in no passage): the stemmer
+  splits forms (`realized` -> `realiz` but `realize` stays; `grabbed` ->
+  `grabb`, `legged` -> `legg`), so a word matches only its exact inflection;
+  British spellings (`realised`) never match American questions;
+  contractions become `didnt`/`couldnt`; no synonyms (`guy`, `kid`). A Porter
+  or Snowball stemmer (with `-ise/-ize`) would fix the first two; they matter
+  little here because direct questions are already at 98% and indirect ones
+  share no words by design.
+
+Recommendation (not built yet):
+
+1. Candidate pool: z-score fusion, alpha .7, re-rank its top 20 with CE+.5z
+   (~350 ms on WASM for 20 at ~140 ms per 8).
+2. Gate once per question (best candidate passes) instead of per passage;
+   then give the top k by score.
+3. Passages per turn by context: E2B (~19,000 chars a turn) 6-8 passages
+   (2,900-3,800 chars, 85-88% here); E4B / 8k windows 10; 16k+ windows
+   (Bonsai, Raon, endpoints) 15 (7,200 chars, 91%); 32k+ endpoints 20-30. Put
+   the best-scored passage first (urgentLines sorts by passage index now)
+   so a small model that reads only the first lines sees it.
+4. A stemmer that folds inflections (Porter-like), for the direct side and for
+   the keywords-only fallback.
+
 ## Trade, roles, skills
 
 `app/trade.js` keeps the selling rules for every seller (wares and prices on

@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-03
+
+- Book retrieval recall measured on a real novel (885 passages, 120 questions, half paraphrased): `tools/books-recall.mjs` runs books.js with the same models in Node; test set `tools/browser-test/evals/books-elfland-recall.json`. Direct questions 98% by 2 passages; paraphrased ones 48% with the current search and gate, 77% with z-score fusion and 8 passages. brains.md "Book retrieval recall".
+
 ## 2026-12-02
 
 - **A reply given up after 2 minutes behind a pick, fixed** (Gemma 4 E2B: "the model did not answer in 2 minutes", kestrel's turn 205 s, its reply after). The LiteRT-LM worker ignored `max_tokens` (a pick asking for 4 tokens could write to the end of the window); the queue gave a call up but the worker kept writing it, and the next call (the player's reply) waited behind it on its own clock until it was given up too. Now the cap is set on the engine (`maxOutputTokens`, with a backstop cut), a given-up call is cancelled in the worker (or skipped if still waiting), and the next call starts only once the engine has let go (or 10 s later). The debug panel has a **Calls** tab: the last 40 model calls with who, what for, priority, wait, first words, time, outcome, what was ahead and what the engine was still on; a give-up logs what was ahead of it. `?debug=1` opens the panel again (it missed the load event). brains.md "Model calls: the queue, give-ups, the Calls tab".

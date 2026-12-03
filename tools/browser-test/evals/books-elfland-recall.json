@@ -1,0 +1,1206 @@
+[
+ {
+  "passage": 8,
+  "type": "direct",
+  "question": "What did the old lord send to his eldest son?",
+  "answer": "A word bidding him come before him.",
+  "also": [
+   7
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 12,
+  "type": "indirect",
+  "question": "What did the old man give the young lord before he left?",
+  "answer": "His huge sword, along with a strap and girdle of leather.",
+  "also": [
+   13,
+   17,
+   18
+  ],
+  "judged": 43
+ },
+ {
+  "passage": 22,
+  "type": "direct",
+  "question": "What did the witch tell Alveric to pile onto the fire?",
+  "answer": "Dark logs of oak.",
+  "also": [],
+  "judged": 29
+ },
+ {
+  "passage": 26,
+  "type": "indirect",
+  "question": "What did the cooling stuff trap from the air around it?",
+  "answer": "The witch's rune",
+  "also": [
+   23
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 38,
+  "type": "direct",
+  "question": "What did he see above the deep hedgerows when he looked back to the fields we know?",
+  "answer": "The cottages of earthly men.",
+  "also": [],
+  "judged": 42
+ },
+ {
+  "passage": 46,
+  "type": "indirect",
+  "question": "Did the young man have a good rest before his morning meal was ready?",
+  "answer": "Yes, he slept long, then found a bright fire and his breakfast ready.",
+  "also": [
+   47
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 55,
+  "type": "direct",
+  "question": "What did the palace of Elfland lift above the dark wood?",
+  "answer": "glittering spires",
+  "also": [
+   54,
+   65,
+   78,
+   98,
+   363
+  ],
+  "judged": 40
+ },
+ {
+  "passage": 65,
+  "type": "indirect",
+  "question": "What did the young man pull out before going into the woods?",
+  "answer": "His father's sword",
+  "also": [
+   17,
+   18,
+   34
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 66,
+  "type": "direct",
+  "question": "What did the ivy on the pine tree do when Alveric passed by?",
+  "answer": "It unfastened its tendrils, let itself down, and clutched at his throat.",
+  "also": [
+   67
+  ],
+  "judged": 32
+ },
+ {
+  "passage": 67,
+  "type": "indirect",
+  "question": "What did the young man do to the creeping plant attacking him?",
+  "answer": "He cut tendril after tendril, then severed its main stem.",
+  "also": [
+   66,
+   68,
+   69
+  ],
+  "judged": 38
+ },
+ {
+  "passage": 85,
+  "type": "direct",
+  "question": "What did the four knights swear no man else should ever do with the princess?",
+  "answer": "Speak with her.",
+  "also": [],
+  "judged": 41
+ },
+ {
+  "passage": 105,
+  "type": "indirect",
+  "question": "How did the young man's father pass away, and what was he counting on his son to do?",
+  "answer": "He died happy, without impatience, trusting Alveric to accomplish his bidding.",
+  "also": [
+   8,
+   9,
+   10
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 107,
+  "type": "direct",
+  "question": "What did Lirazel say when the Freer asked her where she came from?",
+  "answer": "Elfland",
+  "also": [
+   108
+  ],
+  "judged": 33
+ },
+ {
+  "passage": 108,
+  "type": "indirect",
+  "question": "What did the religious man do after the girl said where she was from?",
+  "answer": "He went to his books to see what should be done.",
+  "also": [
+   107,
+   109
+  ],
+  "judged": 44
+ },
+ {
+  "passage": 110,
+  "type": "direct",
+  "question": "What could Lirazel's father do to the book with his three runes?",
+  "answer": "Blast this book when he answered one of its spells.",
+  "also": [
+   111
+  ],
+  "judged": 29
+ },
+ {
+  "passage": 111,
+  "type": "indirect",
+  "question": "Who ended up marrying the girl from the magical folk in that little ceremony?",
+  "answer": "Alveric wed her, with the good man performing the rites.",
+  "also": [
+   106,
+   107,
+   109,
+   110,
+   122
+  ],
+  "judged": 47
+ },
+ {
+  "passage": 115,
+  "type": "direct",
+  "question": "Where did the twelve men meet and talk?",
+  "answer": "In the great forge of Narl.",
+  "also": [
+   116,
+   132,
+   449,
+   494,
+   728,
+   855
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 117,
+  "type": "indirect",
+  "question": "What did the locals do on the hill when the couple had a baby boy?",
+  "answer": "They lit a fire, danced around it, drank mead, and rejoiced.",
+  "also": [
+   118
+  ],
+  "judged": 40
+ },
+ {
+  "passage": 139,
+  "type": "direct",
+  "question": "What did Alveric say when she cried to him about Time harming her beauty?",
+  "answer": "Time must have his way, as all men know.",
+  "also": [],
+  "judged": 39
+ },
+ {
+  "passage": 142,
+  "type": "indirect",
+  "question": "What did the wise father realize was hanging over his girl?",
+  "answer": "The doom of all mortal things",
+  "also": [
+   141,
+   143
+  ],
+  "judged": 47
+ },
+ {
+  "passage": 155,
+  "type": "direct",
+  "question": "What did the King give the troll to take to Princess Lirazel?",
+  "answer": "A parchment with the rune written thereon",
+  "also": [
+   180,
+   185,
+   186,
+   189,
+   190,
+   191,
+   192,
+   225
+  ],
+  "judged": 32
+ },
+ {
+  "passage": 171,
+  "type": "indirect",
+  "question": "What was the small creature sitting on when the white-chested animal watched it?",
+  "answer": "the tips of the buttercups",
+  "also": [
+   170
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 186,
+  "type": "direct",
+  "question": "What did the troll do when the baby asked what he could do?",
+  "answer": "He jumped up and skipped about the room like a moth on a lamp-lit ceiling.",
+  "also": [
+   187
+  ],
+  "judged": 36
+ },
+ {
+  "passage": 187,
+  "type": "indirect",
+  "question": "What did the little one do when the magical creature showed off its moves?",
+  "answer": "The baby clapped his hands.",
+  "also": [
+   188
+  ],
+  "judged": 41
+ },
+ {
+  "passage": 190,
+  "type": "direct",
+  "question": "What did he present to the great lady of Elfland?",
+  "answer": "The Elf King's rune.",
+  "also": [
+   189
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 209,
+  "type": "indirect",
+  "question": "Why did the young lord get upset with the girl kneeling in the dark?",
+  "answer": "He thought she was worshipping the stars, which were not meant for that.",
+  "also": [
+   207,
+   208
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 219,
+  "type": "direct",
+  "question": "Why did she love the smooth flat stones she laid out in the meadow?",
+  "answer": "They made her remember the rocks of Elfland.",
+  "also": [],
+  "judged": 37
+ },
+ {
+  "passage": 228,
+  "type": "indirect",
+  "question": "What happened once she read the magic words on the paper?",
+  "answer": "Visions from the other realm began crossing the border.",
+  "also": [
+   227
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 235,
+  "type": "direct",
+  "question": "What did Ziroonderel say when Alveric asked, \"Whither?\"",
+  "answer": "\"The way of the leaves,\" she said.",
+  "also": [],
+  "judged": 38
+ },
+ {
+  "passage": 236,
+  "type": "indirect",
+  "question": "Which direction was he headed when he grabbed his enchanted weapon and rushed off?",
+  "answer": "South-east, towards Elfland",
+  "also": [],
+  "judged": 42
+ },
+ {
+  "passage": 243,
+  "type": "direct",
+  "question": "Which way did the toadstools lean when Alveric came to the field?",
+  "answer": "Over one way, the way he was going, toward Elfland.",
+  "also": [],
+  "judged": 41
+ },
+ {
+  "passage": 253,
+  "type": "indirect",
+  "question": "When did the wanderer finally stop rushing around and get some rest?",
+  "answer": "When night came, with the stars.",
+  "also": [
+   252
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 260,
+  "type": "direct",
+  "question": "Who did Orion walk through the hamlet of Erl with?",
+  "answer": "Ziroonderel",
+  "also": [],
+  "judged": 39
+ },
+ {
+  "passage": 270,
+  "type": "indirect",
+  "question": "What did the woman do to try to make the kid want to stay inside?",
+  "answer": "She called the forest's magic down to the nursery hearth, making the room mysterious like the woods.",
+  "also": [
+   127
+  ],
+  "judged": 43
+ },
+ {
+  "passage": 274,
+  "type": "direct",
+  "question": "Whom did the blackbirds guarding the wood not flee from when he entered?",
+  "answer": "Oth",
+  "also": [],
+  "judged": 33
+ },
+ {
+  "passage": 315,
+  "type": "indirect",
+  "question": "How long did the young lord wander the stones before he realized he might die of hunger?",
+  "answer": "Ten days",
+  "also": [
+   317
+  ],
+  "judged": 49
+ },
+ {
+  "passage": 320,
+  "type": "direct",
+  "question": "What shone into Alveric's dreams and made forms of hope?",
+  "answer": "the little yellow window",
+  "also": [],
+  "judged": 40
+ },
+ {
+  "passage": 331,
+  "type": "indirect",
+  "question": "What did he notice rising up among the dark tree trunks when he reached the forest?",
+  "answer": "the smoke of a fire",
+  "also": [
+   332
+  ],
+  "judged": 40
+ },
+ {
+  "passage": 339,
+  "type": "direct",
+  "question": "What did Threl hear far away eastwards when the sun went blazing down?",
+  "answer": "rank on rank of the elfin horns blowing",
+  "also": [],
+  "judged": 41
+ },
+ {
+  "passage": 341,
+  "type": "indirect",
+  "question": "Who does the character trust to guide him on whether those far-off musical sounds can reach our world?",
+  "answer": "Tennyson",
+  "also": [
+   342
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 359,
+  "type": "direct",
+  "question": "What did Niv, Zend, and Thyl swear they would all find before many days were gone?",
+  "answer": "Elfland",
+  "also": [
+   360
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 364,
+  "type": "indirect",
+  "question": "What does the otherworldly woman's walk do to the plants?",
+  "answer": "Her light feet touch the grasses like thistledown brushing their crests.",
+  "also": [],
+  "judged": 41
+ },
+ {
+  "passage": 374,
+  "type": "direct",
+  "question": "What did the Elf King raise his right hand to do?",
+  "answer": "Make a mighty enchantment.",
+  "also": [
+   626
+  ],
+  "judged": 38
+ },
+ {
+  "passage": 385,
+  "type": "indirect",
+  "question": "How long went by in the human lands while things were peaceful in the magic realm?",
+  "answer": "Ten years",
+  "also": [],
+  "judged": 48
+ },
+ {
+  "passage": 394,
+  "type": "direct",
+  "question": "Who came up the street one Spring evening when Orion was tending his hounds?",
+  "answer": "a man whom nobody knew",
+  "also": [],
+  "judged": 39
+ },
+ {
+  "passage": 405,
+  "type": "indirect",
+  "question": "Who took over leading the people after the old guy was forgotten, and when did he go hunting?",
+  "answer": "Orion his son; he arose one day before dawn.",
+  "also": [
+   385,
+   392
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 406,
+  "type": "direct",
+  "question": "What scent came heavy with the air Orion breathed as he ran over the downs?",
+  "answer": "the scent of the thyme",
+  "also": [],
+  "judged": 32
+ },
+ {
+  "passage": 420,
+  "type": "indirect",
+  "question": "What did the one guy say the young lord knew about the forest and its creatures?",
+  "answer": "He has a knowledge of the ways of the woods, and the lore of the beasts, beyond the learning of man.",
+  "also": [
+   421
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 430,
+  "type": "direct",
+  "question": "Why did Vand finally leave the rest of the party?",
+  "answer": "He lost his faith in Elfland.",
+  "also": [
+   395,
+   396,
+   399,
+   401,
+   841,
+   842,
+   843
+  ],
+  "judged": 34
+ },
+ {
+  "passage": 434,
+  "type": "indirect",
+  "question": "Why did the young leader keep turning everyone back toward human settlements?",
+  "answer": "Because they were running low on supplies for the men and horses.",
+  "also": [
+   435
+  ],
+  "judged": 40
+ },
+ {
+  "passage": 445,
+  "type": "direct",
+  "question": "Why did the folk on those farms seldom see the unicorns?",
+  "answer": "Their faces were turned forever away from Elfland.",
+  "also": [
+   446
+  ],
+  "judged": 36
+ },
+ {
+  "passage": 455,
+  "type": "indirect",
+  "question": "Did the workers keep waving at him as he got closer to the boundary?",
+  "answer": "No, they stopped looking his way and left him to his own devices.",
+  "also": [
+   508
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 458,
+  "type": "direct",
+  "question": "How many unicorns did Orion see feeding in the fields we know?",
+  "answer": "Five.",
+  "also": [
+   459
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 462,
+  "type": "indirect",
+  "question": "How did the young hunter's prey react when it realized it couldn't reach its magical homeland?",
+  "answer": "It sprang forward suddenly and went like an arrow over the fields we know.",
+  "also": [],
+  "judged": 48
+ },
+ {
+  "passage": 466,
+  "type": "direct",
+  "question": "How did Orion come to pass the little houses he had never seen?",
+  "answer": "The chance course of the unicorn brought him suddenly past their doors.",
+  "also": [],
+  "judged": 38
+ },
+ {
+  "passage": 467,
+  "type": "indirect",
+  "question": "Why did the animals keep making noise all night as the group went by?",
+  "answer": "They sensed something strange and barked to warn their masters.",
+  "also": [
+   698,
+   704,
+   705,
+   869
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 469,
+  "type": "direct",
+  "question": "What did the fox scent that made it clear something from Elfland was coming?",
+  "answer": "the scent of the unicorn",
+  "also": [
+   470
+  ],
+  "judged": 31
+ },
+ {
+  "passage": 472,
+  "type": "indirect",
+  "question": "Did the hunting animals start sounding happier as they got closer to their prey?",
+  "answer": "Yes, a new joy entered their voices as they drew nearer.",
+  "also": [],
+  "judged": 43
+ },
+ {
+  "passage": 476,
+  "type": "direct",
+  "question": "What did he do as soon as he came down the hill?",
+  "answer": "He turned to his left.",
+  "also": [],
+  "judged": 40
+ },
+ {
+  "passage": 479,
+  "type": "indirect",
+  "question": "Why didn't the young hunter just use his arrows against the horned beast?",
+  "answer": "He wouldn't shoot, perhaps because it was hard to put an arrow safely past his pack of hounds, perhaps because he felt it was unfair to the unicorn.",
+  "also": [
+   507
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 481,
+  "type": "direct",
+  "question": "What got a grip in front of the unicorn's right shoulder?",
+  "answer": "A hound",
+  "also": [
+   478
+  ],
+  "judged": 34
+ },
+ {
+  "passage": 489,
+  "type": "indirect",
+  "question": "Who told the story about the famous animal horn that a pope wanted mounted?",
+  "answer": "Benvenuto Cellini, in his memoirs.",
+  "also": [
+   488,
+   490,
+   492
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 491,
+  "type": "direct",
+  "question": "What date does the narrator give for Orion's story?",
+  "answer": "1530",
+  "also": [
+   490,
+   492
+  ],
+  "judged": 38
+ },
+ {
+  "passage": 505,
+  "type": "indirect",
+  "question": "Did the guy at the head of the table think they should give up on the supernatural stuff?",
+  "answer": "No — Narl urged them not to renounce magical things, and they all raised their drinks to magic.",
+  "also": [
+   504,
+   506
+  ],
+  "judged": 41
+ },
+ {
+  "passage": 506,
+  "type": "direct",
+  "question": "What did the Freer hear on his homeward way?",
+  "answer": "A cry of Magic.",
+  "also": [],
+  "judged": 36
+ },
+ {
+  "passage": 521,
+  "type": "indirect",
+  "question": "What did the barrier between him and his lost love seem like?",
+  "answer": "Vast, dark, and strong, like the gulfs dividing daily life from dream.",
+  "also": [
+   137
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 527,
+  "type": "direct",
+  "question": "How did Orion react to the magic in the rampart of Elfland?",
+  "answer": "All that was magic in Orion's blood flashed answer to it.",
+  "also": [],
+  "judged": 38
+ },
+ {
+  "passage": 543,
+  "type": "indirect",
+  "question": "What does the animal keep doing at the edge of the magical land?",
+  "answer": "It runs back and forth between the twilight and our fields.",
+  "also": [
+   542,
+   544
+  ],
+  "judged": 48
+ },
+ {
+  "passage": 555,
+  "type": "direct",
+  "question": "What does the pack know when Lurulu's whip touches a hound?",
+  "answer": "That another unerring shot has gone home.",
+  "also": [
+   552,
+   553
+  ],
+  "judged": 36
+ },
+ {
+  "passage": 566,
+  "type": "indirect",
+  "question": "What did he think of the old eight-legged weavers' handiwork up in that sleepy attic?",
+  "answer": "He admired their workmanship.",
+  "also": [
+   567
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 571,
+  "type": "direct",
+  "question": "Where did the pigeons shelter from the strange new thing they feared?",
+  "answer": "On the tops of the battlements of the highest tower of Erl.",
+  "also": [],
+  "judged": 40
+ },
+ {
+  "passage": 589,
+  "type": "indirect",
+  "question": "What did the old guy do when he came back out while the dogs were making noise?",
+  "answer": "He seemed to leave slowly, showing the restlessness of Earth.",
+  "also": [],
+  "judged": 46
+ },
+ {
+  "passage": 595,
+  "type": "direct",
+  "question": "Where was the troll headed as he scurried over the fields we know?",
+  "answer": "Toward Elfland.",
+  "also": [
+   162
+  ],
+  "judged": 43
+ },
+ {
+  "passage": 601,
+  "type": "indirect",
+  "question": "How did the little troll find the pace of life among people compared to the countryside?",
+  "answer": "Time moved faster among men in the village than in the grass of the fields of Earth.",
+  "also": [
+   549
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 606,
+  "type": "direct",
+  "question": "What did Lurulu use to lure them toward Earth?",
+  "answer": "spite and curiosity",
+  "also": [
+   605,
+   607
+  ],
+  "judged": 32
+ },
+ {
+  "passage": 608,
+  "type": "indirect",
+  "question": "What did the old gray-bearded creature say about leaving the familiar forest?",
+  "answer": "He asked if they should leave the woods all folk know and the pleasant ways of the Land to see a new thing and be swept away by time.",
+  "also": [
+   609
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 621,
+  "type": "direct",
+  "question": "In the midmost splendours of Elfland, what did she call to mind?",
+  "answer": "Common cowslips and many a trivial weed of the fields we know.",
+  "also": [
+   801
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 622,
+  "type": "indirect",
+  "question": "What did her sigh do to the enchanted flowers?",
+  "answer": "It slightly troubled them.",
+  "also": [
+   623
+  ],
+  "judged": 32
+ },
+ {
+  "passage": 625,
+  "type": "direct",
+  "question": "Why did he pity his child?",
+  "answer": "For her errant whim that had rashly wandered to Earth and become entangled with things that pass away.",
+  "also": [
+   142,
+   143
+  ],
+  "judged": 36
+ },
+ {
+  "passage": 630,
+  "type": "indirect",
+  "question": "What did the tiny balls of morning moisture in that magical realm do with the light they'd never seen before?",
+  "answer": "They gathered it into their tiny spheres and held it shining and wonderful.",
+  "also": [],
+  "judged": 42
+ },
+ {
+  "passage": 643,
+  "type": "direct",
+  "question": "What did the King's inspiration break over Elfland as?",
+  "answer": "music",
+  "also": [
+   632
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 649,
+  "type": "indirect",
+  "question": "Did any of the good spirits up above get jealous of that lovely tune?",
+  "answer": "No, they were forbidden to envy it.",
+  "also": [],
+  "judged": 45
+ },
+ {
+  "passage": 650,
+  "type": "direct",
+  "question": "How did Earth ever hear the music of Elfland if it never came to Earth?",
+  "answer": "Songmakers felt its dance in their minds, wrote it down, and earthly instruments played it.",
+  "also": [],
+  "judged": 37
+ },
+ {
+  "passage": 662,
+  "type": "indirect",
+  "question": "Who did the young lord run into at a well one morning?",
+  "answer": "A wizard",
+  "also": [],
+  "judged": 41
+ },
+ {
+  "passage": 665,
+  "type": "direct",
+  "question": "What was the wizard wearing when Alveric met him?",
+  "answer": "A silken cloak of black.",
+  "also": [
+   666
+  ],
+  "judged": 33
+ },
+ {
+  "passage": 666,
+  "type": "indirect",
+  "question": "What did the old spellcaster wear that he thought was tied to what's to come?",
+  "answer": "A silken cloak of black",
+  "also": [
+   665
+  ],
+  "judged": 44
+ },
+ {
+  "passage": 687,
+  "type": "direct",
+  "question": "Where did Niv and Zend buy the food they needed?",
+  "answer": "From a farmer in a lonely house near the edge of the fields we know.",
+  "also": [
+   688
+  ],
+  "judged": 29
+ },
+ {
+  "passage": 688,
+  "type": "indirect",
+  "question": "What did the guy yell when he saw the glowing border of the fairy realm?",
+  "answer": "Lirazel",
+  "also": [],
+  "judged": 39
+ },
+ {
+  "passage": 690,
+  "type": "direct",
+  "question": "What did Niv and Zend drop in the unearthly twilight?",
+  "answer": "Their pole.",
+  "also": [
+   659
+  ],
+  "judged": 29
+ },
+ {
+  "passage": 692,
+  "type": "indirect",
+  "question": "Did the season reach even the smallest plants hiding in the little gaps?",
+  "answer": "Yes, it sought out all living things, not missing the tiny plants in secluded places like cracks in old barrels or mortar lines.",
+  "also": [],
+  "judged": 43
+ },
+ {
+  "passage": 698,
+  "type": "direct",
+  "question": "What did many a farmer believe his dog was doing tonight?",
+  "answer": "choking",
+  "also": [],
+  "judged": 40
+ },
+ {
+  "passage": 705,
+  "type": "indirect",
+  "question": "Why did the little dark creatures resent the animal making noise at night?",
+  "answer": "They felt it interfered between them and man.",
+  "also": [
+   704,
+   706
+  ],
+  "judged": 40
+ },
+ {
+  "passage": 708,
+  "type": "direct",
+  "question": "What cheered the band of trolls among all the strangeness of Earth?",
+  "answer": "The solemn sound of the echoes from the Freer's holy bell.",
+  "also": [
+   707
+  ],
+  "judged": 39
+ },
+ {
+  "passage": 709,
+  "type": "indirect",
+  "question": "What did they call the ceremony sung when the big light first rose?",
+  "answer": "moon's-morning",
+  "also": [
+   710
+  ],
+  "judged": 44
+ },
+ {
+  "passage": 716,
+  "type": "direct",
+  "question": "What did the mass of trolls do when sunrise came?",
+  "answer": "Went to the windows to look at Earth.",
+  "also": [
+   717
+  ],
+  "judged": 38
+ },
+ {
+  "passage": 725,
+  "type": "indirect",
+  "question": "Who gave the signal before they chased the magical beast across human lands?",
+  "answer": "Orion",
+  "also": [],
+  "judged": 42
+ },
+ {
+  "passage": 730,
+  "type": "direct",
+  "question": "When Gazic said human folk might be best, what did Oth, Threl, and the others say?",
+  "answer": "Magic is best.",
+  "also": [
+   729,
+   731
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 734,
+  "type": "indirect",
+  "question": "How did the young hunter know where the horned horses liked to hide?",
+  "answer": "The chattering trolls guided him, for they knew the haunts of the lonely unicorns.",
+  "also": [
+   605,
+   735
+  ],
+  "judged": 46
+ },
+ {
+  "passage": 739,
+  "type": "direct",
+  "question": "What question did Lurulu ponder far into the night?",
+  "answer": "How to hunt unicorns with dogs in the darkness.",
+  "also": [
+   605,
+   606
+  ],
+  "judged": 41
+ },
+ {
+  "passage": 757,
+  "type": "indirect",
+  "question": "Who was it really that had fooled the little marsh lights?",
+  "answer": "a troll",
+  "also": [
+   758
+  ],
+  "judged": 29
+ },
+ {
+  "passage": 770,
+  "type": "direct",
+  "question": "What did they drink before refilling their mugs and praising Guhic?",
+  "answer": "Narl's heavy mead",
+  "also": [
+   769
+  ],
+  "judged": 37
+ },
+ {
+  "passage": 773,
+  "type": "indirect",
+  "question": "Did the old woman agree to give the villagers something to keep enchantments away?",
+  "answer": "No, she refused to give them any spell against magic.",
+  "also": [
+   774,
+   775,
+   779
+  ],
+  "judged": 38
+ },
+ {
+  "passage": 789,
+  "type": "direct",
+  "question": "What was within the dark circle where the Freer stood making his curses?",
+  "answer": "All was orderly and seemly, with no unhallowed things or mysteries troubling the quiet.",
+  "also": [
+   788,
+   792,
+   793
+  ],
+  "judged": 34
+ },
+ {
+  "passage": 800,
+  "type": "indirect",
+  "question": "What did the princess ask her dad to give her so she could bring her family back to his realm?",
+  "answer": "A rune that would restore Alveric and Orion to her, bringing them over the border into Elfland.",
+  "also": [
+   155
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 802,
+  "type": "direct",
+  "question": "How many runes do you have that can pass the frontier?",
+  "answer": "No rune but one, and that the last of the potencies of our realm.",
+  "also": [
+   803,
+   807
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 803,
+  "type": "indirect",
+  "question": "Why wouldn't he give her the very last spell he had?",
+  "answer": "He was saving it for a distant, unknown day of peril.",
+  "also": [
+   809,
+   810
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 804,
+  "type": "direct",
+  "question": "How had he moved Elfland back to the edge of the fields of men?",
+  "answer": "By a magical gesture, as tides are swung by the moon.",
+  "also": [
+   441,
+   805,
+   807
+  ],
+  "judged": 40
+ },
+ {
+  "passage": 807,
+  "type": "indirect",
+  "question": "Could anything besides that one special incantation shift their homeland across the boundary?",
+  "answer": "No — never can any rune but one, or spell or wonder or any magical thing, move the realm one wing's width over the earthly border.",
+  "also": [
+   802,
+   808
+  ],
+  "judged": 41
+ },
+ {
+  "passage": 809,
+  "type": "direct",
+  "question": "What did she pray the elvish king for again?",
+  "answer": "The ultimate rune, the long-hoarded treasure of Elfland.",
+  "also": [
+   803,
+   808
+  ],
+  "judged": 43
+ },
+ {
+  "passage": 810,
+  "type": "indirect",
+  "question": "Why wouldn't the old magical ruler give the woman the strong charm she wanted?",
+  "answer": "He feared to face the coming years without that last great potency.",
+  "also": [
+   809,
+   811
+  ],
+  "judged": 46
+ },
+ {
+  "passage": 821,
+  "type": "direct",
+  "question": "Who was sitting on a rock gazing into the moon when Alveric crept out?",
+  "answer": "Zend",
+  "also": [],
+  "judged": 41
+ },
+ {
+  "passage": 823,
+  "type": "indirect",
+  "question": "Who knocked out the young lord when he tried to sneak off to the magical realm?",
+  "answer": "Niv",
+  "also": [
+   820,
+   822,
+   824
+  ],
+  "judged": 45
+ },
+ {
+  "passage": 826,
+  "type": "direct",
+  "question": "What did Niv esteem himself the leader of?",
+  "answer": "a greater band than were visible",
+  "also": [
+   827
+  ],
+  "judged": 25
+ },
+ {
+  "passage": 844,
+  "type": "indirect",
+  "question": "What did the animals' owner see coming toward them from the east?",
+  "answer": "A shimmering line of silver or blue, flickering with strange colors, preceded by faint old songs.",
+  "also": [
+   843,
+   845,
+   860
+  ],
+  "judged": 49
+ },
+ {
+  "passage": 847,
+  "type": "direct",
+  "question": "Who heard the horns of Elfland sounding in Erl all day?",
+  "answer": "Only Orion heard them.",
+  "also": [
+   336,
+   339,
+   340,
+   848,
+   849
+  ],
+  "judged": 35
+ },
+ {
+  "passage": 850,
+  "type": "indirect",
+  "question": "Who was the guy thinking about when he wandered among the little folk that day?",
+  "answer": "His mother",
+  "also": [],
+  "judged": 45
+ },
+ {
+  "passage": 854,
+  "type": "direct",
+  "question": "What did people go tell Narl and the elders of Erl?",
+  "answer": "See what your plans have done. See what you have brought on the village.",
+  "also": [
+   855
+  ],
+  "judged": 30
+ },
+ {
+  "passage": 857,
+  "type": "indirect",
+  "question": "What did the men in the council room do when strange creatures filled the town?",
+  "answer": "They sat in silence, unsure what to say.",
+  "also": [
+   764,
+   765,
+   767
+  ],
+  "judged": 42
+ },
+ {
+  "passage": 862,
+  "type": "direct",
+  "question": "What did Orion know the horns were proclaiming?",
+  "answer": "The approach of a princess of the elfin line.",
+  "also": [
+   849
+  ],
+  "judged": 36
+ },
+ {
+  "passage": 875,
+  "type": "indirect",
+  "question": "What happened to the two guys with wild thoughts after the old woman heard the songs?",
+  "answer": "They found ease and their thoughts sank to rest and slept.",
+  "also": [],
+  "judged": 44
+ }
+]
