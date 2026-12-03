@@ -2,10 +2,12 @@
  * powers: player-side actions packages declare (God / Dungeon Keeper play).
  *
  * The bar (#powerBar, bottom middle): buttons the game and packages add.
- * Core puts "Mark" there (designate.js) and "Orders" (orders.js); a package
+ * Core puts "Mark" there (designate.js) and "Orders" (orders.js), shown only in a God / command-style
+ * world (commandWorld(): the scenario's "commands", no avatar, a package's powers or buttons, orders,
+ * demands, marked work or resources); a package
  * adds its powers (below) or buttons of its own (api.bar.add). Everything a
  * package added is removed when its scenario ends.
- *   tablefolkBar.add({ id, label, icon, title, run(), order }) -> remove(); .remove(id); .set(id, patch); .list()
+ *   tablefolkBar.add({ id, label, icon, title, run(), order, when() }) -> remove(); .remove(id); .set(id, patch); .list(); .commandWorld()
  * Resources (#resourceHud, top left): named world variables (belief, mana)
  * with limits and a change an hour; each is also the world flag of its name
  * (conditions read world.belief; a trigger can fire on it; saved with the
@@ -52,6 +54,19 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
   const buttons = new Map();   // id -> { id, label, icon, title, run, order, from, cost, disabled, on }
   let barEl = null, pickEl = null;
   function barNode() { if (!barEl) { barEl = document.createElement('div'); barEl.id = 'powerBar'; barEl.hidden = true; document.body.appendChild(barEl); barEl.addEventListener('click', e => { const b = e.target.closest('button[data-bar]'); if (!b) return; e.stopPropagation(); const x = buttons.get(b.dataset.bar); if (x && !b.disabled) try { x.run(); } catch (err) { console.warn('[bar]', x.id, err); } }); } return barEl; }
+  // A God / command-style world, where the bar belongs (2026-12-03: Mark and Orders sat in the middle of every
+  // ordinary walk-in world): the scenario's "commands" (true / false) wins; else no avatar ("player": {"avatar":
+  // false}), a package's powers, buttons, resources or designation kinds, or the scenario's own orders, demands,
+  // marked work or resources. modes.js reads it too (such a world keeps living by default).
+  function commandWorld() {
+    const s = window.tablefolkScenario?.active?.scn; if (!s) return false;
+    if (s.commands === true || s.commands === false) return s.commands;
+    if (s.player?.avatar === false) return true;
+    if ([...buttons.values()].some(b => b.from) || [...POWERS.values()].some(p => p.from) || fromPkg.size) return true;
+    if (['orders', 'demands', 'designations'].some(k => Array.isArray(s[k]) && s[k].length) || Object.keys(s.resources || {}).length) return true;
+    try { if ((window.tablefolkDesignate?.kinds?.() || []).some(k => k.from)) return true; } catch {}
+    return false;
+  }
   function render() {
     const el = barNode(), list = [...buttons.values()].sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
     const shown = list.filter(b => b.when ? b.when() : true);
@@ -222,7 +237,7 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     hud(); render();
   });
   (window.tablefolkSaveHooks ||= {}).resources = { save: () => R ? core().data() : null, restore: x => { if (!x) return; for (const [n, v] of Object.entries(x)) { if (!core().defs()[n]) core().declare(n, {}); core().set(n, v); mirror(n); } hud(); } };
-  window.tablefolkBar = { add, remove, set, list: () => [...buttons.values()], render, pick, useTool, tool: () => tool, cellAt, charAt };
+  window.tablefolkBar = { add, remove, set, list: () => [...buttons.values()], render, pick, useTool, tool: () => tool, cellAt, charAt, commandWorld };
   window.tablefolkResources = { declare, get: resources.get, add: resources.add, set: resources.set, can: resources.can, list: resources.list };
   window.tablefolkPowers = { register, remove: unregister, use, begin, list: () => [...POWERS.values()], resetPackaged, costText };
 })();

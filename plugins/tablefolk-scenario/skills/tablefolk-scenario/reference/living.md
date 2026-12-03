@@ -19,10 +19,40 @@ so these fields give them things to react to.
 
 ## Let them live (`live`, `pace`)
 
-`"live": true` starts the world living: everyone with a mind takes turns on
-their own (`app/live.js`). P, or the "let them live" button by the view
-buttons, pauses and resumes; without it, characters act only after the player
-does.
+`"live": true` starts the world living: the clock runs and everyone with a
+mind takes turns on their own (`app/live.js`). How much of that uses the
+model depends on the kind of world:
+
+- **A world the player walks around in** (the player has an avatar, and it is
+  not a God or command game: below) runs **interact-only** unless it sets a
+  `"mode"`: the day goes on in code (jobs, meals, sleep, routines, reflexes
+  to danger and needs: no model), and a character thinks with the model only
+  when the player engages it: speaks to it, gives it something, trades, opens
+  its menu, attacks it (this is the adventure mode below, with the world
+  around at full speed and no mode line). The one engaged stops its errand
+  where it is and stays put, facing the player, until the exchange is over:
+  20 s after the last line or deed between them (its reply included), or as
+  soon as the player walks off (farther than earshot + 2 squares); danger
+  still moves it. The **let them live** button (or P) switches the world to
+  full living (everyone thinks on their own, all the time: busier for the
+  model) and back. A world that wants full living for everyone from the start
+  says `"mode": "living"`; the player's choice in Settings ("How the game
+  runs") wins over both.
+- **A world the player watches or commands** (no avatar, `"player":
+  {"avatar": false}`; a God or Keeper game; or a walk-in world the player let
+  live) lives fully, and **pauses while the player is busy**: typing in the
+  chat box (or any text box), a menu open, a tool of the power bar in use
+  (Mark, Orders, a power picking its target, a pick strip such as the God
+  game's Prayers). Paused, the clock and everyone stand still and no new
+  background model call starts (one already running finishes); the player's
+  own words and orders still go first, and the one spoken to answers. A small
+  "⏸ Paused while you type" pill under the top bar says so, with **Resume**
+  (go on now); the world goes on by itself 3 s after the interaction ends and
+  the addressed character's reply is done. P, the button (or a God game's ⏸)
+  pauses it for good until pressed again (the pill then says "Paused").
+
+Without `"live"` characters act only after the player does; the button starts
+them living (fully, as before).
 
 Pacing runs on real time:
 
@@ -172,7 +202,9 @@ A living world runs in real time, but the characters share one model, and a
 slow model makes the player wait for turns and replies. `"mode"` chooses how
 time and the model are shared (`app/modes.js`):
 
-- **`"living"`** (the default): real time, as above. The player's
+- **`"living"`** (the default for a world without the player's avatar, or a
+  God or command game; a walk-in world runs as `"adventure"` unless it sets a
+  mode: "Let them live" above): real time, as above. The player's
   conversation always goes first: it jumps the queue of model calls the
   village has waiting (one already running finishes first), the reply streams
   into a bubble as it is written, and the player can walk on meanwhile (the
@@ -363,6 +395,14 @@ on a capable machine); free asks for whole turns. Measured: maintainer skill,
 brains.md, "Autonomy".
 
 ## Marks, orders and demands: the player's say
+
+The power bar (Mark, Orders, a package's powers) shows only in a God or
+command game: `"commands": true`, or, unset, a world with no avatar, a
+package that brings powers, buttons, resources or kinds of marks, or a world
+with its own `orders`, `demands`, `designations` or `resources`. An ordinary
+walk-in world has no bar and M does nothing; `"commands": false` hides it in
+any world (and lets a walk-in world run interact-only), `"commands": true`
+shows it in any world.
 
 God and Dungeon Keeper style play on the same village: the player marks work
 on the map, gives standing orders and makes demands, and the characters carry

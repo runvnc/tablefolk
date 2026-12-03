@@ -2676,6 +2676,53 @@ rented card (tools/cloud-gpu/README.md steps 1-3 first, tunnel on 9231):
     # a living village as the player gets it (far characters on rails), scored as before
     node live-eval.mjs scenarios/hearthvale.json --minutes=6 --autonomy=guided --model=bonsai2-9b --mode-radius=12 --label=living12
 
+### Walk-in worlds and the pause (2026-12-03)
+
+The owner, on the RTX 2060 with Gemma E2B, found "let them live" (the default
+for every generated world: `"live": true`) fighting the player: characters
+took autonomous turns while the player talked to one, competing for the GPU,
+and the one spoken to walked off on its errand. Now:
+
+- **Walk-in default** (`modes-core.js resolve`: `walkIn`, `letLive`): a world
+  with `live`, the player's avatar and not `tablefolkBar.commandWorld()`
+  (powers.js: `"commands"`, else no avatar, a package's bar buttons, powers,
+  resources or designation kinds, or the scenario's orders, demands,
+  designations, resources) that sets no mode resolves to adventure, source
+  `walk-in`, below the world's and section's own mode and above the brain's
+  default. The adventure machinery is reused as is (encounter, `mayThink`,
+  queue priority 1); only `EW()` runs the world around an encounter at full
+  speed unless the world set `encounterWorld`, and the mode line and the
+  announce toast are left out. The live loop still runs (clock, jobs on
+  rails, reflexes). live.js's button and P call `tablefolkModes.letLive()`
+  in such a world (source `let them live`: living); elsewhere they stop and
+  start the loop as before. A player attack now engages too (combat.js
+  `acted('attack', v.id)`).
+- **Holding still** (modes.js `holdStill`, live.js `turnOf`): a character the
+  player talked to, gave to, opened a menu on or attacked in the last 20 s
+  (its own words to the player extend it), or whose reply is on the way, and
+  within earshot + 2, skips its job / idle step (returns 1500 ms) and faces
+  the player, unless `tablefolkMind.foes(c, 4)` has someone. The first
+  engagement cuts its walk at the square it is on (`halt`: a one-square
+  `startTurnPath`; jobs.js's `walkTries` reset so the errand is not counted
+  as failed).
+- **The pause** (modes.js `pauseTick`, every 250 ms): in living mode with the
+  loop on, an interaction (a text box focused with a key in the last 4 s, or
+  words in it and a key in 20 s; `tablefolkMenu.active`; `tablefolkBar.tool()`;
+  `#tfPickBar` shown; `holdFor(reason)`), or the player's own pause
+  (`tablefolkLive.userPaused`, set by `stop({ user: true })` from P, the
+  button or a God game's ⏸) sets `paused`: `holdLive()` (the loop sleeps),
+  `clockRate()` 0 (the clock and needs), and `holdQueue()`, which the model
+  queue reads (`createQueue({ hold })`: no job under priority 2 starts;
+  `kick()` on resume). It lets go 3 s after the interaction ended and no
+  reply to the player is on the way (`_replying` or the player's words
+  pending, with a brain, at most 60 s). The pill `#holdPill` says why, with
+  Resume (an override until the interaction ends, or `tablefolkLive.start()`
+  after the player's own pause). Player-initiated raw calls now ask for
+  priority 2 so the pause never holds them: orders.js reading an order,
+  menus.js matching a menu choice (designate.js already did).
+- live-eval.mjs asks for `mode=living` in the link by default (a walk-in
+  world would otherwise run interact-only and measure nothing).
+
 ## Rented-card checks: modes, decider, windows (2026-11-27)
 
 What the game modes, the decider and the larger Bonsai windows do on cards the

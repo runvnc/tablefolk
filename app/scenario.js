@@ -1052,6 +1052,9 @@
       // ({ "faithful": { "name", "members", "autonomy", "demands" } }; agents' "group" joins them), squares marked for
       // work at the start (plans by relation or cells), standing orders (rules or words), demands, resources' starts, the weather
       groups: s.groups && typeof s.groups === 'object' ? s.groups : null,
+      // the power bar's Mark and Orders, and living by default for a world with an avatar (powers.js commandWorld, modes.js):
+      // true a God / command-style world, false an ordinary one, unset: guessed (no avatar, a package's powers, orders...)
+      commands: s.commands === true ? true : s.commands === false ? false : null,
       designations: Array.isArray(s.designations) ? s.designations.filter(d => d && typeof d === 'object').slice(0, 64) : [],
       orders: Array.isArray(s.orders) ? s.orders.filter(o => typeof o === 'string' || (o && o.when && o.do)).slice(0, 32) : [],
       demands: Array.isArray(s.demands) ? s.demands.filter(d => d && typeof d === 'object' && (d.text || d.what)).slice(0, 32) : [], demandDelay: Number.isFinite(+s.demandDelay) && s.demandDelay !== null ? Math.max(0, +s.demandDelay) : null,

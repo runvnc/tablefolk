@@ -26,11 +26,24 @@
  * workflow's "do", a director event's "mode", tablefolkModes.set), the situation ("modeWhen": {"fight":
  * "turns", "talk": "adventure", "indoors": "turns"}), the player's choice in Settings ("How the game
  * runs"), and ?mode= in the link (tests). modes-core.js resolve() has the order.
+ * Walk-in worlds (2026-12-03): a living world with the player's avatar and no God / command play
+ * (powers.js commandWorld) that sets no mode runs as adventure ("walk-in": the day on rails, the model only
+ * for whoever the player engages, no mode line, the world around at full speed) until the player presses
+ * "let them live" (live.js: letLive(true), living; again: back). A character the player engages (talks to,
+ * gives to, opens a menu on, attacks) stops where it is and faces the player while the exchange lasts
+ * (holdStill: 20 s after the last line or deed, while its reply is on the way, within earshot + 2; live.js).
+ * Pause while the player is busy (living worlds, observer or opted in): typing in a text box, a menu open
+ * (menus.js), a tool or the pick strip of the power bar (Mark, Orders, a power), holdFor(reason, on) from
+ * other code, or the player's own pause (live.js P / the pause buttons). Paused: the live loop and the
+ * clock stand, and no background model call starts (world-integration.js passes holdQueue to the model
+ * queue; the player's own calls, priority 2, go on); it resumes 3 s after the interaction ends and the
+ * addressed character's reply is done. The pill under the top bar says why, with Resume.
  *
  *   window.tablefolkModes = { mode(), source, set(mode, why), setting(), setSetting(v), mayThink(g),
  *     whyNot(g), inEncounter(g), encounter: { open, members, end(reason) }, engage(id, why), clockRate(), speed, setSpeed(k) (1, 2, 4: the
  *     clock that much faster, turns that much sooner; a God game's fast-forward),
  *     holdLive(), holdReplies(), mayAct(c), paceFactor(c), blockStep(), stepTaken(), endTurn(),
+ *     walkIn(), letLive(on?), holdStill(c), engagedAt(id), paused, pauseWhy, holdQueue(), holdFor(reason, on), resume(),
  *     turn: { round, busy, actor, left }, options, diagRow(), noteEarly(g, used) }
  * Events: tablefolk-mode { mode, was, source }; tablefolk-encounter { phase: open|end, members, why,
  *   reason, lines, seconds }; tablefolk-turn { agentId, round } (a character's turn in a round begins);
@@ -66,14 +79,21 @@
   function readOptions() {
     const h = here() || {}, w = scn() || {}, f = k => h[k] ?? w[k];
     O = C.options({ modeRadius: urlRadius ?? f('modeRadius'), encounterWorld: f('encounterWorld'), turnMoves: f('turnMoves'), turnMinutes: f('turnMinutes') });
+    O.ewSet = !!f('encounterWorld');
   }
   function compute() {
     const h = here(), w = scn();
     return C.resolve({ url: urlMode, setting: setting() === 'world' ? null : setting(), when: h?.modeWhen || w?.modeWhen, situation, switched, section: h && h !== w ? h.mode : null, world: w?.mode,
       // a world with no mode on Bonsai 2.5 27B on a ~12 GB card: adventure (its replies take 8 s there against 16-26 s
       // in living, where the village's calls queue ahead: brains.md "Rented-card checks"); living elsewhere
+      walkIn: walkIn(), letLive: letLiveOn,
       brain: window.tablefolkTightCard?.() ? 'adventure' : null });
   }
+  // a living world the player walks around in, with no God / command play (powers.js commandWorld): interact-only
+  // by default (modes-core.js resolve: adventure, source "walk-in"), living when the player lets them live
+  let letLiveOn = false;
+  function walkIn() { const w = scn(); return !!(w && w.live && me() && !(window.tablefolkBar?.commandWorld?.() ?? false)); }
+  function letLive(on) { if (on === undefined) return letLiveOn; letLiveOn = !!on; window.tablefolkDiag?.note?.('mode', on ? 'let them live (the player)' : 'interact-only again (the player)'); refresh(); return letLiveOn; }
   function refresh(quiet = false) {
     const r = compute(), was = current;
     current = r.mode; source = r.source;
@@ -94,6 +114,7 @@
     renderPick();
   }
   function announce() {
+    if (source === 'walk-in') return;
     toast({
       living: 'Living world: everyone lives in real time.',
       adventure: 'Adventure: the world runs by itself while you explore. Talk to someone and they think for themselves until you walk away.',
@@ -101,7 +122,7 @@
     }[current]);
   }
   function describeSource() {
-    return { link: 'set by the link (?mode=)', setting: 'your choice in Settings', switched: 'switched by the story', section: 'this place\'s own', world: 'this world\'s', default: 'the default' }[source] || (source.startsWith('when ') ? 'while ' + { fight: 'in a fight', talk: 'talking', indoors: 'indoors' }[source.slice(5)] : source);
+    return { link: 'set by the link (?mode=)', setting: 'your choice in Settings', switched: 'switched by the story', section: 'this place\'s own', world: 'this world\'s', default: 'the default', 'walk-in': 'a world you walk in: characters think when you engage them; "let them live" for more', 'let them live': 'you let them live' }[source] || (source.startsWith('when ') ? 'while ' + { fight: 'in a fight', talk: 'talking', indoors: 'indoors' }[source.slice(5)] : source);
   }
   // the situation, for "modeWhen" (checked every 400 ms)
   function sense() {
@@ -143,7 +164,7 @@
   }
   addEventListener('tablefolk-player-chat', e => { const id = e.detail?.agentId; if (!id) return; engage(id, 'talk'); enc.line('player'); lastWords = String(e.detail?.text || ''); });
   addEventListener('tablefolk-menu', e => { if (e.detail?.agentId) engage(e.detail.agentId, 'menu'); });
-  addEventListener('tablefolk-player-turn', e => { if (e.detail?.kind === 'give' && e.detail.to) engage(e.detail.to, 'give'); });
+  addEventListener('tablefolk-player-turn', e => { if ((e.detail?.kind === 'give' || e.detail?.kind === 'attack') && e.detail.to) engage(e.detail.to, e.detail.kind); });
   addEventListener('tablefolk-say', e => {
     const d = e.detail || {}, g = byId(d.agentId); if (!g || !me()) return;
     if (enc.has(g.id)) { enc.line(g.id); return; }
@@ -172,12 +193,15 @@
   }
   function whyNot(g) { return current === 'adventure' ? 'adventure: on rails until the player talks with it' : `${current === 'turns' ? 'turn by turn' : 'living'}: more than ${O.radius} squares from the player, on rails until it comes near`; }
   const encSlow = () => current === 'adventure' && enc.open;
+  // (a walk-in world's default runs on at full speed beside an encounter: its day is code, no model; a world's own
+  // "encounterWorld" still counts)
+  const EW = () => source === 'walk-in' && !O.ewSet ? 'run' : O.encounterWorld;
   // the world's speed (a god's time controls: 1, 2, 4): the clock runs that much faster and turns come that much sooner
   let speed = 1;
   const setSpeed = k => { speed = Math.max(.25, Math.min(8, +k || 1)); try { window.tablefolkDiag?.note?.('mode', `speed x${speed}`); } catch {} return speed; };
-  function clockRate() { if (current === 'turns') return 0; if (encSlow()) return (O.encounterWorld === 'pause' ? 0 : O.encounterWorld === 'run' ? 1 : O.slowRate) * speed; return speed; }
-  const mayAct = c => !(encSlow() && O.encounterWorld === 'pause' && !enc.has(c.id));
-  const paceFactor = c => (encSlow() && O.encounterWorld === 'slow' && !enc.has(c.id) ? 1 / O.slowRate : 1) / speed;
+  function clockRate() { if (current === 'turns' || paused) return 0; if (encSlow()) return (EW() === 'pause' ? 0 : EW() === 'run' ? 1 : O.slowRate) * speed; return speed; }
+  const mayAct = c => !(encSlow() && EW() === 'pause' && !enc.has(c.id));
+  const paceFactor = c => (encSlow() && EW() === 'slow' && !enc.has(c.id) ? 1 / O.slowRate : 1) / speed;
 
   // ---------------------------------------------------------------- turn by turn
   const budget = C.createBudget(6);
@@ -270,13 +294,14 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
   function hud() {
     if (current === 'turns') return turnBar(true);
     const el = line();
-    if (current !== 'adventure' || !scn()) { shown(el, false); return; }
+    // (a walk-in world's interact-only default shows no line: it is how such a world plays, not a mode to mind)
+    if (current !== 'adventure' || !scn() || source === 'walk-in') { shown(el, false); return; }
     shown(el, true);
     setLine(el, enc.open ? `<span>Adventure</span><span class="m">talking with</span><span class="who">${esc(enc.members.join(', '))}</span>` : `<span>Adventure</span><span class="m">exploring · talk to someone to engage them</span>`);
   }
   function turnBar(on) {
     const el = line();
-    if (!on || !scn()) { if (current !== 'adventure') shown(el, false); return; }
+    if (!on || !scn()) { if (current !== 'adventure' || source === 'walk-in') shown(el, false); return; }
     shown(el, true);
     setLine(el, roundBusy
       ? `<span>Round ${roundNo}</span><span class="m">${actor ? `<span class="who">${esc(actor.id)}</span>${(window.tablefolkAgency?.level?.(actor) || 'rails') !== 'rails' || (getBrainConfig(actor.id).pendingChat || []).length ? ' is thinking…' : '’s turn'}` : 'the others act…'}</span><button type="button" disabled>End turn</button>`
@@ -313,13 +338,13 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
   setTimeout(() => renderPick(true), 1500);
   function diagRow() {
     if (!scn()) return null;
-    const what = { living: `real time; only characters within ${O.radius || 'any'} squares use the model`, adventure: enc.open ? `talking with ${enc.members.join(', ')}; the rest on rails${O.encounterWorld === 'run' ? '' : ', the world ' + (O.encounterWorld === 'pause' ? 'paused' : 'slowed')}` : 'exploring: the world on rails, no model until you talk to someone', turns: `round ${roundNo}; ${O.turnMoves} squares a turn, ${O.turnMinutes} game minutes a round` }[current];
+    const what = { living: `real time; only characters within ${O.radius || 'any'} squares use the model${paused ? '; paused while you ' + pauseWhy : ''}`, adventure: enc.open ? `talking with ${enc.members.join(', ')}; the rest on rails${EW() === 'run' ? '' : ', the world ' + (EW() === 'pause' ? 'paused' : 'slowed')}` : 'exploring: the world on rails, no model until you talk to someone', turns: `round ${roundNo}; ${O.turnMoves} squares a turn, ${O.turnMinutes} game minutes a round` }[current];
     return ['Game mode', LABEL[current], what, 'ok', describeSource() + (early.used + early.dropped ? ` · early turns used ${early.used}, dropped ${early.dropped}` : '')];
   }
 
   // ---------------------------------------------------------------- a new world, a new section
   addEventListener('tablefolk-scenario-started', e => {
-    if (!e.detail?.sub) { switched = null; roundNo = 0; early = { used: 0, dropped: 0 }; }
+    if (!e.detail?.sub) { switched = null; roundNo = 0; early = { used: 0, dropped: 0 }; letLiveOn = false; engagedAt.clear(); holds.clear(); }
     // a section has its own mode; a switch made elsewhere does not follow the player in
     else switched = null;
     if (enc.open) endEncounter('left');
@@ -329,10 +354,125 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     budget.reset(O.turnMoves); turnBar(current === 'turns'); hud();
   });
 
+  // ---------------------------------------------------------------- engaged with the player: it stays put, facing them
+  // (any mode: the one the player talks to, gives to, opens a menu on or attacks stops its errand and faces the
+  // player while the exchange lasts: live.js turnOf asks holdStill before its job or idle step)
+  const engagedAt = new Map();   // id -> performance.now() of the last line or deed between it and the player
+  const HOLD_MS = 20000;
+  function engaged(id) {
+    const g = byId(id); if (!g || !me() || g.defeated) return;
+    const fresh = performance.now() - (engagedAt.get(id) || -1e9) > HOLD_MS;
+    engagedAt.set(id, performance.now());
+    if (fresh) halt(g);
+    face(g);
+  }
+  // its walk cut short at the square it is on (jobs.js walks it on afterwards; the try is not counted)
+  function halt(g) {
+    const tm = g.turnMove; if (!tm || g === me()) return;
+    try {
+      const k = Math.min(1, Math.max(0, tm.t)), q = typeof pathPoint === 'function' ? pathPoint(tm, k * k * (3 - 2 * k)).p : posOf(g);
+      const x = Math.round(q.x), z = Math.round(q.z);
+      if (Math.hypot(x - tm.end.x, z - tm.end.z) < 1.5) return;
+      startTurnPath(g, [{ x, z }]);
+      if (g._job?.sub) g._job.sub.walkTries = 0;
+      setTimeout(() => { if (!g.turnMove && g.anim === 'walk') { g.anim = 'idle'; try { playRig(g, 'idle', true); } catch {} } face(g); }, (g.turnMove?.dur || .5) * 1000 + 100);
+    } catch (e) { console.warn('[modes] halt', g.id, e); }
+  }
+  function face(g) {
+    const p = me(); if (!p || !g || g.turnMove || g.pose) return;
+    const a = posOf(g), b = posOf(p);
+    if (Math.hypot(b.x - a.x, b.z - a.z) > 0.3) try { setCharacterFacing(g, new BABYLON.Vector3(b.x - a.x, 0, b.z - a.z)); } catch {}
+  }
+  // still engaged: within earshot + 2 of the player and a line or deed in the last 20 s, or its reply on the way
+  function holdStill(g) {
+    const p = me(); if (!g || !p || g.defeated || p.defeated) return false;
+    if (dist(posOf(g), posOf(p)) > ear() + 2) return false;
+    if (g._replying || spokenToBy(g)) return true;
+    return performance.now() - (engagedAt.get(g.id) || -1e9) < HOLD_MS;
+  }
+  addEventListener('tablefolk-player-chat', e => { if (e.detail?.agentId) engaged(e.detail.agentId); });
+  addEventListener('tablefolk-menu', e => { if (e.detail?.agentId) engaged(e.detail.agentId); });
+  addEventListener('tablefolk-player-turn', e => { if (e.detail?.to && /^(give|attack|trade|sell|buy)$/.test(e.detail.kind)) engaged(e.detail.to); });
+  // (its own words to the player keep the exchange open)
+  addEventListener('tablefolk-say', e => { const g = byId(e.detail?.agentId); if (g && g._spoke?.to === 'player' && performance.now() - (engagedAt.get(g.id) || -1e9) < HOLD_MS) engagedAt.set(g.id, performance.now()); });
+
+  // ---------------------------------------------------------------- paused while the player is busy (living)
+  // A living world (observer: God, Keeper, no avatar; or a walk-in world the player let live) stands still while
+  // the player types, has a menu open, or uses a tool (the power bar's pick strip or pointer tool: Mark, Orders,
+  // a power), or while code holds it (holdFor), and while the player paused it themselves (live.js). No new
+  // background model call starts (holdQueue); the player's own calls (priority 2) go on, and the addressed
+  // character answers. It goes on 3 s after the interaction ended and no reply to the player is on the way.
+  let paused = false, pauseWhy = '', lastBusyAt = 0, lastKeyAt = 0, override = false;
+  const holds = new Map();       // reason -> true (holdFor)
+  const RESUME_MS = 3000;
+  const textBox = el => !!el && ((/^(INPUT|TEXTAREA)$/.test(el.tagName) && !/^(checkbox|radio|range|button|submit|color|file)$/i.test(el.type || '')) || el.isContentEditable);
+  // (only keys that write: the arrow keys walk the avatar while the chat box is empty, app.js)
+  addEventListener('keydown', e => { if (textBox(document.activeElement) && !e.ctrlKey && !e.metaKey && (e.key?.length === 1 || /^(Backspace|Delete)$/.test(e.key))) lastKeyAt = performance.now(); }, true);
+  function interaction() {
+    const a = document.activeElement, now = performance.now();
+    // typing: a text box with the focus and a key in the last 4 s (or words in it, 20 s)
+    if (textBox(a) && (now - lastKeyAt < 4000 || (String(a.value || a.textContent || '').trim() && now - lastKeyAt < 20000))) return 'type';
+    if (window.tablefolkMenu?.active) return 'choose from a menu';
+    const B = window.tablefolkBar, t = B?.tool?.();
+    if (t) return t.power ? 'use a power' : t.mark ? 'mark work' : 'use a tool';
+    const strip = document.getElementById('tfPickBar'); if (strip && !strip.hidden) return 'give an order';
+    for (const [r] of holds) return r;
+    return '';
+  }
+  // (a reply to the player on the way: its words waiting, or being answered; at most a minute, and only with a brain)
+  const replyOnTheWay = () => !!window.tablefolk?.brainReady?.() && (state.characters || []).some(c => c._replying || spokenToBy(c));
+  const L = () => window.tablefolkLive;
+  function pauseTick() {
+    const applies = current === 'living' && !!scn();
+    const userPaused = applies && !!L()?.userPaused;
+    const why = applies && L()?.on ? interaction() : '';
+    const now = performance.now();
+    if (why) lastBusyAt = now; else override = false;
+    let next = '', on = false;
+    if (userPaused) { on = true; next = 'paused it'; }
+    else if (why && !override) { on = true; next = why; }
+    else if (applies && paused && !override && pauseWhy !== 'paused it' && (now - lastBusyAt < RESUME_MS || (replyOnTheWay() && now - lastBusyAt < 60000))) { on = true; next = pauseWhy; }
+    const was = paused; paused = on; pauseWhy = on ? next : '';
+    if (was !== paused) {
+      window.tablefolkDiag?.note?.('mode', paused ? `paused while you ${pauseWhy}` : 'going on');
+      console.info('[modes]', paused ? 'paused: ' + pauseWhy : 'going on');
+      emit('tablefolk-pause', { paused, why: pauseWhy });
+      if (!paused) try { window.tablefolkModelQueue?.kick?.(); } catch {}
+    }
+    pill();
+  }
+  setInterval(pauseTick, 250);
+  function holdFor(reason, on = true) { if (on) holds.set(String(reason), true); else holds.delete(String(reason)); pauseTick(); }
+  function resume() {
+    if (L()?.userPaused) L().start();
+    else if (paused) { override = true; lastBusyAt = 0; }
+    pauseTick();
+  }
+  function pause() { if (L()?.on) L().stop({ user: true }); pauseTick(); }
+  // the pill under the top bar: why it stands, and Resume
+  css.textContent += `#holdPill{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:31;display:flex;gap:8px;align-items:center;padding:3px 5px 3px 12px;border-radius:14px;font:600 12.5px/1.4 system-ui,sans-serif;background:rgba(20,24,30,.66);color:#f3ead7;white-space:nowrap;max-width:94vw}
+#holdPill[hidden]{display:none}#holdPill .m{opacity:.8;font-weight:500}
+#holdPill button{font:600 12px system-ui,sans-serif;padding:2px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#f3ead7;cursor:pointer}
+html.tf-modeline #holdPill{top:92px}html.tabletop #holdPill{top:auto;bottom:12px}`;
+  let pillHtml = '';
+  function pill() {
+    let el = document.getElementById('holdPill');
+    if (!el) { el = document.createElement('div'); el.id = 'holdPill'; el.hidden = true; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el);
+      el.addEventListener('mousedown', e => e.preventDefault());   // (the chat box keeps the focus)
+      el.addEventListener('click', e => { if (e.target.closest('[data-resume]')) resume(); }); }
+    el.hidden = !paused;
+    // (below the resources of a God game, which run across the top)
+    if (paused && !document.documentElement.classList.contains('tabletop')) { const r = document.getElementById('resourceHud'); const top = r && !r.hidden && r.getClientRects().length ? Math.round(r.getBoundingClientRect().bottom + 8) : null; el.style.top = top ? Math.max(60, top) + 'px' : ''; }
+    const html = paused ? `<span>⏸</span><span class="m">${pauseWhy === 'paused it' ? 'Paused' : 'Paused while you ' + esc(pauseWhy)}</span><button type="button" data-resume title="${pauseWhy === 'paused it' ? 'Go on (P)' : 'Let the world go on now'}">Resume</button>` : '';
+    if (html !== pillHtml) { el.innerHTML = html; pillHtml = html; }
+  }
+
   window.tablefolkModes = {
+    walkIn, letLive, holdStill, engagedAt: id => engagedAt.get(id) || 0, get paused() { return paused; }, get pauseWhy() { return pauseWhy; },
+    holdQueue: () => paused, holdFor, resume, pause,
     mode: () => current, get source() { return source; }, set, setting, setSetting, mayThink, whyNot,
     inEncounter: g => !!g && enc.has(g.id), engage, encounter: { get open() { return enc.open; }, get members() { return enc.members; }, end: endEncounter },
-    clockRate, holdLive: () => current === 'turns', holdReplies: () => current === 'turns', mayAct, paceFactor, get speed() { return speed; }, setSpeed,
+    clockRate, holdLive: () => current === 'turns' || paused, holdReplies: () => current === 'turns', mayAct, paceFactor, get speed() { return speed; }, setSpeed,
     blockStep, stepTaken, endTurn, noteEarly, diagRow, get options() { return { ...O }; },
     turn: { get round() { return roundNo; }, get busy() { return roundBusy; }, get actor() { return actor?.id || null; }, get left() { return budget.left; }, get early() { return { ...early }; } },
   };

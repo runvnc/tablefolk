@@ -43,14 +43,19 @@
     return null;
   }
   // highest first: the link, the player's setting, the situation, a switch (trigger, event), the section, the world
+  // walkIn: a living world the player walks around in (an avatar, no God/command play) that sets no mode: the
+  //   characters use the model only when the player engages them (adventure), unless the player let them live
+  //   (letLive: the "let them live" button) (2026-12-03: a living village's background turns fought the player's
+  //   conversation for a 6 GB card, and the characters walked off mid-talk)
   // brain: the brain's own default when the world sets none (modes.js: adventure for Bonsai 2.5 27B on a ~12 GB card)
-  function resolve({ url, setting, when, situation, switched, section, world, brain } = {}) {
+  function resolve({ url, setting, when, situation, switched, section, world, walkIn, letLive, brain } = {}) {
     if (normalize(url)) return { mode: url, source: 'link' };
     if (normalize(setting)) return { mode: setting, source: 'setting' };
     const s = situational(when, situation); if (s) return { mode: s.mode, source: 'when ' + s.why };
     if (normalize(switched)) return { mode: switched, source: 'switched' };
     if (normalize(section)) return { mode: section, source: 'section' };
     if (normalize(world)) return { mode: world, source: 'world' };
+    if (walkIn) return letLive ? { mode: 'living', source: 'let them live' } : { mode: 'adventure', source: 'walk-in' };
     if (normalize(brain)) return { mode: brain, source: 'brain' };
     return { mode: 'living', source: 'default' };
   }
@@ -113,13 +118,16 @@
   // world-integration.js); with more than one, a job of priority 2 or more (the player's conversation) runs beside
   // nothing new: no background job starts while one is running, so the player's answer shares the model with at
   // most the one call that was already running
-  function createQueue({ slots = 1 } = {}) {
+  // hold: a function; while it returns true, no job under priority 2 starts (they wait; the player's own go on):
+  // a living world paused while the player types, uses a tool or a menu (modes.js); kick() when it lets go
+  function createQueue({ slots = 1, hold = null } = {}) {
     const waiting = [], running = new Set(); let seq = 0;
     const max = () => Math.max(1, Math.floor(+(typeof slots === 'function' ? slots() : slots)) || 1);
     function pump() {
       while (waiting.length && running.size < max()) {
         let best = 0; for (let i = 1; i < waiting.length; i++) { const a = waiting[i], b = waiting[best]; if (a.prio > b.prio || (a.prio === b.prio && a.seq < b.seq)) best = i; }
         if (running.size && waiting[best].prio < 2 && [...running].some(j => j.prio >= 2)) return;
+        if (waiting[best].prio < 2 && hold?.()) return;
         const job = waiting.splice(best, 1)[0]; running.add(job);
         Promise.resolve().then(job.fn).then(job.resolve, job.reject).finally(() => { running.delete(job); pump(); });
       }
@@ -128,6 +136,7 @@
       push(fn, prio = 0, tag = null) { return new Promise((resolve, reject) => { waiting.push({ fn, prio, seq: seq++, tag, resolve, reject }); pump(); }); },
       // raise the queued calls whose tag passes (a turn the player is waiting on)
       raise(test, prio) { for (const j of waiting) if (test(j.tag) && j.prio < prio) j.prio = prio; },
+      kick: () => pump(),
       get waiting() { return waiting.length; }, get busy() { return running.size > 0; }, get running() { return running.size; },
       get order() { return waiting.slice().sort((a, b) => b.prio - a.prio || a.seq - b.seq).map(j => j.tag); },
     };
@@ -143,8 +152,8 @@
   //     ahead: [what was running or queued before it when it was queued], busyAtStart: [given-up calls the engine
   //     was still on when it started], error }]
   //   onGiveUp(call, line): the line names what was ahead of it and what the engine is still on
-  function createModelCalls({ decide, slots = 1, giveUpMs = 120000, graceMs = 10000, keep = 40, now = () => Date.now(), onChange = () => {}, onGiveUp = () => {} } = {}) {
-    const Q = createQueue({ slots }), list = [], open = new Set(); let n = 0;
+  function createModelCalls({ decide, slots = 1, hold = null, giveUpMs = 120000, graceMs = 10000, keep = 40, now = () => Date.now(), onChange = () => {}, onGiveUp = () => {} } = {}) {
+    const Q = createQueue({ slots, hold }), list = [], open = new Set(); let n = 0;
     const secs = ms => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
     const label = c => `${c.agentId} (${c.kind}${c.prio ? ', priority ' + c.prio : ''}, ` + (c.startedAt == null ? `queued ${secs(now() - c.queuedAt)} ago` : c.outcome === 'running' ? `running ${secs(now() - c.startedAt)}` : `${c.outcome} ${secs(now() - c.endedAt)} ago, the engine still on it after ${secs(now() - c.startedAt)}`) + ')';
     const changed = () => { try { onChange(); } catch {} };

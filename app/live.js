@@ -2,8 +2,12 @@
  * the player watches (or joins in). Without it they act only after the
  * player moves (play.js's turn round).
  *
- *   P, or the ▶ button by the view buttons     start / pause
- *   window.tablefolkLive.start() / stop() / toggle(), .on
+ *   P, or the ▶ button by the view buttons     start / pause (a walk-in world: let them live / back
+ *                                              to interact-only, modes.js letLive; the loop keeps running)
+ *   window.tablefolkLive.start() / stop({ user }) / toggle(), .on, .userPaused (the player paused it: modes.js
+ *   holds the model queue and shows the pill)
+ * A character engaged with the player (modes.js holdStill) stays put facing the player instead of its
+ * job or idle step, unless danger is near.
  *
  * Pacing, by real time (back to back, everyone talked without pause):
  *   - each character has its own next-turn time, PACE.turn seconds apart
@@ -177,6 +181,14 @@
       const J = window.tablefolkJobs, jobbed = !hostile && !P()?.isAnimal?.(c) && !!J?.handles?.(c);
       let next = null, asyncTurn = false;
       try {
+        // engaged with the player (modes.js holdStill: talked to, given to, a menu, attacked, in the last 20 s and
+        // near): it stays where it is, facing the player, until the exchange is over; danger still moves it
+        if (why !== 'pending' && !hostile && !P()?.isAnimal?.(c) && window.tablefolkModes?.holdStill?.(c) && !(window.tablefolkMind?.foes?.(c, 4) || []).length) {
+          const p = me(), a = posOf(c), b = p && posOf(p);
+          if (b && !c.turnMove && !c.pose && Math.hypot(b.x - a.x, b.z - a.z) > .3) try { setCharacterFacing(c, new BABYLON.Vector3(b.x - a.x, 0, b.z - a.z)); } catch {}
+          if (c.anim === 'walk' && !c.turnMove) { c.anim = 'idle'; try { playRig(c, 'idle', true); } catch {} }
+          return 1500;
+        }
         if (hostile && !mind) await monsterTurn(c);
         else if (P()?.isAnimal?.(c)) await animalTurn(c);
         // pushed too far (mind.js tempers): a blow, or a step closer; its model
@@ -237,22 +249,47 @@
   function status(t) {
     const el = document.getElementById('liveStatus'); if (el) el.textContent = t || (on ? 'they are living their lives' : '');
   }
+  // A walk-in world (modes.js walkIn: a living world with the player's avatar, no God / command play) runs its day
+  // in code and gives the model only to whoever the player engages; the button there lets them live (modes.js
+  // letLive: living, everyone uses the model in turn) and, pressed again, takes them back to that.
+  const MO = () => window.tablefolkModes;
+  const walkIn = () => !!MO()?.walkIn?.();
+  let userPaused = false;   // the player paused it (P, the button, a God game's ⏸): modes.js holds the model queue too
   function button() {
     const b = document.getElementById('liveBtn'); if (!b) return;
+    if (walkIn()) {
+      const lv = on && !!MO().letLive();
+      b.classList.toggle('active', lv);
+      b.querySelector('span').textContent = lv ? 'living' : 'let them live';
+      b.title = lv ? 'living: everyone thinks and acts on their own. Press to go back: characters think when you talk to them (P)' : 'let them live: everyone thinks and acts on their own (uses the model all the time). Now: the day runs by itself and characters think when you talk to them (P)';
+      b.querySelector('svg').innerHTML = lv ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M7 4l13 8-13 8z"/>';
+      return;
+    }
     b.classList.toggle('active', on);
     b.querySelector('span').textContent = on ? 'pause' : 'let them live';
     b.title = on ? 'pause: characters act only after you do (P)' : 'let them live: everyone keeps acting on their own (P)';
     b.querySelector('svg').innerHTML = on ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M7 4l13 8-13 8z"/>';
   }
-  function start() {
-    if (on || !state.characters?.length) return;
+  function start(quiet = false) {
+    userPaused = false;
+    if (on || !state.characters?.length) { button(); return; }
     lastPlayerAt = performance.now();
     on = true; button(); status('');
-    window.tablefolkToast?.('Let them live: everyone acts on their own. P pauses.', { type: 'info' });
+    if (!quiet && !walkIn()) window.tablefolkToast?.('Let them live: everyone acts on their own. P pauses.', { type: 'info' });
     loop = run().catch(e => console.error('[live]', e)).finally(() => { loop = null; });
   }
-  function stop() { if (!on) return; on = false; button(); status(''); }
-  function toggle() { on ? stop() : start(); }
+  function stop({ user = false } = {}) { if (!on) return; on = false; if (user && window.tablefolkScenario?.active?.scn?.live) userPaused = true; button(); status(''); }
+  function toggle() {
+    if (walkIn()) {
+      const lv = !MO().letLive();
+      MO().letLive(lv);
+      if (lv) { start(true); window.tablefolkToast?.('Let them live: everyone thinks and acts on their own, all the time (busier for the model). P goes back.', { type: 'info' }); }
+      else window.tablefolkToast?.('Back to: the day runs by itself; characters think when you talk to them.', { type: 'info' });
+      button(); return;
+    }
+    on ? stop({ user: true }) : start();
+  }
+  addEventListener('tablefolk-mode', () => button());
   addEventListener('keydown', e => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'p' || e.key === 'P') { e.preventDefault(); toggle(); }
@@ -267,16 +304,16 @@
   // player sees the day from its first minute. A newer world cancels the wait.
   let startGen = 0;
   addEventListener('tablefolk-scenario-started', e => {
-    stop(); turns = 0; if (!e.detail?.sub) ticks = 0;
+    stop(); userPaused = false; turns = 0; if (!e.detail?.sub) ticks = 0;
     const g = ++startGen; if (!e.detail?.live) return;
-    const go = () => setTimeout(() => { if (g === startGen) start(); }, 1500);
+    const go = () => setTimeout(() => { if (g === startGen) start(MO()?.walkIn?.()); }, 1500);
     // ...and while the characters' brain wakes (world-integration.js: downloading,
     // loading, warming up) they stand still too: the day starts with them awake
     // (at most 10 minutes; a brain that fails or is declined lets it start at once)
     const brain = () => !window.TABLEFOLK_BRAIN_WAKING ? Promise.resolve() : new Promise(r => { const t = setTimeout(r, 600000); addEventListener('tablefolk-brain-settled', () => { clearTimeout(t); r(); }, { once: true }); });
     const L = window.tablefolkLoading; (L?.whenRevealed ? L.whenRevealed() : Promise.resolve()).then(brain).then(go);
   });
-  window.tablefolkLive = { start, stop, toggle, setPace, turnOf, get pace() { return pace; }, eventGap: () => rand(P0().event) * tempo(), get on() { return on; }, get ticks() { return ticks; },
+  window.tablefolkLive = { start, stop, toggle, setPace, turnOf, get pace() { return pace; }, get userPaused() { return userPaused; }, eventGap: () => rand(P0().event) * tempo(), get on() { return on; }, get ticks() { return ticks; },
     // a moment for a line (jobs.js remarks and evening talk wait for it)
     quiet: () => performance.now() - lastSpeechAt >= P0().quiet * 1000 * tempo(),
     // rounds: as many turns as there are characters (the timed events' "round")

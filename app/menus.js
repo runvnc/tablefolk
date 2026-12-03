@@ -76,7 +76,7 @@ const scripted = i => i.reply != null || i.act != null || i.set != null || i.tak
 // the characters' model, when it is loaded
 const brainReady = () => /ready/i.test($('brainStatus')?.textContent || '') && !!window.tablefolkLLM && window.tablefolkBrainInfo?.()?.engine !== 'none';
 const modelPick = modelChooser(async (messages, { maxTokens, temperature }) => {
-  const r = await window.tablefolkLLM.chat.completions.create({ messages, max_tokens: maxTokens, temperature, agentId: 'menu' });
+  const r = await window.tablefolkLLM.chat.completions.create({ messages, max_tokens: maxTokens, temperature, agentId: 'menu', priority: 2 });   // (the player waits on it: ahead of the village's calls)
   return r?.choices?.[0]?.message?.content || '';
 }, { log });
 const pick = (question, options, opts) => brainReady() ? modelPick(question, options, opts) : Promise.resolve(null);

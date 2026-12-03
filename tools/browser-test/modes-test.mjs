@@ -27,6 +27,11 @@ t('modeWhen idle when the situation does not hold', M.resolve({ world: 'living',
 t('fight wins over talk', M.situational({ talk: 'adventure', fight: 'turns' }, { talk: true, fight: true }).mode, 'turns');
 t('the player setting over the situation', M.resolve({ setting: 'living', when: { fight: 'turns' }, situation: { fight: true } }).mode, 'living');
 t('the link over everything', M.resolve({ url: 'turns', setting: 'living', world: 'adventure' }), { mode: 'turns', source: 'link' });
+t('a walk-in world with no mode: interact-only (adventure)', M.resolve({ walkIn: true }), { mode: 'adventure', source: 'walk-in' });
+t('... the player let them live: living', M.resolve({ walkIn: true, letLive: true }), { mode: 'living', source: 'let them live' });
+t('... the world\'s own mode wins', M.resolve({ walkIn: true, world: 'living' }), { mode: 'living', source: 'world' });
+t('... and the player\'s setting', M.resolve({ walkIn: true, setting: 'living' }).mode, 'living');
+t('... a walk-in default before the brain\'s', M.resolve({ walkIn: true, brain: 'adventure' }).source, 'walk-in');
 t('a bad link value is ignored', M.resolve({ url: 'god', world: 'adventure' }).mode, 'adventure');
 
 // who may use the model
@@ -115,6 +120,16 @@ t('no distance: not', M.independent({ d: NaN }), false);
   t('bg3 waited for the player\'s call, not only for a free slot', log.indexOf('+bg3') > log.indexOf('-player'), true);
   const one = M.createQueue({ slots: 1 }); one.push(() => sleep(10)); one.push(() => sleep(10));
   t('one slot: one at a time', [one.running, one.waiting], [1, 1]);
+}
+// a held queue (a living world paused while the player types, modes.js): background calls wait, the player's go on
+{
+  let held = true; const Q = M.createQueue({ hold: () => held }), got = [];
+  const a = Q.push(async () => { got.push('bg'); }, 0, 'bg');
+  const b = Q.push(async () => { got.push('player'); }, 2, 'player');
+  await b; await sleep(5);
+  t('held: the player\'s call runs, the background one waits', [got.slice(), Q.waiting], [['player'], 1]);
+  held = false; Q.kick(); await a;
+  t('let go (kick): the background one runs', got, ['player', 'bg']);
 }
 // the turn lock: a waiting reply to the player goes before waiting background turns
 {

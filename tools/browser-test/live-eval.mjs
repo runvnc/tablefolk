@@ -62,8 +62,9 @@ const provoke = flag('provoke'), K = +(flag('k') || 8), insultSet = flag('insult
 const autonomy = flag('autonomy');
 // (--mode=adventure|turns: the game mode, modes.js; by default living with every character on the model,
 // modeRadius=0, as the measurements before the modes: an idle player would otherwise leave the far ones on rails;
-// --mode-radius=12 measures living as the player gets it)
-const pick = ['modeRadius=' + (flag('mode-radius') ?? '0'), flag('mode') && 'mode=' + flag('mode'), dayMode && 'dayMinutes=' + dayMinutes, autonomy && 'autonomy=' + autonomy + '&probe=0', flag('model') && 'model=' + flag('model'), flag('llm') && 'llm=' + encodeURIComponent(flag('llm')), flag('llm-model') && 'llmModel=' + encodeURIComponent(flag('llm-model')), flag('query')].filter(Boolean).join('&');
+// --mode-radius=12 measures living as the player gets it; since 2026-12-03 a walk-in world with no mode runs
+// interact-only (adventure), so living is asked for in the link)
+const pick = ['modeRadius=' + (flag('mode-radius') ?? '0'), 'mode=' + (flag('mode') || 'living'), dayMode && 'dayMinutes=' + dayMinutes, autonomy && 'autonomy=' + autonomy + '&probe=0', flag('model') && 'model=' + flag('model'), flag('llm') && 'llm=' + encodeURIComponent(flag('llm')), flag('llm-model') && 'llmModel=' + encodeURIComponent(flag('llm-model')), flag('query')].filter(Boolean).join('&');
 const INSULTS = {
   bakery: [
     'You are a useless, smelly little goblin and your pies taste like mud.',

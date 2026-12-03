@@ -107,7 +107,7 @@
         const msg = [{ role: 'system', content: 'You turn a player’s standing order in a village game into a JSON rule. Reply with one JSON object only.' },
           { role: 'user', content: `People: ${people.join(', ')}\nConditions use: raiders (how many raiders are about), raider_near (squares to the nearest), hour (0-24).\nActions: "wake": "<person>", "alarm": true, "all": "home", "go": {"who": "<person>", "to": "<place>"}, "notify": true.\nShape: {"when": "raiders > 2", "do": {"wake": "<person>"}}\n\nThe order: "${text}"` }];
         dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: 'player', kind: 'order' } }));
-        const out = await window.tablefolkLLM.chat.completions.create({ messages: msg, max_tokens: 80, temperature: 0, agentId: 'orders', thinking: false });
+        const out = await window.tablefolkLLM.chat.completions.create({ messages: msg, max_tokens: 80, temperature: 0, agentId: 'orders', thinking: false, priority: 2 });   // (the player waits on it: ahead of the village's calls)
         const a = window.TablefolkPlanCore.parseAnswer(out?.choices?.[0]?.message?.content);
         if (a?.when && a?.do && typeof a.when === 'string') { try { ST().check(a.when, { vars: vars() }); r = { when: a.when, do: a.do, as: a.do.wake || a.do.go?.who || null, source: text }; by = 'model'; } catch {} }
       } catch (e) { console.warn('[orders] words', e); }
@@ -326,7 +326,7 @@
   window.tablefolkJobs?.addUrgent?.(urgent);
   window.tablefolkJobs?.addWork?.(railsWork, true);   // (a demand has a deadline: before marked work)
   window.tablefolkAgency?.addOptions?.(options);
-  B()?.add({ id: 'orders', label: 'Orders', icon: '📜', title: 'Standing orders ("if more than two wolves come, wake the captain") and demands ("the faithful must bring 3 bread to the shrine by evening")', order: 20, run: () => tool('orders') });
+  B()?.add({ id: 'orders', label: 'Orders', icon: '📜', title: 'Standing orders ("if more than two wolves come, wake the captain") and demands ("the faithful must bring 3 bread to the shrine by evening")', order: 20, run: () => tool('orders'), when: () => B()?.commandWorld?.() ?? true });   // (a God / command-style world only: powers.js)
   window.tablefolkGroups = { all: groups.all, get: groups.get, of: groups.of, members: groups.members, autonomyOf: groups.autonomyOf, add: groups.add, join: groups.join, leave: groups.leave };
   window.tablefolkOrders = { add: r => O.add(r), remove: id => O.remove(id), list: () => O.list(), fromWords: orderFromWords, describe: r => OC().describeOrder(r), cardLines, fire, tool, urgent };
   window.tablefolkDemands = { create, cancel: id => { const d = Q.cancel(id); if (d) emitD(d, 'cancelled'); return d; }, refuse: (id, who, why) => { const d = Q.refuse(id, who, why); if (d) emitD(d, 'refused'); return d; }, list: () => Q.list(), open: () => Q.open(), get: id => Q.get(id),

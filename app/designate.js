@@ -448,9 +448,11 @@
   addEventListener('tablefolk-section', () => draw());
   (window.tablefolkSaveHooks ||= {}).designations = { save: () => board.data(), restore: x => { if (x) { board.load(x); draw(); } } };
   // the bar's Mark button
-  const mount = () => B()?.add({ id: 'mark', label: 'Mark', icon: '▦', title: 'Mark squares for work: walls, fences, digging, stockpiles, farm plots, clearing, guard posts, patrols (M)', order: 10, run: openTool, on: () => !!B().tool()?.mark });
+  // (only in a God / command-style world: powers.js commandWorld; an ordinary walk-in world has neither the button nor M)
+  const cmdWorld = () => B()?.commandWorld?.() ?? true;
+  const mount = () => B()?.add({ id: 'mark', label: 'Mark', icon: '▦', title: 'Mark squares for work: walls, fences, digging, stockpiles, farm plots, clearing, guard posts, patrols (M)', order: 10, run: openTool, on: () => !!B().tool()?.mark, when: cmdWorld });
   mount();
-  addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && window.tablefolkScenario?.active && !window.TABLEFOLK_TABLETOP) { e.preventDefault(); openTool(); } });
+  addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && window.tablefolkScenario?.active && !window.TABLEFOLK_TABLETOP && cmdWorld()) { e.preventDefault(); openTool(); } });
   // above rails: open work among the activities
   window.tablefolkAgency?.addOptions?.(options);
   // on rails: marked work before a worker's own steps, in its hours

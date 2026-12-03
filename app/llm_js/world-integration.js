@@ -746,7 +746,8 @@ async function main() {
     const timed = agent => { const t0 = performance.now(); return decide(agent).finally(() => { const a = window.tablefolkDecideSecs ||= []; a.push((performance.now() - t0) / 1000); if (a.length > 30) a.shift(); }); };
     // (?llmqueue=0: calls overlap as before, to diagnose an engine: tools/browser-test/llm-sweep.mjs)
     if (core?.createModelCalls && new URLSearchParams(location.search).get('llmqueue') !== '0') {
-      const MC = core.createModelCalls({ decide: timed, slots: parallelCalls, giveUpMs: GIVE_UP, graceMs: 10000,
+      // (hold: a living world paused while the player types, uses a tool or a menu, modes.js: background calls wait)
+      const MC = core.createModelCalls({ decide: timed, slots: parallelCalls, hold: () => !!window.tablefolkModes?.holdQueue?.(), giveUpMs: GIVE_UP, graceMs: 10000,
         onChange: () => { try { window.dispatchEvent(new CustomEvent('tablefolk-model-calls')); } catch {} },
         onGiveUp: (c, line) => { console.warn('[model] ' + line); appendLog('model: ' + line); window.tablefolkDiag?.note?.('brain', line); } });
       manager.decide = agent => MC.decide(agent);

@@ -218,7 +218,8 @@
     const who = nameOf(g), whom = nameOf(v);
     const wThe = w.kind === 'natural' ? 'its ' + w.name : w.name === 'fists' ? 'bare fists' : 'the ' + w.name, wA = w.kind === 'natural' ? 'its ' + w.name : withA(w.name);
     // the player's swing is a turn: nearby characters act after it (play.js)
-    if (isPlayer(g)) { state.playerAttackLock = performance.now(); setTimeout(() => window.tablefolkPlay?.acted('attack'), 450); }
+    // (with the one struck: modes.js lets it think and holds it facing the player, as a word to it does)
+    if (isPlayer(g)) { state.playerAttackLock = performance.now(); setTimeout(() => window.tablefolkPlay?.acted('attack', v.id), 450); }
     setTimeout(() => {
       if (v.defeated) return;
       window.tablefolkSfx?.play(miss ? 'miss' : HIT_SOUND[w.kind] || 'hitBlunt', v.root.position);
