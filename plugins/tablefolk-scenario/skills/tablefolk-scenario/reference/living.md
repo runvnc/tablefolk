@@ -17,7 +17,7 @@ so these fields give them things to react to.
 ]
 ```
 
-## Let them live (`live`, `pace`)
+## Living world (`live`, `pace`)
 
 `"live": true` starts the world living: the clock runs and everyone with a
 mind takes turns on their own (`app/live.js`). How much of that uses the
@@ -33,7 +33,7 @@ model depends on the kind of world:
   where it is and stays put, facing the player, until the exchange is over:
   20 s after the last line or deed between them (its reply included), or as
   soon as the player walks off (farther than earshot + 2 squares); danger
-  still moves it. The **let them live** button (or P) switches the world to
+  still moves it. The **living world** button (top bar, or P) switches the world to
   full living (everyone thinks on their own, all the time: busier for the
   model) and back. A world that wants full living for everyone from the start
   says `"mode": "living"`; the player's choice in Settings ("How the game
@@ -204,7 +204,7 @@ time and the model are shared (`app/modes.js`):
 
 - **`"living"`** (the default for a world without the player's avatar, or a
   God or command game; a walk-in world runs as `"adventure"` unless it sets a
-  mode: "Let them live" above): real time, as above. The player's
+  mode: "Living world" above): real time, as above. The player's
   conversation always goes first: it jumps the queue of model calls the
   village has waiting (one already running finishes first), the reply streams
   into a bubble as it is written, and the player can walk on meanwhile (the

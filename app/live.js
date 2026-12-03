@@ -1,4 +1,4 @@
-/* live.js -- "let them live": the characters keep acting on their own while
+/* live.js -- "living world" (was "let them live"): the characters keep acting on their own while
  * the player watches (or joins in). Without it they act only after the
  * player moves (play.js's turn round).
  *
@@ -260,14 +260,14 @@
     if (walkIn()) {
       const lv = on && !!MO().letLive();
       b.classList.toggle('active', lv);
-      b.querySelector('span').textContent = lv ? 'living' : 'let them live';
-      b.title = lv ? 'living: everyone thinks and acts on their own. Press to go back: characters think when you talk to them (P)' : 'let them live: everyone thinks and acts on their own (uses the model all the time). Now: the day runs by itself and characters think when you talk to them (P)';
+      b.querySelector('span').textContent = 'living world';
+      b.title = lv ? 'living world is on: everyone thinks and acts on their own. Press to go back: characters think when you talk to them (P)' : 'living world: everyone thinks and acts on their own (uses the model all the time). Now: the day runs by itself and characters think when you talk to them (P)';
       b.querySelector('svg').innerHTML = lv ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M7 4l13 8-13 8z"/>';
       return;
     }
     b.classList.toggle('active', on);
-    b.querySelector('span').textContent = on ? 'pause' : 'let them live';
-    b.title = on ? 'pause: characters act only after you do (P)' : 'let them live: everyone keeps acting on their own (P)';
+    b.querySelector('span').textContent = on ? 'pause' : 'living world';
+    b.title = on ? 'pause: characters act only after you do (P)' : 'living world: everyone keeps acting on their own (P)';
     b.querySelector('svg').innerHTML = on ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M7 4l13 8-13 8z"/>';
   }
   function start(quiet = false) {
@@ -275,7 +275,7 @@
     if (on || !state.characters?.length) { button(); return; }
     lastPlayerAt = performance.now();
     on = true; button(); status('');
-    if (!quiet && !walkIn()) window.tablefolkToast?.('Let them live: everyone acts on their own. P pauses.', { type: 'info' });
+    if (!quiet && !walkIn()) window.tablefolkToast?.('Living world: everyone acts on their own. P pauses.', { type: 'info' });
     loop = run().catch(e => console.error('[live]', e)).finally(() => { loop = null; });
   }
   function stop({ user = false } = {}) { if (!on) return; on = false; if (user && window.tablefolkScenario?.active?.scn?.live) userPaused = true; button(); status(''); }
@@ -283,7 +283,7 @@
     if (walkIn()) {
       const lv = !MO().letLive();
       MO().letLive(lv);
-      if (lv) { start(true); window.tablefolkToast?.('Let them live: everyone thinks and acts on their own, all the time (busier for the model). P goes back.', { type: 'info' }); }
+      if (lv) { start(true); window.tablefolkToast?.('Living world on: everyone thinks and acts on their own, all the time (busier for the model). P turns it off.', { type: 'info' }); }
       else window.tablefolkToast?.('Back to: the day runs by itself; characters think when you talk to them.', { type: 'info' });
       button(); return;
     }

@@ -63,7 +63,7 @@ approve the download on a user's behalf.
 | C | camera: the free camera, the follow camera and first person in turn (in first person your hands show the weapon and torch) |
 | V | first person and back (C reaches it too) |
 | H | window view: the webcam follows your head and the screen becomes a window onto the board: move your head and the board slides behind the frame; lean in to bring it closer (or, with the Graphics pane's "leaning in", to see more as through a real window) (face tracking in the browser; a small preview shows while it runs; hold still for half a second at the start) |
-| P | let them live (everyone acts on their own) / pause |
+| P | living world (everyone acts on their own; the button in the top bar) / pause |
 | Space, N | turn mode: end your turn (everyone near takes one; living.md, "How the game runs") |
 | I | the Adventurer pane |
 | Enter | chat |
@@ -135,7 +135,7 @@ back. It speaks softly to someone beside it and louder across a room.
 User mode (the default) keeps the screen for the world. The left rail has
 two icons: **Adventurer** (`I`: health, gold, wielded weapon, goal, items
 with give / drink / read / wield / drop, then the view buttons, pace and
-"let them live", then the controls) and **Settings** (your chat name;
+"living world", then the controls) and **Settings** (your chat name;
 **Running now**: the characters' model, the voice, the speech input and the
 graphics, each with its state and why it was chosen, and **Characters decide** (on rails, guided or free, and why), and **Game mode** (living, adventure or turn by turn, and why); **How the game runs**: as the world says (the default), Living world, Adventure or Turn by turn, for every world (living.md, "How the game runs"); **How much do characters decide for themselves?**: Auto (recommended: by what the brain loaded can do here, measured by a short capability check the first time; it may keep some decisions in code, shown as "guided (danger and needs in code)"), On rails, Assisted, Guided or Free, with what each costs (living.md); **Characters' brain online**: sign in with OpenRouter (or paste an OpenRouter key) and the characters think there, on your own account, when this device can't run their model or you want a bigger one; offered by itself when the model fails to load; links to the **Voice**
 and **Graphics** panes, **This device** and **Messages**; and the switch to

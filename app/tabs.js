@@ -140,7 +140,7 @@
     if (!anchors.has(id)) { const a = document.createComment(id); el.before(a); anchors.set(id, a); }
     if (dev) anchors.get(id).after(el); else slot.appendChild(el);
   }
-  function placeForMode() { place('chatNameLabel', 'settingsNameSlot'); place('viewBtns', 'advPlaySlot'); }
+  function placeForMode() { place('chatNameLabel', 'settingsNameSlot'); place('viewBtns', 'advPlaySlot'); place('liveBtn', 'topLiveSlot'); }
 
   function applyMode() {
     window.TABLEFOLK_DEV = dev;

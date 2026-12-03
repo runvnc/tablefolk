@@ -34,7 +34,7 @@
     }
     el.innerHTML = `<div class="wl-card">
       <button class="wl-x" data-close aria-label="close">×</button>
-      <header><h1>Tablefolk</h1><p>Little worlds where the characters think for themselves, with a small AI running right in your browser. Pick one and press <kbd>P</kbd> to let them live, or walk in and talk to them.</p></header>
+      <header><h1>Tablefolk</h1><p>Little worlds where the characters think for themselves, with a small AI running right in your browser. Pick one and press <kbd>P</kbd> for a living world, or walk in and talk to them.</p></header>
       <div class="wl-grid">${items.map((w, i) => `<button class="wl-world" data-play="${i}">
         <span class="wl-who">${(w.who || []).slice(0, 3).map(n => `<img alt="" src="/app/assets/tiles/characters/${esc(n)}.png" onerror="this.remove()">`).join('')}</span>
         <b>${esc(w.title)}</b><span class="wl-pitch">${esc(w.pitch)}</span>
