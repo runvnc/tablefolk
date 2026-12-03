@@ -497,24 +497,53 @@ every give/take/chest path moves it without special cases.
   `urgentLines` announces each lookup (`announce`: a log line, a toast in dev
   mode or with `localStorage.tablefolkShowLookups=1`, Settings → "Show book
   look-ups"; event `tablefolk-book-lookup`).
-- **Search** (`search(book, q, k, { all, rerank })`): BM25 over stemmed
-  content words, cosine against the passage vectors (int8 base64, one scale
-  per passage, re-normalised on load; EmbeddingGemma Matryoshka 256), reciprocal
-  rank fusion (k 60, top 40 of each), the top 8 re-ranked by a cross-encoder
-  (`Xenova/ms-marco-MiniLM-L-6-v2` q8 on WASM, in embed-worker.js, loaded on the
-  first rerank; ~140 ms for 8 passages). Gate: logit > -1, or cosine >= .8, or
-  logit > -9.6 and 1.4 above the candidates' median with cosine >= .66
-  (indirect questions score -9..-3 against -11 for the rest), or three
-  quarters of the query's words with BM25 > 2 and logit > -9 (a name
-  question in a novel: dozens of passages name him, the logits sit
-  together and none stood out, so nothing passed; not re-measured on
-  `books-test.mjs`). Without the
-  cross-encoder: cosine >= .70 and z >= 1.2, or >= .66 with half the query's
-  words, or >= .78; without vectors: half the words and BM25 > 1. Measured on
-  `tools/browser-test/scenarios/books.json` with `books-test.mjs`: 9 of 9
-  questions find their passage, 5 of 6 small-talk lines find nothing ("I will
-  bring you some bread" pulls the passage that mentions bread). Passages per
-  turn: 2 basic, 3 capable, 4 ambitious.
+- **Search** (`candidates(book, q, { keywordsOnly, rerank, pool })`, since
+  2026-12-03): BM25 over Porter-stemmed content words (British -ise folded into
+  -ize first; contractions lose their ending: didn't -> did not), cosine
+  against the passage vectors (int8 base64, one scale per passage,
+  re-normalised on load; EmbeddingGemma Matryoshka 256), both z-scored over the
+  whole book and fused 0.7 cosine + 0.3 BM25 (keywords only without vectors or
+  the model: the passages holding a word, by BM25); the fusion's top 20
+  re-ranked by a cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2` q8 on WASM, in
+  embed-worker.js, loaded on the first rerank; ~350 ms for 20) at logit + 0.5 x
+  the cosine's z. The relevance test (`pass`, per candidate): logit > -1, or
+  cosine >= .8, or logit > -9.6 and 1.4 above the candidates' median with
+  cosine >= .66 (indirect questions score -9..-3 against -11 for the rest), or
+  three quarters of the query's words with BM25 > 2 and logit > -9 (a name
+  question in a novel). Without the cross-encoder: cosine >= .70 and z >= 1.2,
+  or >= .66 with half the query's words, or >= .78; without vectors: half the
+  words and BM25 > 1.
+- **The gate, once per question** (`gate`): when the best candidate of all the
+  books it carries passes, the best k go in as they are, best first; else
+  nothing. (Before: a gate on every passage, which dropped the right one in 8
+  of 37 indirect questions.) `search(book, q, k)` is the same for one book
+  (`{ all: true }`: every candidate). On the herbal of `books-test.mjs` (run in
+  Node by `books-recall.mjs`): the five questions find their passage first;
+  "lovely weather", "hello mira" and "who owes the smith money?" find nothing
+  (best logits -10.6 .. -11.3); "a room at the inn by the bridge?" passes on
+  the road-and-bridge passage (cosine .80), as before. In an 8-passage book a
+  passing question brings the whole book at k 7 (ungated, by design).
+- **Passages a turn** (`passagesFor()`, `?bookk=N` overrides): a fifth of the
+  brain's window in characters up to 8k tokens and a tenth beyond, at ~520
+  characters a passage, 2..20. The window: `tablefolkBrainInfo().context`
+  when the brain sets it (Bonsai 2: the window chosen at load,
+  agent-brain.js `ctxTokens`); LiteRT 19,000 characters a turn (its
+  `charBudget`; Raon-1 nano 10,500); wllama 8,192 tokens (Qwen 0.5B 4,096);
+  an endpoint its saved `context`, else 32,768 for OpenRouter or this
+  server's proxy and 16,384 for another server; ~3.2 characters a token. So
+  Gemma E2B / E4B / 12B (LiteRT) 7, Raon-1 nano (LiteRT) 4, Inkling, SenseNova,
+  Raon GGUF and Bonsai at 8,192 10, Bonsai at 16,384 15, endpoints 20.
+  `urgentLines` puts them best first (it sorted by passage number before), one
+  line a book.
+- **History** (`forHistory`, `historyNote`): the passages are in that turn's
+  prompt only. world-integration.js `bookHistory` sets `historyText` on the
+  turn's user message (LiteRT only: an endpoint would send the field on) with
+  each book line swapped for `(You looked in "<title>" about: <question>)`;
+  litert-worker.js `generateText` keeps that text in its history (what a
+  rebuilt conversation reads) instead of the prompt. The live conversation
+  keeps its cache as it is (no rebuild forced). The note also goes into
+  `cfg.messages` after the speech (the game's history: endpoint, wllama and
+  Bonsai prompts are built from it, and the passages never went there).
 - A sentence-level embedding re-rank was tried first and dropped: single
   sentences match small talk (the weather -> a comfrey sentence at .725).
 - **Warm-up**: `load(books, agents)` with any `readsBooks` agent starts the
@@ -617,7 +646,32 @@ What it says:
   little here because direct questions are already at 98% and indirect ones
   share no words by design.
 
-Recommendation (not built yet):
+Built 2026-12-03 (all four below; "Search" above). Re-measured with the same
+tool, the pipeline exactly as a turn runs it (`candidates` + the gate, in the
+vm), recall %, all / direct / indirect:
+
+| | @1 | @2 | @4 | @7 | @8 | @10 | @15 | @20 | MRR |
+|---|---|---|---|---|---|---|---|---|---|
+| before: books.js search, gated (a turn) | 63/93/33 | 68/98/38 | 73/98/48 | | 73/98/48 | | (8 max) | | .67 |
+| after: a turn (gate on the best) | 67/93/40 | 76/100/52 | 83/100/65 | 85/100/70 | 86/100/72 | 88/100/75 | 91/100/82 | 91/100/82 | .74 |
+| after, gate on any candidate | 67/93/40 | 76/100/52 | 83/100/65 | 86/100/72 | 87/100/73 | 88/100/77 | 92/100/83 | 92/100/83 | .74 |
+| before: keywords only (model not ready) | 48/90/5 | 49/92/7 | 51/93/8 | | 53/95/10 | | | | .49 |
+| after: keywords only, Porter stems | 49/92/7 | 51/95/7 | 53/97/8 | 55/98/12 | 55/98/12 | 57/98/15 | 59/98/20 | 59/98/20 | .51 |
+| BM25 only, old stemmer -> Porter | 51/90/12 -> 53/93/13 | 54/93/15 -> 57/97/17 | 58/95/22 -> 60/98/22 | | 70/97/43 -> 68/100/37 | | 73/97/48 -> 73/100/47 | 74/97/52 -> 75/100/50 | .56 -> .58 |
+
+What each brain gets at its k: LiteRT E2B/E4B/12B (7) 85% (indirect 70%);
+Raon-1 nano LiteRT (4) 83%; 8k windows (10) 88%; 16k (15) 91% (82%);
+32k+ endpoints (20) 91% (the pool is 20). The gate on the best candidate
+failed once in 120 (an indirect question where another candidate passed and
+held a right passage: gating on any would win that one back); 110 of 120
+have a right passage among the 20 candidates. The stemmer: direct questions
+reach 100% from @2 (97% with BM25 alone at @2, from 93%); the old
+stemmer's 8% of unmatched query terms is 7% now (left: `gui`(guy), `kid`,
+`stuff`, words the book never uses). With the new stemmer the harness's best
+first stage by its own measure is min-max a=.8 (top 30 -> CE+.5z: 77% @2,
+88% @8), within a point or two of z a=.7 top 20 everywhere; not switched.
+
+The recommendation as it was written before it was built:
 
 1. Candidate pool: z-score fusion, alpha .7, re-rank its top 20 with CE+.5z
    (~350 ms on WASM for 20 at ~140 ms per 8).

@@ -1,7 +1,7 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
-import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261202a';
+import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261203a';
 import { localClient } from '../../libs/brain/engines/openai.js';
-import { installDevConsole } from './dev-console.js?v=20261202a';
+import { installDevConsole } from './dev-console.js?v=20261203a';
 import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached, litertClient } from '../../libs/brain/engines/litert.js';
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261030g';
 import { hasBonsai2Cached, clearBonsai2Cache } from '../../libs/brain/engines/bonsai2.js';
@@ -599,6 +599,7 @@ function buildSimpleMessages(world, g, cfg, built) {
   const text = [built.commandReminder, ...events, said || (events.length ? 'What do you say?' : 'Say something.'), ...book].filter(Boolean).join('\n');
   const last = messages[messages.length - 1];
   if (last.role === 'user') last.content += '\n' + text; else messages.push({ role: 'user', content: text });
+  bookHistory(g, messages[messages.length - 1]);
   return { messages, chatSuffix: chatSuffix ? '\n\n' + chatSuffix : '' };
 }
 function buildAgentMessages(world, g, cfg) {
@@ -681,7 +682,16 @@ function buildAgentMessages(world, g, cfg) {
   const lastMsg = messages[messages.length - 1];
   const since = (lastMsg && lastMsg.role === 'user' && hist.length && hist[hist.length - 1].role === 'user') ? messages.pop().content : '';
   messages.push({ role: 'user', content: commandReminder + (since ? '\n\nSINCE YOUR LAST TURN:\n' + since : '') + chatSuffix });
+  bookHistory(g, messages[messages.length - 1]);
   return { messages, chatSuffix };
+}
+// books.js: a message carrying a book's passages is kept in the LiteRT worker's history (what a rebuilt
+// conversation reads) as a short note instead (historyText, litert-worker.js runTurn). Only for that engine:
+// an endpoint would send the extra field to the server.
+function bookHistory(g, m) {
+  if (!m || window.tablefolkBrainInfo?.()?.engine !== 'litert-lm') return;
+  const h = window.tablefolkBooks?.forHistory?.(g, m.content);
+  if (h != null) m.historyText = h;
 }
 
 const hasModelParam = () => new URLSearchParams(location.search).has('model');
@@ -1428,6 +1438,8 @@ async function main() {
         }
       }
       // A new human utterance should not be drowned by old action chatter.
+      // books.js: what it looked up stays in its history as a note, not the passages
+      { const bn = window.tablefolkBooks?.historyNote?.(g); if (bn) cfg.messages = (cfg.messages || []).concat([{ role: 'user', content: bn }]); }
       // Keep it as the latest conversational event after generation as well.
       // trimmed 8 at a time so the prompt's start stays the same between trims (cached prefix)
       if(chatSuffix && cfg.messages?.length>32) cfg.messages=cfg.messages.slice(-24);

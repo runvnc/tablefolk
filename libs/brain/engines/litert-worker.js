@@ -503,6 +503,10 @@ async function generateText(messages, opts, onToken) {
   for (let i = chatMessages.length - 1; i >= 0; i--) if (chatMessages[i].role === 'assistant') { lastAssistant = i; break; }
   const fresh = chatMessages.slice(lastAssistant + 1).filter(m => m.role === 'user');
   const promptText = (fresh.length ? fresh : chatMessages.slice(-1)).map(m => String(m.content || '')).join('\n\n');
+  // what the history keeps of this turn: a message's historyText when it has one (the game's books
+  // put a short note there in place of the passages they added), else what was sent
+  const keepText = (fresh.length ? fresh : chatMessages.slice(-1)).map(m => String(m.historyText ?? m.content ?? '')).join('\n\n');
+  if (keepText !== promptText) opts = { ...opts, _keepText: keepText };
   try {
     return await runTurn(systemContent, chatMessages, promptText, opts, onToken, thinking);
   } catch (err) {
@@ -532,7 +536,7 @@ async function runTurn(systemContent, chatMessages, promptText, opts, onToken, t
     if (!thinking) {
       const h = histories.get(key);
       if (h) {
-        h.messages.push({ role: 'user', content: promptText }, { role: 'assistant', content: out.text });
+        h.messages.push({ role: 'user', content: opts._keepText ?? promptText }, { role: 'assistant', content: out.text });
         if (h.messages.length > MAX_HISTORY_MESSAGES * 2) h.messages = h.messages.slice(-MAX_HISTORY_MESSAGES * 2);
       }
     }

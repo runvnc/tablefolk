@@ -72,8 +72,8 @@
     ['senses.js?v=20261120d'],
     ['packages.js?v=20261127b'],
     ['embed.js?v=20261202a'],
-    ['books.js?v=20261202c'],
-    ['debug-panel.js?v=20261202e'],
+    ['books.js?v=20261203a'],
+    ['debug-panel.js?v=20261203a'],
     ['mind.js?v=20261127b'],
     ['uses.js?v=20261122a'],
     ['roles.js?v=20261120c'],
@@ -110,7 +110,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261106a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261202f', 'module'],
+    ['llm_js/world-integration.js?v=20261203c', 'module'],
   ];
 
   function browserSummary() {

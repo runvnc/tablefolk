@@ -340,14 +340,18 @@ like anything else, and it is drawn in the world with its own cover and spine.
   "reads its books") that carries a book looks up what was just said to it,
   by the player or another character, in every book it carries: keywords and
   meaning together, then the best passages re-read with the question by a
-  small re-ranking model (23 MB, loaded the first time). The passages that are
-  really about the question go into its prompt right after the words
-  ("Your book ... says about this: ..."), and it answers from them in its own
-  words. Small talk finds nothing and adds nothing. Give the book away and the
+  small re-ranking model (23 MB, loaded the first time). When the question is
+  about the book at all, the closest passages go into its prompt right after
+  the words, the best first ("Your book ... says about this: ..."), and it
+  answers from them in its own words: 7 with Gemma on LiteRT (the usual
+  in-browser brain), 10 with an 8k-token window, 15 at 16k, 20 with an
+  endpoint (`?bookk=N` tries another number). Its memory of that turn keeps
+  only a note ("You looked in ... about: ..."), not the passages. Small talk
+  finds nothing and adds nothing. Give the book away and the
   new owner can answer from it (if it reads); the old one can't.
 - **Seeing what it looked up**: each look-up is a line in the log (Messages;
-  "📖 kestrel looked in “…”: 3 passages (#12, #40, #41, by meaning) went into
-  its prompt", or "nothing about that") and in Settings → This device. In dev
+  "📖 kestrel looked in “…”: 7 passages (#40, #12, …, best first, by meaning
+  and re-ranked; up to 7 for LiteRT, …) went into its prompt", or "nothing about that") and in Settings → This device. In dev
   mode it shows on screen; in play, turn on Settings → "Show book look-ups".
   A name question in a novel ("who is Alveric?") finds the passages that
   name him. When the search by meaning is slow (the graphics card busy with

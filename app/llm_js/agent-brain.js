@@ -157,6 +157,8 @@ async function generateEndpoint(engine, _prompt, opts = {}) {
 }
 // graphics memory a loaded model's larger window takes beyond its memGB (Bonsai: contextFor)
 const ctxExtraGB = {};
+// the context window in tokens where it is chosen at load (Bonsai 2); tablefolkBrainInfo().context
+const ctxTokens = {};
 const DEFAULT_MODEL = 'gemma4-e2b-litert';
 
 // Default model is Gemma 4 E2B. ?model=<key> picks any model, hidden ones
@@ -246,6 +248,7 @@ export function createAgentBrainManager(config = {}) {
       const context = bonsaiContextFor((usableGB(hw) || 0) - mem - 1.9 - 2, size, { max: 16384 });
       engine = await loadBonsai2(status => onStatus(status), { size, context });
       ctxExtraGB[currentModelKey] = bonsaiExtraGB(engine.context || context, size);
+      ctxTokens[currentModelKey] = engine.context || context;   // (books.js: how many passages a turn gets)
       window.tablefolkDiag?.note('brain', `Bonsai 2 window ${engine.context || context} tokens`);
       const sessions = engine.maxSessions || 1;
       window.tablefolkDiag?.note('brain', `Bonsai 2 keeps ${sessions} conversation cache${sessions > 1 ? 's' : ''} (${usableGB(hw) ?? '?'} GB usable)`);
@@ -440,7 +443,7 @@ export function createAgentBrainManager(config = {}) {
     setModel,
     getModelKey,
     pickForDevice,
-    getSupportedModels: () => Object.entries(SUPPORTED_MODELS).map(([key, cfg]) => ({ key, label: cfg.label, engine: cfg.engine, size: cfg.size, needGB: cfg.needGB, fitGB: cfg.fitGB, memGB: cfg.memGB != null ? +(cfg.memGB + (ctxExtraGB[key] || 0)).toFixed(2) : cfg.memGB, readGB: cfg.readGB, parallel: cfg.parallel || 1, tightGB: cfg.tightGB, tightNote: cfg.tightNote, hidden: !!cfg.hidden, simple: !!cfg.simple, autoLoad: !!cfg.autoLoad })),
+    getSupportedModels: () => Object.entries(SUPPORTED_MODELS).map(([key, cfg]) => ({ key, label: cfg.label, engine: cfg.engine, size: cfg.size, needGB: cfg.needGB, fitGB: cfg.fitGB, memGB: cfg.memGB != null ? +(cfg.memGB + (ctxExtraGB[key] || 0)).toFixed(2) : cfg.memGB, readGB: cfg.readGB, parallel: cfg.parallel || 1, tightGB: cfg.tightGB, tightNote: cfg.tightNote, hidden: !!cfg.hidden, simple: !!cfg.simple, autoLoad: !!cfg.autoLoad, context: ctxTokens[key] || null })),
     clearConversations: (agentId = null) => { if (getEngineType() === 'litert-lm') clearLiteRTConversations(agentId); },
   };
 }

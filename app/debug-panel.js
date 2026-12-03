@@ -54,7 +54,7 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
     }
     if (tab === 'books') {
       if (!lookups.length) return `<p>No book look-ups yet. ${Object.keys(window.tablefolkBooks?.books || {}).length ? 'A character looks things up when it has "reads its books" on, carries the book, and is spoken to.' : 'This world has no books.'}</p><p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>`;
-      return `<p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>` + lookups.slice().reverse().map(l => `<pre>${esc(l.at)} ${esc(l.text || '')}\nasked: "${esc(l.query || '')}"${l.ms ? ' · ' + l.ms + ' ms' : ''}${(l.found || []).map(h => `\n\n#${h.passage} (${esc(h.book)}): ${esc(h.text || '')}`).join('')}</pre>`).join('');
+      return `<p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>` + lookups.slice().reverse().map(l => `<pre>${esc(l.at)} ${esc(l.text || '')}\nasked: "${esc(l.query || '')}"${l.ms ? ' · ' + l.ms + ' ms' : ''}${l.k ? ` · up to ${l.k} passages (${esc(l.kWhy || '')})` : ''}${(l.found || []).map(h => `\n\n#${h.passage} (${esc(h.book)}${h.score != null ? ', score ' + h.score : ''}${h.ce != null ? ', re-ranker ' + h.ce : ''}): ${esc(h.text || '')}`).join('')}</pre>`).join('');
     }
     if (tab === 'calls') return callsBody();
     if (tab === 'log') return `<pre>${esc((window.tablefolkLogTail || []).slice(-150).reverse().join('\n'))}</pre>`;

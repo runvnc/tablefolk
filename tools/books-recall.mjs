@@ -6,7 +6,11 @@
 // q8 for the re-ranker), plus re-implementations of its keyword and fusion
 // steps to compare variants: BM25 only, vectors only, RRF (books.js), RRF with
 // the vector list weighted 2x, score fusion (min-max / z, alpha), each fusion's
-// top N re-ranked by the cross-encoder, and books.js's full search with its gate.
+// top N re-ranked by the cross-encoder, and books.js's own pipeline as a turn runs it (candidates():
+// z-score fusion .7/.3, its top 20 re-ranked, the gate on the best candidate, then the top k; k is
+// what passagesFor() gives each brain: 7 LiteRT, 10 at 8k, 15 at 16k, 20 at 32k+). Also runs the
+// small-talk check of books-test.mjs on its herbal (tools/browser-test/scenarios/books.json; vectors
+// made here): the questions it should and should not answer.
 //
 //   npm i --prefix /some/dir @huggingface/transformers@4.3.2      (once; not a repo dependency)
 //   node tools/books-recall.mjs --world world.json --set tools/browser-test/evals/books-elfland-recall.json \
@@ -30,7 +34,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const world = JSON.parse(fs.readFileSync(arg('world'), 'utf8'));
 const SET = arg('set', path.join(ROOT, 'tools/browser-test/evals/books-elfland-recall.json'));
 const set = JSON.parse(fs.readFileSync(SET, 'utf8'));
-const KS = [1, 2, 4, 8, 15, 20, 30];
+const KS = [1, 2, 4, 7, 8, 10, 15, 20, 30];
 const book0 = Object.entries(world.books || {})[0]; if (!book0) throw new Error('no books in ' + arg('world'));
 
 // ---- the models, in Node (same files as embed-worker.js) ----
@@ -147,17 +151,26 @@ for (const base of ['RRF (books.js)', best]) for (const n of [8, 20, 30]) {
   }
   score(`${base} top ${n} -> CE`, pure); score(`${base} top ${n} -> CE+.5z`, bj);
 }
-// books.js's own search (RRF top 8, re-rank, gate), and its keywords-only fallback
-const gate = { none: { all: 0, direct: 0, indirect: 0 }, droppedRight: { all: 0, direct: 0, indirect: 0 }, rightIn8: { all: 0, direct: 0, indirect: 0 }, passing: [] };
-const full = [], gated = [], kwOnly = [], gateBest = [];
+// books.js's own pipeline (as a turn runs it), ungated, and its keywords-only fallback
+const gate = { none: { all: 0, direct: 0, indirect: 0 }, lostRight: { all: 0, direct: 0, indirect: 0 }, rightIn20: { all: 0, direct: 0, indirect: 0 }, anyPassNotBest: { all: 0, direct: 0, indirect: 0 } };
+const turn = [], ungated = [], kwOnly = [], anyGate = [];
 for (const p of per) {
-  const hs = await B.search(book, p.s.question, 8, { all: true });
-  const pass = hs.filter(h => h.pass), g = gold(p.s);
-  full.push(hs.map(h => h.i)); gateBest.push(pass.length ? hs.map(h => h.i) : []); gated.push(pass.map(h => h.i)); gate.passing.push(pass.length);
-  for (const ty of ['all', p.s.type]) { if (!pass.length) gate.none[ty]++; if (hs.some(h => g.has(h.i))) gate.rightIn8[ty]++; if (hs.some(h => g.has(h.i)) && !pass.some(h => g.has(h.i))) gate.droppedRight[ty]++; }
-  kwOnly.push((await B.search(book, p.s.question, 8, { keywordsOnly: true })).map(h => h.i));
+  const hs = await B.candidates(book, p.s.question), g = gold(p.s), ok = hs.length && hs[0].pass;
+  ungated.push(hs.map(h => h.i)); turn.push(ok ? hs.map(h => h.i) : []); anyGate.push(hs.some(h => h.pass) ? hs.map(h => h.i) : []);
+  for (const ty of ['all', p.s.type]) { if (!ok) gate.none[ty]++; if (hs.some(h => g.has(h.i))) gate.rightIn20[ty]++; if (!ok && hs.some(h => g.has(h.i))) gate.lostRight[ty]++; if (!ok && hs.some(h => h.pass)) gate.anyPassNotBest[ty]++; }
+  const kh = await B.candidates(book, p.s.question, { keywordsOnly: true });
+  kwOnly.push(kh.length && kh[0].pass ? kh.map(h => h.i) : []);
 }
-score('books.js search, no gate (top 8)', full); score('books.js search with gate (what a turn gets)', gated); score('books.js search, gate on the question (any passes: top k ungated)', gateBest); score('books.js keywords only, gated (before the model is ready)', kwOnly);
+score('books.js: fusion top 20 -> CE+.5z, ungated', ungated); score('books.js: a turn (gate on the best candidate)', turn); score('books.js: gate on any candidate', anyGate); score('books.js keywords only, gated (before the model is ready)', kwOnly);
+
+// ---- small talk and the herbal (books-test.mjs's questions, without a browser) ----
+const herbalScn = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/browser-test/scenarios/books.json'), 'utf8'));
+const herbal = { ...herbalScn.books.herbal }; herbal.vectors = ctx.btoa(String.fromCharCode(...new Uint8Array(Int8Array.from((await embed(herbal.chunks.map(t => 'title: none | text: ' + t))).flatMap(v => { let m = 1e-9; for (const x of v) m = Math.max(m, Math.abs(x)); return [...v].map(x => Math.round(x / m * 127)); })).buffer)));
+B.load({ herbal }); const hb = B.books.herbal;
+const smallTalk = [['My son broke his arm falling from the hayloft, what should I do?', 1], ['I am burning up and my head aches', 0], ['Can I sell mandrake at the market?', 5], ['The kids found some sweet black berries by the mill', 2], ['How do I keep my dried herbs from spoiling?', 6], ['How much is a room at the inn by the bridge?', null], ["Lovely weather today, isn't it?", null], ['hello mira', null], ['who owes the smith money?', null]];
+const herbalOut = [];
+for (const [q, want] of smallTalk) { qvec.set(Qp(q), (await embed([Qp(q)]))[0]); const hs = await B.candidates(hb, q); herbalOut.push({ q, want, best: hs[0] ? { i: hs[0].i, pass: hs[0].pass, ce: hs[0].ce, cos: hs[0].cos } : null, gets: hs.length && hs[0].pass ? hs.slice(0, 7).map(h => h.i) : [] }); }
+B.load({ [book0[0]]: book0[1] });
 
 // ---- BM25 notes: query words the index cannot match ----
 const miss = new Map(); let qTerms = 0, qMiss = 0;
@@ -170,12 +183,13 @@ for (const ty of types) {
   console.log(`\n### ${ty} questions (${n(ty)})\n\n| method | ${KS.map(k => '@' + k).join(' | ')} | MRR |\n|---|${KS.map(() => '---:').join('|')}|---:|`);
   for (const r of rows.filter(r => r.type === ty)) console.log(`| ${r.name} | ${KS.map(k => pct(r.r[k])).join(' | ')} | ${r.mrr.toFixed(2)} |`);
 }
-const ch = rows.find(r => r.name === 'RRF (books.js)' && r.type === 'all').chars;
+const ch = rows.find(r => r.name === 'books.js: fusion top 20 -> CE+.5z, ungated' && r.type === 'all').chars;
 console.log(`\nPrompt cost (mean chars of the top k passages, clipped at 700 as urgentLines does): ${KS.map(k => `@${k} ${Math.round(ch[k])}`).join(', ')}`);
 const avgGold = set.reduce((a, s) => a + gold(s).size, 0) / set.length;
 console.log(`Relevant passages per question: mean ${avgGold.toFixed(2)} (source + judged others)`);
-for (const ty of types) console.log(`Gate (${ty}): passes nothing ${gate.none[ty]}/${n(ty)}; a right passage among the 8 candidates ${gate.rightIn8[ty]}, dropped by the gate ${gate.droppedRight[ty]}`);
-console.log(`Passing per question: mean ${(gate.passing.reduce((a, b) => a + b, 0) / per.length).toFixed(1)} of 8`);
+for (const ty of types) console.log(`Gate (${ty}): the best candidate fails ${gate.none[ty]}/${n(ty)} (another one passes in ${gate.anyPassNotBest[ty]}); a right passage among the 20 candidates ${gate.rightIn20[ty]}, lost to the gate ${gate.lostRight[ty]}`);
+console.log('\nHerbal (books-test.mjs questions; want: the passage that answers, or nothing):');
+for (const h of herbalOut) console.log(`- ${h.q} -> want ${h.want ?? 'nothing'}; best #${h.best?.i} ce ${h.best?.ce} cos ${h.best?.cos} pass ${h.best?.pass}; a turn gets [${h.gets.join(', ')}]`);
 console.log(`BM25: ${qMiss}/${qTerms} query terms are in no passage: ${[...miss.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([t, c]) => t + (c > 1 ? '×' + c : '')).join(', ')}`);
-if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify({ rows, gate, best, ks: KS }, null, 1));
+if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify({ rows, gate, best, ks: KS, herbal: herbalOut }, null, 1));
 process.exit(0);

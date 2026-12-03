@@ -15,11 +15,14 @@
  *
  * A reader's turn (llm_js/world-integration.js): what was just said to it
  * (the player or another character) is the query; every book it carries is
- * searched by keywords (BM25) and by meaning (the passage vectors), the two
- * lists fused (reciprocal rank), the best eight re-ranked by a cross-encoder
- * (ms-marco MiniLM, embed-worker.js) whose score also decides whether a
- * passage is about the question at all, and the passages that pass go right
- * after the speech: "Your book "X" says about this: ...".
+ * searched by keywords (BM25, Porter stems) and by meaning (the passage
+ * vectors), the two z-scored and fused (0.7 meaning), the best twenty re-ranked
+ * by a cross-encoder (ms-marco MiniLM, embed-worker.js); when the best of them
+ * is about the question at all (the gate), the best k go right after the
+ * speech, best first: "Your book "X" says about this: ...". k follows the
+ * brain's context window (passagesFor: 7 on LiteRT's 8k, 10 at 8k, 15 at 16k,
+ * 20 at 32k+). The turn's history keeps a note in their place ("(You looked in
+ * "X" about: ...)"; forHistory, historyNote). Measured: brains.md "Book retrieval recall".
  * No vectors yet (a hand-written book) or no embedding model: keywords only,
  * and the vectors are worked out in the background once the model is ready.
  *
@@ -29,10 +32,13 @@
  *   window.tablefolkBooks.load(books, agents) scenario.js, at the start (readers: model, vectors, re-ranker warmed up)
  *   window.tablefolkBooks.prepare(g, cfg)    before a turn: search (keywords at once, then by meaning)
  *   window.tablefolkBooks.cutoff(g)          the turn stops waiting: a late search by meaning is dropped
- *   window.tablefolkBooks.urgentLines(g)     after the speech in the prompt; says what was looked up
+ *   window.tablefolkBooks.urgentLines(g)     after the speech in the prompt, best first; says what was looked up
  *                                            (log, This device, a toast in dev mode or with Settings →
  *                                            "Show book look-ups"; event 'tablefolk-book-lookup')
- *   window.tablefolkBooks.search(book, query) -> [{ i, text, score }]
+ *   window.tablefolkBooks.forHistory(g, text) the turn's message with the passages swapped for a note (LiteRT history)
+ *   window.tablefolkBooks.historyNote(g)      that note, once, for cfg.messages
+ *   window.tablefolkBooks.passagesFor()       { k, why }: passages a turn gets on this brain (?bookk=N)
+ *   window.tablefolkBooks.search(book, query, k) -> [{ i, text, score }] (gated; candidates(book, query): all 20)
  *   window.tablefolkBooks.make(scene, x, z, opts)   app.js makeObject('book', ...)
  */
 (function () {
@@ -42,13 +48,37 @@
   const found = new Map();   // agent id -> { q, hits: [{ book, text }] }
 
   // ---- words ----
-  const stem = w => {
-    if (w.length < 5) return w;
-    if (/ies$/.test(w)) w = w.slice(0, -3) + 'y'; else if (/(sses|xes|ches|shes|zes)$/.test(w)) w = w.slice(0, -2); else if (/[^su]s$/.test(w)) w = w.slice(0, -1);
-    if (w.length > 5 && /ing$/.test(w)) w = w.slice(0, -3); else if (w.length > 4 && /ed$/.test(w)) w = w.slice(0, -2);
-    return w;
-  };
-  const terms = t => String(t || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(w => w.replace(/'s$|'/g, '')).filter(w => w.length > 2 && !STOP.has(w)).map(stem);
+  // Porter's stemmer (1980, the classic rules), so that every form of a word meets the same stem
+  // (realize / realized / realizes -> realiz, grabbed -> grab, legged -> leg), with British
+  // -ise spellings folded into -ize first (realised -> realized). Applied to the passages and
+  // the question alike. Contractions lose their ending (didn't -> did not; I'll -> I).
+  const porter = (() => {
+    const c = '[^aeiou]', v = '[aeiouy]', C = c + '[^aeiouy]*', V = v + '[aeiou]*';
+    const mgr0 = new RegExp('^(' + C + ')?' + V + C), meq1 = new RegExp('^(' + C + ')?' + V + C + '(' + V + ')?$'),
+      mgr1 = new RegExp('^(' + C + ')?' + V + C + V + C), sv = new RegExp('^(' + C + ')?' + v), cvc = new RegExp('^' + C + v + '[^aeiouwxy]$');
+    const s2 = { ational: 'ate', tional: 'tion', enci: 'ence', anci: 'ance', izer: 'ize', bli: 'ble', alli: 'al', entli: 'ent', eli: 'e', ousli: 'ous', ization: 'ize', ation: 'ate', ator: 'ate', alism: 'al', iveness: 'ive', fulness: 'ful', ousness: 'ous', aliti: 'al', iviti: 'ive', biliti: 'ble', logi: 'log' };
+    const s3 = { icate: 'ic', ative: '', alize: 'al', iciti: 'ic', ical: 'ic', ful: '', ness: '' };
+    return w => {
+      if (w.length < 3) return w;
+      const y = w[0] === 'y'; if (y) w = 'Y' + w.slice(1);
+      let m;
+      if ((m = /^(.+?)(ss|i)es$/.exec(w))) w = m[1] + m[2]; else if ((m = /^(.+?)([^s])s$/.exec(w))) w = m[1] + m[2];
+      if ((m = /^(.+?)eed$/.exec(w))) { if (mgr0.test(m[1])) w = w.slice(0, -1); }
+      else if ((m = /^(.+?)(ed|ing)$/.exec(w)) && sv.test(m[1])) { w = m[1]; if (/(at|bl|iz)$/.test(w)) w += 'e'; else if (/([^aeiouylsz])\1$/.test(w)) w = w.slice(0, -1); else if (cvc.test(w)) w += 'e'; }
+      if ((m = /^(.+?)y$/.exec(w)) && sv.test(m[1])) w = m[1] + 'i';
+      if ((m = /^(.+?)(ational|tional|enci|anci|izer|bli|alli|entli|eli|ousli|ization|ation|ator|alism|iveness|fulness|ousness|aliti|iviti|biliti|logi)$/.exec(w)) && mgr0.test(m[1])) w = m[1] + s2[m[2]];
+      if ((m = /^(.+?)(icate|ative|alize|iciti|ical|ful|ness)$/.exec(w)) && mgr0.test(m[1])) w = m[1] + s3[m[2]];
+      if ((m = /^(.+?)(al|ance|ence|er|ic|able|ible|ant|ement|ment|ent|ou|ism|ate|iti|ous|ive|ize)$/.exec(w))) { if (mgr1.test(m[1])) w = m[1]; }
+      else if ((m = /^(.+?)(s|t)(ion)$/.exec(w)) && mgr1.test(m[1] + m[2])) w = m[1] + m[2];
+      if ((m = /^(.+?)e$/.exec(w)) && (mgr1.test(m[1]) || (meq1.test(m[1]) && !cvc.test(m[1])))) w = m[1];
+      if (/ll$/.test(w) && mgr1.test(w)) w = w.slice(0, -1);
+      return y ? 'y' + w.slice(1) : w;
+    };
+  })();
+  const stem = w => porter(w.replace(/^(.{3,})is(e|es|ed|ing|ation|ations|er|ers)$/, '$1iz$2'));
+  const terms = t => String(t || '').toLowerCase().replace(/[‘’ʼ`]/g, "'")
+    .replace(/\b(wo|ca|sha)n't\b/g, (_, x) => ({ wo: 'will', ca: 'can', sha: 'shall' }[x]) + ' not').replace(/n't\b/g, ' not').replace(/'(s|ll|re|ve|d|m)\b/g, '')
+    .replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(w => w.replace(/'/g, '')).filter(w => w.length > 2 && !STOP.has(w)).map(stem);
 
   // ---- cutting a text into passages (~110 words, whole sentences, one sentence of overlap) ----
   function chunk(text, size = 110) {
@@ -176,8 +206,15 @@
   }
   const coverage = (text, qt) => { if (!qt.length) return 0; const have = new Set(terms(text)); return qt.filter(t => have.has(t)).length / qt.length; };
 
-  // Search one book: keywords and meaning, fused, re-ranked. Each hit: { i, text, score }.
-  async function search(b, query, k = 3, opts = {}) {
+  // Candidates in one book, best first, each { i, text, score, pass, ... }. Measured on a novel
+  // (brains.md "Book retrieval recall"): keywords (BM25) and meaning (cosine) are each z-scored
+  // over the whole book and fused 0.7 meaning + 0.3 keywords (keywords alone without vectors or
+  // the model); the fusion's best 20 are re-ranked by the cross-encoder (ms-marco MiniLM,
+  // embed-worker.js) at its logit + 0.5 x the cosine's z. "pass" says whether a passage is about
+  // the question at all (the relevance test); the gate reads it on the best candidate only.
+  const POOL = 20;
+  const zOf = (a, minSd = 1e-6) => { const n = a.length || 1, mu = a.reduce((x, y) => x + y, 0) / n, sd = Math.sqrt(a.reduce((x, y) => x + (y - mu) ** 2, 0) / n); return sd < minSd ? a.map(() => 0) : a.map(x => (x - mu) / sd); };
+  async function candidates(b, query, opts = {}) {
     const qt = [...new Set(terms(query))];
     const kw = bm25(b, qt), N = b.chunks.length;
     const E = window.tablefolkEmbed, semantic = !opts.keywordsOnly && !!(b.vec && E?.state === 'ready' && E.vectors);
@@ -189,20 +226,20 @@
         if (N >= 8) { mu = cos.reduce((a, c) => a + c, 0) / N; sd = Math.max(.02, Math.sqrt(cos.reduce((a, c) => a + (c - mu) ** 2, 0) / N)); } else { mu = .55; sd = .06; }
       }
     }
-    // reciprocal rank fusion of the two lists (top 40 of each)
-    const rrf = new Map(), add = (order, w = 1) => order.slice(0, 40).forEach((i, r) => rrf.set(i, (rrf.get(i) || 0) + w / (60 + r)));
-    add([...kw.keys()].filter(i => kw[i] > 0).sort((x, y) => kw[y] - kw[x]));
-    if (cos) add([...cos.keys()].sort((x, y) => cos[y] - cos[x]));
-    const cands = [...rrf.entries()].sort((x, y) => y[1] - x[1]).slice(0, 8).map(([i]) => i);
+    // the first stage: score fusion over the whole book (keywords only: the passages holding a word of it)
+    let first;
+    if (cos) { const zk = zOf(kw), zc = cos.map(c => (c - mu) / sd), f = zc.map((x, i) => .7 * x + .3 * zk[i]); first = [...f.keys()].sort((x, y) => f[y] - f[x]); }
+    else first = [...kw.keys()].filter(i => kw[i] > 0).sort((x, y) => kw[y] - kw[x]);
+    const cands = first.slice(0, opts.pool || POOL);
     if (!cands.length) return [];
-    // re-rank: a cross-encoder reads the question with each passage (embed-worker.js);
-    // its logit is also the gate (> CE_PASS, or well above the other candidates)
+    // re-rank: a cross-encoder reads the question with each passage (embed-worker.js)
     let ce = null;
     if (E?.rerank && E.state === 'ready' && opts.rerank !== false && !opts.keywordsOnly) { try { ce = await E.rerank(query, cands.map(i => b.chunks[i])); } catch (e) { console.warn('[books] rerank', e); } }
-    // indirect questions ("my son broke his arm" -> the comfrey passage) score low
-    // (-9 .. -3) but stand clear of the rest (-11): measured in books-test.mjs
+    // the relevance test: the logit > CE_PASS, or well above the other candidates (indirect
+    // questions, "my son broke his arm" -> the comfrey passage, score low (-9 .. -3) but stand
+    // clear of the rest (-11): measured in books-test.mjs)
     const ceMid = ce ? [...ce].sort((x, y) => x - y)[Math.floor(ce.length / 2)] : 0;
-    const hits = cands.map((i, j) => {
+    return cands.map((i, j) => {
       const c = cos ? cos[i] : 0, zc = cos ? (c - mu) / sd : 0, cov = coverage(b.chunks[i], qt), x = ce ? ce[j] : null;
       // without the cross-encoder: close in meaning (EmbeddingGemma at 256 numbers:
       // passages about the question .70-.89, small talk below .65) or holding most of its words
@@ -211,8 +248,43 @@
       const pass = x != null ? x > CE_PASS || c >= .8 || (x > -9.6 && x - ceMid >= 1.4 && c >= .66) || (cov >= .75 && kw[i] > 2 && x > -9) : cos ? (c >= .70 && zc >= 1.2) || (c >= .66 && cov >= .5) || c >= .78 : cov >= .5 && kw[i] > 1;
       const score = x != null ? x + .5 * zc : cos ? zc + 1.5 * cov : kw[i] / 4 + 2 * cov;
       return { i, text: b.chunks[i], score, pass, cos: +c.toFixed(3), zc: +zc.toFixed(2), cov: +cov.toFixed(2), ce: x == null ? null : +x.toFixed(2) };
-    }).filter(h => h.pass || opts.all).sort((x, y) => y.score - x.score);
-    return hits.slice(0, k);
+    }).sort((x, y) => y.score - x.score);
+  }
+  // The gate, once per question: when the best candidate passes, the best k go in as they are
+  // (a gate on every passage dropped the right one in 8 of 37 indirect questions); else nothing.
+  const gate = (hs, k) => hs.length && hs[0].pass ? hs.slice(0, k) : [];
+  // Search one book: the best k when the question is about it at all ([] when not; opts.all: every candidate).
+  async function search(b, query, k = 3, opts = {}) {
+    const hs = await candidates(b, query, opts);
+    return opts.all ? hs : gate(hs, k);
+  }
+
+  // How many passages a turn gets: about a fifth of the brain's context window, counted in
+  // characters (a passage ~520 with its quotes, clipped at 700), a tenth of what is beyond 8k
+  // tokens (the rest of a big prompt grows too), 2..20. The LiteRT engine keeps a whole turn
+  // (system, history, prompt, answer) to 19,000 characters in its 8,192 tokens (10,500 for
+  // Raon-1 nano's 4,096: litert-worker.js charBudget); other engines ~3.2 characters a token.
+  // E2B/E4B/12B on LiteRT: 7; 8k windows (wllama, Bonsai 2 at 8192): 10; 16k: 15; 32k+: 20.
+  // ?bookk=N sets it (tests).
+  const C8 = 8192 * 3.2;
+  function windowOf() {
+    const b = window.tablefolkBrainInfo?.() || {}, key = String(b.key || ''), eng = b.engine || '';
+    if (+b.context > 0) return { tokens: +b.context, chars: +b.context * 3.2, of: `${b.label || key}: ${+b.context} tokens` };
+    if (eng === 'litert-lm') return /raon/.test(key) ? { tokens: 4096, chars: 10500, of: 'LiteRT, 4,096 tokens (10,500 characters a turn)' } : { tokens: 8192, chars: 19000, of: 'LiteRT, 8,192 tokens (19,000 characters a turn)' };
+    if (eng === 'openai') {
+      let e = {}; try { e = JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}') || {}; } catch {}
+      const t = +e.context > 0 ? +e.context : /openrouter\.ai/.test(e.baseURL || '') || !e.baseURL || /\/api\/llm/.test(e.baseURL) ? 32768 : 16384;
+      return { tokens: t, chars: t * 3.2, of: `endpoint, ${t} tokens${+e.context > 0 ? '' : ' (assumed)'}` };
+    }
+    if (eng === 'wllama3' && /qwen1\.5|qwen2\.5/.test(key)) return { tokens: 4096, chars: 4096 * 3.2, of: '4,096 tokens' };
+    if (eng === 'none' || !eng) return { tokens: 8192, chars: 19000, of: 'no brain yet: as LiteRT' };
+    return { tokens: 8192, chars: C8, of: '8,192 tokens' };
+  }
+  function passagesFor() {
+    const o = +new URLSearchParams(location.search).get('bookk');
+    if (o >= 1) return { k: Math.min(30, Math.round(o)), why: '?bookk' };
+    const w = windowOf(), budget = .2 * Math.min(w.chars, C8) + .1 * Math.max(0, w.chars - C8);
+    return { k: Math.max(2, Math.min(20, Math.floor(budget / 520))), why: w.of };
   }
 
   // what was just said to it: the speech lines waiting for its turn
@@ -232,32 +304,49 @@
     const mine = heldBy(g), q = heardNow(cfg);
     if (!mine.length || !q || !terms(q).length) { found.delete(g.id); return; }
     const token = {}, t0 = performance.now(); inflight.set(g.id, token);
-    const tierK = { basic: 2, capable: 3, ambitious: 4 }[window.tablefolkMind?.tier?.(g)] || 2;
-    const run = async opts => (await Promise.all(mine.map(b => search(b, q, tierK, opts).then(hs => hs.map(h => ({ ...h, book: b }))).catch(() => [])))).flat().sort((x, y) => y.score - x.score).slice(0, tierK);
-    found.set(g.id, { q, hits: await run({ keywordsOnly: true }), how: 'keywords', books: mine });
+    const { k, why } = passagesFor();
+    // every book's candidates together, best first; the gate reads the best of them all
+    const run = async opts => gate((await Promise.all(mine.map(b => candidates(b, q, opts).then(hs => hs.map(h => ({ ...h, book: b }))).catch(() => [])))).flat().sort((x, y) => y.score - x.score), k);
+    found.set(g.id, { q, hits: await run({ keywordsOnly: true }), how: 'keywords', books: mine, k, kWhy: why });
     const E = window.tablefolkEmbed;
     if (E && E.state !== 'ready' && E.state !== 'off') E.start?.();
     if (E?.state === 'ready') {
       await Promise.all(mine.map(fillVectors));
       const hits = await run();
       if (inflight.get(g.id) !== token) { window.tablefolkDiag?.note?.('books', `${g.id}: the search by meaning for "${q.slice(0, 50)}" took ${((performance.now() - t0) / 1000).toFixed(1)} s, too late for its turn (its keyword search was used)`); return; }
-      found.set(g.id, { q, hits, how: 'meaning', books: mine });
+      found.set(g.id, { q, hits, how: 'meaning', books: mine, k, kWhy: why });
     }
     if (inflight.get(g.id) === token) inflight.delete(g.id);
     const f = found.get(g.id); if (!f) return; f.ms = Math.round(performance.now() - t0);
-    window.tablefolkDiag?.note?.('books', `${g.id} looked up "${q.slice(0, 60)}" (${f.how}, ${f.ms} ms): ${f.hits.length ? f.hits.map(h => `${h.book.title} #${h.i}`).join(', ') : 'nothing that fits'}`);
+    window.tablefolkDiag?.note?.('books', `${g.id} looked up "${q.slice(0, 60)}" (${f.how}, ${f.ms} ms): ${f.hits.length ? f.hits.map(h => `${h.book.title} #${h.i}`).join(', ') + ` (up to ${f.k}: ${f.kWhy})` : 'nothing that fits'}`);
   }
   // the turn goes on without waiting longer: what was found so far stands
   function cutoff(g) { inflight.delete(g.id); }
   // passages longer than this are cut at a sentence (small prompts)
   const clip = (t, n = 700) => t.length <= n ? t : t.slice(0, n).replace(/[^.!?]*$/, '') || t.slice(0, n);
+  // The passages, best-scored first (a small model reads the first lines best), grouped by book.
+  // The turn's saved history keeps a short note instead (historyText; litert-worker.js, world-integration.js).
+  const noted = new Map();   // agent id -> { lines, note } of its last look-up that went into a prompt
   function urgentLines(g) {
     const f = found.get(g.id); if (!f) return [];
     found.delete(g.id); announce(g, f);
-    if (!f.hits.length) return [];
+    if (!f.hits.length) { noted.delete(g.id); return []; }
     const by = new Map(); for (const h of f.hits) (by.get(h.book) || by.set(h.book, []).get(h.book)).push(h);
-    return [...by.entries()].map(([b, hs]) => `Your book "${b.title}"${b.author ? ' by ' + b.author : ''} says about this: ${hs.sort((x, y) => x.i - y.i).map(h => '"' + clip(h.text) + '"').join(' ... ')} Answer from it, in your own words and in character; say so if it does not cover the question.`);
+    const lines = [...by.entries()].map(([b, hs]) => `Your book "${b.title}"${b.author ? ' by ' + b.author : ''} says about this${hs.length > 1 ? ' (the closest first)' : ''}: ${hs.map(h => '"' + clip(h.text) + '"').join(' ... ')} Answer from it, in your own words and in character; say so if it does not cover the question.`);
+    noted.set(g.id, { at: Date.now(), lines, note: `(You looked in ${[...by.keys()].map(b => '"' + b.title + '"').join(' and ')} about: ${f.q.slice(0, 160).trim()}${/[.?!]$/.test(f.q.slice(0, 160).trim()) ? '' : '.'})` });
+    return lines;
   }
+  // The text a turn's prompt is kept as in its history: each book line taken out, the note in place of the first.
+  // null when that text holds no look-up of this character's.
+  function forHistory(g, text) {
+    const n = noted.get(g.id); text = String(text ?? '');
+    if (!n || !n.lines.some(l => text.includes(l))) return null;
+    let first = true;
+    for (const l of n.lines) { const at = text.indexOf(l); if (at < 0) continue; text = text.slice(0, at) + (first ? n.note : '') + text.slice(at + l.length); first = false; }
+    return text.replace(/\n-> \n|\n->\s*$/g, '\n').replace(/\n{3,}/g, '\n\n');
+  }
+  // the note for the game's own history of the conversation (cfg.messages), once
+  function historyNote(g) { const n = noted.get(g.id); noted.delete(g.id); return n && Date.now() - n.at < 180000 ? n.note : ''; }
   // What a character looked up, where the player can see it: the log (dev mode's Debug log, Messages),
   // "This device", and a note on screen in dev mode or with Settings → "Show book look-ups".
   // window event 'tablefolk-book-lookup' { agentId, query, how, ms, found: [{ book, passage }] }
@@ -266,14 +355,14 @@
   function announce(g, f) {
     const titles = [...new Set((f.books || f.hits.map(h => h.book)).map(b => '“' + b.title + '”'))].join(', ');
     const text = f.hits.length
-      ? `📖 ${g.id} looked in ${[...new Set(f.hits.map(h => '“' + h.book.title + '”'))].join(', ')}: ${f.hits.length} passage${f.hits.length > 1 ? 's' : ''} (${f.hits.map(h => '#' + h.i).join(', ')}, by ${f.how || 'keywords'}) went into its prompt`
-      : `📖 ${g.id} looked in ${titles || 'its books'}: nothing about that`;
+      ? `📖 ${g.id} looked in ${[...new Set(f.hits.map(h => '“' + h.book.title + '”'))].join(', ')}: ${f.hits.length} passage${f.hits.length > 1 ? 's' : ''} (${f.hits.map(h => '#' + h.i).join(', ')}, best first, by ${f.how || 'keywords'}${f.how === 'meaning' && window.tablefolkEmbed?.rerank ? ' and re-ranked' : ''}; up to ${f.k} for ${f.kWhy}) went into its prompt`
+      : `📖 ${g.id} looked in ${titles || 'its books'} (by ${f.how || 'keywords'}): nothing about that`;
     // (the log shows each line as a note on screen in dev mode; in play only with the setting on)
     const dev = !!window.TABLEFOLK_DEV, mute = window._tablefolkLogToastMuteUntil;
     if (!dev) window._tablefolkLogToastMuteUntil = performance.now() + 1000;
     try { window.tablefolk?.appendLog?.(text + ` — asked: "${f.q.slice(0, 80)}"`); } catch {} finally { if (!dev) window._tablefolkLogToastMuteUntil = mute; }
     if (!dev && showLookups()) window.tablefolkToast?.(text, { duration: 4500 });
-    try { window.dispatchEvent(new CustomEvent('tablefolk-book-lookup', { detail: { agentId: g.id, text, query: f.q, how: f.how, ms: f.ms, found: f.hits.map(h => ({ book: h.book.title, passage: h.i, text: h.text })) } })); } catch {}
+    try { window.dispatchEvent(new CustomEvent('tablefolk-book-lookup', { detail: { agentId: g.id, text, query: f.q, how: f.how, ms: f.ms, k: f.k, kWhy: f.kWhy, found: f.hits.map(h => ({ book: h.book.title, passage: h.i, text: h.text, score: +h.score.toFixed(2), ce: h.ce })) } })); } catch {}
   }
   function wireToggle() {
     const box = document.getElementById('showLookups'); if (!box || box._wired) return; box._wired = true;
@@ -359,5 +448,5 @@
     return proxy;
   }
 
-  window.tablefolkBooks = { load, all, byName, heldBy, reads, prepare, cutoff, urgentLines, search, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
+  window.tablefolkBooks = { load, all, byName, heldBy, reads, prepare, cutoff, urgentLines, forHistory, historyNote, passagesFor, search, candidates, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
 })();

@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-03
 
+- **Books: the right passage reaches the prompt far more often** (measured on a 885-passage novel, 120 questions: what a turn gets went from 68% @2 / 73% @8 to 76% / 86%, paraphrased questions 38% / 48% -> 52% / 72%). Keywords and meaning are z-scored and fused (0.7 meaning) and the top 20 re-ranked (was: rank fusion, top 8); the relevance gate reads the best candidate once instead of every passage; passages a turn follow the brain's context window (7 on LiteRT Gemma, 10 at 8k, 15 at 16k, 20 for endpoints; was 2-4 by tier; `?bookk=N`), best first; the turn's history keeps "(You looked in "X" about: ...)" instead of the passages (LiteRT worker history and `cfg.messages`); a Porter stemmer (realise/realized/realizing meet, didn't -> did not). The 📖 log line and the debug panel's Books tab show k and why, and each passage's scores. Numbers: brains.md "Book retrieval recall".
 - Book retrieval recall measured on a real novel (885 passages, 120 questions, half paraphrased): `tools/books-recall.mjs` runs books.js with the same models in Node; test set `tools/browser-test/evals/books-elfland-recall.json`. Direct questions 98% by 2 passages; paraphrased ones 48% with the current search and gate, 77% with z-score fusion and 8 passages. brains.md "Book retrieval recall".
 
 ## 2026-12-02
