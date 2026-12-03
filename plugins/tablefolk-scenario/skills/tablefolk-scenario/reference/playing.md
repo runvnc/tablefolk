@@ -54,7 +54,7 @@ approve the download on a user's behalf.
 
 | key | does |
 |---|---|
-| W A S D / arrows | move; held down, you keep walking (in first person: W/S walk where you look, A/D turn); the arrows also walk while the chat box is empty, so you can say something and walk on while the answer comes |
+| W A S D / arrows | walk, relative to the camera: up is away from you on screen, two keys together go diagonally, the avatar turns to face where it goes and slides along walls (in first person: W/S walk where you look, A/D turn); hold Shift to run; a gamepad's left stick walks too (pressed in, or the right trigger, runs). In turn-by-turn play and the tabletop view the keys step a square at a time. The arrows also walk while the chat box is empty, so you can say something and walk on while the answer comes |
 | click the ground | walk there (not in first person: there only the keys walk) |
 | mouse wheel | zoom towards what the pointer is over, close enough to read a face, in every camera (the follow camera keeps following you while zoomed; in first person it narrows the view towards what the pointer is on: point and scroll, no dragging) |
 | drag | turn the free camera about what the pointer is over when you start dragging (right-drag slides it); in the follow camera, turn the view around you (it keeps that angle while it follows you) |

@@ -295,6 +295,16 @@ once).
   square, the player in first person stopped beside a stair from every side,
   a ball rolled at one stops against it, a sign kept 1.8 from another house's
   sign and out of another house's footprint.
+- `node tools/browser-test/movement-test.mjs --base=http://localhost:8001
+  [--throttle=30] [--baseline]` (no model; `scenarios/movement.json`, an open
+  field): walking with the keys in the follow camera and first person,
+  measured: squares a second held, a tap, W+D's angle on screen, Shift, frames
+  a second; again with the CPU throttled (CDP) and with a model "answering"
+  (`TABLEFOLK_PAUSE_RENDER`, render while thinking paused and 5 fps): the
+  speed must stay within 15%; a row of barrels stops the walk and W+D slides
+  along it; walking at a person stops beside her and picks her as the chat
+  target; walking to a chest and E opens it. `--baseline` prints the numbers
+  without the free-walk checks (for an older checkout).
 - `node tools/god-rules-test.mjs` (no browser): the God package's rules
   (`packages/god/god-core.js`): belief and sides, mana, prayers, powers,
   cruelty, omens, demands, the council's vote, council speeches read by code

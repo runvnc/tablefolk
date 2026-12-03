@@ -1078,8 +1078,8 @@ ablations, each against a fresh baseline). Babylon draws everything in one
   turns it about the avatar (alpha free, beta in the free camera's
   0.22-1.42; `lockCamera(cam,true)` only switches panning off): the angle
   stays while it follows and is restored the next time you come back to it
-  (`state.followAlpha/followBeta`, like `followRadius`). The keys walk along
-  the view (`cameraCardinal`). cutaway.js's cut is shaped for a view from the
+  (`state.followAlpha/followBeta`, like `followRadius`). The keys walk
+  relative to the view (`tpWalk`, see "Walking with the keys" below). cutaway.js's cut is shaped for a view from the
   south, so it is used only within 0.5 rad of that heading; turned further,
   every wall stands at half height (`half()`), and roofs.js's see-through
   roof works from any side (a ray from the eye to the head). A drag under
@@ -1149,3 +1149,57 @@ frame's time times k in fixed 17 ms sub-steps (`scene._advancePhysicsEngineStep`
 wrapped; at ×1 the sub-step is off as before), so a thrown thing flies faster
 without bigger steps.
 
+## Walking with the keys (`tpWalk`, `fpWalk`, 2026-12-03)
+
+- Third person (follow and free camera) walks freely: `tpWish` adds up the
+  held keys (`tpHeld`) and the first gamepad's left stick (`padInput`, dead
+  zone .18) into a world direction from the active camera's forward
+  (`getDirection(Axis.Z)` flattened; straight down, the orbit's alpha), so
+  W+D is 45 degrees on screen and a camera turned off the grid walks along
+  the view. Speed 3 squares/s, Shift (or L3 / right trigger) 5.2 (`WALK`);
+  velocity eases to the wish at `accel` 14 (about .1 s to speed and to a
+  stop). The body turns to the exact heading at `WALK.turn` 16/s
+  (`g._walkYaw`, read by `bodyYaw` while `g.dir` still matches and nobody
+  set `_faceAt`); `g.dir` is the nearest of the eight directions. A key or
+  the stick cancels a click's walk under way (`turnMove`).
+- `moveAvatar` (both views) moves in sub-steps of at most .08 squares, each
+  axis on its own (sliding), against `walkOk`: `isBlocked`, `hasGroundAt`
+  (no walking off the island), `bigBodyAt`, and other characters within .55
+  (you can always step away from one). A blocked axis zeroes that part of
+  the velocity, so a diagonal into a wall slides at its share. A locked
+  door ahead is tried (`tablefolkLocks.tryOpen`) once a second. Entering a
+  new square (`g.walkCell`) is a move: `tablefolkModes.stepTaken` and
+  `tablefolkPlay.acted('move')`, as the grid steps were. `logicalPos` is
+  where the avatar stands, not a square's centre (first person always
+  worked so; reach, earshot, the chat target, picking up and chests read
+  distances). The walk/run clip (`playRig(g,'run')`: Running_A/B) has its
+  `speedRatio` matched to the speed (`walkClip`).
+- Grid steps stay where squares are counted or the board is a printed map
+  (`gridWalking()`: turns mode, the tabletop): `playerStep` along
+  `cameraCardinal`, chained by `continueHeldStep`; leaving first person
+  snaps onto a square only there.
+- Time-based: the render loop hands `animate(dt, raw)` the real frame time
+  up to .3 s (`raw`; the rest of animate keeps the .1 s cap). Walking and
+  every `turnMove` (click walks, characters' walks) use `raw`, so a slow
+  frame no longer slows them: before, frames under 10 fps (and under 20 in
+  first person, which capped a frame at .05 s) lost the rest of the time,
+  e.g. 1.0 square/s at 5 fps against 2.1. Setting off after a long frame
+  takes at most 1/30 s, so the first frame never leaps.
+- `window.tablefolkHeldDir()`: the grid direction the player is pushing
+  (first person: forward; third person: the wish's larger axis), used by
+  scenario.js to walk off a board's edge into the next section.
+- While a model answers (`TABLEFOLK_PAUSE_RENDER`) with the Graphics pane's
+  "Render" while thinking at 5 fps or paused, the picture still draws at
+  least 15 frames a second while the player walks with the keys or is on a
+  click's walk (`playerKeyWalking`): before, paused meant the player could
+  not move at all until the reply ended. The default is full speed, so this
+  only matters to players who lowered it; the GPU-back-pressure cap (two
+  frames in flight) still holds.
+- Measured (`tools/browser-test/movement-test.mjs`, the field in
+  `scenarios/movement.json`, headless RTX 2060, no model): before, third
+  person 2.1 squares/s in square steps eased to a stop at every square, W+D
+  went 72 degrees (the last key won), Shift nothing, a tap a whole square;
+  CPU x30 (10 fps) 2.0 / first person 1.6; model answering at 5 fps 1.0,
+  paused 0. After: 3.0, W+D 45 degrees, Shift 5.2, a tap .27 squares; CPU
+  x30 (9-10 fps) 2.9 / 3.0; model answering, paused or 5 fps, 2.9-3.0 at
+  11-12 fps measured.

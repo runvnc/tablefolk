@@ -484,6 +484,7 @@ function playRig(g,mode,loop=true){
     idle:['Idle_A','Idle_B','Melee_Unarmed_Idle'],
     walk:['Walking_A','Walking_B','Walking_C'],
     panic:['Running_A','Running_B'],
+    run:['Running_A','Running_B','Walking_A','Walking_B'],
     talk:['Waving','Interact','Idle_B'],
     cast:['Ranged_Magic_Spellcasting','Ranged_Magic_Shoot','Ranged_Magic_Raise'],
     push:['Interact','Melee_Unarmed_Attack_Punch_A','Push_Ups'],
@@ -3241,6 +3242,8 @@ function faceToward(g,other,ms=7000){
 }
 function bodyYaw(g,dt){
   if(g.pose?.yaw!=null){ let d=g.pose.yaw-g.root.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); return g.root.rotation.y+d*Math.min(1,dt*9); }   // seated or lying (uses.js)
+  // walking with the keys (tpWalk): the exact way you go, turned to quickly, kept when you stop until something else turns you
+  const wy=g._walkYaw; if(wy && !g._faceAt && !g.turnMove && wy.dir.x===g.dir.x && wy.dir.z===g.dir.z && !(g===state.playerAvatar && state.firstPerson)){ let d=wy.yaw-g.root.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); return g.root.rotation.y+d*Math.min(1,dt*WALK.turn); }
   let want=yawForDir(g.dir); const f=g._faceAt;
   if(f && !g.turnMove && performance.now()<f.until && !f.node.isDisposed?.()){
     const a=g.root.position, b=f.node.position; if(Math.hypot(b.x-a.x,b.z-a.z)>.3) want=Math.atan2(-(b.x-a.x),-(b.z-a.z));
@@ -5338,45 +5341,138 @@ function setupFirstPersonLook(){
     const g=state.playerAvatar; if(g && !g.turnMove){ const yx=Math.sin(state.fpYaw), yz=Math.cos(state.fpYaw); setCharacterFacing(g,Math.abs(yx)>Math.abs(yz)?new BABYLON.Vector3(Math.sign(yx),0,0):new BABYLON.Vector3(0,0,Math.sign(yz))); }
   });
 }
-// First person: W/S held down walk smoothly along exactly where you look
-// (the view's yaw, read every frame, so the body can never lag the view and
-// walk you the old way), sliding along walls; A/D still turn a quarter.
-const fpHeld=new Set();
+// ---- walking with the keys (2026-12-03) ----
+// Third person walks freely: W/A/S/D (or the arrows, or a gamepad's left
+// stick) are added up into a direction relative to the camera (8 ways on the
+// keys, any way on a stick), the avatar speeds up and slows down over about a
+// tenth of a second, turns quickly to face where it goes, and slides along
+// walls. Shift (or the stick pressed in) runs. It used to step a whole
+// square at a time in the camera's four grid directions, easing to a stop at
+// every square (an owner's report: "awkward and slow, maybe only four
+// directions?"). Grid steps remain for turn-by-turn play and the tabletop
+// (gridWalking), where squares are counted. First person: W/S walk along the
+// view, A/D turn a quarter, Shift runs.
+// Time-based: each frame moves speed x the real time since the last one (up
+// to .3 s: a slow frame, the model busy on the GPU, no longer slows the walk),
+// in sub-steps of at most .08 squares so a long frame never carries you
+// through a wall. logicalPos is where you stand (not a square's centre);
+// entering a new square is a move for play.js and modes.js as before.
+const WALK={speed:3,run:5.2,accel:14,turn:16};
+const fpHeld=new Set(), tpHeld=new Set();
 const FP_KEYS={w:'fwd',arrowup:'fwd',s:'back',arrowdown:'back'};
+const TP_KEYS={w:'fwd',arrowup:'fwd',s:'back',arrowdown:'back',a:'left',arrowleft:'left',d:'right',arrowright:'right'};
+let walkShift=false;
+// squares are counted (turns mode) or the board is a printed map: whole steps
+const gridWalking=()=>!!window.TABLEFOLK_TABLETOP || window.tablefolkModes?.mode?.()==='turns';
+// The first gamepad's left stick (dead zone .18) and run (stick pressed, or the right trigger).
+function padInput(){
+  let pads; try{ pads=navigator.getGamepads?.(); }catch{ return null; }
+  const p=pads && [...pads].find(x=>x?.connected); if(!p) return null;
+  let x=p.axes[0]||0, y=p.axes[1]||0; const m=Math.hypot(x,y);
+  if(m<.18) return null;
+  const k=Math.min(1,(m-.18)/.82)/m; x*=k; y*=k;
+  return {x,y,run:!!(p.buttons[10]?.pressed || p.buttons[7]?.pressed)};
+}
+// Not into another body: within .55 of someone you stop, though you can always step away.
+function walkOk(g,px,pz,fx,fz){
+  if(isBlocked(px,pz) || !hasGroundAt(px,pz) || bigBodyAt(px,pz,g)) return false;
+  for(const c of state.characters){
+    if(c===g || c.defeated || !c.root || c.footHalf) continue;
+    const q=c.logicalPos||c.root.position, d=Math.hypot(px-q.x,pz-q.z);
+    if(d<.55 && d<Math.hypot(fx-q.x,fz-q.z)) return false;
+  }
+  return true;
+}
+// Move the avatar by a velocity (squares/s) for dt seconds; returns how far it went ({dx, dz, d}).
+function moveAvatar(g,vx,vz,dt){
+  const lp=g.logicalPos||g.root.position; let x=lp.x, z=lp.z;
+  const n=Math.max(1,Math.ceil(Math.hypot(vx,vz)*dt/.08)), sx=vx*dt/n, sz=vz*dt/n;
+  for(let i=0;i<n;i++){ if(sx && walkOk(g,x+sx,z,x,z)) x+=sx; if(sz && walkOk(g,x,z+sz,x,z)) z+=sz; }
+  const dx=x-lp.x, dz=z-lp.z, moved={dx,dz,d:Math.hypot(dx,dz)};
+  if(!moved.d){
+    // a locked door ahead opens if you carry its key (locks.js); asked once a second
+    const l=Math.hypot(vx,vz)||1, lock=window.tablefolkLocks?.lockedAt(Math.round(x+vx/l*.9),Math.round(z+vz/l*.9));
+    if(lock && !(performance.now()-(g._lockTry||0)<1000)){ g._lockTry=performance.now(); window.tablefolkLocks.tryOpen(lock); }
+    return moved;
+  }
+  setCharacterLogicalPosition(g,new BABYLON.Vector3(x,0,z));
+  state.followAvatar=true;
+  // entering a new square is a move (play.js): nearby characters act; turns mode counts it
+  const cell=Math.round(x)+','+Math.round(z);
+  if(g.walkCell!==cell){ const was=g.walkCell; g.walkCell=cell; if(was){ window.tablefolkModes?.stepTaken?.(); window.tablefolkPlay?.acted('move'); } }
+  return moved;
+}
+// The walk or run clip, its pace matched to the speed; idle when stopped.
+function walkClip(g,v){
+  if(v>.25){
+    const mode=v>WALK.speed*1.2?'run':'walk';
+    if(!g.keyWalking || g.anim!=='walk' || g.rigMode!==mode){ g.keyWalking=true; g.anim='walk'; playRig(g,mode,true); }
+    const ag=g.activeRigAnim; if(ag) ag.speedRatio=mode==='run'?clamp(v/WALK.run,.8,1.3):clamp(v/2.6,.6,1.4);
+  } else if(g.keyWalking){ g.keyWalking=false; if(g.anim==='walk'){ g.anim='idle'; playRig(g,'idle',true); } }
+}
 function fpWalk(g,dt){
   const sign=(fpHeld.has('fwd')?1:0)-(fpHeld.has('back')?1:0);
-  if(!sign || g.turnMove || g.falling || !state.firstPerson || g.defeated || state.npcBusy || window.tablefolkModes?.blockStep?.()){
-    if(g.fpWalking){ g.fpWalking=false; if(g.anim==='walk'){ g.anim='idle'; playRig(g,'idle',true); } }
-    return;
-  }
-  const yaw=state.fpYaw??0, step=Math.min(dt,.05)*2.6*sign, lp=g.logicalPos||g.root.position;
-  let x=lp.x, z=lp.z;
-  const ok=(px,pz)=>!isBlocked(px,pz) && hasGroundAt(px,pz) && !bigBodyAt(px,pz,g);
-  const nx=x+Math.sin(yaw)*step, nz=z+Math.cos(yaw)*step;
-  if(ok(nx,z)) x=nx;
-  if(ok(x,nz)) z=nz;
-  if(x===lp.x && z===lp.z){ const lock=window.tablefolkLocks?.lockedAt(Math.round(lp.x+Math.sin(yaw)*.9*sign),Math.round(lp.z+Math.cos(yaw)*.9*sign)); if(lock) window.tablefolkLocks.tryOpen(lock); }
-  if(x!==lp.x || z!==lp.z){
-    setCharacterLogicalPosition(g,new BABYLON.Vector3(x,0,z));
-    if(!g.fpWalking || g.anim!=='walk'){ g.fpWalking=true; g.anim='walk'; playRig(g,'walk',true); }
-    state.followAvatar=true;
-    // entering a new cell is a turn (play.js): nearby characters act
-    const cell=Math.round(x)+','+Math.round(z);
-    if(g.fpCell!==cell){ const was=g.fpCell; g.fpCell=cell; if(was){ window.tablefolkModes?.stepTaken?.(); window.tablefolkPlay?.acted('move'); } }
-  } else if(g.fpWalking){ g.fpWalking=false; g.anim='idle'; playRig(g,'idle',true); }
+  if(!sign || g.turnMove || g.falling || !state.firstPerson || g.defeated || state.npcBusy || window.tablefolkModes?.blockStep?.()){ walkClip(g,0); return; }
+  const yaw=state.fpYaw??0, v=(walkShift?WALK.run:WALK.speed)*sign;
+  const moved=moveAvatar(g,Math.sin(yaw)*v,Math.cos(yaw)*v,dt);
+  walkClip(g,moved.d/Math.max(dt,1e-3));
 }
-// Third person: a key held down walks on, step after step, with no stop
-// between them (each step starts as the last one ends: continueHeldStep).
-const tpHeld=new Set();
-const TP_KEYS={w:'fwd',arrowup:'fwd',s:'back',arrowdown:'back',a:'left',arrowleft:'left',d:'right',arrowright:'right'};
+// The way the keys and stick ask to go, in the world (length 0-1), or null.
+function tpWish(){
+  let f=(tpHeld.has('fwd')?1:0)-(tpHeld.has('back')?1:0), r=(tpHeld.has('right')?1:0)-(tpHeld.has('left')?1:0), run=walkShift;
+  const pad=padInput(); if(pad){ f-=pad.y; r+=pad.x; run||=pad.run; }
+  const m=Math.hypot(f,r); if(m<1e-3) return null;
+  const k=Math.min(1,m)/m; f*=k; r*=k;
+  const cam=state.scene?.activeCamera; if(!cam) return null;
+  const d=cam.getDirection(BABYLON.Axis.Z); let fx=d.x, fz=d.z, fl=Math.hypot(fx,fz);
+  if(fl<1e-3){ fx=-Math.cos(cam.alpha||0); fz=-Math.sin(cam.alpha||0); fl=1; }   // straight down: the orbit's heading
+  fx/=fl; fz/=fl;
+  // Babylon is left-handed: screen-right of a forward f is (f.z, 0, -f.x)
+  return {x:fx*f+fz*r, z:fz*f-fx*r, run};
+}
+function tpWalk(g,dt){
+  const vel=g.walkVel||(g.walkVel={x:0,z:0});
+  const free=!state.firstPerson && !gridWalking();
+  const wish=free && !g.falling && !g.defeated && !state.npcBusy ? tpWish() : null;
+  // a key or the stick takes over from a click's walk under way
+  if(wish && g.turnMove){ const p=g.root.position; delete g.turnMove; setCharacterLogicalPosition(g,new BABYLON.Vector3(p.x,0,p.z)); }
+  if(!free || g.turnMove || g.falling || g.defeated){ vel.x=vel.z=0; if(g.turnMove) g.keyWalking=false; else if(!state.firstPerson) walkClip(g,0); return; }
+  // setting off after a long frame (the picture held while a model answered): no leap
+  if(wish && !vel.x && !vel.z) dt=Math.min(dt,1/30);
+  const top=wish?(wish.run?WALK.run:WALK.speed):0, k=1-Math.exp(-WALK.accel*dt);
+  vel.x+=((wish?wish.x*top:0)-vel.x)*k; vel.z+=((wish?wish.z*top:0)-vel.z)*k;
+  if(!wish && Math.hypot(vel.x,vel.z)<.15){ vel.x=vel.z=0; walkClip(g,0); return; }
+  if(wish){
+    // the body turns quickly to the way you go (bodyYaw); g.dir, which the game logic reads, is the nearest of the eight
+    const a=Math.atan2(wish.x,wish.z), s=Math.round(a/(Math.PI/4))*Math.PI/4;
+    setCharacterFacing(g,new BABYLON.Vector3(Math.round(Math.sin(s)),0,Math.round(Math.cos(s))));
+    g._walkYaw={yaw:Math.atan2(-wish.x,-wish.z),dir:g.dir.clone()}; g._faceAt=null;
+    g._wishDir=Math.abs(wish.x)>Math.abs(wish.z)?new BABYLON.Vector3(Math.sign(wish.x),0,0):new BABYLON.Vector3(0,0,Math.sign(wish.z));
+  } else g._wishDir=null;
+  const moved=moveAvatar(g,vel.x,vel.z,dt);
+  // blocked: the speed is what you actually moved, each way (along a wall you slide on at its share)
+  const it=1/Math.max(dt,1e-3); if(Math.abs(moved.dx*it)<Math.abs(vel.x)) vel.x=moved.dx*it; if(Math.abs(moved.dz*it)<Math.abs(vel.z)) vel.z=moved.dz*it;
+  walkClip(g,moved.d*it);
+}
+// The way the player is pushing, snapped to the grid (scenario.js: walking off the board's edge), or null.
+window.tablefolkHeldDir=()=>{
+  const g=state.playerAvatar; if(!g) return null;
+  if(state.firstPerson) return fpHeld.has('fwd')?fpForward():null;
+  return !gridWalking() && (tpHeld.size || padInput()) ? g._wishDir||null : null;
+};
+// Is the player walking with the keys (or a stick) now? The render loop keeps some frames for it.
+const playerKeyWalking=()=>!!state.playerAvatar && (fpHeld.size>0 || tpHeld.size>0 || state.playerAvatar.keyWalking || !!state.playerAvatar.turnMove);
+// Turn-by-turn play and the tabletop: a key held down walks on, step after
+// step, with no stop between them (each step starts as the last one ends).
 function continueHeldStep(g){
-  if(g!==state.playerAvatar || state.firstPerson || !tpHeld.size) return;
+  if(g!==state.playerAvatar || state.firstPerson || !tpHeld.size || !gridWalking()) return;
   const act=[...tpHeld].pop(); setTimeout(()=>{ if(!g.turnMove && tpHeld.has(act)) playerStep(cameraCardinal(act)); },0);
 }
 function setupPlayerControls(){
-  window.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(), a=FP_KEYS[k]; if(a) fpHeld.delete(a); const t=TP_KEYS[k]; if(t) tpHeld.delete(t); });
-  window.addEventListener('blur',()=>{ fpHeld.clear(); tpHeld.clear(); });
+  window.addEventListener('keyup',e=>{ walkShift=e.shiftKey; const k=e.key.toLowerCase(), a=FP_KEYS[k]; if(a) fpHeld.delete(a); const t=TP_KEYS[k]; if(t) tpHeld.delete(t); });
+  window.addEventListener('blur',()=>{ fpHeld.clear(); tpHeld.clear(); walkShift=false; });
   window.addEventListener('keydown',e=>{
+    walkShift=e.shiftKey;
     const g=state.playerAvatar; if(!g) return;
     const tag=(e.target?.tagName||'').toLowerCase();
     // the arrow keys walk while the chat box is empty: say something, then walk on while the reply comes
@@ -5385,16 +5481,15 @@ function setupPlayerControls(){
     const k=e.key.toLowerCase();
     if(k==='v'){ setFirstPerson(!state.firstPerson); e.preventDefault(); return; }
     if(k==='c'){ toggleCameraMode(); e.preventDefault(); return; }
-    const map={w:'fwd',arrowup:'fwd',s:'back',arrowdown:'back',a:'left',arrowleft:'left',d:'right',arrowright:'right'};
-    const act=map[k]; if(!act) return;
+    const act=TP_KEYS[k]; if(!act) return;
     e.preventDefault();
     if(state.firstPerson){
       if(act==='left') return turnPlayer(1);
       if(act==='right') return turnPlayer(-1);
       fpHeld.add(act); return;   // walked each frame in updateFirstPersonView
     }
-    tpHeld.delete(act); tpHeld.add(act);   // the latest key leads
-    if(!e.repeat) playerStep(cameraCardinal(act));
+    tpHeld.delete(act); tpHeld.add(act);   // the latest key leads (grid steps)
+    if(gridWalking() && !e.repeat) playerStep(cameraCardinal(act));   // else walked each frame (tpWalk)
   });
 }
 // ---- first-person view ----
@@ -5412,7 +5507,8 @@ function setFirstPerson(on){
       // spatial audio and bubbles read camera.target
       Object.defineProperty(fpCam,'target',{get:()=>fpCam.getTarget(),configurable:true});
     }
-    state.fpYaw=Math.atan2(g.dir.x,g.dir.z); state.fpPitch=.08;
+    // the way the body faces (walking freely it is not on the grid)
+    { const ry=g.root?.rotation?.y; state.fpYaw=ry!=null?Math.atan2(-Math.sin(ry),-Math.cos(ry)):Math.atan2(g.dir.x,g.dir.z); } state.fpPitch=.08;
     fpCam.rotation.set(state.fpPitch,state.fpYaw,0); fpCam.fov=1.0;
     try{ state.camera.detachControl(); }catch{}
     // The post-process pipelines (bloom/grading, SSAO) are attached to the
@@ -5428,9 +5524,9 @@ function setFirstPerson(on){
     try{ state.camera.attachControl(canvas,true); }catch{}
     if(g){ g.rigRoot?.setEnabled(true); g.playerRing?.setEnabled(true); }
     fpHeld.clear();
-    // Free walking leaves you between cells: step onto the nearest one.
+    // Free walking leaves you between cells: in grid play (turns, tabletop), step onto the nearest one.
     const lp=g?.logicalPos, cx=lp&&Math.round(lp.x), cz=lp&&Math.round(lp.z);
-    if(lp && !g.turnMove && (Math.abs(lp.x-cx)>.01 || Math.abs(lp.z-cz)>.01)){
+    if(lp && gridWalking() && !g.turnMove && (Math.abs(lp.x-cx)>.01 || Math.abs(lp.z-cz)>.01)){
       const keep=g.dir.clone();
       if(cellPassable(cx,cz)) startTurnMove(g,new BABYLON.Vector3(cx-lp.x,0,cz-lp.z).normalize(),Math.hypot(cx-lp.x,cz-lp.z));
       setCharacterFacing(g,keep);
@@ -6041,7 +6137,7 @@ function updateCompassHUD(){
   const charFacing=character ? facingNameFromDir(character.dir)[0].toUpperCase() : '—';
   compassHud.querySelector('small').textContent='camera '+name+' · character '+charFacing+' · N=-Z E=-X';
 }
-function animate(rdt){ updateFirstPersonView(rdt); followAvatarCamera(rdt); autoChatTarget(); const ws=worldSpeed(), dt=rdt*ws; if(state.scene && state.scene.animationTimeScale!==ws) state.scene.animationTimeScale=ws; updateHandovers(dt); for(const g of (state.playerAvatar?state.characters.concat(state.playerAvatar):state.characters)){ if(g.falling){ g.t+=dt; updateFall(g,dt); continue; } if(g.turnMove){ g.turnMove.t+=dt/g.turnMove.dur; const u=clamp(g.turnMove.t,0,1); const k=u*u*(3-2*u); let p;
+function animate(rdt,mdt=rdt){ updateFirstPersonView(mdt); if(state.playerAvatar) tpWalk(state.playerAvatar,mdt); followAvatarCamera(rdt); autoChatTarget(); const ws=worldSpeed(), dt=rdt*ws; if(state.scene && state.scene.animationTimeScale!==ws) state.scene.animationTimeScale=ws; updateHandovers(dt); for(const g of (state.playerAvatar?state.characters.concat(state.playerAvatar):state.characters)){ if(g.falling){ g.t+=dt; updateFall(g,dt); continue; } if(g.turnMove){ g.turnMove.t+=mdt*ws/g.turnMove.dur; const u=clamp(g.turnMove.t,0,1); const k=u*u*(3-2*u); let p;
       if(g.turnMove.path){ const pp=pathPoint(g.turnMove,k); p=pp.p; if(pp.dir.lengthSquared()>1e-6) setCharacterFacing(g,legFacing(pp.dir)); } else p=BABYLON.Vector3.Lerp(g.turnMove.start,g.turnMove.end,k);
       // Walked off the island: fall instead of hovering over the sea.
       // Off the board where there is no water (land, rock, a street): the walk stops at the edge.
@@ -6587,7 +6683,7 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
   let lastFrameAt=performance.now(), lastAnimAt=performance.now();
   const speakFps=()=>{ const v=+localStorage.getItem('tablefolkSpeakFps'); return v>0?v:15; };
   const thinkFps=()=>{ const v=Number(localStorage.getItem('tablefolkThinkFps')); return Number.isFinite(v)&&localStorage.getItem('tablefolkThinkFps')!==null ? v : 60; };
-  scene.onBeforeRenderObservable.add(()=>{ if(TABLEFOLK_FORCE_NO_RENDER) return; const now=performance.now(), dt=Math.min(.1,(now-lastAnimAt)/1000); lastAnimAt=now; window.TablefolkPerf?.begin('animate.characters'); animate(dt); window.TablefolkPerf?.end('animate.characters'); }); engine.runRenderLoop(()=>{
+  scene.onBeforeRenderObservable.add(()=>{ if(TABLEFOLK_FORCE_NO_RENDER) return; const now=performance.now(), raw=Math.min(.3,(now-lastAnimAt)/1000), dt=Math.min(.1,raw); lastAnimAt=now; window.TablefolkPerf?.begin('animate.characters'); animate(dt,raw); window.TablefolkPerf?.end('animate.characters'); }); engine.runRenderLoop(()=>{
     if(TABLEFOLK_FORCE_NO_RENDER) return;
     if(renderHeldUntil && performance.now()<renderHeldUntil) return;
     // GPU back-pressure: the model shares the GPU, and while it works our
@@ -6595,7 +6691,8 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
     // the page). At most two frames in flight: a busy GPU slows the picture
     // instead of jamming it, and input stays live.
     if(gpuFramesInFlight>=2) return;
-    if(window.TABLEFOLK_PAUSE_RENDER){ const fps=thinkFps(); if(fps<=0) return; if(fps<60 && performance.now()-lastFrameAt<1000/fps) return; }
+    // (the player walking keeps at least 15 frames a second: input never waits on a reply)
+    if(window.TABLEFOLK_PAUSE_RENDER){ const fps=playerKeyWalking()?Math.max(15,thinkFps()):thinkFps(); if(fps<=0) return; if(fps<60 && performance.now()-lastFrameAt<1000/fps) return; }
     if(TABLEFOLK_FPS_CAP && performance.now()-lastFrameAt<1000/TABLEFOLK_FPS_CAP) return;
     // under the loading cover: 15 frames a second (enough to compile shaders; the rest goes to building)
     if(window.tablefolkLoading?.coverUp && performance.now()-lastFrameAt<window.tablefolkLoading.frameMs) return;

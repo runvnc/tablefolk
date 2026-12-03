@@ -217,7 +217,7 @@ parent), and no other vertex takes any chain bone.
 Big bodies block every square under them (app.js bigBodyAt, g.footHalf: half
 length and width of the model and its centre offset, set at spawn for
 figures longer or wider than ~1.6 squares, turned with the body). Checked by
-playerStep, fpWalk, findRoute (not the body the route starts from) and
+playerStep, moveAvatar (walking with the keys), findRoute (not the body the route starts from) and
 occupantAt.
 
 Self-hosting (2026-11-14, vast.ai RTX 4090 at $0.375/h): Pixal3D (Tencent

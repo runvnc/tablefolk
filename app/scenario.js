@@ -1819,11 +1819,11 @@
     const hooked = function (dir) { try { const l = dir && edgeOff(dir); if (l) { setCharacterFacing(W().getPlayerAvatar(), dir); if (armed(l)) travel(l); else { showExit(l); window.tablefolkSections?.nudge?.(); } return true; } } catch (e) { console.warn('[sections] edge', e); } return orig.apply(this, arguments); };
     hooked._tfSections = true; window.playerStep = hooked;
   }
-  // first person walks smoothly (fpWalk): held forward at the rim, looking off the board
+  // walking freely (app.js fpWalk, tpWalk: first and third person): held toward the rim, off the board
   let fpPush = 0;
   function edgeFirstPerson() {
-    const st = W().state; if (!st.firstPerson || typeof fpHeld === 'undefined' || !fpHeld.has('fwd') || typeof fpForward !== 'function') { fpPush = 0; return; }
-    const l = edgeOff(fpForward()); if (!l) { fpPush = 0; return; }
+    const d = window.tablefolkHeldDir?.(); if (!d) { fpPush = 0; return; }
+    const l = edgeOff(d); if (!l) { fpPush = 0; return; }
     if (!exitNear || exitNear.l !== l) showExit(l);
     if (++fpPush >= 3 && armed(l)) { fpPush = 0; travel(l); }
   }

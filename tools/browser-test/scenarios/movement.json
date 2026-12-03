@@ -1,0 +1,22 @@
+{
+ "v": 1,
+ "title": "Movement field",
+ "subtitle": "Open grass for tools/browser-test/movement-test.mjs: a lane north of the player, a row of barrels across it further on, a chest and a person to one side.",
+ "showIntro": false,
+ "speech": false,
+ "memory": false,
+ "brain": "none",
+ "seed": 1,
+ "base": "plain",
+ "size": [25, 25],
+ "lighting": "bright",
+ "floor": "grass",
+ "campfire": false,
+ "player": { "name": "T", "at": [0, 10], "facing": "n" },
+ "agents": [{ "id": "mira", "model": "woman", "at": [8, 4], "facing": "s", "personality": "Mira." }],
+ "objects": [
+  { "type": "chest", "x": -8, "z": 4 },
+  { "type": "barrel", "x": -2, "z": -9 }, { "type": "barrel", "x": -1, "z": -9 }, { "type": "barrel", "x": 0, "z": -9 },
+  { "type": "barrel", "x": 1, "z": -9 }, { "type": "barrel", "x": 2, "z": -9 }
+ ]
+}
