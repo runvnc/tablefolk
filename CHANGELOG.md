@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-04
+
+- Books: a reader says a short stalling line ("Let me see…", "One moment…", eight of them, never the same twice running) before the slower search by meaning, so the wait reads as thinking (`books.js` `stall`; not in its history, not on a second turn within 8 s).
+
 ## 2026-12-03
 
 - "Let them live" is now **living world**, and its button sits in the top bar in play (it was only in the Adventurer pane); P still toggles it.

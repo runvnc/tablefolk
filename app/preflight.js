@@ -72,7 +72,7 @@
     ['senses.js?v=20261120d'],
     ['packages.js?v=20261127b'],
     ['embed.js?v=20261202a'],
-    ['books.js?v=20261203a'],
+    ['books.js?v=20261204a'],
     ['debug-panel.js?v=20261203a'],
     ['mind.js?v=20261127b'],
     ['uses.js?v=20261122a'],

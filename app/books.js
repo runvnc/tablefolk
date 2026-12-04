@@ -311,6 +311,7 @@
     const E = window.tablefolkEmbed;
     if (E && E.state !== 'ready' && E.state !== 'off') E.start?.();
     if (E?.state === 'ready') {
+      stall(g);
       await Promise.all(mine.map(fillVectors));
       const hits = await run();
       if (inflight.get(g.id) !== token) { window.tablefolkDiag?.note?.('books', `${g.id}: the search by meaning for "${q.slice(0, 50)}" took ${((performance.now() - t0) / 1000).toFixed(1)} s, too late for its turn (its keyword search was used)`); return; }
@@ -319,6 +320,23 @@
     if (inflight.get(g.id) === token) inflight.delete(g.id);
     const f = found.get(g.id); if (!f) return; f.ms = Math.round(performance.now() - t0);
     window.tablefolkDiag?.note?.('books', `${g.id} looked up "${q.slice(0, 60)}" (${f.how}, ${f.ms} ms): ${f.hits.length ? f.hits.map(h => `${h.book.title} #${h.i}`).join(', ') + ` (up to ${f.k}: ${f.kWhy})` : 'nothing that fits'}`);
+  }
+  // A short line out loud before the search by meaning (the slow one: vectors, the re-ranker,
+  // then the model's answer), so the wait reads as the character thinking. Never the same as its
+  // last one; kept out of its history and of say()'s repeat filter (it would drop the 2nd "Hmm").
+  const STALLS = ['Let me see…', 'Hmm, let me think.', 'One moment…', 'Now where did I read that…', 'Let me check.', 'Give me a moment.', 'Ah, let me recall…', 'Hmm… let me look.'];
+  const lastStall = new Map();   // agent id -> { line, at }
+  function stall(g) {
+    if (!window.say || g.defeated) return;
+    const prev = lastStall.get(g.id);
+    if (prev && Date.now() - prev.at < 8000) return;   // two turns in a row: once is enough
+    const pool = STALLS.filter(s => s !== prev?.line), line = pool[Math.floor(Math.random() * pool.length)];
+    lastStall.set(g.id, { line, at: Date.now() });
+    try {
+      window.say(g, line, true, { templated: true });
+      const key = line.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), i = g._said?.lastIndexOf(key);
+      if (i >= 0) g._said.splice(i, 1);
+    } catch (e) { console.warn('[books] stall', e); }
   }
   // the turn goes on without waiting longer: what was found so far stands
   function cutoff(g) { inflight.delete(g.id); }
