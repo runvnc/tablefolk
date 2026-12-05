@@ -180,6 +180,11 @@ export async function loadModel(modelKey, onProgress) {
   return litertClient;
 }
 
+// true when this page talks to the site's one shared engine (other tabs use the same model, no copy)
+export function isShared() {
+  return shared;
+}
+
 export function unloadModel() {
   call('unload').catch(() => {});
   currentModel = null;

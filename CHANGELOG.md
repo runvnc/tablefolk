@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-04
 
+- Speech input: the browser's own recognition by default; no speech model loads unless the new "Bark" toggle beside the 🎤 is on (Underdog Bark, asked before its download; off again ends its worker and frees the memory). Without recognition in the browser (Firefox), Automatic still falls back to the server, your own AI server, then Bark (`speech-input.js`).
+- World builder: Play and dev-mode Play ask to unload the builder tab's own copy of a model before the game's tab loads another (Bonsai 2, the llama.cpp models, and LiteRT when it is not on the shared worker, e.g. right after its first download). E2B/E4B already loaded through the shared worker are one engine for both tabs and are left alone (`worldgen-browser.js` `held`/`release`, `litert.js` `isShared`).
+
 - Books: a reader says a short stalling line ("Let me see…", "One moment…", eight of them, never the same twice running) before the slower search by meaning, so the wait reads as thinking (`books.js` `stall`; not in its history, not on a second turn within 8 s).
 
 ## 2026-12-03

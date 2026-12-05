@@ -404,6 +404,9 @@ code { color:#ffe0a0; }
 .mic-btn[data-state="rec"] { background:#c0392b; color:#fff; animation:micPulse 1s ease-in-out infinite; }
 .mic-btn[data-state="busy"] { opacity:.6; }
 .mic-btn[data-state="loading"] { opacity:.55; cursor:wait; }
+/* the "Bark" toggle beside the 🎤 (speech-input.js): lit when Underdog Bark is the speech input */
+.mic-model { font-size:10px; padding:3px 6px; min-width:0; opacity:.6; flex:0 0 auto; }
+.mic-model[aria-pressed="true"] { opacity:1; background:#2e7d4f; color:#fff; }
 @keyframes micPulse { 50% { box-shadow:0 0 0 6px rgba(192,57,43,.25); } }
 
 /* ---- user / dev mode (tabs.js): dev-only things hide in user mode ---- */

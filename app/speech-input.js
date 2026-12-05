@@ -10,14 +10,16 @@
  *   2. Otherwise the browser's built-in speech recognition (Chrome/Edge).
  * The words go into the chat box and are sent like typed text.
  *
- * The Voice pane's "Speech input" picks one. Automatic (the default) on a
- * phone or tablet: the browser's recognition (when it has one). Elsewhere:
- * Underdog Bark 3.0 in this browser (libs/hear, @tablefolk/hear; asked once before its download,
- * nothing leaves the machine), else the server's Gemma, else the player's own
- * AI server when its model takes audio (the endpoint brain's address, asked
- * through llama.cpp's GET /props), else the
- * browser's: Chrome's on-device recognition when it has it (its language pack,
- * about 300 MB, installed on the first 🎤 click), else its cloud one.
+ * The Voice pane's "Speech input" picks one, and so does the small "Bark" toggle
+ * beside the 🎤 (2026-12-04: no speech model loads unless it is on). Automatic
+ * (the default): the browser's own recognition when it has one (Chrome's
+ * on-device recognition when it has it, its language pack about 300 MB,
+ * installed on the first 🎤 click; else its cloud one); without one, the
+ * server's Gemma, else the player's own AI server when its model takes audio
+ * (the endpoint brain's address, asked through llama.cpp's GET /props), else
+ * Underdog Bark 3.0 in this browser (libs/hear, @tablefolk/hear; asked before
+ * its download, nothing leaves the machine). The toggle on: Bark, loaded
+ * after the characters' model; off again: Bark's worker ends (memory freed).
  * Bark runs fp16 on the graphics card (1.3 GB download, about 1.2 GB of
  * graphics memory, 0.4 s a sentence) when the card has shader-f16 and 1.5 GB
  * left beside the chat model (and the voice, when it speaks), else int8 on the
@@ -41,16 +43,16 @@
   const hasSR = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   async function detect() {
     const p = pick();
-    if (p === 'auto' && phone() && hasSR()) return 'browser';
-    if (p === 'bark' || p === 'bark-cpu' || (p === 'auto' && barkOk() !== '0')) return 'bark';
-    if (p === 'browser' && (window.SpeechRecognition || window.webkitSpeechRecognition)) return 'browser';
+    if ((p === 'auto' || p === 'browser') && hasSR()) return 'browser';
+    if (p === 'bark' || p === 'bark-cpu') return 'bark';
     if (p === 'llama' && (await findLlama())) return 'llama';
     if (p !== 'llama') try {
       const r = await fetch('/api/status', { signal: AbortSignal.timeout(2500) });
       if (r.ok && (await r.json()).speech) return 'gemma';
     } catch {}
     if (p !== 'gemma' && (await findLlama())) return 'llama';
-    return (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'browser' : null;
+    if (p === 'auto' && barkOk() !== '0') return 'bark';   // no recognition in this browser (Firefox): Bark, asked first
+    return hasSR() ? 'browser' : null;
   }
 
   // the endpoint brain's server, when the player set one (not this server's proxy)
@@ -82,12 +84,56 @@
     b.id = 'micBtn'; b.type = 'button'; b.className = 'mic-btn'; b.innerHTML = '🎤<span class="mic-engine"></span>';
     b.title = 'hold to talk, release to send';
     send.parentNode.insertBefore(b, send);
+    toggleBtn(b);
     b.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, release);
     b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
     b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); release(); } });
     b.addEventListener('contextmenu', e => e.preventDefault());   // a long touch is not a menu
     return b;
+  }
+  // The "Bark" toggle beside the 🎤: on, Underdog Bark in this browser (asks before its download);
+  // off, the browser's own recognition and Bark's memory freed
+  const barkPicked = () => /^bark/.test(pick());
+  function toggleBtn(mic) {
+    let t = $('micModelBtn'); if (t) return t;
+    t = document.createElement('button'); t.id = 'micModelBtn'; t.type = 'button'; t.className = 'mic-model'; t.textContent = 'Bark';
+    mic.parentNode.insertBefore(t, mic.nextSibling);
+    t.addEventListener('click', () => setBark(!barkPicked()));
+    paintToggle(); return t;
+  }
+  function paintToggle() {
+    const t = $('micModelBtn'); if (!t) return;
+    const on = barkPicked(); t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    t.title = on ? 'Speech input: Underdog Bark in this browser (private; about 1 GB of memory). Click to go back to the browser\'s own recognition and free that memory.'
+      : `Speech input: ${hasSR() ? 'the browser\'s own recognition' : 'automatic'}. Click to use Underdog Bark in this browser instead (private, more accurate; a one-time 1.3 GB download, about 1 GB of memory).`;
+  }
+  async function setBark(on) {
+    if (on) {
+      if (barkOk() === '0') try { localStorage.removeItem('tablefolk.barkOk'); } catch {}   // a "no" before does not block a click that asks for it
+      setMode('bark'); paintToggle();
+      if (!(await barkAsk())) { setMode('auto'); paintToggle(); return; }
+      setState('loading', 'loading the speech model…');
+      try { await barkLoad(); window.tablefolkToast?.('speech input: Underdog Bark ready, hold 🎤 while you talk', { type: 'info' }); }
+      catch (e) { window.tablefolkToast?.('speech model: ' + e.message, { type: 'error' }); }
+      setState('idle'); showEngine();
+    } else {
+      barkUnload(); setMode('auto'); paintToggle();
+      window.tablefolkToast?.('speech input: the browser\'s own' + (hasSR() ? '' : ' (none in this browser: the 🎤 picks another)'), { type: 'info' });
+    }
+  }
+  function barkUnload() {
+    try { barkWorker?.terminate(); } catch {}
+    barkWorker = null; barkReady = null; barkIsReady = false;
+    for (const [, w] of barkWait) w.reject(new Error('speech model unloaded')); barkWait.clear();
+    window.tablefolkLoad?.set?.('speech', { label: '🎤 Speech input', text: 'unloaded', state: 'ready' });
+  }
+  function setMode(m) {
+    try { localStorage.setItem('tablefolk.speech', m); } catch {}
+    const sel = $('speechMode'); if (sel) sel.value = m;
+    if (!/^bark/.test(m) && barkWorker) barkUnload();
+    mode = null; lastNote = ''; paintToggle();
+    return detect().then(async x => { mode = x; showEngine(await guessEngine(x)); });
   }
   const setState = (st, title) => { const b = button(); if (!b) return; b.dataset.state = st; b.disabled = st === 'loading'; if (title) b.title = title; };
   // Which recogniser is in use, on the button itself (every mode, not only
@@ -315,7 +361,7 @@
   // model is ready (no contest for the graphics card): the 🎤 stays disabled
   // with its progress until then. First time: the first click asks, then loads.
   async function preload() {
-    if (mode !== 'bark' || barkOk() !== '1' || barkIsReady) return;
+    if (mode !== 'bark' || !barkPicked() || barkOk() !== '1' || barkIsReady) return;   // only when the toggle (or the Voice pane) picked it
     setState('loading', 'the speech model loads after the characters\' model…');
     await window.tablefolkLoading?.turn('speech');   // after the world is shown, the model and the voice (loading.js)
     for (let i = 0; i < 240 && !/ready|fail|error|skipped/i.test($('brainStatus')?.textContent || ''); i++) await new Promise(r => setTimeout(r, 500));
@@ -323,7 +369,7 @@
     setState('idle'); showEngine();
   }
   const init = () => { const sel = $('speechMode'); if (sel) sel.value = pick(); button(); setState('idle'); detect().then(async m => { mode = m; const e = await guessEngine(m); showEngine(e);
-    const why = { bark: barkOk() === '1' ? 'in this browser (downloaded before or approved): ' + barkWhy : 'in this browser; asks before its download on the first 🎤 click', gemma: 'this server\'s Gemma', llama: 'your own AI server\'s model, which takes audio', browser: pick() === 'auto' && phone() ? 'the browser\'s own (a phone or tablet)' : barkOk() === '0' ? 'the browser\'s own (Underdog Bark was declined)' : 'the browser\'s own' }[m] || 'none available';
+    const why = { bark: barkOk() === '1' ? 'in this browser (downloaded before or approved): ' + barkWhy : 'in this browser; asks before its download on the first 🎤 click', gemma: 'this server\'s Gemma', llama: 'your own AI server\'s model, which takes audio', browser: pick() === 'auto' ? 'the browser\'s own (the default; the "Bark" toggle beside the 🎤 switches to Underdog Bark)' : 'the browser\'s own' }[m] || 'none available';
     window.tablefolkDiag?.note('speech', `${e}: ${why}`); preload(); }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   function state() {
@@ -334,5 +380,5 @@
   }
   window.tablefolkSpeech = { toggle, toWav16k, toPcm16k, detect, barkText, state,
     get last() { return last && { seconds: last.seconds, peak: last.peak, voiced: last.voiced }; },
-    playLast() { if (!last) return 'nothing recorded yet'; const a = new Audio(URL.createObjectURL(last.blob)); a.play(); return { seconds: last.seconds, peak: last.peak }; }, setMode: m => { try { localStorage.setItem('tablefolk.speech', m); } catch {} mode = null; lastNote = ''; detect().then(async x => { mode = x; showEngine(await guessEngine(x)); }); }, get engine() { return engine; } };
+    playLast() { if (!last) return 'nothing recorded yet'; const a = new Audio(URL.createObjectURL(last.blob)); a.play(); return { seconds: last.seconds, peak: last.peak }; }, setMode, setBark, get engine() { return engine; } };
 })();

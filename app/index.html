@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tablefolk — Local Agent Toybox</title>
-  <link rel="stylesheet" href="style.css?v=20261203a" />
+  <link rel="stylesheet" href="style.css?v=20261204a" />
 </head>
 <body class="tablefolk-preflight-pending">
   <main id="compatibilityScreen" class="compatibility-screen" hidden role="alert" aria-live="assertive">
@@ -362,7 +362,7 @@
       <div id="ttsTelemetry">backend: WASM CPU · waiting for speech metrics</div>
       <div class="section-subtitle">Speech input (the 🎤 button)</div>
       <label><select id="speechMode" onchange="tablefolkSpeech&&tablefolkSpeech.setMode(this.value)">
-        <option value="auto">Automatic: on a phone the browser's own; else Underdog Bark in this browser (asks before its download), else this server's Gemma, else your own AI server when its model hears, else the browser's</option>
+        <option value="auto">Automatic: the browser's own recognition; in a browser without one, this server's Gemma, else your own AI server when its model hears, else Underdog Bark (asks before its download). The "Bark" toggle beside the 🎤 picks Bark.</option>
         <option value="bark">In this browser: Underdog Bark 3.0 (private; on the graphics card when it has room, else the processor)</option>
         <option value="bark-cpu">In this browser, on the processor: Underdog Bark 3.0 int8 (0.9 GB, no graphics memory, about 1 s a sentence)</option>
         <option value="gemma">This Tablefolk server's Gemma 4 audio input (when its operator set one up)</option>
@@ -500,6 +500,6 @@
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
   <script src="diagnostics.js?v=20261202a"></script>
-  <script src="preflight.js?v=20261204a"></script>
+  <script src="preflight.js?v=20261204b"></script>
 </body>
 </html>

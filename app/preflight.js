@@ -96,7 +96,7 @@
     ['designate.js?v=20261203a'],
     ['orders.js?v=20261203a'],
     ['decider.js?v=20261127c'],
-    ['speech-input.js?v=20261202a'],
+    ['speech-input.js?v=20261204a'],
     ['worldgen-own.js?v=20261127c'],
     ['online-brain.js?v=20261112b'],
     ['menus.js?v=20261203a', 'module'],

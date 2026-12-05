@@ -78,7 +78,7 @@
       let ctx = context || 0;
       try { const dev = await import('/libs/device/index.js'), hw = await dev.detectHardware(); ctx = Math.max(ctx, b.contextFor((dev.usableGB(hw) || 0) - (size === '9B' ? 3.4 : 9.4) - .8, size, { max: 32768 })); } catch {}
       const engine = await b.loadBonsai2(status, { size, ...(ctx ? { context: ctx } : {}) });
-      L = { generate: (messages, opts, onToken) => b.generateBonsai2(engine, '', { messages, maxTokens: opts.maxTokens || 2048, temperature: opts.temperature, enableThinking: !!opts.enableThinking, onToken }), clear: () => {}, context: engine.context || ctx || 8192, engine, bonsai: b };
+      L = { generate: (messages, opts, onToken) => b.generateBonsai2(engine, '', { messages, maxTokens: opts.maxTokens || 2048, temperature: opts.temperature, enableThinking: !!opts.enableThinking, onToken }), clear: () => {}, context: engine.context || ctx || 8192, engine, bonsai: b, unload: () => engine.unload?.() };
     } else if (WLLAMA_FAST.test(key)) {
       // Inkling 2 Mini, SenseNova-Loop-9B on the fast llama.cpp build (agent mode only):
       // a 32k window (their caches are small: 112 MB at 8k for SenseNova)
@@ -87,13 +87,15 @@
       const ctx = Math.max(context || 0, 32768);
       const eng = run.createWllama3Engine(await w.loadModel(key, status, { ctx }));
       const gen = (opts, onToken) => run.generate(eng, '', { maxTokens: opts.maxTokens || 2048, temperature: opts.temperature, onToken: onToken ? t => onToken(t) : null, ...opts });
-      L = { generate: (messages, opts, onToken) => gen({ ...opts, messages }, onToken), raw: (prompt, opts, onToken) => gen({ ...opts, rawPrompt: prompt, messages: [{ role: 'user', content: '' }] }, onToken), clear: () => {}, context: ctx };
+      L = { generate: (messages, opts, onToken) => gen({ ...opts, messages }, onToken), raw: (prompt, opts, onToken) => gen({ ...opts, rawPrompt: prompt, messages: [{ role: 'user', content: '' }] }, onToken), clear: () => {}, context: ctx, unload: () => w.unloadModel() };
     } else {
       const mod = await import(LOADER);
       const has = await mod.hasModelCached?.(key).catch(() => null);
       if (has === false) status(`downloading ${key.replace(/-litert$/, '')} (once; kept for the game too)…`);
       await mod.loadModel(key, status);
-      L = { generate: (messages, opts, onToken) => mod.litertClient.generate(messages, opts, onToken), clear: id => mod.litertClient.clearConversations(id).catch(() => {}) };
+      // shared (litert.js isShared): the game's tab uses this same engine, no second copy. Not shared
+      // (the first download, or no SharedWorker): this tab holds its own, which release() frees
+      L = { generate: (messages, opts, onToken) => mod.litertClient.generate(messages, opts, onToken), clear: id => mod.litertClient.clearConversations(id).catch(() => {}), shared: !!mod.isShared?.(), unload: () => mod.unloadModel() };
     }
     modelKey = key;
     return L;
@@ -570,5 +572,10 @@
     try { const b = await agentBackend(emit); await window.tfWorldAgent.build(prompt, b, emit, opts); }
     catch (e) { emit('failed', { error: e.message || String(e) }); }
   }
-  window.tfWorldgen = { run, runOne, runSections, runAgent, agentBackend, parsePlan, parseSectionPlan, pressure, json, log, stop: () => { stopping = true; } };
+  // The game opens in another tab, which loads its own model: a copy this tab holds (Bonsai 2, the
+  // llama.cpp models, LiteRT outside the shared worker) would double the memory. held() names it
+  // (null when there is none, or it is the shared LiteRT engine the game will use too); release() frees it.
+  const held = () => L && !L.shared ? { key: modelKey } : null;
+  function release() { const l = L; L = null; modelKey = ''; try { l?.unload?.(); } catch (e) { console.warn('[worldgen] unload', e); } }
+  window.tfWorldgen = { held, release, run, runOne, runSections, runAgent, agentBackend, parsePlan, parseSectionPlan, pressure, json, log, stop: () => { stopping = true; } };
 })();

@@ -601,7 +601,14 @@
     if (b.dataset.tab) { tabNow = b.dataset.tab; render(); return; }
     const act = b.dataset.act;
     if (b.dataset.remove != null) { remember(); scn.agents.splice(+b.dataset.remove, 1); render(); mapSoon(); return; }
-    if (act === 'play' || act === 'dev') window.open(await link(act === 'dev'), '_blank');
+    if (act === 'play' || act === 'dev') {
+      // this tab's own copy of a model (window.tfWorldgen.held, worldgen-browser.js): the game's tab
+      // loads another, and both may not fit: ask to unload it first (asked before the await: the
+      // new tab must open within the click)
+      const h = window.tfWorldgen?.held?.();
+      if (h && confirm(`This builder tab still has ${h.key.replace(/-litert$/, '')} loaded, and the game will load its own copy in the new tab. Unload it here to free the memory? (It loads again if you build more.)`)) { window.tfWorldgen.release(); msg(`${h.key.replace(/-litert$/, '')} unloaded from the builder`); setTimeout(() => msg(''), 4000); }
+      window.open(await link(act === 'dev'), '_blank');
+    }
     else if (act === 'copy') {
       const l = location.origin + await link(false); await navigator.clipboard.writeText(l);
       // chat apps and some sites cut long links (links-and-testing.md): a big world (sections, voices, pictures) travels better as a file
