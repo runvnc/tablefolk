@@ -351,7 +351,7 @@ like anything else, and it is drawn in the world with its own cover and spine.
   new owner can answer from it (if it reads); the old one can't.
 - **Seeing what it looked up**: each look-up is a line in the log (Messages;
   "📖 kestrel looked in “…”: 7 passages (#40, #12, …, best first, by meaning
-  and re-ranked; up to 7 for LiteRT, …) went into its prompt", or "nothing about that") and in Settings → This device. In dev
+  and re-ranked; up to 7 for LiteRT, …) went into its prompt", or "nothing about that") and in This device. In dev
   mode it shows on screen; in play, turn on Settings → "Show book look-ups".
   A name question in a novel ("who is Alveric?") finds the passages that
   name him. When the search by meaning is slow (the graphics card busy with

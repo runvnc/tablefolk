@@ -8,7 +8,7 @@
  *           ahead of it when queued and what the engine was still on when it started (a stall reads off it)
  *   Books   book look-ups (books.js event 'tablefolk-book-lookup')
  *   Log     the game log's last lines (app.js log(): window.tablefolkLogTail)
- *   Device  "This device" notes (diagnostics.js: what loaded, from where, how fast)
+ *   Device  the memory budget and the "This device" notes (diagnostics.js: what loaded, from where, how fast)
  * Esc or Ctrl+Shift+D closes it.
  */
 (function () {
@@ -59,7 +59,9 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
     if (tab === 'calls') return callsBody();
     if (tab === 'log') return `<pre>${esc((window.tablefolkLogTail || []).slice(-150).reverse().join('\n'))}</pre>`;
     const notes = window.tablefolkDiag?.notes?.() || [];
-    return notes.length ? `<pre>${esc(notes.slice(-80).reverse().map(n => typeof n === 'string' ? n : [n.time || n.at || '', n.area || '', n.text || JSON.stringify(n)].filter(Boolean).join(' ')).join('\n'))}</pre>` : '<p>No notes yet.</p>';
+    // the memory budget (diagnostics.js), and the This device tab where it is in full
+    const budget = `<h4>Memory budget</h4>${window.tablefolkDiag?.budgetHtml?.() || ''}<p><button type="button" data-open-device>open This device</button></p><h4>Notes</h4>`;
+    return budget + (notes.length ? `<pre>${esc(notes.slice(-80).reverse().map(n => typeof n === 'string' ? n : [n.time || n.at || '', n.area || '', n.text || JSON.stringify(n)].filter(Boolean).join(' ')).join('\n'))}</pre>` : '<p>No notes yet.</p>');
   }
   function render() {
     if (!box) return;
@@ -84,6 +86,7 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.t) { tab = b.dataset.t; render(); box.querySelector('.dbg-body').scrollTop = 0; }
       else if (b.hasAttribute('data-x')) close();
+      else if (b.hasAttribute('data-open-device')) window.tablefolkTabs?.show('device');
       else if (b.hasAttribute('data-copy')) navigator.clipboard?.writeText(box.querySelector('.dbg-body').innerText).then(() => window.tablefolkToast?.('copied'), () => {});
     });
     box.addEventListener('keydown', e => e.stopPropagation());

@@ -681,6 +681,15 @@ body.user-mode #playerHp { font-size:11px; }
 .diag-table { width:100%; border-collapse:collapse; font-size:.84em; margin-bottom:6px; }
 .diag-table th { text-align:left; font-weight:500; opacity:.7; padding:3px 8px 3px 0; vertical-align:top; width:45%; }
 .diag-table td { padding:3px 0; word-break:break-word; }
+.diag-budget th { width:auto; }
+.diag-budget tr:first-child th { font-size:.85em; opacity:.5; padding-bottom:0; }
+.diag-budget td { text-align:right; white-space:nowrap; padding-left:8px; vertical-align:top; font-variant-numeric:tabular-nums; }
+.diag-budget th small { display:block; opacity:.75; font-size:.92em; line-height:1.3; }
+.diag-budget-h { font-size:.84em; font-weight:700; opacity:.85; margin:6px 0 2px; }
+.diag-budget-list { margin:0 0 6px; padding:0; list-style:none; font-size:.82em; display:grid; gap:3px; }
+.diag-budget-list li { padding:3px 8px; border-left:3px solid rgba(255,255,255,.2); border-radius:6px; background:rgba(255,255,255,.03); line-height:1.35; }
+.diag-budget-list li.yes { border-left-color:#5cc98a; } .diag-budget-list li.no { border-left-color:#e2b65a; } .diag-budget-list li.na { opacity:.7; }
+.diag-budget-pick { font-size:.84em; margin:2px 0 6px; }
 .diag-log { margin:0; padding:0 0 0 2px; list-style:none; font-size:.8em; display:grid; gap:3px; }
 .diag-log li { display:grid; grid-template-columns:44px 58px 1fr; gap:4px; }
 .diag-log li span { opacity:.55; font-variant-numeric:tabular-nums; } .diag-log li b { opacity:.8; }

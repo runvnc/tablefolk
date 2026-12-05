@@ -227,9 +227,12 @@
     const forced = new URLSearchParams(location.search).get('asrvariant');   // ?asrvariant=q8|fp16|q4 (q4: tests only, garbles some long clips)
     if (forced) return { variant: forced, gb: forced === 'q4' ? 0.5 : forced === 'q8' ? 0.9 : 1.3 };
     let f16 = false; try { f16 = !!(await navigator.gpu?.requestAdapter())?.features.has('shader-f16'); } catch {}
-    const d = window.tablefolkDevice, breeze = /breeze/.test(window.tablefolkTTS?.engine || $('ttsEngine')?.value || '');
-    const roomy = !d || d.freeGB == null || d.freeGB - (breeze ? 3 : 0) >= 1.5;
-    barkWhy = pick() === 'bark-cpu' ? 'the processor was chosen in the Voice pane' : barkCpuOnly ? 'the graphics card ran out of memory before' : !f16 ? 'no shader-f16 on this graphics card: the processor' : !roomy ? `${Math.round((d.freeGB - (breeze ? 3 : 0)) * 10) / 10} GB of graphics memory left (Bark wants 1.5): the processor` : 'the graphics card has room';
+    // the voice on the card counts too: Breeze ~3 GB, ZONOS3-Mini ~1.5 (measured 1.45 speaking; it was left out before 2026-12-04)
+    const d = window.tablefolkDevice, eng = window.tablefolkTTS?.engine || $('ttsEngine')?.value || '', voiceGB = /breeze/.test(eng) ? 3 : /zonos/.test(eng) ? 1.5 : 0;
+    const roomy = !d || d.freeGB == null || d.freeGB - voiceGB >= 1.5;
+    barkWhy = pick() === 'bark-cpu' ? 'the processor was chosen in the Voice pane' : barkCpuOnly ? 'the graphics card ran out of memory before' : !f16 ? 'no shader-f16 on this graphics card: the processor' : !roomy ? `${Math.round((d.freeGB - voiceGB) * 10) / 10} GB of graphics memory left${voiceGB ? ' beside the voice' : ''} (Bark wants 1.5): the processor` : 'the graphics card has room';
+    // its budget at decision time (diagnostics.js "Memory budget")
+    (window.tablefolkBudget ||= {}).bark = { at: Date.now(), freeGB: d?.freeGB ?? null, voiceGB, voice: eng, need: 1.5, gpu: !!(f16 && roomy && pick() !== 'bark-cpu' && !barkCpuOnly), why: barkWhy };
     return f16 && roomy && pick() !== 'bark-cpu' && !barkCpuOnly ? { variant: 'fp16', gb: 1.3 } : { variant: 'q8', gb: 0.9 };
   }
   // asked before recording (not after): yes keeps it, no falls back for good (the pane can pick it again)

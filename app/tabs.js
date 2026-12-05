@@ -1,9 +1,10 @@
 /* tablefolk.world shell: icon rail + tabbed side panes + top-bar speech toggle.
  *
  * Two modes. User mode (the default) keeps the screen for the world: the rail
- * has two icons, Adventurer (health, gold, what you carry, the view buttons
- * and pace, controls) and Settings (your name, links to the Voice, Graphics
- * and Messages panes, the developer-mode switch), and the chat dock is just
+ * has three icons, Adventurer (health, gold, what you carry, the view buttons
+ * and pace, controls), Settings (your name, links to the Voice, Graphics
+ * and Messages panes, the developer-mode switch) and This device (the
+ * graphics card, the memory budget, what runs and why: diagnostics.js), and the chat dock is just
  * the conversation (history button, message, 🎤, send; "to:" only with more
  * than one character; health only while hurt). placeForMode() moves the
  * chat name and the view buttons between the dock (dev) and those panes
@@ -45,8 +46,8 @@
   if (new URLSearchParams(location.search).has('play') && devParam !== '1') dev = false;
   window.TABLEFOLK_DEV = dev;
   const allowed = name => { const b = document.querySelector(`#rail .rail-btn[data-tab="${name}"]`); return !!b && !b.classList.contains(dev ? 'user-only' : 'dev-only'); };
-  // the rail icon lit for a pane: in user mode Voice and Graphics belong to Settings
-  const railFor = name => !dev && (name === 'voice' || name === 'graphics' || name === 'device') ? 'settings' : name;
+  // the rail icon lit for a pane: in user mode Voice and Graphics belong to Settings (This device has its own)
+  const railFor = name => !dev && (name === 'voice' || name === 'graphics') ? 'settings' : name;
 
   function show(name, opts = {}) {
     const target = document.getElementById('pane-' + name);

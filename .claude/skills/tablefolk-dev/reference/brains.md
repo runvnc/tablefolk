@@ -855,6 +855,14 @@ full fallback). Settings' **Running now** and the **This device** pane render
 them (refreshed every 1.5 s while open). `tablefolkDevice.freeGB` is a getter
 on the current brain's `memGB` (Qwen 0.5B: 1; never used to pick a model)
 or `needGB` (else 3).
+The decisions record their inputs in `window.tablefolkBudget` (2026-12-04):
+`.voice` (pocket-tts-manager.js `noteBudget` / `budgetBase`: the usable
+memory, the brain's share and where it comes from, the graphics beyond the
+0.5 GB in `needGB`, the free memory each heavy voice was checked against,
+the pick and why) and `.bark` (speech-input.js `barkPlan`); diagnostics.js
+`budgetHtml` shows them as This device's "Memory budget" (its own rail tab
+since 2026-12-04; also the debug panel's Device tab) without recomputing.
+Bark's check subtracts the voice on the card (Breeze 3, ZONOS3-Mini 1.5).
 
 ## No model (`"brain": "none"`)
 

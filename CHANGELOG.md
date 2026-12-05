@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-04
 
+- **This device is its own tab** (the monitor icon on the left, in play too; Settings still links to it, and the debug panel's Device tab shows the same budget). It starts with a **Memory budget**: the graphics memory detected and how (the card's name, a measurement, what you said, a share of shared memory), then what the characters' model and the graphics take, what is left for a voice, each voice that runs on the graphics card against it and the one chosen with why, speech input and the decision model with their own sums, and what is not counted. The numbers are recorded by the code that decides (`window.tablefolkBudget`), not worked out again for the display (`diagnostics.js`, `pocket-tts-manager.js`, `speech-input.js`).
+- Speech input (Underdog Bark) on the graphics card now counts a ZONOS3-Mini voice already there (1.5 GB), as it counted Breeze; before, both could be put on a card with room for one.
 - Speech input: the browser's own recognition by default; no speech model loads unless the new "Bark" toggle beside the 🎤 is on (Underdog Bark, asked before its download; off again ends its worker and frees the memory). Without recognition in the browser (Firefox), Automatic still falls back to the server, your own AI server, then Bark (`speech-input.js`).
 - World builder: Play and dev-mode Play ask to unload the builder tab's own copy of a model before the game's tab loads another (Bonsai 2, the llama.cpp models, and LiteRT when it is not on the shared worker, e.g. right after its first download). E2B/E4B already loaded through the shared worker are one engine for both tabs and are left alone (`worldgen-browser.js` `held`/`release`, `litert.js` `isShared`).
 

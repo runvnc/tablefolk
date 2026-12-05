@@ -133,16 +133,24 @@ back. It speaks softly to someone beside it and louder across a room.
 ## Panes and modes
 
 User mode (the default) keeps the screen for the world. The left rail has
-two icons: **Adventurer** (`I`: health, gold, wielded weapon, goal, items
+three icons: **Adventurer** (`I`: health, gold, wielded weapon, goal, items
 with give / drink / read / wield / drop, then the view buttons, pace and
 "living world", then the controls) and **Settings** (your chat name;
 **Running now**: the characters' model, the voice, the speech input and the
 graphics, each with its state and why it was chosen, and **Characters decide** (on rails, guided or free, and why), and **Game mode** (living, adventure or turn by turn, and why); **How the game runs**: as the world says (the default), Living world, Adventure or Turn by turn, for every world (living.md, "How the game runs"); **How much do characters decide for themselves?**: Auto (recommended: by what the brain loaded can do here, measured by a short capability check the first time; it may keep some decisions in code, shown as "guided (danger and needs in code)"), On rails, Assisted, Guided or Free, with what each costs (living.md); **Characters' brain online**: sign in with OpenRouter (or paste an OpenRouter key) and the characters think there, on your own account, when this device can't run their model or you want a bigger one; offered by itself when the model fails to load; links to the **Voice**
 and **Graphics** panes, **This device** and **Messages**; and the switch to
-developer mode). **This device** shows what was detected (the graphics card
-and its memory, what is left beside the characters' model, the browser's
-abilities, storage), what runs now, and every choice of model and every
-fallback with its time; "copy this report" puts it on the clipboard. The chat box at the bottom right is just the
+developer mode) and **This device** (its own icon, also linked from
+Settings). **This device** starts with the **Memory budget**: the graphics
+memory detected and how (the card's name, a measurement, what you said, or
+a share of shared memory), then what the characters' model and the graphics
+take, in that order, what is left for a voice, each voice that runs on the
+graphics card against it ("ZONOS3-Mini wants 2 GB, 0 GB left: no") and the
+one chosen with why; then speech input and the decision model with their
+own sums, and what the budget does not count. The numbers are the ones the
+game used when it decided. Below that: what was detected (the graphics card
+and its memory, the browser's abilities, storage), what runs now, and every
+choice of model and every fallback with its time; "copy this report" puts it
+on the clipboard. The chat box at the bottom right is just the
 conversation: the messages button (the last 300 lines), the message, the 🎤
 and send. The "to:" picker shows only when there is more than one character
 to talk to (the box says who listens: "Talk to Oracle…"), and a slim health

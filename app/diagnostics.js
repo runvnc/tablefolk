@@ -7,7 +7,12 @@
  * Settings shows "Running now" (#runningNow): the characters' brain, the
  * voice, the speech input and the graphics, each with its state and why it
  * was chosen, plus the offer of the better voice when it fits here. The
- * "This device" pane (#deviceReport) shows everything detected (graphics
+ * "This device" tab (its own rail icon since 2026-12-04, #deviceReport)
+ * starts with the memory budget (budgetHtml: the graphics memory detected
+ * and how, what the characters' model and the graphics take, what was left
+ * for the voice, each voice against it and the pick; Bark and the decision
+ * model with their own sums; window.tablefolkBudget, written by the code
+ * that decides, so the numbers are those of the decision), then everything detected (graphics
  * card and its memory, what is left beside the brain, this browser's
  * abilities, storage) and every decision with its time. Both refresh while
  * open. Sources: window.tablefolkDevice (libs/device/index.js through
@@ -71,12 +76,49 @@
   const deciderButtons = () => { const D = window.tablefolkDecision; if (!D) return ''; const v = D.setting(); return `<div class="diag-decider"><small>Decision model (Strands Decider, 2 GB: words to fixed outcomes, faster than the brain):</small> ${['auto', 'on', 'off'].map(k => `<button type="button" class="diag-vram${k === v ? ' on' : ''}" data-diag="decider" data-v="${k}">${k}</button>`).join(' ')}</div>`; };
   const gb = n => n == null ? '?' : (Math.round(n * 10) / 10) + ' GB';
   let storage = null;
+  // ---- the graphics-memory budget: the numbers each choice used when it was made
+  // (window.tablefolkBudget: .voice from pocket-tts-manager.js, .bark from speech-input.js;
+  // decider.js's state()), in the order they come off what the card has. Not recomputed here.
+  const VOICE_NAMES = { 'zonos-web': 'ZONOS3-Mini', 'breeze-web': 'Breeze TTS 2' };
+  function budgetHtml() {
+    const d = window.tablefolkDevice, hw = d?.hw, B = window.tablefolkBudget || {}, V = B.voice, base = V?.base;
+    if (!hw) return '<p class="pane-note">checking this device…</p>';
+    const r = n => n == null || Number.isNaN(n) ? '?' : String(Math.round(n * 10) / 10), g = n => r(n) + ' GB';
+    const when = at => at ? ' <small>(' + new Date(at).toLocaleTimeString() + ')</small>' : '';
+    const rows = [];   // [step, amount, left, how]
+    const memHow = hw.vramGB ? 'the card\'s own memory: ' + (hw.memWhy || 'from its name') : hw.shared ? 'shared with the system' + (hw.sharedGB ? ', about ' + hw.sharedGB + ' GB (' + hw.memWhy + ')' : '') : 'not known (the card is not in the table, nothing measured)';
+    rows.push(['Graphics memory detected', hw.vramGB ? g(hw.vramGB) : hw.sharedGB ? '~' + g(hw.sharedGB) : '?', '', memHow + (hw.gpu ? ' · ' + hw.gpu : '')]);
+    if (base) {
+      if (hw.shared) rows.push(['Usable by models', g(base.usableGB), g(base.usableGB), /mac/i.test(hw.os || '') || hw.vendor === 'apple' ? 'two thirds of shared memory (Metal\'s limit)' : hw.cls === 'computer' ? 'half of shared memory' : '40% on a phone or tablet']);
+      rows.push(['− Characters\' model: ' + base.model, g(base.modelGB), g(base.freeAfterModel), base.modelFrom]);
+      rows.push(['− Graphics beyond that 0.5 GB', g(base.gfxExtraGB), g(base.free), `${base.quality || '?'} quality: the scene takes ${g(base.gfxGB)} (its textures counted, never under the quality's floor: light 0.45, medium 0.8, high 1.6)`]);
+    } else rows.push(['Left beside the characters\' model', '', g(d.freeGB), 'the voice has not been chosen yet']);
+    const table = '<table class="diag-table diag-budget"><tr><th></th><th>takes</th><th>left</th></tr>' + rows.map(([a, b, c, how]) => `<tr><th>${esc(a)}${how ? `<small>${esc(how)}</small>` : ''}</th><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join('') + '</table>';
+    // the voice: each engine on the card against what was left, then the pick
+    let voice = '';
+    if (V) {
+      const items = Object.entries(V.engines || {}).map(([id, e]) => `<li class="${e.why ? 'no' : 'yes'}"><b>${esc(VOICE_NAMES[id] || id)}</b> wants ${g(e.need)}${e.free != null ? ', ' + g(e.free) + ' left' : ''}: ${!e.why ? 'fits' : /^-?[\d.]+ GB of graphics memory left/.test(e.why) ? 'no, too little left' : 'no, ' + esc(e.why)}</li>`);
+      items.push('<li class="yes"><b>Pocket-TTS</b> (or the browser\'s own speech): on the processor, no graphics memory</li>');
+      voice = `<div class="diag-budget-h">Voice${when(V.at)}</div><ul class="diag-budget-list">${items.join('')}</ul>`
+        + (V.pick ? `<p class="diag-budget-pick">Chosen: <b>${esc(V.pickLabel || V.pick)}</b>: ${esc(V.pickWhy || '')}</p>` : '');
+    }
+    // beside them: speech input (Underdog Bark) and the decision model, each with its own sum
+    const more = [];
+    const bk = B.bark;
+    if (bk) more.push(`<li class="${bk.gpu ? 'yes' : 'no'}"><b>Speech input (Underdog Bark)</b>${when(bk.at)}: ${g(bk.freeGB)} left beside the characters' model${bk.voiceGB ? ' − ' + g(bk.voiceGB) + ' for the voice' : ''}, wants ${g(bk.need)} on the card: ${bk.gpu ? 'the graphics card' : 'the processor'} (${esc(bk.why || '')})</li>`);
+    const ds = window.tablefolkDecision?.state?.();
+    if (ds && (ds.status !== 'off' || ds.free != null)) more.push(`<li class="${ds.fits ? 'yes' : 'no'}"><b>Decision model</b>: ${g(ds.free)} left beside the characters' model${/breeze/i.test(window.tablefolkTTS?.engine || '') ? ' and Breeze' : ''}, wants ${g(ds.needGB)} and 0.5 spare: ${esc(ds.status || '')}${ds.why ? ', ' + esc(ds.why) : ''}</li>`);
+    const em = window.tablefolkEmbed;
+    more.push(`<li class="na"><b>Not counted</b>: the search-by-meaning model (EmbeddingGemma, about 0.2 GB${em?.device ? ', on ' + esc(em.device) : ''}${em?.state ? ', ' + esc(em.state) : ''})${!bk ? ', speech input (not decided yet)' : ''}; the voice's check does not count Bark or the decision model</li>`);
+    return table + voice + `<ul class="diag-budget-list">${more.join('')}</ul>`;
+  }
   function renderDevice() {
     const box = document.getElementById('deviceReport'); if (!box) return;
     const d = window.tablefolkDevice, hw = d?.hw, B = window.tablefolkBrowser || {};
     const kv = pairs => '<table class="diag-table">' + pairs.filter(Boolean).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('') + '</table>';
     const yes = v => v ? 'yes' : 'no';
     const sections = [
+      ['Memory budget', budgetHtml()],
       ['Graphics card', kv([
         ['Detected', hw?.gpu || B.adapter?.description || 'unknown'],
         ['Renderer string', hw?.renderer || ''],
@@ -148,5 +190,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireSource); else wireSource();
   setInterval(() => { if (visible()) render(); }, 1500);
   navigator.storage?.estimate?.().then(s => { storage = s; }).catch(() => {});
-  window.tablefolkDiag = { note, notes: () => list.slice(), render };
+  window.tablefolkDiag = { note, notes: () => list.slice(), render, budgetHtml: () => { try { return budgetHtml(); } catch (e) { return ''; } } };
 })();

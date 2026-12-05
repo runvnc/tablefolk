@@ -75,11 +75,32 @@
   function holdFor(engine,text){ if(ENGINES[engine]?.stream) return .05; const base=settings().bufferMs/1000, r=speeds()[speedKey(engine)]; if(!r || r>=1.15) return base; return Math.max(base,Math.min(8,(1-r/1.1)*String(text||'').length/14+.3)); }
   let serverEngine=null;
   const serverDefault=()=>serverEngine||(serverEngine=Promise.race([fetch('/api/voices').then(r=>r.ok?r.json():{}).then(d=>d.ttsEngine).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),1500))]));
+  // The graphics-memory budget behind the voice choice, as the checks below saw it at decision time
+  // (diagnostics.js "Memory budget" shows it, This device): window.tablefolkBudget.voice =
+  // { at, base: { usableGB, memWhy, model, modelGB, modelFrom, context, freeAfterModel, quality, gfxGB,
+  // gfxExtraGB, free }, engines: { id: { need, free, why } }, pick, pickWhy }. base: the brain's share as
+  // world-integration.js's freeGB getter takes it (memGB, else needGB, else 3), so usableGB is that getter's.
+  function budgetBase(){
+    const d=window.tablefolkDevice, hw=d?.hw, m=window.tablefolkBrainInfo?.(), f=d?.freeGB;
+    if(f==null||Number.isNaN(f)) return null;
+    const modelGB=m?.memGB??m?.needGB??3; let gfx=null; try{ gfx=window.tablefolkGfxGB?.()??null; }catch{}
+    const gx=gfxExtraGB();
+    return {usableGB:+(f+modelGB).toFixed(2),memWhy:hw?.memWhy||'',gpu:hw?.gpu||'',shared:!!hw?.shared,model:m?.label?.replace(/ \(.*/,'')||m?.key||'?',modelGB,
+      modelFrom:m?.memGB!=null?'measured on the card'+(m?.context?', with its '+m.context+'-token context':''):m?.needGB!=null?'the size it is picked at (needGB: the model, its context and 0.5 GB of drawing)':'a guess (3 GB)',
+      freeAfterModel:+f.toFixed(2),quality:window.TABLEFOLK_GFX?.quality||'',gfxGB:gfx==null?null:+gfx.toFixed(2),gfxExtraGB:+gx.toFixed(2),free:+(f-gx).toFixed(2),tight:!!window.tablefolkTightCard?.()};
+  }
+  function noteBudget(id,need,free,why){
+    const B=(window.tablefolkBudget||={}), V=(B.voice||={engines:{}});
+    V.at=Date.now(); V.base=budgetBase()||V.base||null; V.engines[id]={need,free:free==null?null:+free.toFixed(2),why};
+  }
+  // (o.free: the free memory the check compared against)
+  async function breezeWebWhyNot(){ const o={free:null}, why=await breezeWebCheck(o); noteBudget('breeze-web',2.6,o.free,why); return why; }
+  async function zonosWhyNot(){ const o={free:null}, why=await zonosCheck(o); noteBudget('zonos-web',2,o.free,why); return why; }
   // Breeze TTS 2 in this browser (breeze-web): WebGPU with shader-f16 and JSPI
   // (browser-check.js) and room on the graphics card beside the characters'
   // model (libs/device/index.js through world-integration.js: 3 GB and half a
   // gigabyte). '' when it fits, else why not, in words for the readout.
-  async function breezeWebWhyNot(){
+  async function breezeWebCheck(o){
     const B=window.tablefolkBrowser;
     if(B?.needs?.breezeWeb) return B.needs.breezeWeb;
     // a phone reports its whole (shared) memory, at most 8 GB, which looks like
@@ -88,7 +109,7 @@
     if(!navigator.gpu) return 'no WebGPU in this browser';
     for(let i=0;i<60&&!window.tablefolkDevice;i++) await new Promise(r=>setTimeout(r,100));
     if(failedHere('breeze-web')) return 'it failed here this session ('+failedMap()['breeze-web'].reason+')';
-    const d=window.tablefolkDevice, free=d?.freeGB==null?null:d.freeGB-gfxExtraGB();
+    const d=window.tablefolkDevice, free=d?.freeGB==null?null:d.freeGB-gfxExtraGB(); o.free=free;
     if(free==null||Number.isNaN(free)) return 'the graphics card\'s memory is not known';
     // Breeze wants ~3.5 GB, or ~2.6 with its text encoder on the processor (breezeTeCpu)
     if(window.tablefolkTightCard?.()) return 'the characters\' model only just fits this graphics card (Bonsai 2.5 27B on 12 GB): no room for Breeze';
@@ -100,7 +121,7 @@
   // ZONOS3-Mini in this browser: WebGPU alone (no shader-f16, no JSPI) and 2 GB of graphics
   // memory beside the characters' model (its weights are ~0.9 GB). '' when it fits; not after it
   // ran out of memory here in the last day (the worker's error with fatal: true).
-  async function zonosWhyNot(){
+  async function zonosCheck(o){
     const B=window.tablefolkBrowser;
     if(B?.needs?.zonosWeb) return B.needs.zonosWeb;
     // phones: Android with 8 GB or more (Zyphra measured it in a Pixel 9's browser; not tried here).
@@ -113,7 +134,7 @@
     if(failedHere('zonos-web')) return 'it failed here this session ('+failedMap()['zonos-web'].reason+')';
     const free0=mobile?8:window.tablefolkDevice?.freeGB;
     if(free0==null||Number.isNaN(free0)) return 'the graphics card\'s memory is not known';
-    const gx=mobile?0:gfxExtraGB(), free=free0-gx;
+    const gx=mobile?0:gfxExtraGB(), free=free0-gx; o.free=free;
     // measured 2026-11-15 (nvidia-smi): 1.45 GB loaded and speaking, 1.7 with the voice encoder (cloning)
     if(free<2) return `${Math.round(free*10)/10} GB of graphics memory left beside the characters' model${gx>.05?' and the graphics ('+(window.TABLEFOLK_GFX?.quality||'')+' quality, about '+Math.round(gx*10)/10+' GB more)':''}; ZONOS3-Mini wants 2`;
     const failed=+localStorage.getItem('tablefolkZonosFailed')||0; if(Date.now()-failed<864e5) return 'it ran out of graphics memory here in the last day';
@@ -135,6 +156,11 @@
   // this browser when it was downloaded before and fits, else the site's
   // default (admin page), else the small Pocket-TTS.
   async function chooseEngine(){
+    const r=await chooseEngine0();
+    const V=((window.tablefolkBudget||={}).voice||={engines:{}}); V.at=Date.now(); V.base=budgetBase()||V.base||null; V.pick=r.id; V.pickLabel=nameOf(r.id); V.pickWhy=r.why;
+    return r;
+  }
+  async function chooseEngine0(){
     const mine=localStorage.getItem('tablefolkTtsEngine');
     if(ENGINES[mine]&&failedHere(mine)){ const n=lighterThan(mine); if(n) return {id:n,why:`${nameOf(mine)} failed here this session (${failedMap()[mine].reason}): the next lighter voice`}; }
     else if(ENGINES[mine]&&pickedNow.has(mine)) return {id:mine,why:'chosen in the voice settings'};
