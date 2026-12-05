@@ -30,8 +30,12 @@
  * (powers.js commandWorld) that sets no mode runs as adventure ("walk-in": the day on rails, the model only
  * for whoever the player engages, no mode line, the world around at full speed) until the player presses
  * "let them live" (live.js: letLive(true), living; again: back). A character the player engages (talks to,
- * gives to, opens a menu on, attacks) stops where it is and faces the player while the exchange lasts
- * (holdStill: 20 s after the last line or deed, while its reply is on the way, within earshot + 2; live.js).
+ * gives to, opens a menu on, attacks) stops where it is and faces the player while the exchange lasts.
+ * Engaged (2026-12-04, every mode and world: engaged(g), the one test every mover asks): the avatar within 3
+ * squares and the chat box focused on it, or it selected / faced with the player standing, or a line or deed in
+ * the last 25 s or its reply on the way (then out to 5 squares). No job, routine, idle step or wander (live.js),
+ * walks refused unless toward the player or asked for (mayWalkTo: app.js walk and the walk primitives), a walk
+ * under way stopped. "live": "wait" worlds (waiting()): nobody acts or thinks until engaged.
  * Pause while the player is busy (living worlds, observer or opted in): typing in a text box, a menu open
  * (menus.js), a tool or the pick strip of the power bar (Mark, Orders, a power), holdFor(reason, on) from
  * other code, or the player's own pause (live.js P / the pause buttons). Paused: the live loop and the
@@ -43,7 +47,7 @@
  *     whyNot(g), inEncounter(g), encounter: { open, members, end(reason) }, engage(id, why), clockRate(), speed, setSpeed(k) (1, 2, 4: the
  *     clock that much faster, turns that much sooner; a God game's fast-forward),
  *     holdLive(), holdReplies(), mayAct(c), paceFactor(c), blockStep(), stepTaken(), endTurn(),
- *     walkIn(), letLive(on?), holdStill(c), engagedAt(id), paused, pauseWhy, holdQueue(), holdFor(reason, on), resume(),
+ *     walkIn(), letLive(on?), engaged(c), mayWalkTo(c, {x,z}|null), waiting(), holdStill(c) (= engaged), engagedAt(id), paused, pauseWhy, holdQueue(), holdFor(reason, on), resume(),
  *     turn: { round, busy, actor, left }, options, diagRow(), noteEarly(g, used) }
  * Events: tablefolk-mode { mode, was, source }; tablefolk-encounter { phase: open|end, members, why,
  *   reason, lines, seconds }; tablefolk-turn { agentId, round } (a character's turn in a round begins);
@@ -188,10 +192,12 @@
   const spokenToBy = g => { const pn = pname().toLowerCase(); return (getBrainConfig(g.id).pendingChat || []).some(l => String(l).toLowerCase().startsWith(pn + ' says')); };
   function mayThink(g) {
     if (!g) return true;
+    // a "wait" world (live: "wait"): only the one the player engages (or that is in the encounter) thinks
+    if (waiting() && !(P()?.isHostile?.(g) && !P()?.talksToo?.(g)) && !engaged(g) && !enc.has(g.id)) return false;
     const p = me(), d = p ? dist(posOf(g), posOf(p)) : 0;
     return C.mayThink(current, { member: enc.has(g.id), d, radius: O.radius, spokenTo: spokenToBy(g) });
   }
-  function whyNot(g) { return current === 'adventure' ? 'adventure: on rails until the player talks with it' : `${current === 'turns' ? 'turn by turn' : 'living'}: more than ${O.radius} squares from the player, on rails until it comes near`; }
+  function whyNot(g) { if (waiting() && !engaged(g)) return 'this world waits: characters act only when you engage them'; return current === 'adventure' ? 'adventure: on rails until the player talks with it' : `${current === 'turns' ? 'turn by turn' : 'living'}: more than ${O.radius} squares from the player, on rails until it comes near`; }
   const encSlow = () => current === 'adventure' && enc.open;
   // (a walk-in world's default runs on at full speed beside an encounter: its day is code, no model; a world's own
   // "encounterWorld" still counts)
@@ -339,12 +345,13 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
   function diagRow() {
     if (!scn()) return null;
     const what = { living: `real time; only characters within ${O.radius || 'any'} squares use the model${paused ? '; paused while you ' + pauseWhy : ''}`, adventure: enc.open ? `talking with ${enc.members.join(', ')}; the rest on rails${EW() === 'run' ? '' : ', the world ' + (EW() === 'pause' ? 'paused' : 'slowed')}` : 'exploring: the world on rails, no model until you talk to someone', turns: `round ${roundNo}; ${O.turnMoves} squares a turn, ${O.turnMinutes} game minutes a round` }[current];
+    if (waiting()) return ['Game mode', LABEL[current], `the world waits ("live": "wait"): characters do nothing until you engage them${enc.open ? '; talking with ' + enc.members.join(', ') : ''}`, 'ok', describeSource() + (early.used + early.dropped ? ` · early turns used ${early.used}, dropped ${early.dropped}` : '')];
     return ['Game mode', LABEL[current], what, 'ok', describeSource() + (early.used + early.dropped ? ` · early turns used ${early.used}, dropped ${early.dropped}` : '')];
   }
 
   // ---------------------------------------------------------------- a new world, a new section
   addEventListener('tablefolk-scenario-started', e => {
-    if (!e.detail?.sub) { switched = null; roundNo = 0; early = { used: 0, dropped: 0 }; letLiveOn = false; engagedAt.clear(); holds.clear(); }
+    if (!e.detail?.sub) { switched = null; roundNo = 0; early = { used: 0, dropped: 0 }; letLiveOn = false; engagedAt.clear(); goAt.clear(); wasEngaged.clear(); holds.clear(); }
     // a section has its own mode; a switch made elsewhere does not follow the player in
     else switched = null;
     if (enc.open) endEncounter('left');
@@ -355,25 +362,43 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
   });
 
   // ---------------------------------------------------------------- engaged with the player: it stays put, facing them
-  // (any mode: the one the player talks to, gives to, opens a menu on or attacks stops its errand and faces the
-  // player while the exchange lasts: live.js turnOf asks holdStill before its job or idle step)
+  // One test for every mover, in every mode and kind of world (2026-12-04: "I am standing right in front of a
+  // character, typing, and it just goes somewhere"): engaged(g) is true while the player is with it, and then
+  //   - live.js turnOf gives it no job step, routine, idle step or wander: it stands facing the player
+  //   - app.js walk() and the walk primitives (startTurnPath, startTurnMove) refuse a walk that would take it
+  //     away (mayWalkTo): toward the player is fine (come over, give, follow), and so is any walk for 90 s
+  //     after the player asked it to go somewhere (follow me, show me, take me, go and get...)
+  //   - a walk already under way stops at the square it is on (the 250 ms tick below)
+  //   - its model turns still speak and act in place; mind.js cardLines tells it to stay
+  // Engaged: the player's avatar within 3 squares and one of: the chat box focused or holding words with it as the
+  // one addressed (the "to:" pick, @name, or the one in front), it selected or faced with the player standing,
+  // a line or deed between them in the last 25 s (it lasts out to 5 squares), its reply on the way. Released 25 s
+  // after the last exchange or when the player is more than 5 squares off. Fighters (hostile, or in a fight with
+  // someone) and a character with danger beside it are never held.
+  // "live": "wait" worlds (waiting()): nobody does anything until engaged; then only the engaged one acts.
   const engagedAt = new Map();   // id -> performance.now() of the last line or deed between it and the player
-  const HOLD_MS = 20000;
-  function engaged(id) {
-    const g = byId(id); if (!g || !me() || g.defeated) return;
+  const goAt = new Map();        // id -> performance.now() the player asked it to go somewhere
+  const HOLD_MS = 25000, NEAR = 3, FAR = 5, GO_MS = 90000;
+  const GO_WORDS = /\b(follow|come (with|along|here|over|on)|show me|take me|lead( me| the way)?|go (to|and|get|fetch|with|there|home)|walk (with|to|me)|bring|fetch|get me|run to|let'?s go|guide me)\b/i;
+  const waiting = () => scn()?.live === 'wait' && !letLiveOn;
+  function engageWith(id) {
+    const g = byId(id); if (!g || g.defeated) return;
     const fresh = performance.now() - (engagedAt.get(id) || -1e9) > HOLD_MS;
     engagedAt.set(id, performance.now());
-    if (fresh) halt(g);
+    if (!me()) return;
+    if (fresh && !mayWalkTo(g, null)) halt(g);
     face(g);
   }
   // its walk cut short at the square it is on (jobs.js walks it on afterwards; the try is not counted)
   function halt(g) {
     const tm = g.turnMove; if (!tm || g === me()) return;
+    tm.held = true;
     try {
       const k = Math.min(1, Math.max(0, tm.t)), q = typeof pathPoint === 'function' ? pathPoint(tm, k * k * (3 - 2 * k)).p : posOf(g);
       const x = Math.round(q.x), z = Math.round(q.z);
       if (Math.hypot(x - tm.end.x, z - tm.end.z) < 1.5) return;
-      startTurnPath(g, [{ x, z }]);
+      startTurnPath(g, [{ x, z }], { force: true });
+      if (g.turnMove) g.turnMove.held = true;
       if (g._job?.sub) g._job.sub.walkTries = 0;
       setTimeout(() => { if (!g.turnMove && g.anim === 'walk') { g.anim = 'idle'; try { playRig(g, 'idle', true); } catch {} } face(g); }, (g.turnMove?.dur || .5) * 1000 + 100);
     } catch (e) { console.warn('[modes] halt', g.id, e); }
@@ -383,18 +408,74 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     const a = posOf(g), b = posOf(p);
     if (Math.hypot(b.x - a.x, b.z - a.z) > 0.3) try { setCharacterFacing(g, new BABYLON.Vector3(b.x - a.x, 0, b.z - a.z)); } catch {}
   }
-  // still engaged: within earshot + 2 of the player and a line or deed in the last 20 s, or its reply on the way
-  function holdStill(g) {
-    const p = me(); if (!g || !p || g.defeated || p.defeated) return false;
-    if (dist(posOf(g), posOf(p)) > ear() + 2) return false;
-    if (g._replying || spokenToBy(g)) return true;
-    return performance.now() - (engagedAt.get(g.id) || -1e9) < HOLD_MS;
+  // who the chat box speaks to: @name in it, else the "to:" pick, else the one selected
+  function chatTarget() {
+    const box = document.getElementById('chatInput'), t = String(box?.value || '').trim();
+    const at = t.match(/^@([\w'-]+)/); if (at) { const n = at[1].toLowerCase(); const g = (state.characters || []).find(c => c.id.toLowerCase() === n); if (g) return g; }
+    const to = document.getElementById('chatTo')?.value; if (to) { const g = byId(to); if (g) return g; }
+    return state.selected || null;
   }
-  addEventListener('tablefolk-player-chat', e => { if (e.detail?.agentId) engaged(e.detail.agentId); });
-  addEventListener('tablefolk-menu', e => { if (e.detail?.agentId) engaged(e.detail.agentId); });
-  addEventListener('tablefolk-player-turn', e => { if (e.detail?.to && /^(give|attack|trade|sell|buy)$/.test(e.detail.kind)) engaged(e.detail.to); });
-  // (its own words to the player keep the exchange open)
-  addEventListener('tablefolk-say', e => { const g = byId(e.detail?.agentId); if (g && g._spoke?.to === 'player' && performance.now() - (engagedAt.get(g.id) || -1e9) < HOLD_MS) engagedAt.set(g.id, performance.now()); });
+  const chatting = () => { const box = document.getElementById('chatInput'); return !!box && (document.activeElement === box || !!String(box.value || '').trim()); };
+  // the avatar standing still (free walking moves it every frame: app.js tpWalk)
+  let avLast = null, avMovedAt = 0;
+  function watchAvatar() {
+    const p = me(); if (!p) { avLast = null; return; }
+    const q = posOf(p);
+    if (!avLast || Math.hypot(q.x - avLast.x, q.z - avLast.z) > .05 || p.turnMove) avMovedAt = performance.now();
+    avLast = { x: q.x, z: q.z };
+  }
+  const recent = g => performance.now() - (engagedAt.get(g.id) || -1e9) < HOLD_MS;
+  function engaged(g) {
+    if (typeof g === 'string') g = byId(g);
+    if (!g || g === me() || g.defeated || getBrainConfig(g.id).defeated) return false;
+    if (P()?.isHostile?.(g) && !P()?.talksToo?.(g)) return false;
+    if (P()?.hostileTarget?.(g)) return false;
+    try { if ((window.tablefolkMind?.foes?.(g, 4) || []).length) return false; } catch {}
+    const p = me();
+    // no avatar (an observer world): only a "wait" world holds, by the exchange alone
+    if (!p || p.defeated) return !!(waiting() && (g._replying || spokenToBy(g) || recent(g)));
+    const d = dist(posOf(g), posOf(p));
+    // (a "wait" world: the one the player spoke to answers wherever it is)
+    if (waiting() && (g._replying || spokenToBy(g))) return true;
+    if (d > FAR) return false;
+    if (g._replying || spokenToBy(g) || recent(g)) return true;
+    if (d > NEAR) return false;
+    if (chatting() && chatTarget() === g) return true;
+    if (state.selected === g && performance.now() - avMovedAt > 800) return true;
+    return false;
+  }
+  // may it walk to (x, z) now? (null: anywhere) Not engaged: yes. Engaged: toward the player, or the player asked it
+  // to go somewhere in the last 90 s
+  function mayWalkTo(g, to) {
+    if (!g || g === me() || !engaged(g)) return true;
+    if (performance.now() - (goAt.get(g.id) || -1e9) < GO_MS) return true;
+    const p = me(); if (!p || !to) return false;
+    const a = posOf(g), b = posOf(p);
+    return dist(to, b) <= 2.5 && dist(to, b) < dist(a, b) + .01;
+  }
+  // (kept: live.js and older callers)
+  const holdStill = g => engaged(g);
+  // the tick: a walk under way stops when engagement begins; the one engaged keeps facing the player
+  const wasEngaged = new Set();
+  function engageTick() {
+    watchAvatar();
+    for (const g of state.characters || []) {
+      const on = engaged(g);
+      if (on && g.turnMove && !g.turnMove.held && !g.turnMove.engagedOk) halt(g);
+      if (on && !wasEngaged.has(g.id)) { wasEngaged.add(g.id); face(g); window.tablefolkDiag?.note?.('mode', `${g.id} stays with you`); }
+      else if (!on && wasEngaged.has(g.id)) wasEngaged.delete(g.id);
+    }
+  }
+  setInterval(() => { try { engageTick(); } catch (e) { console.warn('[modes] engage', e); } }, 250);
+  addEventListener('tablefolk-player-chat', e => {
+    const id = e.detail?.agentId; if (!id) return;
+    if (GO_WORDS.test(String(e.detail?.text || ''))) goAt.set(id, performance.now()); else goAt.delete(id);
+    engageWith(id);
+  });
+  addEventListener('tablefolk-menu', e => { if (e.detail?.agentId) engageWith(e.detail.agentId); });
+  addEventListener('tablefolk-player-turn', e => { if (e.detail?.to && /^(give|attack|trade|sell|buy)$/.test(e.detail.kind)) engageWith(e.detail.to); });
+  // (its own words to the player, near, open or keep the exchange)
+  addEventListener('tablefolk-say', e => { const g = byId(e.detail?.agentId), p = me(); if (g && p && (g._spoke?.to === 'player' || g._spoke?.to === p) && dist(posOf(g), posOf(p)) <= NEAR) engagedAt.set(g.id, performance.now()); });
 
   // ---------------------------------------------------------------- paused while the player is busy (living)
   // A living world (observer: God, Keeper, no avatar; or a walk-in world the player let live) stands still while
@@ -468,7 +549,7 @@ html.tf-modeline #holdPill{top:92px}html.tabletop #holdPill{top:auto;bottom:12px
   }
 
   window.tablefolkModes = {
-    walkIn, letLive, holdStill, engagedAt: id => engagedAt.get(id) || 0, get paused() { return paused; }, get pauseWhy() { return pauseWhy; },
+    walkIn, letLive, holdStill, engaged, mayWalkTo, waiting, engagedAt: id => engagedAt.get(id) || 0, get paused() { return paused; }, get pauseWhy() { return pauseWhy; },
     holdQueue: () => paused, holdFor, resume, pause,
     mode: () => current, get source() { return source; }, set, setting, setSetting, mayThink, whyNot,
     inEncounter: g => !!g && enc.has(g.id), engage, encounter: { get open() { return enc.open; }, get members() { return enc.members; }, end: endEncounter },

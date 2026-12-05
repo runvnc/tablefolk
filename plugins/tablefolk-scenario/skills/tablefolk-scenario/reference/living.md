@@ -29,11 +29,8 @@ model depends on the kind of world:
   to danger and needs: no model), and a character thinks with the model only
   when the player engages it: speaks to it, gives it something, trades, opens
   its menu, attacks it (this is the adventure mode below, with the world
-  around at full speed and no mode line). The one engaged stops its errand
-  where it is and stays put, facing the player, until the exchange is over:
-  20 s after the last line or deed between them (its reply included), or as
-  soon as the player walks off (farther than earshot + 2 squares); danger
-  still moves it. The **living world** button (top bar, or P) switches the world to
+  around at full speed and no mode line). The one engaged stays with the
+  player (below). The **living world** button (top bar, or P) switches the world to
   full living (everyone thinks on their own, all the time: busier for the
   model) and back. A world that wants full living for everyone from the start
   says `"mode": "living"`; the player's choice in Settings ("How the game
@@ -53,6 +50,33 @@ model depends on the kind of world:
 
 Without `"live"` characters act only after the player does; the button starts
 them living (fully, as before).
+
+**`"live": "wait"`: characters wait until you interact.** The clock runs, but
+nobody does anything on their own: no jobs, routines, wandering, events from
+the director or model calls. A character acts only while the player engages
+it (walks up and types to it, speaks to it, gives, trades, opens its menu,
+attacks): it answers, does what can be done where it stands (give, use
+something in reach, look), and goes back to standing when the exchange is
+over. Monsters and fighters still fight. In the world builder: Story tab,
+"characters": *wait until you interact* / *live on their own* / *not
+living*. The living world button (P) lets them live after all, and back.
+
+**Nobody runs off while you talk to them** (any world, any mode, with the
+player's avatar): a character is *engaged* while the player is within 3
+squares of it and the chat box is on it (focused or holding words, with it
+as the one addressed: the "to:" pick, `@name`, or the one in front), or it is
+picked or faced with the player standing still, or a line or deed passed
+between them in the last 25 s, or its reply is on the way (those last out to
+5 squares). While engaged it starts no job step, routine, workflow walk or
+wander, a walk already under way stops at the square it is on, and it turns
+to face the player; its own turns still speak and act in place, but a walk
+that would take it away is refused ("stays here: ... is talking with you"),
+unless it goes toward the player (coming over, giving, following) or the
+player asked it to go somewhere in the last 90 s ("follow me", "show me",
+"take me to", "go and get", "bring"). It is released 25 s after the last
+exchange, or as soon as the player is more than 5 squares away. Hostile
+attackers, characters in a fight, and anyone with danger beside it are never
+held.
 
 Pacing runs on real time:
 

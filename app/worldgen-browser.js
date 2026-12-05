@@ -314,6 +314,7 @@
     if (/\b(decide|act|choose)\w* (everything |all )?(for|on) their own\b|\bdecide\w* (everything )?for themselves\b|\bfully autonomous\b/i.test(t)) return 'free';
     return null;
   }
+  const WAIT_ASKED = /\b(wait (until|till|for) (i|you|the player)|interact[- ]only|(don'?t|do not|never) (move|act|do anything) until|only (act|move) when (i|you|the player))/i;
   function pressure(plan, scn) {
     if (plan.talk) { scn.talk = true; return; }
     scn.live = true; scn.time = '07:00'; scn.dayMinutes = 12;
@@ -488,8 +489,9 @@
       autoLock(scn, built);
       pressure(plan, scn);
       const auto = autonomyAsked(prompt); if (auto) scn.autonomy = auto;
-      // 5. what happens now and then (director.js), and the world lives on its own
-      scn.live = true;
+      // 5. what happens now and then (director.js), and the world lives on its own (or, asked for, waits for the
+      // player: "live": "wait", nobody acts until engaged)
+      scn.live = WAIT_ASKED.test(String(prompt)) ? 'wait' : true;
       try {
         const names = scn.agents.filter(a => !MINDLESS.has(a.model)).map(a => a.id);
         const evText = await ask(emit, 'events', 'step 5/5: what happens now and then', 'You write little events for a game scene. Plain lines only.',

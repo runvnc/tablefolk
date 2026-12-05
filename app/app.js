@@ -3271,17 +3271,33 @@ function addresseeOf(g,text){
   const faced=[...people,...(av?[av]:[])].filter(c=>{ const d=dist(c); if(d>3) return false; const dx=c.root.position.x-p.x, dz=c.root.position.z-p.z; return d<1.2 || (dx*fx+dz*fz)/(d*fl)>=.5; }).sort((a,b)=>dist(a)-dist(b));
   return faced[0]||null;
 }
-function startTurnMove(g,d,distance=null){
-  setCharacterFacing(g,d);
+function startTurnMove(g,d,distance=null,opt={}){
   const lp=g.logicalPos || new BABYLON.Vector3(g.root.position.x,0,g.root.position.z);
   const start=new BABYLON.Vector3(lp.x,0,lp.z);
   const travel=distance==null ? (g.stepDistance||1.0) : Math.max(0,Number(distance)||0);
   const end=start.add(d.scale(travel));
   end.x=clamp(end.x,-WORLD.halfW-2.5,WORLD.halfW+2.5); end.z=clamp(end.z,-WORLD.halfH-2.5,WORLD.halfH+2.5); end.y=0;
+  if(walkHeld(g,end,opt)) return;
+  setCharacterFacing(g,d);
   const actual=BABYLON.Vector3.Distance(start,end);
-  g.turnMove={start,end,t:0,dur:Math.max(.48,actual*.32)/worldSpeed()};
+  g.turnMove={start,end,t:0,dur:Math.max(.48,actual*.32)/worldSpeed(),engagedOk:engagedNow(g)};
   g.collider?.physicsBody?.setMotionType?.(BABYLON.PhysicsMotionType.ANIMATED);
   zeroMeshMotion(g.collider);
+}
+// A character engaged with the player (modes.js engaged: the player is talking with it) does not walk off: a walk
+// that would take it away is refused here, whoever asked for it (its job, a routine, its model, an order), and it
+// stands for a moment instead (a still "walk" in place, so callers' timers on turnMove.dur still hold) facing the
+// player. Toward the player, or somewhere the player asked it to go, is allowed (modes.js mayWalkTo); the player's
+// own avatar, and modes.js stopping a walk (opt.force), are never held.
+const engagedNow=g=>g!==state.playerAvatar && !!window.tablefolkModes?.engaged?.(g);
+function walkHeld(g,end,opt={}){
+  if(opt.force || !g || g===state.playerAvatar || (window.tablefolkModes?.mayWalkTo?.(g,end) ?? true)) return false;
+  const lp=g.logicalPos || new BABYLON.Vector3(g.root.position.x,0,g.root.position.z), here=new BABYLON.Vector3(lp.x,0,lp.z);
+  g.turnMove={start:here,end:here.clone(),t:0,dur:.3,held:true,engagedOk:true};
+  const p=state.playerAvatar; if(p && !g.pose){ const b=p.logicalPos||p.root.position; if(Math.hypot(b.x-lp.x,b.z-lp.z)>.3) try{ setCharacterFacing(g,new BABYLON.Vector3(b.x-lp.x,0,b.z-lp.z)); }catch{} }
+  setTimeout(()=>{ if(g.anim==='walk'){ g.anim='idle'; try{ playRig(g,'idle',true); }catch{} } },0);
+  if(window.TABLEFOLK_DEV) console.info('[modes] held',g.id,'(engaged with the player)');
+  return true;
 }
 
 // Walk up to someone and face them: they become who you talk to (the chat
@@ -3693,11 +3709,12 @@ function findRouteInner(from,to){
 // that much faster, and physics takes that many fixed steps a frame (scene._advancePhysicsEngineStep below)
 function worldSpeed(){ const s=window.tablefolkModes?.speed; return s>0 ? s : 1; }
 function legFacing(d){ const l=Math.hypot(d.x,d.z)||1, x=d.x/l, z=d.z/l; return new BABYLON.Vector3(Math.abs(x)>.38?Math.sign(x):0,0,Math.abs(z)>.38?Math.sign(z):0); }
-function startTurnPath(g,waypoints){
+function startTurnPath(g,waypoints,opt={}){
   const lp=g.logicalPos || new BABYLON.Vector3(g.root.position.x,0,g.root.position.z);
   const path=[new BABYLON.Vector3(lp.x,0,lp.z),...waypoints.map(p=>new BABYLON.Vector3(p.x,0,p.z))];
+  if(walkHeld(g,path[path.length-1],opt)) return;
   const lens=[]; let total=0; for(let i=1;i<path.length;i++){ const l=BABYLON.Vector3.Distance(path[i-1],path[i]); lens.push(l); total+=l; }
-  g.turnMove={start:path[0],end:path[path.length-1],path,lens,total,t:0,dur:Math.max(.48,total*.32)/worldSpeed()};
+  g.turnMove={start:path[0],end:path[path.length-1],path,lens,total,t:0,dur:Math.max(.48,total*.32)/worldSpeed(),engagedOk:engagedNow(g)};
   setCharacterFacing(g,legFacing(path[1].subtract(path[0])));
   g.collider?.physicsBody?.setMotionType?.(BABYLON.PhysicsMotionType.ANIMATED);
   zeroMeshMotion(g.collider);
@@ -3724,8 +3741,8 @@ function whoByName(name,g){
   return state.characters.find(c=>c!==g && !c.defeated && c.id.toLowerCase()===n)||null;
 }
 function walk(g,destination){
-  // onto a bed or a seat (walk(bed), or to its very cell): lie or sit on it (uses.js)
-  if(g!==state.playerAvatar && window.tablefolkUses?.walkOnto(g,destination)) return;
+  // onto a bed or a seat (walk(bed), or to its very cell): lie or sit on it (uses.js) (not while the player talks with it)
+  if(g!==state.playerAvatar && (window.tablefolkModes?.mayWalkTo?.(g,null) ?? true) && window.tablefolkUses?.walkOnto(g,destination)) return;
   const dirs={n:[0,0,-1],north:[0,0,-1],s:[0,0,1],south:[0,0,1],e:[-1,0,0],east:[-1,0,0],w:[1,0,0],west:[1,0,0],ne:[-1,0,-1],nw:[1,0,-1],se:[-1,0,1],sw:[1,0,1]};
   const lp=g.logicalPos||new BABYLON.Vector3(g.root.position.x,0,g.root.position.z);
   let d=null, travel=g.stepDistance||1.0, description=String(destination||''), targetObject=false;
@@ -3796,6 +3813,7 @@ function walk(g,destination){
     if(hasGroundAt(target.x,target.z)){
       const route=findRoute(lp,target);
       if(route && route.length){
+        if(!(window.tablefolkModes?.mayWalkTo?.(g,route[route.length-1]) ?? true) && g!==state.playerAvatar) return stayEngaged(g);
         startTurnPath(g,route); g.anim='walk'; playRig(g,'walk',true);
         log(g.id+' walks toward '+description+' ('+route.length+' leg'+(route.length>1?'s':'')+')');
         setTimeout(()=>{ if(g.anim==='walk'){ g.anim='idle'; playRig(g,'idle',true); } },g.turnMove.dur*1000+80);
@@ -3820,10 +3838,13 @@ function walk(g,destination){
     log(g.id+' blocked walking toward '+description);
     return;
   }
+  if(g!==state.playerAvatar && !(window.tablefolkModes?.mayWalkTo?.(g,{x:lp.x+d.x*safeTravel,z:lp.z+d.z*safeTravel}) ?? true)) return stayEngaged(g);
   startTurnMove(g,d,safeTravel); g.anim='walk'; playRig(g,'walk',true);
   log(g.id+' walks '+safeTravel.toFixed(1)+' tiles toward '+description+(safeTravel+0.01<requested?' and stops before an obstacle':''));
   setTimeout(()=>{ if(g.anim==='walk'){ g.anim='idle'; playRig(g,'idle',true); } },g.turnMove.dur*1000+80);
 }
+// a walk refused while the player talks with it (modes.js mayWalkTo): its turn's result says why
+function stayEngaged(g){ return quietFail(g,'stays here: '+((document.getElementById('chatName')?.value||'').trim()||'the player')+' is talking with you (walk only if they ask you to go somewhere)'); }
 function look(g){ if(window.tablefolkSenses) return window.tablefolkSenses.look(g); const t=nearestTarget(g,6); if(!t) return say(g,pickRandom(['I see many legal surfaces','nothing but vibes and grass','the horizon looks back at me','empty space, legally distinct'])); const m=meta(t); const desc=m?.state==='intact'?'looking normal-ish':m?.state==='cracked'?'definitely cracked':m?.state==='burned'?'crispy':m?.state==='broken'?'gone, actually':'suspicious'; say(g,pickRandom([`that ${m?.type||t.name} is ${desc}`,`the ${m?.type||t.name} seems ${desc}`,`checking: ${m?.type||t.name}, status ${desc}`])); }
 function touch(g,targetId=''){ 
   let t=null;

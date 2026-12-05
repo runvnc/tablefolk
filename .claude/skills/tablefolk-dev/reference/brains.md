@@ -2713,6 +2713,37 @@ and the one spoken to walked off on its errand. Now:
   engagement cuts its walk at the square it is on (`halt`: a one-square
   `startTurnPath`; jobs.js's `walkTries` reset so the errand is not counted
   as failed).
+- **Engaged, one test for every mover** (2026-12-04; modes.js `engaged(g)`,
+  `mayWalkTo(g, {x,z}|null)`, `waiting()`; `holdStill` is now an alias):
+  the avatar within 3 squares and the chat box on it (`#chatInput` focused or
+  holding words, the target `@name` in it, else `#chatTo`, else
+  `state.selected`), or it is `state.selected` (picked or faced:
+  autoChatTarget) with the avatar still for 0.8 s, or `engagedAt` within
+  25 s / `_replying` / the player's words pending (those out to 5 squares).
+  Never for hostile non-talkers, `hostileTarget`, or with `foes(g, 4)`.
+  Movers: live.js `turnOf` (no job step, idle, wander; returns 1500 facing
+  the player); app.js `walk()` refuses a walk away with
+  `stayEngaged` (a quietFail in the history: "stays here: ... is talking with
+  you") and skips `uses.walkOnto`; the primitives `startTurnPath` /
+  `startTurnMove` (every other mover: jobs.js walkTo, wander, animals,
+  orders, roles' follow, mind.js lines) call `walkHeld`, which gives a refused
+  walk a still 0.3 s `turnMove` in place (`held`) so callers' timers on
+  `turnMove.dur` hold; `opt.force` (modes.js `halt`) and the avatar pass.
+  Allowed while engaged: a walk ending within 2.5 of the player and nearer
+  than now, or anything for 90 s after the player's words match `GO_WORDS`
+  (follow, show me, take me, go and get, bring...). `engageTick` (250 ms)
+  halts a walk that began before the engagement (`turnMove.engagedOk` marks
+  one allowed under it). mind.js `cardLines` adds "(The player is talking with
+  you: stay here ...)". Fighters' own moves (play.js fighterTurn, threats)
+  are hostile and exempt.
+- **"live": "wait"** (scenario.js keeps `"wait"`, `"interact"` too; truthy, so
+  the loop and the clock run and the world counts as walk-in): `waiting()`
+  is it and not `letLive`. live.js `turnOf` gives a non-engaged, non-hostile
+  character nothing (its pending lines into its history, 4000 ms) and the
+  director no tick for it; `mayThink` is false for anyone not engaged or in
+  the encounter; diagRow says the world waits. The builder's Story tab
+  select (bool3 now passes a word through); worldgen-browser sets it when the
+  prompt asks (`WAIT_ASKED`). Test: `tools/browser-test/engaged-test.mjs`.
 - **The pause** (modes.js `pauseTick`, every 250 ms): in living mode with the
   loop on, an interaction (a text box focused with a key in the last 4 s, or
   words in it and a key in 20 s; `tablefolkMenu.active`; `tablefolkBar.tool()`;

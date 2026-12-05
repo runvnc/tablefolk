@@ -181,7 +181,8 @@ status line, and jumps ahead as tokens arrive. Every result is saved in
 `generated/` (git-ignored). `/api/generate?prompt=...` returns the JSON
 (`&stream=1` for progress events).
 
-The **Story** tab edits living (`live`), the start time, the day length,
+The **Story** tab edits living (`live`: not living, *wait until you
+interact*, or *live on their own*), the start time, the day length,
 the temper, who monsters hunt, talk-only, and the threats (kind, body,
 count, when, every); the **Characters** tab each one's job (a list of the
 jobs), home, workplace and temper.

@@ -87,7 +87,7 @@
     if (t === 'num') return raw === '' ? undefined : +raw;
     if (t === 'list') return raw.split(',').map(s => s.trim()).filter(Boolean);
     if (t === 'lines') return raw.split('\n').map(s => s.replace(/\s+$/, '')).filter(s => s.length);
-    if (t === 'bool3') return raw === '' ? undefined : raw === 'true';
+    if (t === 'bool3') return raw === '' ? undefined : raw === 'true' ? true : raw === 'false' ? false : raw;   // (or a word: "live": "wait")
     if (t === 'json') { if (!raw.trim()) return undefined; try { const v = JSON.parse(raw); el.classList.remove('bad'); return v; } catch { el.classList.add('bad'); throw new Error('bad JSON'); } }
     return raw;
   }
@@ -294,7 +294,7 @@
         ${field('default brain (model this world starts on)', 'defaultModel', 'select', { options: brainOptions })}${simpleSelect('simple', scn.simple)}${spokenSelect('onlySpokenTo', scn.onlySpokenTo)}${directorSelect(scn.director)}
         <label><span>show the intro card</span><select data-path="showIntro" data-type="bool3"><option value=""${scn.showIntro !== false ? ' selected' : ''}>yes</option><option value="false"${scn.showIntro === false ? ' selected' : ''}>no: straight into the world</option></select></label>
         ${field('starting view', 'view', 'select', { options: [['', '(default: free camera)'], ['follow', 'follow camera'], ['first', 'first person']] })}
-        <label><span>living (characters act on their own: jobs, meals, sleep)</span><select data-path="live" data-type="bool3"><option value=""${!scn.live ? ' selected' : ''}>no</option><option value="true"${scn.live ? ' selected' : ''}>yes</option></select></label>
+        <label><span>characters (living: jobs, meals, sleep)</span><select data-path="live" data-type="bool3"><option value=""${!scn.live ? ' selected' : ''}>not living: they act after you do</option><option value="wait"${scn.live === 'wait' ? ' selected' : ''}>wait until you interact: nobody moves or thinks until you engage them</option><option value="true"${scn.live && scn.live !== 'wait' ? ' selected' : ''}>live on their own (jobs, meals, sleep)</option></select></label>
         ${field('start time (HH:MM)', 'time', 'text', { ph: '08:00' })}${field('day length (real minutes; 0 stops the clock)', 'dayMinutes', 'num', { ph: '12' })}
         ${field('temper (how fast insults anger them)', 'temper', 'select', { options: [['', '(normal)'], 'short', 'normal', 'long'] })}${field('monsters hunt', 'monsters', 'select', { options: [['', '(default: everyone in a living world)'], 'everyone', 'player'] })}
         ${autonomyPick()}

@@ -1017,6 +1017,8 @@
     const f = feelLine(g); if (f) out.push(f);
     out.push(...temperLines(g));
     out.push(...playerLines(g));
+    // engaged with the player (modes.js: walks away are refused while it lasts): say so, so it does not try
+    if (window.tablefolkModes?.engaged?.(g) && !window.tablefolkModes?.mayWalkTo?.(g, null)) out.push('(The player is talking with you: stay here with them. Walk only if they ask you to go somewhere.)');
     out.push(...secretLines(g));
     const rl = relLine(g); if (rl) out.push(rl);
     const b = bodyLine(g); if (b) out.push(b);

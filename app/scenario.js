@@ -1060,7 +1060,8 @@
       demands: Array.isArray(s.demands) ? s.demands.filter(d => d && typeof d === 'object' && (d.text || d.what)).slice(0, 32) : [], demandDelay: Number.isFinite(+s.demandDelay) && s.demandDelay !== null ? Math.max(0, +s.demandDelay) : null,
       resources: s.resources && typeof s.resources === 'object' && !Array.isArray(s.resources) ? s.resources : {},
       weather: typeof s.weather === 'string' || (s.weather && typeof s.weather === 'object' && s.weather.kind) ? s.weather : null,
-      live: !!s.live, pace: ['calm', 'lively', 'busy'].includes(s.pace) ? s.pace : null, director: s.director === false ? false : Number.isFinite(+s.director) ? +s.director : null, events: Array.isArray(s.events) ? s.events.filter(e => e && (typeof e === 'string' || e.text)).slice(0, 40) : [],
+      // "live": true (they live on their own), "wait" (nobody acts until the player engages them: modes.js waiting), false
+      live: /^(wait|interact)$/i.test(String(s.live)) ? 'wait' : !!s.live, pace: ['calm', 'lively', 'busy'].includes(s.pace) ? s.pace : null, director: s.director === false ? false : Number.isFinite(+s.director) ? +s.director : null, events: Array.isArray(s.events) ? s.events.filter(e => e && (typeof e === 'string' || e.text)).slice(0, 40) : [],
       // subworlds: other maps (a building's inside, a dungeon level, a forest next door): sections the player walks into through links
       subworlds: s.subworlds && typeof s.subworlds === 'object' && !Array.isArray(s.subworlds) ? s.subworlds : {},
       // links: squares (or a whole edge) leading to a section: a subworlds key, "back", another scenario (path, URL, #s= code) or {"generate": {...}}

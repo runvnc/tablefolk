@@ -90,7 +90,7 @@ not listed there is dropped (agents and objects keep all their own fields).
 | `bodies` | the ids of the bodies its packs and packages bring (`["dire_wolf"]`), so the world builder and `scenario_link.py` keep them as `"model"` | [api.md](api.md#bodies) |
 | `lore`, `needs`, `mind`, `food` | world facts, hunger on/off, the mind on/off, extra food | [characters.md](characters.md) |
 | `tempers`, `temper` | insults anger characters, who may refuse, call for help or fight (`false`: off); how quickly | [characters.md](characters.md) |
-| `live`, `pace`, `director`, `events` | a world that lives on its own | [living.md](living.md) |
+| `live` (`true`, `"wait"`: nobody acts until engaged), `pace`, `director`, `events` | a world that lives on its own | [living.md](living.md) |
 | `mode`, `modeWhen`, `modeRadius`, `encounterWorld`, `turnMoves`, `turnMinutes` | how the game runs: `living` (real time; the default without an avatar or in a God / command game), `adventure` (the default for a living world the player walks in: interact-only; the world on rails; whoever the player talks to uses the model), `turns` (nothing moves until the player ends a turn); switches by situation; a section may have its own | [living.md](living.md#how-the-game-runs-mode) |
 | `time`, `dayMinutes`, `clock` | the time of day: start, real minutes a day (0: frozen), `false`: no clock | [living.md](living.md) |
 | `threats` | raids, rats, bandits (and package kinds) on the clock | [living.md](living.md), [combat.md](combat.md) |

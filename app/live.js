@@ -6,8 +6,9 @@
  *                                              to interact-only, modes.js letLive; the loop keeps running)
  *   window.tablefolkLive.start() / stop({ user }) / toggle(), .on, .userPaused (the player paused it: modes.js
  *   holds the model queue and shows the pill)
- * A character engaged with the player (modes.js holdStill) stays put facing the player instead of its
- * job or idle step, unless danger is near.
+ * A character engaged with the player (modes.js engaged) stays put facing the player instead of its
+ * job or idle step, unless danger is near. A "wait" world ("live": "wait") runs the loop too, but only the
+ * engaged character acts (its answers); the rest stand, and the director brings no events.
  *
  * Pacing, by real time (back to back, everyone talked without pause):
  *   - each character has its own next-turn time, PACE.turn seconds apart
@@ -181,9 +182,21 @@
       const J = window.tablefolkJobs, jobbed = !hostile && !P()?.isAnimal?.(c) && !!J?.handles?.(c);
       let next = null, asyncTurn = false;
       try {
-        // engaged with the player (modes.js holdStill: talked to, given to, a menu, attacked, in the last 20 s and
-        // near): it stays where it is, facing the player, until the exchange is over; danger still moves it
-        if (why !== 'pending' && !hostile && !P()?.isAnimal?.(c) && window.tablefolkModes?.holdStill?.(c) && !(window.tablefolkMind?.foes?.(c, 4) || []).length) {
+        // a "wait" world (scenario "live": "wait", modes.js waiting): nobody acts until the player engages them; the
+        // one engaged answers and stands with the player, the rest stand where they are (what was said to them by
+        // others goes into their history unanswered; monsters and fighters still act)
+        const engagedNow = !!MO()?.engaged?.(c);
+        if (MO()?.waiting?.() && !engagedNow && !hostile && !P()?.hostileTarget?.(c)) {
+          const cfg = getBrainConfig(c.id);
+          if ((cfg.pendingChat || []).length) setBrainConfig(c.id, { pendingChat: [], messages: (cfg.messages || []).concat([{ role: 'user', content: cfg.pendingChat.map(l => String(l).replace(/^\s*\[event\]\s*/, '[happened] ')).join('\n') }]).slice(-40) });
+          if (c.anim === 'walk' && !c.turnMove) { c.anim = 'idle'; try { playRig(c, 'idle', true); } catch {} }
+          c._waited = true;
+          return 4000;
+        }
+        // engaged with the player (modes.js engaged, the one test every mover asks: the chat box on it, talked to,
+        // given to, a menu, attacked, faced up close, in the last 25 s and near): it stays where it is, facing the
+        // player, until the exchange is over (no job step, routine, idle step or wander); danger still moves it
+        if (why !== 'pending' && engagedNow) {
           const p = me(), a = posOf(c), b = p && posOf(p);
           if (b && !c.turnMove && !c.pose && Math.hypot(b.x - a.x, b.z - a.z) > .3) try { setCharacterFacing(c, new BABYLON.Vector3(b.x - a.x, 0, b.z - a.z)); } catch {}
           if (c.anim === 'walk' && !c.turnMove) { c.anim = 'idle'; try { playRig(c, 'idle', true); } catch {} }
@@ -235,10 +248,12 @@
       const c = on && due();
       if (!c) { await sleep(300); continue; }
       turns++; ticks++;
+      c._waited = false;
       const next = await turnOf(c);
       status('');
       schedule(c, false, next);
-      try { window.tablefolkDirector?.tick?.(c); } catch (e) { console.warn('[director]', e); }
+      // (a "wait" world's standing characters bring no events: the world waits for the player)
+      if (!c._waited) try { window.tablefolkDirector?.tick?.(c); } catch (e) { console.warn('[director]', e); }
       await sleep(250);
     }
   }
