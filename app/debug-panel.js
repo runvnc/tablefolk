@@ -58,7 +58,18 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
       const B = window.tablefolkBooks; if (!B) return '<p class="dbg-muted">books.js is not loaded</p>';
       const all = Object.values(B.books || {}), lines = [];
       lines.push(`Books in this world: ${all.length}`);
-      for (const b of all) lines.push(`  "${b.title}" (id ${b.id}): ${b.chunks?.length || 0} passages, ${b.vec ? 'index by meaning OK' : b.vectors ? 'index present but not usable (other model, size, or damaged): keywords only' : 'no index: keywords only'}`);
+      // where each one is: on the floor (and where), in someone's pack, in a chest, or nowhere
+      const propsOf = () => (state?.props || []).filter(m => { try { return !m.isDisposed?.(); } catch { return true; } });
+      const whereIs = b => {
+        const at = [], same = n => B.byName(typeof n === 'string' ? n : n?.name) === b;
+        for (const m of propsOf()) { const mm = meta(m), p = m.position || m.getAbsolutePosition?.(); if (mm?.type === 'book' && mm.opts?.book === b.id) at.push(`on the floor at ${Math.round(p?.x)}, ${Math.round(p?.z)}`); const c = mm?.opts; if (c && Array.isArray(c.items) && c.items.some(same) && mm.type !== 'book') at.push(`in the ${mm.type.replace(/_/g, ' ')} at ${Math.round(p?.x)}, ${Math.round(p?.z)}`); }
+        if ((state?.player?.items || []).some(same)) at.push('in your pack');
+        for (const g of state?.characters || []) if ((B.heldBy?.(g) || []).includes(b)) at.push(`carried by ${g.id}`);
+        return at.length ? at.join('; ') : 'NOWHERE in the world (the builder\'s "where" was left empty?)';
+      };
+      for (const b of all) lines.push(`  "${b.title}" (id ${b.id}): ${b.chunks?.length || 0} passages, ${b.vec ? 'index by meaning OK' : b.vectors ? 'index present but not usable (other model, size, or damaged): keywords only' : 'no index: keywords only'}; where: ${whereIs(b)}`);
+      const plain = propsOf().filter(m => meta(m)?.type === 'book' && !(meta(m).opts?.book && B.books?.[meta(m).opts.book])).length;
+      if (plain) lines.push(`  plus ${plain} plain book${plain > 1 ? 's' : ''} on the floor (props, nothing inside)`);
       const items = (state?.player?.items || []).filter(i => (i.qty ?? 1) > 0);
       lines.push('', `Your pack (${items.length}):`);
       for (const it of items) { const bk = B.byName(it.name); lines.push(`  "${it.name}"${it.text != null ? ': a note (read shows its text)' : bk ? `: book "${bk.title}" → read button` : /book|tome|journal|diary|ledger|herbal/i.test(it.name) ? `: NOT one of this world's books (no read button)${all.length ? '; titles here: ' + all.map(b => '"' + b.title + '"').join(', ') : ''}` : ''}`); }

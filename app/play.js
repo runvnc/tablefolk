@@ -105,7 +105,9 @@
     return true;
   }
   function pickUp(m) {
-    const mm = meta(m), name = mm.opts?.name || PICKUPS[mm.type] || mm.type.replace(/_/g, ' ');
+    // a book on the floor (books.js) goes in the pack by its title, so it stays that book (read, give, drop)
+    const mm = meta(m), bk = mm.opts?.book && window.tablefolkBooks?.books?.[mm.opts.book];
+    const name = mm.opts?.name || bk?.title || PICKUPS[mm.type] || mm.type.replace(/_/g, ' ');
     give([{ name, qty: 1 }]);
     // bare-handed: take up a weapon at once
     if (!state.player.wielding && window.tablefolkCombat?.weaponFor(name) && me()) window.tablefolkCombat.wield(me(), name);

@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Books: the debug Books tab says where each book is (on the floor and where, in a chest, in your pack, carried by whom, or nowhere) and counts plain book props on the floor; picking up a floor book keeps its title even when the object lost its name; the builder's book card warns when a book is placed nowhere.
+
 - Voice: ZONOS3-Mini is offered whenever it fits and is not downloaded (once per visit, after the characters' model is ready), even when a voice was picked in Settings; before, at most twice per browser ever, and never once a voice had been picked. The This device tab's "Get the better voice" button now shows from the first voice choice on.
 - Debug window, Books tab: a status block: each book (passages, whether its index is usable), each item in your pack (which book it is, or why it is not one, with the world's titles), and who carries a book and whether they read.
 
