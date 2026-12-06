@@ -406,9 +406,23 @@ the ground is outside them (a world that is all one building); else land.
   meshes need nothing more. walls.js materials are not back-face culled, and
   the plugin draws a back face seen through a cut as a flat dark section
   (`tfCutArea.w` 1; the fog boxes' instance 0), so a cut wall reads solid
-  rather than hollow with timber "teeth". Cut squares get a stone lid. The free camera uses
+  rather than hollow with timber "teeth" (only where no lid covers it now: a door leaf;
+  back faces are drawn only below `cut - .01`, a dark stone tone). Lids (2026-12-06; the
+  owner's "Arcane Study": a cut stone wall showed dark back faces between the lit end
+  faces of each square's arms, in the half mode, which had no lids, and the old
+  whole-square lid stuck out past the .32 wall): walls.js records every box it draws
+  for a wall or door square (`batch(name)`, `recordLid`); `tablefolkWalls.lids(cells, y)`
+  gives each box the cut slices a flat top just under the cut (timber .002, cap .004,
+  plaster .006 below it, so overlapping lids never share a plane), exactly its footprint
+  at that height (a slanted brace's slice too), clipped to its square, in its own material
+  (rubble and blocks get the cap's cut stone) with world-space UVs: one mesh per material
+  (and house room: registered in `roomMeshes`, so roofs.js hides them with the room's
+  walls), rebuilt when the cut moves a square, the walls or rock are rebuilt or more is
+  explored. In rock worlds the rock over the walls' outer halves gets `tablefolkTerrain.rockLids`
+  (.008 under the cut). The lids use the walls' own materials, so the cut and roofs.js's
+  doorway clip apply to them too. The free camera uses
   a second mode (`half()`, uniform `tfCut.z` = 2): every wall fragment above
-  half the wall height is discarded, with no lids; the fog boxes' plugin
+  half the wall height is discarded, with the same walls.js lids; the fog boxes' plugin
   (`attach(mat, true)`) ignores that mode. So do kit houses (`attach(mat, false, true)`,
   `noHalf`: a house keeps its walls under its roof). Cut kit wall squares
   (`tablefolkBuildings.claims`) get lids their wall's own thickness

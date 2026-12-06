@@ -8,8 +8,10 @@
  * camera, +z), widening with distance. Nothing about the geometry changes
  * (an older version clamped vertices, which bent long wall faces into
  * slopes), so every wall style, door frame and door leaf is cut cleanly.
- * Each cut wall square gets a dark lid at the stub height, so it reads as a
- * solid low wall rather than a hollow one. The fog of war's black boxes
+ * Each piece of a cut wall gets a flat lid just under the cut, its own
+ * footprint in its own material (walls.js lids, the rock's terrain.js
+ * rockLids; kit houses buildings.js lidRects), in both modes, so a cut wall
+ * reads as a solid low wall rather than a hollow one. The fog of war's black boxes
  * (darkness.js) are cut the same way, so they never stand over the player.
  *
  * The free camera (any angle) uses the second mode instead: every wall
@@ -73,18 +75,18 @@ if (uniforms.tfCut.z > 0.5 && fragmentInputs.vPositionW.y > uniforms.tfCut.w) {
   let tfc = floor(fragmentInputs.vPositionW.xz + vec2f(0.5)) - uniforms.tfCut.xy;
   if (tfc.y >= 1.0 && tfc.y <= uniforms.tfCutArea.y && abs(tfc.x) <= uniforms.tfCutArea.x + (tfc.y - 1.0) * uniforms.tfCutArea.z) { discard; }
 }
-// walls draw their back faces only where a cut exposes them (below the cut, in a cut square); elsewhere as if culled
+// walls draw their back faces only where a cut exposes them (below the cut, in a cut square, under the lids); elsewhere as if culled
 if (uniforms.tfCutArea.w > 0.5 && !fragmentInputs.frontFacing) {
   let tfb = floor(fragmentInputs.vPositionW.xz + vec2f(0.5)) - uniforms.tfCut.xy;
   let tfIn = uniforms.tfCut.z > 1.5 || (uniforms.tfCut.z > 0.5 && tfb.y >= 1.0 && tfb.y <= uniforms.tfCutArea.y && abs(tfb.x) <= uniforms.tfCutArea.x + (tfb.y - 1.0) * uniforms.tfCutArea.z);
-  if (!tfIn || fragmentInputs.vPositionW.y > uniforms.tfCut.w + 0.02) { discard; }
+  if (!tfIn || fragmentInputs.vPositionW.y > uniforms.tfCut.w - 0.01) { discard; }
 }
 #endif
 `, CUSTOM_FRAGMENT_UPDATE_ALPHA: `
 #ifdef TFCUT
-// a cut wall shows its inside faces through the cut: draw them as a flat, dark
-// section seen from above (the walls are not back-face culled), so the cut reads solid
-if (uniforms.tfCut.z > 0.5 && uniforms.tfCutArea.w > 0.5 && !fragmentInputs.frontFacing) { surfaceAlbedo = vec3f(0.05, 0.048, 0.045); normalW = vec3f(0.0, 1.0, 0.0); }
+// a cut wall shows its inside faces through the cut where no lid covers it (a door leaf): draw them as a
+// flat, dark stone section seen from above (the walls are not back-face culled), so the cut reads solid
+if (uniforms.tfCut.z > 0.5 && uniforms.tfCutArea.w > 0.5 && !fragmentInputs.frontFacing) { surfaceAlbedo = vec3f(0.16, 0.15, 0.14); normalW = vec3f(0.0, 1.0, 0.0); }
 #endif
 ` };
         return { CUSTOM_FRAGMENT_MAIN_BEGIN: `
@@ -106,12 +108,12 @@ if (tfCut.z > 0.5 && vPositionW.y > tfCut.w) {
 if (tfCutArea.w > 0.5 && !gl_FrontFacing) {
   vec2 tfb = floor(vPositionW.xz + 0.5) - tfCut.xy;
   bool tfIn = tfCut.z > 1.5 || (tfCut.z > 0.5 && tfb.y >= 1.0 && tfb.y <= tfCutArea.y && abs(tfb.x) <= tfCutArea.x + (tfb.y - 1.0) * tfCutArea.z);
-  if (!tfIn || vPositionW.y > tfCut.w + 0.02) discard;
+  if (!tfIn || vPositionW.y > tfCut.w - 0.01) discard;
 }
 #endif
 `, CUSTOM_FRAGMENT_UPDATE_ALPHA: `
 #ifdef TFCUT
-if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec3(0.05, 0.048, 0.045); normalW = vec3(0.0, 1.0, 0.0); }
+if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec3(0.16, 0.15, 0.14); normalW = vec3(0.0, 1.0, 0.0); }
 #endif
 ` };
       }
@@ -146,20 +148,34 @@ if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec
     list.forEach(([x, z, sx, sz], n) => (sx ? BABYLON.Matrix.Compose(new BABYLON.Vector3(sx, 1, sz), BABYLON.Quaternion.Identity(), new BABYLON.Vector3(x, y, z)) : BABYLON.Matrix.Translation(x, y, z)).copyToArray(buf, n * 16));
     m.thinInstanceSetBuffer('matrix', buf, 16, false); m.isVisible = true;
   }
+  // walls.js and the rock's own lids (meshes in the walls' materials, rebuilt with the cut)
+  let wLids = [];
+  function dropWallLids() { for (const m of wLids) try { m.dispose(false, false); } catch {} wLids = []; }
   function placeLids() {
-    const D = window.tablefolkDark, fog = !!D?.on, stone = [], black = [], walls = new Set();
+    const D = window.tablefolkDark, fog = !!D?.on, stone = [], black = [], walls = new Set(), wcells = new Set();
+    const W = window.tablefolkWalls, KB = window.tablefolkBuildings;
+    dropWallLids();
     if (cut.on) {
       for (const b of state.blocks || []) {
         if (!b || b.isDisposed?.()) continue;
         const mm = meta(b); if (mm?.type !== 'wall' && mm?.type !== 'door') continue;
         const p = b.getAbsolutePosition?.() || b.position, x = Math.round(p.x), z = Math.round(p.z);
         walls.add(x + ',' + z);
+        if (!inArea(x, z) || (fog && !D.known(x, z))) continue;
         // a kit house's wall square: strips its own thickness along its runs (a whole-square lid stuck out past
-        // its .18 panel; with none, the cut showed the frame inside the wall, 2026-12-06), buildings.js lidRects
-        if (mm.type === 'wall' && cut.on === 1 && inArea(x, z) && (!fog || D.known(x, z))) {
-          if (window.tablefolkBuildings?.claims?.(x, z)) stone.push(...(window.tablefolkBuildings.lidRects?.(x, z) || []));
-          else stone.push([x, z]);
-        }
+        // its .18 panel; with none, the cut showed the frame inside the wall, 2026-12-06), buildings.js lidRects.
+        // Kit houses are not cut in the half mode.
+        if (KB?.claims?.(x, z)) { if (mm.type === 'wall' && cut.on === 1) stone.push(...(KB.lidRects?.(x, z) || [])); continue; }
+        // walls.js's walls, doors and frames: a lid over each piece the cut slices, its own footprint and
+        // material, both modes (2026-12-06: the half mode had no lids, and a whole-square lid stuck out past
+        // the .32 wall; a cut wall showed dark back faces between the lit ends of each square's arms)
+        if (W?.hasLids?.(x, z)) wcells.add(x + ',' + z);
+        else if (mm.type === 'wall' && cut.on === 1) stone.push([x, z]);   // app.js's modern walls
+      }
+      if (wcells.size) {
+        try { wLids.push(...(W.lids(wcells, cut.y) || [])); } catch (e) { console.warn('[cutaway] lids', e); }
+        try { const r = window.tablefolkTerrain?.rockLids?.(wcells, cut.y); if (r) wLids.push(r); } catch (e) { console.warn('[cutaway] rock lids', e); }
+        for (const m of wLids) if (m.material) attach(m.material);
       }
       if (fog && cut.on === 1) for (let dz = 1; dz <= DEPTH; dz++) for (let dx = -Math.ceil(W0 + (dz - 1) * SLOPE); dx <= W0 + (dz - 1) * SLOPE; dx++) {
         const x = cut.x + dx, z = cut.z + dz;
@@ -179,25 +195,29 @@ if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec
     }
   }
 
+  // what the lids depend on besides the cut: the walls (rebuilt), the rock, what is explored, the wall lamps
+  const lidSig = () => (state.blocks?.length || 0) + '|' + (state.wallVisuals?.length || 0) + '|' + (window.tablefolkWalls?.lidToken ?? 0) + '|' + (window.tablefolkTerrain?.rockToken ?? 0)
+    + '|' + (window.tablefolkDark?.exploredCount?.() ?? 0) + '|' + (window.tablefolkSconces?.length || 0) + '|' + (state.scene?.uid || '');
   function update(x, z) {
     const sc = state.scene; if (!sc) return;
     for (const m of state.wallVisuals || []) if (m?.material) attach(m.material);
     cut.x = Math.round(x); cut.z = Math.round(z); cut.on = 1; cut.y = (state.terrainTopY ?? 0) + STUB;
     // lids again when the player changes square, the walls are rebuilt or more is explored
-    const k = cut.x + ',' + cut.z + '|' + (state.wallVisuals?.length || 0) + '|' + (window.tablefolkDark?.exploredCount?.() ?? 0) + '|' + (window.tablefolkSconces?.length || 0);
+    const k = cut.x + ',' + cut.z + '|' + cut.y.toFixed(3) + '|' + lidSig();
     if (k !== key) { key = k; placeLids(); }
   }
   function half() {
     const sc = state.scene; if (!sc) return;
     for (const m of state.wallVisuals || []) if (m?.material) attach(m.material);
     cut.on = 2; cut.y = (state.terrainTopY ?? 0) + (state.wallHeightScale || 1) * 1.1 * HALF;
-    const k = 'half|' + (state.blocks?.length || 0) + '|' + (state.wallVisuals?.length || 0) + '|' + (window.tablefolkDark?.exploredCount?.() ?? 0) + '|' + (window.tablefolkSconces?.length || 0);
+    const k = 'half|' + cut.y.toFixed(3) + '|' + lidSig();
     if (k !== key) { key = k; placeLids(); }
   }
   function clear() {
     if (!cut.on) return;
     cut.on = 0; key = '';
     for (const m of Object.values(lids)) if (!m.isDisposed()) m.isVisible = false;
+    dropWallLids();
     sconces();
   }
   // a picture from a character's eyes (senses.js): walls whole for a frame;
