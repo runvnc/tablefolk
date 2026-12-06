@@ -30,7 +30,9 @@ model depends on the kind of world:
   when the player engages it: speaks to it, gives it something, trades, opens
   its menu, attacks it (this is the adventure mode below, with the world
   around at full speed and no mode line). The one engaged stays with the
-  player (below). The **living world** button (top bar, or P) switches the world to
+  player (below). The **Characters** button (top bar, or P) says what they do now
+  ("Characters: think when you talk", "living on their own"; its tooltip
+  what a click does, and the line under the chat box the same) and switches the world to
   full living (everyone thinks on their own, all the time: busier for the
   model) and back. A world that wants full living for everyone from the start
   says `"mode": "living"`; the player's choice in Settings ("How the game
@@ -48,8 +50,9 @@ model depends on the kind of world:
   the addressed character's reply is done. P, the button (or a God game's ⏸)
   pauses it for good until pressed again (the pill then says "Paused").
 
-Without `"live"` characters act only after the player does; the button starts
-them living (fully, as before).
+Without `"live"` characters act only after the player does ("Characters: act
+after you"); the button starts them living (fully, as before), and pressed
+again pauses them ("Characters: paused").
 
 **`"live": "wait"`: characters wait until you interact.** The clock runs, but
 nobody does anything on their own: no jobs, routines, wandering, events from
@@ -59,7 +62,11 @@ attacks): it answers, does what can be done where it stands (give, use
 something in reach, look), and goes back to standing when the exchange is
 over. Monsters and fighters still fight. In the world builder: Story tab,
 "characters": *wait until you interact* / *live on their own* / *not
-living*. The living world button (P) lets them live after all, and back.
+living*. The Characters button in the top bar shows "Characters: waiting for
+you" (amber, an hourglass), and the line under the chat box says that they
+wait until you talk to or interact with them, and who is with you now; the
+button (P) lets them live after all ("Characters: living on their own",
+green), and back.
 
 **Nobody runs off while you talk to them** (any world, any mode, with the
 player's avatar): a character is *engaged* while the player is within 3

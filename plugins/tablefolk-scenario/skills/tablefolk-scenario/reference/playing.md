@@ -64,7 +64,7 @@ approve the download on a user's behalf.
 | C | camera: the free camera, the follow camera and first person in turn (in first person your hands show the weapon and torch) |
 | V | first person and back (C reaches it too) |
 | H | window view: the webcam follows your head and the screen becomes a window onto the board: move your head and the board slides behind the frame; lean in to bring it closer (or, with the Graphics pane's "leaning in", to see more as through a real window) (face tracking in the browser; a small preview shows while it runs; hold still for half a second at the start) |
-| P | living world (everyone acts on their own; the button in the top bar) / pause |
+| P | the Characters button in the top bar: let them live on their own, and back (to waiting for you, thinking when you talk, or paused); the button shows which |
 | Space, N | turn mode: end your turn (everyone near takes one; living.md, "How the game runs") |
 | Tab, I | the Adventurer pane (Tab is not taken while you type in the chat or a box) |
 | ` | the debug window (also Ctrl+Shift+D, or `?debug=1`): the selected character's last prompt and reply, model calls, book look-ups, the log, this device |

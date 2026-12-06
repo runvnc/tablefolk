@@ -73,6 +73,7 @@
     ['packages.js?v=20261127b'],
     ['embed.js?v=20261205a'],
     ['books.js?v=20261206a'],
+    ['book-reader.js?v=20261206a'],
     ['debug-panel.js?v=20261206b'],
     ['mind.js?v=20261204a'],
     ['uses.js?v=20261122a'],
