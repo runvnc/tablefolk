@@ -71,6 +71,14 @@ double-height.
   that was built (its rooms and contents as text; it may add things), the
   characters, then the server's checks (`POST /api/finish`) with up to two
   fix rounds. 20-45 s with E2B on an RTX 2060.
+  **One room**: a request that says so ("a single room", "one room",
+  "one-room", "just one room", "room only"), or a plan whose KIND line says
+  `room`, is drawn by code as one walled room (11 by 9, or 13 by 11 with
+  more than 9 things) with a door in the south wall, the player just inside
+  it, its furniture and the story's things against the walls, and the
+  characters in the middle (`roomMap`). It is a talk scene (`"talk": true`:
+  no jobs, threats or living-world rules). Generated maps (procgen) have 3
+  rooms at least, so a single room needs these words.
   `tools/browser-test/worldgen-test.html?prompt=...` runs it on its own.
 - *your own key*: your OpenRouter account (the **Sign in with OpenRouter**
   button makes a key for this site and brings you back; or paste one from

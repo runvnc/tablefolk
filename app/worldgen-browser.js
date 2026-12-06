@@ -46,7 +46,9 @@
   const FARM = 'yard farmhouse barn pasture field orchard coop'.split(' ');
   const CAVE = 'entrance lair crystals grotto pool treasure bones camp mine chamber'.split(' ');
   const GENERATED = { dungeon: DUNGEON, village: VILLAGE, forest: FOREST, farm: FARM, cave: CAVE };
-  const placesOf = kind => GENERATED[kind] || DUNGEON;
+  const placesOf = kind => kind === 'room' ? ['room'] : GENERATED[kind] || DUNGEON;
+  // a single room's furniture, beside the story's things (roomMap places them all)
+  const ROOM_THINGS = 'table bench stool chair bed nightstand desk armchair sofa coffee_table workbench anvil cauldron plant floor_lamp bucket'.split(' ');
   const THINGS = 'chest coin_pile note potion scroll key chalice rope torch barrel crate candles candelabra cage chains statue bookcase lectern cabinet well market_stand cart tent logs campfire banner sword shield crown book coin_pouch gold_bars crystals bear_trap hunting_bow dagger necklace skull hay sacks picture'.split(' ');
   const OUTDOOR_THINGS = 'campfire tree boulder tent cart logs crate barrel chest well fence signpost flowers lantern bench table mushroom coin_pile note'.split(' ');
   const ENEMY = /\b(villain|necromancer|evil|cultist|cult leader|bandit|brigand|captor|kidnapp\w*|warlord|tyrant|dark lord|lich|enemy|boss|raider|marauder|assassin|monster|warlock)\b/i;
@@ -140,13 +142,16 @@
     const line = k => (text.match(new RegExp('^\\s*\\**' + k + '\\**\\s*:\\s*(.+)$', 'im')) || [])[1]?.trim() || '';
     const kindText = line('KIND') + ' ' + prompt;
     // the KIND line first, then the request
-    const kindOf = t => /\b(cave|caves|cavern|grotto|mine|mines)\b/i.test(t) ? 'cave' : /\b(farm|farmstead|ranch|pasture|barn|orchard|homestead)\b/i.test(t) ? 'farm'
+    // one room (2026-12-05): asked for in so many words ("a single room", "one-room", "just one room"),
+    // or the plan's KIND line says room. Procgen makes 3 rooms at least: this one is drawn by code (roomMap)
+    const kindOf = t => /\b(single|one|1|just a|only one|just one)[- ]room\b|\broom only\b|^\s*room\b/i.test(t) ? 'room' : /\b(cave|caves|cavern|grotto|mine|mines)\b/i.test(t) ? 'cave' : /\b(farm|farmstead|ranch|pasture|barn|orchard|homestead)\b/i.test(t) ? 'farm'
       : /\b(forest|woods?|woodland|grove|glade|wilds?|wilderness|camp|clearing|thicket)\b/i.test(t) ? 'forest' : /\b(dungeon|crypt|castle|tomb|keep|lair|catacombs?|tower|ruin(ed|s)? fortress)\b/i.test(t) ? 'dungeon'
       : /\b(village|town|hamlet|market|city)\b/i.test(t) ? 'village' : /\b(outdoor|field|road|beach|coast|desert)\b/i.test(t) ? 'outdoor' : '';
     const talk = TALK_ONLY.test(prompt);
     let kind = kindOf(line('KIND')) || kindOf(prompt) || 'dungeon';
     // a living world needs several places: a loose outdoor scene becomes a forest
     if (kind === 'outdoor' && !talk) kind = 'forest';
+    if (kind === 'room' && /\b(single|one|1|just a|only one|just one)[- ]room\b|\broom only\b/i.test(prompt)) kind = 'room';
     const placeList = placesOf(kind);
     const places = [...new Set(line('PLACES').split(/[,;]/).map(p => pickFrom(placeList, p)).filter(Boolean))];
     const chars = [];
@@ -160,7 +165,7 @@
       const job = pickFrom(JOBS, parts[2]); if (job || /^(none|-|monster|animal)$/i.test(parts[2] || '')) parts.splice(2, 1);
       chars.push({ name: parts[0].replace(/\*+/g, ''), body, job: job || '', role: parts[2] || '', want: parts[3] || '', know: parts[4] || '' });
     }
-    return { title: line('TITLE').replace(/\*+/g, '') || prompt, kind, talk, mood: line('MOOD'), places, chars: chars.slice(0, 6), treasure: line('TREASURE'), goal: line('GOAL'), pressure: line('PRESSURE'), text };
+    return { title: line('TITLE').replace(/\*+/g, '') || prompt, kind, talk: talk || kind === 'room', mood: line('MOOD'), places, chars: chars.slice(0, 6), treasure: line('TREASURE'), goal: line('GOAL'), pressure: line('PRESSURE'), text };
   }
 
   // ---- 2./3. the map ----
@@ -170,7 +175,7 @@
       seed: 1 + Math.floor(Math.random() * 9999), lighting: /bright|day/i.test(m.lighting || plan.mood) ? 'bright' : 'night', walls: 'stone', wallHeight: 2,
       player: { name: 'Traveller', gold: 10, items: [] }, allowed: ['say', 'walk', 'face', 'emote'], agents: [], goal: null,
     };
-    const things = plan.kind === 'outdoor' ? OUTDOOR_THINGS : THINGS;
+    const things = plan.kind === 'outdoor' ? OUTDOOR_THINGS : plan.kind === 'room' ? THINGS.concat(ROOM_THINGS) : THINGS;
     const places = placesOf(plan.kind);
     // models like to write the rooms out: [{name, objects: [...]}]
     for (const k of ['rooms', 'buildings']) if (Array.isArray(m[k])) {
@@ -190,6 +195,7 @@
       if (o.type === 'picture') { out.style = ['sign', 'painting', 'tapestry'].includes(o.style) ? o.style : 'painting'; if (o.title) out.title = String(o.title).slice(0, 40); out.prompt = String(o.prompt || o.text || o.title || 'an old portrait').slice(0, 160); }
       return out;
     });
+    if (plan.kind === 'room') return roomMap(scn, plan, objects);
     if (plan.kind === 'outdoor') {
       scn.floor = /sand|beach|desert/i.test(plan.text) ? 'sand' : 'grass'; scn.size = [21, 21];
       scn.map = (Array.isArray(m.map) ? m.map : []).map(String).filter(l => /^(place|paint|\w+ path)\b/.test(l.trim())).slice(0, 30);
@@ -216,6 +222,39 @@
       built = globalThis.TablefolkProcgen.applyToScenario(JSON.parse(JSON.stringify(scn)));
     }
     return { scn, places: built.places, grid: built.scenario.grid, objects: built.scenario.objects };
+  }
+  // One room, drawn by code: a ring of wall with a door in the south wall, the player just inside it,
+  // the things against the walls first (then the floor), and the characters' squares kept free in the
+  // middle (placeInRoom gives them out after the characters are written). North is up (-z).
+  function roomMap(scn, plan, objects) {
+    const furnished = objects.length < 4 ? objects.concat(['table', 'bench', 'barrel', 'chest'].filter(t => !objects.some(o => o.type === t)).slice(0, 4 - objects.length).map(type => ({ type }))) : objects;
+    const W = furnished.length > 9 ? 13 : 11, H = furnished.length > 9 ? 11 : 9, hx = (W - 1) / 2, hz = (H - 1) / 2;
+    let seed = scn.seed; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const grid = []; for (let r = 0; r < H; r++) grid.push([...Array(W)].map((_, c) => r === 0 || c === 0 || r === H - 1 || c === W - 1 ? '#' : '.').join(''));
+    grid[H - 1] = grid[H - 1].slice(0, hx) + '+' + grid[H - 1].slice(hx + 1);
+    const inside = []; for (let z = -hz + 1; z <= hz - 1; z++) for (let x = -hx + 1; x <= hx - 1; x++) inside.push([x, z]);
+    const key = ([x, z]) => x + ',' + z, used = new Set();
+    // the door's way in stays clear, and the player stands on it
+    for (let z = hz - 2; z <= hz - 1; z++) for (const x of [-1, 0, 1]) used.add(key([x, z]));
+    // the characters: up to 6 squares around the middle, a step apart
+    const agentCells = shuffle(inside.filter(([x, z]) => Math.abs(x) <= 2 && Math.abs(z) <= 1 && (x + z) % 2 === 0));
+    agentCells.forEach(c => used.add(key(c)));
+    const edge = shuffle(inside.filter(([x, z]) => Math.abs(x) === hx - 1 || Math.abs(z) === hz - 1)), floor = shuffle(inside.filter(c => !edge.includes(c)));
+    scn.objects = [];
+    for (const o of furnished) {
+      const at = [...edge, ...floor].find(c => !used.has(key(c))); if (!at) break;
+      used.add(key(at)); scn.objects.push({ ...o, x: at[0], z: at[1] });
+      delete scn.objects[scn.objects.length - 1].in;
+    }
+    Object.assign(scn, { grid, size: [W, H], floor: 'wood', walls: 'stone', wallHeight: 2, dark: false });
+    scn.player.at = [0, hz - 1];
+    return { scn, places: [{ id: 'room', x0: -hx + 1, x1: hx - 1, z0: -hz + 1, z1: hz - 1 }], objects: scn.objects, grid, agentCells };
+  }
+  // after buildAgents: each character on one of the room's middle squares
+  function placeInRoom(scn, built) {
+    if (!built.agentCells) return;
+    scn.agents.forEach((a, i) => { delete a.in; delete a.near; const c = built.agentCells[i]; if (c) a.at = [c[0], c[1]]; });
   }
   function describeMap(built) {
     const lines = built.places.map(p => {
@@ -456,19 +495,21 @@
       await model(emit);
       // 1. plan
       const planText = await ask(emit, 'plan', 'step 1/5: planning the world', 'You design small adventure scenes for a 3D tabletop game whose characters are played by a small AI. Be concrete and brief.',
-        `Request: "${prompt}"\n\nWrite a plan, under 200 words, with exactly these lines:\nTITLE: a short title\nKIND: dungeon, village, forest, farm, cave or outdoor\nMOOD: bright or night, and the feeling\nPLACES: 3-7 places, comma separated. Dungeon places: ${DUNGEON.join(', ')}. Village places: ${VILLAGE.join(', ')}. Forest places: ${FOREST.join(', ')}. Farm places: ${FARM.join(', ')}. Cave places: ${CAVE.join(', ')}.\nPRESSURE: what threatens them (wolves at night, goblin raids, bandits on the road, rats in the stores, food running out, a deadline)${TALK_ONLY.test(prompt) ? ' or none (a talk scene)' : ''}\nCHARACTERS:\n- name | body | job | role | what they want | what they think of a neighbour, or hide\n(3-5 lines: people who live and work here, and monsters if there is danger. Example: - Brann | woodsman | woodcutter | keeps the fires going | wants the wolves gone | thinks Odo is lazy. Jobs: ${JOBS.join(', ')} (none for monsters). Bodies: ${PEOPLE.join(', ')}; monsters: ${MONSTERS.join(', ')}; animals (they do not talk): ${ANIMALS.join(', ')})\nTREASURE: what is worth finding, or the stores that matter\nGOAL: one thing the player tries to do about the pressure`);
+        `Request: "${prompt}"\n\nWrite a plan, under 200 words, with exactly these lines:\nTITLE: a short title\nKIND: dungeon, village, forest, farm, cave, outdoor, or room (one single room only, when the request asks for one room)\nMOOD: bright or night, and the feeling\nPLACES: 3-7 places, comma separated. Dungeon places: ${DUNGEON.join(', ')}. Village places: ${VILLAGE.join(', ')}. Forest places: ${FOREST.join(', ')}. Farm places: ${FARM.join(', ')}. Cave places: ${CAVE.join(', ')}.\nPRESSURE: what threatens them (wolves at night, goblin raids, bandits on the road, rats in the stores, food running out, a deadline)${TALK_ONLY.test(prompt) ? ' or none (a talk scene)' : ''}\nCHARACTERS:\n- name | body | job | role | what they want | what they think of a neighbour, or hide\n(3-5 lines: people who live and work here, and monsters if there is danger. Example: - Brann | woodsman | woodcutter | keeps the fires going | wants the wolves gone | thinks Odo is lazy. Jobs: ${JOBS.join(', ')} (none for monsters). Bodies: ${PEOPLE.join(', ')}; monsters: ${MONSTERS.join(', ')}; animals (they do not talk): ${ANIMALS.join(', ')})\nTREASURE: what is worth finding, or the stores that matter\nGOAL: one thing the player tries to do about the pressure`);
       const plan = parsePlan(planText, prompt);
       // 2. map
       const things = plan.kind === 'outdoor' ? OUTDOOR_THINGS : THINGS;
-      const mapAsk = plan.kind === 'outdoor'
+      const mapAsk = plan.kind === 'room'
+        ? `Write the room as JSON only:\n{"title": "...", "subtitle": "one line hook", "intro": "2-3 sentences for the player", "lighting": "bright or night", "objects": [{"type": "table"}, {"type": "chest", "gold": 30, "items": ["silver key"]}, {"type": "note", "text": "..."}]}\nIt is one single room, nothing outside it. List its furniture and what matters to the story (4-12 objects). Object types: ${things.join(', ')}. A picture is painted for the world: {"type": "picture", "style": "sign" or "painting" or "tapestry", "title": "words on a sign", "prompt": "what it shows, 5-15 words"}. No characters yet.`
+        : plan.kind === 'outdoor'
         ? `Write the outdoor map as JSON only:\n{"title": "...", "subtitle": "one line hook", "intro": "2-3 sentences for the player", "lighting": "bright or night", "map": ["place campfire at center", "place tree x6 scattered at north", "paint water x8 cluster at east", "place player at south"], "objects": [{"type": "chest", "gold": 30, "items": ["silver key"]}]}\nMap lines: place <thing> [xN] [scattered|cluster|row] at center|north|south|east|west|random, or near/beside <thing>. Things: ${OUTDOOR_THINGS.join(', ')}. No characters yet.`
         : `Write the map as JSON only:\n{"title": "...", "subtitle": "one line hook", "intro": "2-3 sentences for the player", "lighting": "bright or night", "${plan.kind === 'village' ? 'buildings' : 'rooms'}": ${plan.places.length + 2} (a number), "objects": [{"type": "chest", "in": "treasure", "gold": 30, "items": ["silver key"]}, {"type": "note", "in": "library", "text": "..."}]}\nPlaces for "in": ${placesOf(plan.kind).join(', ')}. Object types: ${things.join(', ')}. Rooms are furnished on their own: list only what matters to the story (2-8 objects). A picture is painted for the world: {"type": "picture", "in": "tavern", "style": "sign" or "painting" or "tapestry", "title": "words on a sign", "prompt": "what it shows, 5-15 words"}. No characters yet.`;
       let mapOut = {};
       try { mapOut = json(await ask(emit, 'map', 'step 2/5: drawing the map', 'You turn adventure plans into game data. Answer with one JSON object, nothing else.', `The plan:\n${planText}\n\n${mapAsk}`)); }
       catch (e) { emit('progress', { stage: 'map', label: 'the map answer was not JSON; using the plan' }); }
       let built = buildMap(plan, mapOut);
-      // 3. review
-      if (plan.kind !== 'outdoor') {
+      // 3. review (not for an open field or one room: nothing to miss between places)
+      if (plan.kind !== 'outdoor' && plan.kind !== 'room') {
         try {
           const rev = json(await ask(emit, 'review', 'step 3/5: looking at the map', 'You check game maps against their plan. Answer with one JSON object, nothing else.',
             `The plan:\n${planText}\n\nThe map that was built has these places and things:\n${describeMap(built)}\n\nIs anything from the plan missing (a treasure, a clue, a place)? Answer JSON only: {"add": [{"type": "...", "in": "...", ...}], "${plan.kind === 'village' ? 'buildings' : 'rooms'}": number or null, "intro": "better intro or null"}. "add" may be empty. Object types: ${things.join(', ')}.`));
@@ -484,7 +525,7 @@
       const where = plan.kind === 'outdoor' ? `"near": one of ${OUTDOOR_THINGS.join(', ')}` : `"in": one of ${[...new Set(built.places.map(p => p.id.replace(/\s+\d+$/, '')))].join(', ')}`;
       const charAsk = `Write the characters as JSON only:\n{"agents": [{"id": "vexa", "model": "witch", "${plan.kind === 'outdoor' ? 'near' : 'in'}": "...", "job": "healer", "home": "house", "workplace": "temple", "temper": "short or normal or long", "style": "a few words", "personality": "Vexa, a witch who ... 2-4 plain sentences: who they are, one want, one opinion of a neighbour, maybe a secret", "allowed": ["say", "give"], "inventory": {"gold": 0, "items": ["silver key"]}}], "goal": {"text": "Get the silver key.", "player_has": "silver key"}}\nJobs: ${JOBS.join(', ')}; home and workplace: places on the map.\n${where}. Bodies: ${PEOPLE.join(', ')}; monsters: ${MONSTERS.join(', ')}; animals (no talking: just id, model and where): ${ANIMALS.join(', ')}. Enemies who attack the player on sight get "hostile": true (with a personality they still talk when spoken to). Monsters that only fight need just id, model, ${plan.kind === 'outdoor' ? 'near' : 'in'} and "hp". Commands for "allowed": ${COMMANDS.join(', ')} (give/sell to hand things over, attack for fighters). Write everyone in the plan (2-5 characters), and add monsters if the place is dangerous. Goal: {"player_has": item} or {"agent_defeated": id}, or null.`;
       const chars = json(await ask(emit, 'characters', 'step 4/5: casting the characters', 'You write game characters as data. Answer with one JSON object, nothing else.', `The plan:\n${planText}\n\n${charAsk}`));
-      buildAgents(plan, chars, built, scn);
+      buildAgents(plan, chars, built, scn); placeInRoom(scn, built);
       if (!scn.agents.length) throw new Error('the model wrote no characters');
       autoLock(scn, built);
       pressure(plan, scn);
@@ -508,7 +549,7 @@
         emit('progress', { stage: 'problems', problems: r.problems });
         const fixed = json(await ask(emit, 'repairing', `fixing ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}`, 'You fix game data. Answer with one JSON object, nothing else.',
           `These characters:\n${JSON.stringify({ agents: scn.agents, goal: scn.goal })}\n\nhave problems:\n- ${r.problems.join('\n- ')}\n\nReply with the corrected {"agents": [...], "goal": ...} only.`));
-        if (Array.isArray(fixed.agents)) buildAgents(plan, { agents: fixed.agents.map(a => ({ ...a, in: a.in })), goal: fixed.goal?.win ? { ...fixed.goal.win, text: fixed.goal.text } : fixed.goal }, built, scn);
+        if (Array.isArray(fixed.agents)) { buildAgents(plan, { agents: fixed.agents.map(a => ({ ...a, in: a.in })), goal: fixed.goal?.win ? { ...fixed.goal.win, text: fixed.goal.text } : fixed.goal }, built, scn); placeInRoom(scn, built); }
         r = await finish(scn, prompt, t0);
       }
       if (r.problems?.length) throw new Error('the scenario still has problems: ' + r.problems.join('; '));
@@ -587,5 +628,5 @@
     if (L.shared) { let n = 2; try { n = ((await navigator.locks.query()).held || []).filter(l => String(l.name).startsWith('tablefolk-litert-page-')).length; } catch {} if (n > 1) return null; }
     const k = modelKey.replace(/-litert$/, ''); release(); return k;
   }
-  window.tfWorldgen = { held, release, freeForBooks, run, runOne, runSections, runAgent, agentBackend, parsePlan, parseSectionPlan, pressure, json, log, stop: () => { stopping = true; } };
+  window.tfWorldgen = { held, release, freeForBooks, buildMap, buildAgents, placeInRoom, run, runOne, runSections, runAgent, agentBackend, parsePlan, parseSectionPlan, pressure, json, log, stop: () => { stopping = true; } };
 })();
