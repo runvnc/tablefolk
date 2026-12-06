@@ -52,9 +52,24 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
         + `<h4>Reply</h4><pre>${t.reply == null ? '(waiting for the model…)' : esc(t.reply)}</pre><h4>Prompt</h4><pre>${esc(t.prompt)}</pre>`
         + (ids.length > 1 ? `<p class="dbg-muted">Others with turns: ${ids.slice(1).map(esc).join(', ')} (select one to see it)</p>` : '');
     }
+    // what the game knows about books: each one (passages, index), what your pack holds (which item is
+    // which book, and why not), and who carries one (and whether it reads)
+    const booksStatus = () => {
+      const B = window.tablefolkBooks; if (!B) return '<p class="dbg-muted">books.js is not loaded</p>';
+      const all = Object.values(B.books || {}), lines = [];
+      lines.push(`Books in this world: ${all.length}`);
+      for (const b of all) lines.push(`  "${b.title}" (id ${b.id}): ${b.chunks?.length || 0} passages, ${b.vec ? 'index by meaning OK' : b.vectors ? 'index present but not usable (other model, size, or damaged): keywords only' : 'no index: keywords only'}`);
+      const items = (state?.player?.items || []).filter(i => (i.qty ?? 1) > 0);
+      lines.push('', `Your pack (${items.length}):`);
+      for (const it of items) { const bk = B.byName(it.name); lines.push(`  "${it.name}"${it.text != null ? ': a note (read shows its text)' : bk ? `: book "${bk.title}" → read button` : /book|tome|journal|diary|ledger|herbal/i.test(it.name) ? `: NOT one of this world's books (no read button)${all.length ? '; titles here: ' + all.map(b => '"' + b.title + '"').join(', ') : ''}` : ''}`); }
+      const readers = (state?.characters || []).map(g => { const held = B.heldBy?.(g) || []; return held.length ? `  ${g.id}: carries ${held.map(b => '"' + b.title + '"').join(', ')}; ${B.reads?.(typeof getBrainConfig === 'function' ? getBrainConfig(g.id) : null) ? 'reads them' : 'does NOT read (readsBooks false)'}` : null; }).filter(Boolean);
+      lines.push('', `Characters carrying a book: ${readers.length || 'none'}`, ...readers);
+      return `<pre>${esc(lines.join('\n'))}</pre>`;
+    };
     if (tab === 'books') {
-      if (!lookups.length) return `<p>No book look-ups yet. ${Object.keys(window.tablefolkBooks?.books || {}).length ? 'A character looks things up when it has "reads its books" on, carries the book, and is spoken to.' : 'This world has no books.'}</p><p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>`;
-      return `<p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>` + lookups.slice().reverse().map(l => `<pre>${esc(l.at)} ${esc(l.text || '')}\nasked: "${esc(l.query || '')}"${l.ms ? ' · ' + l.ms + ' ms' : ''}${l.k ? ` · up to ${l.k} passages (${esc(l.kWhy || '')})` : ''}${(l.found || []).map(h => `\n\n#${h.passage} (${esc(h.book)}${h.score != null ? ', score ' + h.score : ''}${h.ce != null ? ', re-ranker ' + h.ce : ''}): ${esc(h.text || '')}`).join('')}</pre>`).join('');
+      const st = booksStatus();
+      if (!lookups.length) return st + `<p>No book look-ups yet. ${Object.keys(window.tablefolkBooks?.books || {}).length ? 'A character looks things up when it has "reads its books" on, carries the book, and is spoken to.' : 'This world has no books.'}</p><p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>`;
+      return st + `<p class="dbg-muted">Memory model: ${esc(window.tablefolkEmbed?.state || 'none')}</p>` + lookups.slice().reverse().map(l => `<pre>${esc(l.at)} ${esc(l.text || '')}\nasked: "${esc(l.query || '')}"${l.ms ? ' · ' + l.ms + ' ms' : ''}${l.k ? ` · up to ${l.k} passages (${esc(l.kWhy || '')})` : ''}${(l.found || []).map(h => `\n\n#${h.passage} (${esc(h.book)}${h.score != null ? ', score ' + h.score : ''}${h.ce != null ? ', re-ranker ' + h.ce : ''}): ${esc(h.text || '')}`).join('')}</pre>`).join('');
     }
     if (tab === 'calls') return callsBody();
     if (tab === 'log') return `<pre>${esc((window.tablefolkLogTail || []).slice(-150).reverse().join('\n'))}</pre>`;

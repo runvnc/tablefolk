@@ -172,7 +172,8 @@
     if(!noZ && localStorage.getItem(ZONOS_READY)==='1') return {id:'zonos-web',why:'the best voice this graphics card holds (downloaded before)'};
     // Breeze in the browser only when chosen in the Voice pane: never by itself
     const def=await serverDefault(); let id=ENGINES[def]&&!/^breeze/.test(def)&&!failedHere(def)?def:'pocket-18m'; if(failedHere(id)) id=lighterThan(id)||'browser';
-    return {id,why:(!noZ?'ZONOS3-Mini would fit here: not downloaded yet':'ZONOS3-Mini can\'t run here: '+noZ)+'; this is '+(id===def?'the site\'s default voice':'the default voice')};
+    try{ ((window.tablefolkBudget||={}).voice||={engines:{}}).zonosWhy=noZ; }catch{}
+    return {id,why:(!noZ?'ZONOS3-Mini would fit here: not downloaded yet (offered: "Get it" in the corner once the characters\' model is ready, or the button on the This device tab); until then':'ZONOS3-Mini can\'t run here: '+noZ)+'; this is '+(id===def?'the site\'s default voice':'the default voice')};
   }
   async function chosenEngine(){ return (await chooseEngine()).id; }
   const pickedNow=new Set();   // engines the player picked in the Voice pane this session: tried even when tight
@@ -187,16 +188,18 @@
     engineLabel(){ const e=ENGINES[this.engine]; return e?e.label.replace(/ \(.*/,''):''; }
     // ---- the better voice: Breeze TTS 2 in this browser, offered when it fits
     // the better voice this card can take and has not got yet: ZONOS3-Mini, else Breeze in the browser
-    offerable(){ if(this.upgrade||this.engine==='zonos-web') return null; if(this.zonosWhy==='') return localStorage.getItem(ZONOS_READY)==='1'?null:'zonos-web'; if(this.breezeWebWhy==='' && localStorage.getItem(BREEZE_WEB_READY)!=='1' && this.engine!=='breeze-web') return 'breeze-web'; return null; }
+    offerable(){ if(this.upgrade||this.engine==='zonos-web') return null; if(this.zonosWhy==null) this.zonosWhy=window.tablefolkBudget?.voice?.zonosWhy; if(this.zonosWhy==='') return localStorage.getItem(ZONOS_READY)==='1'?null:'zonos-web'; if(this.breezeWebWhy==='' && localStorage.getItem(BREEZE_WEB_READY)!=='1' && this.engine!=='breeze-web') return 'breeze-web'; return null; }
     canOfferBreeze(){ return !!this.offerable(); }
     offerLabel(){ const id=this.offerable(); return id==='zonos-web'?'ZONOS3-Mini (1 GB, runs on this graphics card)':id==='breeze-web'?'Breeze TTS 2 (2.5 GB, runs on this graphics card)':''; }
     // once the characters' model is ready (no contest for the graphics card), at most twice per browser
     async maybeOfferBreeze(){
       const check=async()=>{ this.zonosWhy=await zonosWhyNot(); this.breezeWebWhy=await breezeWebWhyNot(); return this.offerable(); };
-      if(!await check()||localStorage.getItem('tablefolkTtsEngine')) return;
+      // offered whenever it fits and is not downloaded, whatever voice is picked (2026-12-06: was skipped once a voice was chosen in Settings)
+      if(!await check()) return;
       for(let i=0;i<240&&!/ready|fail|error|skipped/i.test(document.getElementById('brainStatus')?.textContent||'');i++) await new Promise(r=>setTimeout(r,500));
       const id=await check(); if(!id) return;
-      const k=id==='zonos-web'?'tablefolkZonosOffered':'tablefolkBreezeOffered', n=+(localStorage.getItem(k)||0); if(n>=2) return; localStorage.setItem(k,String(n+1));
+      // once per visit (was at most twice per browser, ever); the This device tab keeps a button for it
+      const k=id==='zonos-web'?'tablefolkZonosOffered':'tablefolkBreezeOffered'; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch{}
       window.tablefolkDiag?.note('voice',nameOf(id)+' fits this graphics card: offered');
       window.tablefolkToast?.(OFFER_TEXT[id],{type:'info',duration:25000,action:{label:'Get it',onClick:()=>this.upgradeTo(id)}});
     }

@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Voice: ZONOS3-Mini is offered whenever it fits and is not downloaded (once per visit, after the characters' model is ready), even when a voice was picked in Settings; before, at most twice per browser ever, and never once a voice had been picked. The This device tab's "Get the better voice" button now shows from the first voice choice on.
+- Debug window, Books tab: a status block: each book (passages, whether its index is usable), each item in your pack (which book it is, or why it is not one, with the world's titles), and who carries a book and whether they read.
+
 - New worlds: characters wait until you interact (`"live": "wait"`) by default; they live on their own (`"live": true`) only when the request asks ("a living village", "daily routines", "go about their day", "bustling", "simulation") or the model or agent sets `live` itself. The guide's example no longer shows `"live": true`, and the step-by-step and sections builders no longer set it (the server decides: worldgen-living.js LIVE_ASKED).
 - Builder, books: each book card says whether its search index is valid (and why not: not indexed, another model, partial, damaged) with an "index by meaning" / "index again" button; a notice in the corner when indexing finishes or fails, and once per book shown with no valid index.
 
