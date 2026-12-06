@@ -252,7 +252,8 @@
     const b = e.target.closest?.('#advPane button[data-act]'); if (!b) return;
     const name = b.dataset.item, act = b.dataset.act, g = me();
     if (act === 'drink') drink(name);
-    if (act === 'read') { const it = findItem(state.player.items, name), bk = it?.text == null && window.tablefolkBooks?.byName(name); toast(bk ? `${bk.title}${bk.author ? ' by ' + bk.author : ''}${bk.about ? ': ' + bk.about : ''}. It opens at: "${String(bk.chunks[0] || '').slice(0, 220)}…" (give it to someone, and they can answer from it)` : 'The note says: ' + (it?.text || '(blank)')); }
+    // a book opens in the reader (book-reader.js: cover, then its pages); a note says what it says
+    if (act === 'read') { const it = findItem(state.player.items, name), bk = it?.text == null && window.tablefolkBooks?.byName(it?.name || name); if (!(bk && window.tablefolkBookReader?.open(bk))) toast(bk ? `${bk.title}${bk.author ? ' by ' + bk.author : ''}${bk.about ? ': ' + bk.about : ''}. It opens at: "${String(bk.chunks[0] || '').slice(0, 220)}…" (give it to someone, and they can answer from it)` : 'The note says: ' + (it?.text || '(blank)')); }
     else if (act === 'drop') drop(name);
     else if (act === 'wield' && g) { window.tablefolkCombat?.wield(g, name); render(); }
     else if (act === 'unwield' && g) { window.tablefolkCombat?.wield(g, 'none'); render(); }

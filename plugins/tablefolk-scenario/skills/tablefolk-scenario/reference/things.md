@@ -371,8 +371,20 @@ like anything else, and it is drawn in the world with its own cover and spine.
 - Hand-written `chunks` without `vectors` work: keywords at once, meaning once
   the game has worked the vectors out (a fraction of a second for a short
   book).
-- The player can read a book's title and opening from the pack, give it, or
-  drop it (it lies on the floor again).
+- **Knowing it has it**: a character that carries a book is told so every
+  turn ("You carry the book "…" by …. To hand it to someone: give(…).").
+  `give` finds a book by "the book" (when it carries only one), its title
+  (apostrophes and "the" optional, or part of it), its author or most of its
+  title's words; a title with a comma or "to" in it is not taken for a
+  receiver.
+- The player reads a book from the pack (Adventurer pane, "read"): a reader
+  opens on the cover (its cover picture, else one drawn in its colour with
+  the title and author), then a title page and the text, laid out in pages
+  (two facing pages on a wide screen, one on a phone) with page numbers.
+  ‹ › or the arrow keys, a click on a page's outer edge or a swipe turn the
+  pages; Esc, ✕ or a click outside close it, and the player does not move
+  while it is open. The player can also give a book or drop it (it lies on
+  the floor again). Notes still show their words in a notice.
 - **Size**: the text is in the world, so a book of a few hundred pages makes
   a long `#s=` link; share big worlds as a file (`?scenario=<url>`). Up to
   3000 passages (about 300 pages). The AI that changes a world in the builder

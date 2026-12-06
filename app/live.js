@@ -2,8 +2,11 @@
  * the player watches (or joins in). Without it they act only after the
  * player moves (play.js's turn round).
  *
- *   P, or the ▶ button by the view buttons     start / pause (a walk-in world: let them live / back
- *                                              to interact-only, modes.js letLive; the loop keeps running)
+ *   P, or the Characters button (top bar)     start / pause (a walk-in world: let them live / back
+ *                                              to interact-only, modes.js letLive; the loop keeps running).
+ *                                              The button shows the state ("Characters: waiting for you" /
+ *                                              "living on their own" / "paused"), its title what a click does;
+ *                                              #liveStatus under the chat says the same, with who is with you.
  *   window.tablefolkLive.start() / stop({ user }) / toggle(), .on, .userPaused (the player paused it: modes.js
  *   holds the model queue and shows the pill)
  * A character engaged with the player (modes.js engaged) stays put facing the player instead of its
@@ -261,36 +264,72 @@
     if (!PACES[p]) return; pace = p; try { localStorage.setItem('tablefolk.pace', p); } catch {}
     nextAt.clear(); const sel = document.getElementById('paceSel'); if (sel) sel.value = p;
   }
-  function status(t) {
-    const el = document.getElementById('liveStatus'); if (el) el.textContent = t || (on ? 'they are living their lives' : '');
+  // The line under the chat box: what the characters are doing now, by the real mode (2026-12-06: a "wait"
+  // world said "they are living their lives" from the start). t: a passing note (someone thinking, the brain
+  // loading); empty: the standing line, with who is with the player in a waiting world.
+  let note = '';
+  function standing() {
+    const M = MO();
+    if (walkIn() && !M.letLive()) {
+      if (M.waiting?.()) {
+        const withYou = (state.characters || []).filter(c => { try { return M.engaged(c); } catch { return false; } }).map(c => c.id);
+        return 'Characters wait until you talk to them or interact with them' + (withYou.length ? ` (with you now: ${withYou.slice(0, 3).join(', ')})` : '') + '. P: let them live on their own.';
+      }
+      return 'The day runs by itself; characters think when you talk to them. P: let them live on their own.';
+    }
+    if (on) return 'Characters live on their own. P ' + (walkIn() ? 'takes them back to waiting for you.' : 'pauses.');
+    if (userPaused) return 'Paused: characters act only after you do. P lets them live again.';
+    return '';
   }
+  function status(t) {
+    if (t !== undefined) note = t || '';
+    const el = document.getElementById('liveStatus'); if (!el) return;
+    const text = note || (on || userPaused ? standing() : '');
+    if (el.textContent !== text) el.textContent = text;
+  }
+  // (who is with the player changes on its own: the standing line follows, once a second)
+  setInterval(() => { try { if (!note) status(); } catch {} }, 1000);
   // A walk-in world (modes.js walkIn: a living world with the player's avatar, no God / command play) runs its day
   // in code and gives the model only to whoever the player engages; the button there lets them live (modes.js
   // letLive: living, everyone uses the model in turn) and, pressed again, takes them back to that.
   const MO = () => window.tablefolkModes;
   const walkIn = () => !!MO()?.walkIn?.();
   let userPaused = false;   // the player paused it (P, the button, a God game's ⏸): modes.js holds the model queue too
+  // The button says the state the characters are in, not the action (it showed ▶ "living world" in a world
+  // that waits for the player, and nobody could tell whether it was on); its title says what a click does.
+  const ICON = {
+    live: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',                                  // a pulse: living on their own
+    wait: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>', // an hourglass: waiting for you
+    pause: '<path d="M8 5v14M16 5v14"/>',
+  };
   function button() {
     const b = document.getElementById('liveBtn'); if (!b) return;
+    let st, label, title;
     if (walkIn()) {
-      const lv = on && !!MO().letLive();
-      b.classList.toggle('active', lv);
-      b.querySelector('span').textContent = 'living world';
-      b.title = lv ? 'living world is on: everyone thinks and acts on their own. Press to go back: characters think when you talk to them (P)' : 'living world: everyone thinks and acts on their own (uses the model all the time). Now: the day runs by itself and characters think when you talk to them (P)';
-      b.querySelector('svg').innerHTML = lv ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M7 4l13 8-13 8z"/>';
-      return;
+      const lv = on && !!MO().letLive(), wait = !!MO().waiting?.();
+      st = lv ? 'live' : 'wait';
+      label = lv ? 'Characters: living on their own' : wait ? 'Characters: waiting for you' : 'Characters: think when you talk';
+      title = lv ? `Characters live on their own and use the model all the time. Click (or P): back to ${wait || window.tablefolkScenario?.active?.scn?.live === 'wait' ? 'waiting until you talk to or interact with them' : 'thinking only when you talk to them'}.`
+        : wait ? 'Characters wait: nobody moves or thinks until you talk to them or interact with them. Click (or P): let them live on their own (busier for the model).'
+        : 'The day runs by itself and characters think when you talk to them. Click (or P): let them live on their own (busier for the model).';
+    } else {
+      st = on ? 'live' : 'pause';
+      label = on ? 'Characters: living on their own' : userPaused ? 'Characters: paused' : 'Characters: act after you';
+      title = on ? 'Characters live on their own. Click (or P): pause them (they act only after you do).' : 'Characters act only after you do. Click (or P): let them live on their own.';
     }
-    b.classList.toggle('active', on);
-    b.querySelector('span').textContent = on ? 'pause' : 'living world';
-    b.title = on ? 'pause: characters act only after you do (P)' : 'living world: everyone keeps acting on their own (P)';
-    b.querySelector('svg').innerHTML = on ? '<path d="M8 5v14M16 5v14"/>' : '<path d="M7 4l13 8-13 8z"/>';
+    b.classList.toggle('active', st === 'live');
+    b.dataset.state = st;
+    b.querySelector('span').textContent = label;
+    b.title = title; b.setAttribute('aria-label', label + '. ' + title);
+    b.querySelector('svg').innerHTML = ICON[st];
+    status();
   }
   function start(quiet = false) {
     userPaused = false;
     if (on || !state.characters?.length) { button(); return; }
     lastPlayerAt = performance.now();
     on = true; button(); status('');
-    if (!quiet && !walkIn()) window.tablefolkToast?.('Living world: everyone acts on their own. P pauses.', { type: 'info' });
+    if (!quiet && !walkIn()) window.tablefolkToast?.('Characters live on their own now. P pauses them.', { type: 'info' });
     loop = run().catch(e => console.error('[live]', e)).finally(() => { loop = null; });
   }
   function stop({ user = false } = {}) { if (!on) return; on = false; if (user && window.tablefolkScenario?.active?.scn?.live) userPaused = true; button(); status(''); }
@@ -298,8 +337,8 @@
     if (walkIn()) {
       const lv = !MO().letLive();
       MO().letLive(lv);
-      if (lv) { start(true); window.tablefolkToast?.('Living world on: everyone thinks and acts on their own, all the time (busier for the model). P turns it off.', { type: 'info' }); }
-      else window.tablefolkToast?.('Back to: the day runs by itself; characters think when you talk to them.', { type: 'info' });
+      if (lv) { start(true); window.tablefolkToast?.('Characters live on their own now: everyone thinks and acts all the time (busier for the model). P takes them back.', { type: 'info' }); }
+      else window.tablefolkToast?.(MO().waiting?.() ? 'Back to: characters wait until you talk to them or interact with them.' : 'Back to: the day runs by itself; characters think when you talk to them.', { type: 'info' });
       button(); return;
     }
     on ? stop({ user: true }) : start();
@@ -319,7 +358,7 @@
   // player sees the day from its first minute. A newer world cancels the wait.
   let startGen = 0;
   addEventListener('tablefolk-scenario-started', e => {
-    stop(); userPaused = false; turns = 0; if (!e.detail?.sub) ticks = 0;
+    stop(); userPaused = false; turns = 0; if (!e.detail?.sub) ticks = 0; button();
     const g = ++startGen; if (!e.detail?.live) return;
     const go = () => setTimeout(() => { if (g === startGen) start(MO()?.walkIn?.()); }, 1500);
     // ...and while the characters' brain wakes (world-integration.js: downloading,

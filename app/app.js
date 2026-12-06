@@ -4049,10 +4049,35 @@ function parseInventoryItems(text){
   }).filter(i=>i.name);
 }
 function formatInventoryItems(items){ return (items||[]).map(i=>(i.qty??1)===1 ? i.name : `${i.name}, ${i.qty}`).join('\n'); }
+// An item by name: exact, then one name inside the other, then the same with
+// punctuation, apostrophes and leading articles left out ("King of Elflands
+// Daughter"), then a book (books.js) by "the book" / "your book" (when it is the
+// only one), its author, or most of its title's words (2026-12-06: give(the book)
+// failed on "The King of Elfland's Daughter").
+const ARTICLES=/^(?:(?:the|a|an|my|your|his|her|their|our|this|that|its)\s+)+/;
+const normItem=s=>String(s||'').toLowerCase().replace(/['‘’ʼ`"“”]/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(ARTICLES,'');
 function findItem(items,name){
-  const n=String(name||'').trim().toLowerCase(); if(!n) return null;
+  const n=String(name||'').trim().toLowerCase(); if(!n || !items) return null;
   const nm=i=>String((typeof i==='string'?i:i?.name)||'').toLowerCase();
-  return items.find(i=>nm(i)===n) || items.find(i=>nm(i) && (nm(i).includes(n) || n.includes(nm(i)))) || null;
+  const hit=items.find(i=>nm(i)===n) || items.find(i=>nm(i) && (nm(i).includes(n) || n.includes(nm(i))));
+  if(hit) return hit;
+  const q=normItem(n), pad=s=>' '+s+' '; if(!q) return null;
+  const live=items.filter(i=>normItem(nm(i)));
+  const close=live.find(i=>normItem(nm(i))===q) || live.find(i=>{ const t=normItem(nm(i)); return (q.length>=3 && pad(t).includes(pad(q))) || pad(q).includes(pad(t)); });
+  if(close) return close;
+  const B=window.tablefolkBooks, books=B ? live.map(i=>({i,b:B.byName(nm(i))})).filter(x=>x.b) : [];
+  if(!books.length) return null;
+  const q2=q.replace(/\b(?:books?|tomes?|volumes?|copy|back|again|please|now)\b/g,' ').replace(/\s+/g,' ').trim().replace(ARTICLES,'').replace(/^(?:of|by)\s+|\s+(?:of|by)$/g,'').trim();
+  if(!q2) return books.length===1 ? books[0].i : null;
+  const STOP=new Set(['the','a','an','of','by','and','in','on','to','for','with']);
+  const qw=q2.split(' ').filter(w=>w.length>1 && !STOP.has(w)); if(!qw.length) return null;
+  let best=null, bestScore=0;
+  for(const x of books){
+    const words=new Set(normItem(x.b.title+' '+(x.b.author||'')+' '+x.b.id.replace(/_/g,' ')).split(' '));
+    const score=qw.filter(w=>words.has(w) || words.has(w.replace(/s$/,''))).length/qw.length;
+    if(score>bestScore){ best=x.i; bestScore=score; }
+  }
+  return bestScore>=.6 ? best : null;
 }
 function addItem(items,name){
   const have=items.find(i=>i.name.toLowerCase()===name.toLowerCase());
@@ -4253,7 +4278,11 @@ function give(g,item){
   if(!item) return fail(g,'give what, exactly?');
   const playerName=document.getElementById('chatName')?.value.trim() || 'Traveller';
   let to='', m=item.match(/^(.*?)\s*(?:,|\bto\b)\s*["']?([\w -]+?)["']?$/i);
-  if(m && m[2]){ item=m[1].trim().replace(/^["']|["']$/g,''); to=m[2].trim().toLowerCase(); }
+  // a title with a comma or "to" in it ("A Guide to Herbs") is not split when the rest names nobody
+  if(m && m[2]){
+    const cand=m[2].trim().toLowerCase(), known=['you','me','player','the player',playerName.toLowerCase()].includes(cand) || state.characters.some(c=>c!==g && c.id.toLowerCase()===cand);
+    if(known || !findItem(charInventory(g).items.filter(i=>(i.qty??1)>0),item)){ item=m[1].trim().replace(/^["']|["']$/g,''); to=cand==='me'?'you':cand; }
+  }
   const other=to && !['you','player','the player',playerName.toLowerCase()].includes(to) ? state.characters.find(c=>c!==g && !c.defeated && c.id.toLowerCase()===to) : null;
   if(to && !other && !['you','player','the player',playerName.toLowerCase()].includes(to)) return fail(g,`give failed: there is nobody called ${to} here`);
   const inv=charInventory(g);
@@ -4749,7 +4778,8 @@ function buildSimplePrompt(g, cfg){
   ].filter(Boolean).join('\n');
   const close=o=>o&&Math.hypot(o.root.position.x-g.root.position.x,o.root.position.z-g.root.position.z)<8;
   const near=[...state.characters.filter(o=>o!==g&&close(o)&&!getBrainConfig(o.id).defeated).map(o=>o.id), ...(close(state.playerAvatar)?[playerName()]:[])];
-  return { systemMessage, commandReminder: near.length>1?'With you: '+near.slice(0,4).join(', ')+'.':'', simple:true };
+  const bookLine=window.tablefolkBooks?.cardLine?.(g)||'';
+  return { systemMessage, commandReminder: [near.length>1?'With you: '+near.slice(0,4).join(', ')+'.':'', bookLine].filter(Boolean).join('\n'), simple:true };
 }
 function buildAgentPrompt(g, cfg) {
   if (!g || !cfg) return { systemMessage: '', commandReminder: '' };
@@ -4834,6 +4864,8 @@ function buildAgentPrompt(g, cfg) {
     ...(mind ? window.tablefolkMind.cardLines(g) : (goal ? ['Current goal: ' + goal] : [])),
     // skills' state-card lines (trade: wares and prices, and what the customer's offer means)
     ...(window.tablefolkSkills ? window.tablefolkSkills.cardLines(g) : []),
+    // books.js: the books it carries, by title, and give(title) (it answered from a book and did not know it had it)
+    ...[window.tablefolkBooks?.cardLine?.(g)].filter(Boolean),
     ...(recentActs.length && !lean ? ['Your last few turns: ' + recentActs.join(' | ')] : []),
     // agency.js (guided, free): the time, the activities it may start with do(...), what it set out to do this turn
     ...(window.tablefolkAgency?.promptLines?.(g) || []),

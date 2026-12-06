@@ -775,3 +775,7 @@ body.user-mode #playerHp { font-size:11px; }
 #topBar .top-live:empty { display:none; }
 #topBar .live-btn { padding:6px 12px; font-size:12px; background:rgba(120,220,140,.14); border-color:rgba(140,230,160,.45); color:#dfffe4; }
 #topBar .live-btn.active { background:rgba(120,220,140,.3); border-color:rgba(140,230,160,.65); }
+/* its state (live.js button): waiting for you (amber), living (green, above), paused / after you (grey) */
+.live-btn[data-state=wait] { background:rgba(230,190,110,.16) !important; border-color:rgba(240,200,120,.5) !important; color:#ffe6b8 !important; }
+.live-btn[data-state=pause] { background:rgba(160,170,180,.14) !important; border-color:rgba(190,200,210,.4) !important; color:#e3e8ee !important; }
+@media (max-width:700px) { #topBar .live-btn { padding:5px 8px; font-size:11px; } #topBar .live-btn span { max-width:34vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #topBar .live-btn kbd { display:none; } }

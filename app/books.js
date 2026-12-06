@@ -32,6 +32,7 @@
  *   window.tablefolkBooks.load(books, agents) scenario.js, at the start (readers: model, vectors, re-ranker warmed up)
  *   window.tablefolkBooks.prepare(g, cfg)    before a turn: search (keywords at once, then by meaning)
  *   window.tablefolkBooks.cutoff(g)          the turn stops waiting: a late search by meaning is dropped
+ *   window.tablefolkBooks.cardLine(g)        "You carry the book "X". To hand it to someone: give(X)." (state card)
  *   window.tablefolkBooks.urgentLines(g)     after the speech in the prompt, best first; says what was looked up
  *                                            (log, This device, a toast in dev mode or with Settings →
  *                                            "Show book look-ups"; event 'tablefolk-book-lookup')
@@ -217,6 +218,18 @@
     // a book it is carrying in its arms
     const held = state.held?.get?.(g.id), hb = held && meta(held)?.opts?.book; if (hb && books[hb]) out.add(books[hb]);
     return [...out];
+  }
+  // The state card's line (app.js buildAgentPrompt / buildSimplePrompt): the books it carries, by title,
+  // and how to hand one over. Without it a character that answered from a book did not know it had it
+  // ("give me the book back": no inventory line in the prompt, and no passage when nothing matched;
+  // 2026-12-06). A book carried in its arms is the floor prop: give(book) hands that over.
+  function cardLine(g) {
+    const held = state.held?.get?.(g.id), hb = held && meta(held)?.opts?.book;
+    const bs = heldBy(g); if (!bs.length) return '';
+    const name = b => `"${b.title}"${b.author ? ' by ' + b.author : ''}`;
+    const how = b => b.id === hb ? 'give(book)' : `give(${b.title})`;
+    return bs.length === 1 ? `You carry the book ${name(bs[0])}. To hand it to someone: ${how(bs[0])}.`
+      : `You carry the books ${bs.map(name).join(', ')}. To hand one to someone: ${how(bs[0])}.`;
   }
   // a character reads the books it carries, however it got them (given, taken, bought), unless the
   // world says "readsBooks": false (2026-12-06; before, only "readsBooks": true read)
@@ -495,5 +508,5 @@
     return proxy;
   }
 
-  window.tablefolkBooks = { load, all, byName, heldBy, reads, prepare, cutoff, urgentLines, forHistory, historyNote, passagesFor, search, candidates, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
+  window.tablefolkBooks = { load, all, byName, heldBy, cardLine, reads, prepare, cutoff, urgentLines, forHistory, historyNote, passagesFor, search, candidates, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
 })();

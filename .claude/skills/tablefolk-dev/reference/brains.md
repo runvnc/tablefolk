@@ -485,6 +485,23 @@ through; `load()` at the start, scenario.js). A book is held when an
 inventory item's name is its title (or the carried mesh's `opts.book`), so
 every give/take/chest path moves it without special cases.
 
+- **Knowing it carries it** (2026-12-06): a character's prompt had no
+  inventory line at all (only the "You could, right here" menu's one
+  `give(<first item>)`), and a book's passages come only when the gate
+  passes, so after answering from a book it did not know it had it ("give me
+  the book back" -> it gave something else). `cardLine(g)` ("You carry the
+  book "X" by Y. To hand it to someone: give(X).") now goes after the skills'
+  card lines in `buildAgentPrompt` and into `buildSimplePrompt`'s reminder.
+  app.js `findItem` (used by give, sell, take, wield...) gained a third tier
+  after exact and substring: names compared without punctuation, apostrophes
+  and leading articles, then for books "the book" / "your book" (only one
+  carried), the author, or 60% of the query's words in title + author + id
+  (book words, "back", "please" dropped). `give` no longer splits
+  "A Guide to Herbs" or "Herbs, Roots and Bark" at "to" / the comma unless
+  the rest names the player or a character (or the whole is no item).
+- **Reading** (book-reader.js, 2026-12-06): play.js's "read" on a book opens
+  `tablefolkBookReader.open(book)`; layout and keys in the file's header.
+
 - **Turn**: world-integration.js runs `tablefolkBooks.prepare(g, cfg)` after
   `tablefolkMind.prepare` (4 s cap) for agents that carry a book (all but `readsBooks: false`; before 2026-12-06 only `readsBooks: true`); the query is
   the last two "X says:" lines of `pendingChat`. `urgentLines(g)` goes after
