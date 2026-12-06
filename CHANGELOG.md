@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Builder, books: fixed "lying on the floor" placing an unlinked plain book (the builder used the book's `id` field, which its records do not have: the floor object had no `book`, so the game made a plain prop, the map click found nothing, and "where" could not see or take it back). The floor book now goes on a free square next to where the player starts as the map draws it (a generated map's start; it was [1, 0], often under a character), and the map draws the world's floor books as a small book in their colour.
+
 - Builder map: clicking any book on the floor opens the Books tab; a plain book prop (nothing inside) or a book the world no longer has says so in a notice instead of doing nothing.
 
 - Builder map: a book the player or a character carries shows as a small book (in its colour) on the top right of their square; clicking it, or one of the world's books lying on the floor, opens the Books tab at that book's card.

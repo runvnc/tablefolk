@@ -322,24 +322,31 @@
   const B = () => window.tablefolkBooks;
   let bookMsg = {};
   const itemName = i => typeof i === 'string' ? i : i?.name;
+  // a book's key in scn.books (the builder's book records carry no id of their own; books.js adds it in the game)
+  const bookId = b => Object.keys(scn.books || {}).find(k => scn.books[k] === b) || b.id;
   function whereIs(b) {
     const t = b.title.toLowerCase(), has = items => (items || []).some(i => String(itemName(i)).toLowerCase() === t);
     if (has(scn.player?.items)) return 'player';
     const a = (scn.agents || []).find(a => has(a.inventory?.items)); if (a) return 'agent:' + a.id;
-    const o = (scn.objects || []).find(o => o.type === 'book' && o.book === b.id); if (o) return 'floor';
+    const o = (scn.objects || []).find(o => o.type === 'book' && o.book === bookId(b)); if (o) return 'floor';
     return '';
   }
   function takeAway(b) {
     const t = b.title.toLowerCase(), drop = items => (items || []).filter(i => String(itemName(i)).toLowerCase() !== t);
     if (scn.player?.items) scn.player.items = drop(scn.player.items);
     for (const a of scn.agents || []) if (a.inventory?.items) { a.inventory.items = drop(a.inventory.items); if (!a.inventory.items.length) delete a.inventory.items; }
-    if (scn.objects) scn.objects = scn.objects.filter(o => !(o.type === 'book' && o.book === b.id));
+    if (scn.objects) scn.objects = scn.objects.filter(o => !(o.type === 'book' && o.book === bookId(b)));
   }
   function putBook(b, where) {
     takeAway(b);
     if (where === 'player') ((scn.player ||= { name: 'Traveller', gold: 0, items: [] }).items ||= []).push(b.title);
     else if (where.startsWith('agent:')) { const a = scn.agents.find(a => a.id === where.slice(6)); if (a) { ((a.inventory ||= {}).items ||= []).push(b.title); } }
-    else if (where === 'floor') { const p = scn.player?.at || [0, 0]; (scn.objects ||= []).push({ type: 'book', book: b.id, x: +p[0] + 1, z: +p[1] }); }
+    else if (where === 'floor') {
+      // on a free square beside where the player starts as the map draws it (a generated map places the
+      // player itself: [0, 0] + 1 was often under a character, whose square a click selects instead)
+      const p = (!secPath.length && ed?.playerAt?.()) || scn.player?.at || [0, 0], c = (!secPath.length && ed?.freeNear?.(p)) || [+p[0] + 1, +p[1]];
+      (scn.objects ||= []).push({ type: 'book', book: bookId(b), x: c[0], z: c[1] });
+    }
   }
   function booksPanel() {
     const bs = Object.entries(scn.books || {});

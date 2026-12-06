@@ -571,7 +571,7 @@
         const [x, z] = k.split(',').map(Number), r = z + z0; if (r < r0 - 1 || r > r1 + 1) continue;
         push(r, () => cell.type === 'wall' ? drawWall(ctx, x, z) : drawDoor(ctx, x, z, cell));
       }
-      for (const o of L.objects) { const r = Math.round(o.z) + z0; if (r < r0 - 2 || r > r1 + 2 || walkIn(o)) continue; push(r + .2, () => isPicture(o) ? drawPicture(ctx, o, !clean && o === sel?.ref) : drawThing(ctx, 'objects', o.type, o.x, o.z, !clean && o === sel?.ref, +o.ry || 0)); }
+      for (const o of L.objects) { const r = Math.round(o.z) + z0; if (r < r0 - 2 || r > r1 + 2 || walkIn(o)) continue; push(r + .2, () => isPicture(o) ? drawPicture(ctx, o, !clean && o === sel?.ref) : (drawThing(ctx, 'objects', o.type, o.x, o.z, !clean && o === sel?.ref, +o.ry || 0), worldBookOnFloor(ctx, o))); }
       // a kept building: the square in front of its door where the player goes in
       for (const o of L.objects) if (PG?.WALK_IN?.[o.type] && o.keep && o.enter !== false) {
         const { pad } = PG.doorPad(o); if (!inBoard(...pad)) continue;
@@ -796,6 +796,14 @@
         if (onScreen) bookHits.push({ x0: x0 - 2, y0: y0 - 2, x1: x0 + w + 2, y1: y0 + h + 2, id });
       });
     }
+    // one of the world's books on the floor: the same small book in its colour, so it is found and told from a plain book prop
+    function worldBookOnFloor(ctx, o) {
+      const b = o.type === 'book' && o.book && scn?.books?.[o.book]; if (!b) return;
+      const s = view.s, [px, py] = cellToPx(Math.round(o.x), Math.round(o.z)), w = Math.max(7, s * .34), h = Math.max(9, s * .44), x0 = px + (s - w) / 2, y0 = py + (s - h) / 2;
+      ctx.fillStyle = b.color || '#7a3b2e'; ctx.strokeStyle = '#fff7e0'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,247,224,.85)'; ctx.fillRect(x0 + w * .22, y0 + h * .25, w * .56, Math.max(1, h * .08));
+    }
     function drawFolk(ctx, f) {
       const s = view.s, [x, z] = f.a.at, [px, py] = cellToPx(x, z);
       const ring = f.kind === 'player' ? '#f2c94c' : isHostile(f.a) ? '#e05a4a' : '#5aa0ea';
@@ -980,6 +988,19 @@
       // the scenario changed elsewhere (forms, AI): redraw from it, keeping the view
       refresh(s) { scn = s; L = layout(s); if (sel) sel = null; renderInspector(); dirty = true; },
       fit, get layout() { return L; },
+      // where the player starts on the map as drawn (a generated map places them itself), and the
+      // nearest free square to a cell: no wall, door, thing or character, not water or lava (a book put "on the floor")
+      playerAt() { return at(L?.player) ? [...L.player.at] : null; },
+      freeNear(c, r = 4) {
+        if (!L || !c) return null;
+        const used = new Set([...L.objects.map(o => Math.round(o.x) + ',' + Math.round(o.z)), ...L.agents.filter(at).map(a => a.at.join(',')), ...(at(L.player) ? [L.player.at.join(',')] : [])]);
+        for (let d = 1; d <= r; d++) for (let dz = -d; dz <= d; dz++) for (let dx = -d; dx <= d; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== d) continue;
+          const x = c[0] + dx, z = c[1] + dz, k = x + ',' + z;
+          if (inBoard(x, z) && !L.cells.has(k) && !used.has(k) && !/water|lava|sea/.test(L.floor.get(k) || '')) return [x, z];
+        }
+        return null;
+      },
       snapshot, describe,
     };
     // The whole board as a picture (JPEG data URL), with coordinates along the
