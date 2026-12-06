@@ -123,7 +123,14 @@ is the scenario skill's `server.md`; this is how it works inside.
   as the menu picks, downloaded on first use) and for the visitor's own
   model; it applies a revision's edit commands first (`mergeKept`, with `kept`
   for a big map).
-- **Your own key** (`app/worldgen-own.js`, where `own`): `POST
+- **Local server / OpenRouter** (`app/worldgen-own.js`, where `own`; the
+  label was "Your own key"; the provider `custom` is "Local server"). Its
+  probing (`probe`, `listModels`, `detect`, `why`) and the public-site
+  checks (`isHosted`, `access`, `watchAccess`: the `loopback-network` /
+  `local-network` permissions, Safari) are in that file; the panel's code
+  is in `worldPage`. The builder page is cross-origin isolated (COEP), so a
+  `no-cors` request cannot show that a server answered: there a failed
+  request is `unreachable` (nothing, or CORS refused). `POST
   /api/worldgen/messages` returns the exact messages, token budget and (for a
   revision) `kept` that `runModel` would use (`systemPrompt`,
   `generateUser`, `reviseRequest`); the page streams the visitor's OpenRouter

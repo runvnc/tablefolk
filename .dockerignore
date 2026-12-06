@@ -1,0 +1,25 @@
+# What the Tablefolk image leaves out (Dockerfile)
+.git
+.gitignore
+.env
+.env.*
+.admin
+.claude
+.claude-plugin
+.wrangler
+**/node_modules
+tools/browser-test/node_modules
+tools/browser-test/results
+tools/browser-test/work
+work
+generated
+dist
+**/__pycache__
+cloud/public
+cloud/data.js
+cloud/.wrangler
+docs/.vitepress/cache
+docs/.vitepress/dist
+r2.txt
+Dockerfile
+.dockerignore

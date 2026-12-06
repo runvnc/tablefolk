@@ -29,7 +29,7 @@ function options() {
     admin: false, byo: true, default: 'own',
     where: [
       { id: 'browser', label: 'In this browser', note: 'free and private: the model runs on your own graphics card (downloaded once, then kept)', models: BROWSER_MODELS.map(([id, label]) => ({ id, label })) },
-      { id: 'own', label: 'Your own key', note: 'your OpenRouter key, or any OpenAI-compatible server (a local one too); your browser calls it directly, the key never reaches this site', models: OWN_MODELS.map(id => ({ id, label: id })) },
+      { id: 'own', label: 'Local server', note: 'an OpenAI-compatible server (local or remote), or your OpenRouter key; your browser calls it directly, the key never reaches this site', models: OWN_MODELS.map(id => ({ id, label: id })) },
     ],
   };
 }

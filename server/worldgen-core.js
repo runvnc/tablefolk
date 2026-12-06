@@ -331,11 +331,11 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
   </div>
   <p class="note" id="whereNote"></p>
   <p class="note" id="agentNote"></p>
-  <p class="note" id="secNote" hidden>With your own key, worlds in sections are built in agent mode: with agent mode off this builds one map.</p>
+  <p class="note" id="secNote" hidden>With a local server or OpenRouter, worlds in sections are built in agent mode: with agent mode off this builds one map.</p>
   ${view === 'builder' ? '<p class="note">Or <a href="#" id="openWorldFile">open a world file</a> (a picture, .zip or .json shared from Tablefolk), or drop one on this page.</p>' : ''}
-  <p id="byoNote" hidden>This site does not pay for the AI that writes worlds: use a model that runs in your browser (free, once downloaded), or your own key (an <a href="https://openrouter.ai" target="_blank" rel="noopener">OpenRouter</a> account, or your own OpenAI-compatible server).</p>
+  <p id="byoNote" hidden>This site does not pay for the AI that writes worlds: use a model that runs in your browser (free, once downloaded), or a local server (any OpenAI-compatible server, on this computer or elsewhere), or your own <a href="https://openrouter.ai" target="_blank" rel="noopener">OpenRouter</a> key.</p>
   <div id="ownBox" class="own" hidden>
-    <div class="seg" id="ownProv" role="radiogroup" aria-label="whose model"><button type="button" role="radio" data-p="openrouter">OpenRouter</button><button type="button" role="radio" data-p="custom">OpenAI-compatible server</button></div>
+    <div class="seg" id="ownProv" role="radiogroup" aria-label="whose model"><button type="button" role="radio" data-p="custom">Local server</button><button type="button" role="radio" data-p="openrouter">OpenRouter</button><button type="button" role="radio" data-p="tablefolk" disabled title="A model on the server this page comes from: not available yet">This Tablefolk server <small>(not available yet)</small></button></div>
     <div id="ownOR" class="ownrow">
       <span id="ownSigned" class="muted"></span>
       <button type="button" class="primary small2" id="ownSignIn">Sign in with OpenRouter</button>
@@ -343,12 +343,18 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
       <a class="muted" href="https://openrouter.ai/keys" target="_blank" rel="noopener">get a key</a>
     </div>
     <div id="ownCustom" class="ownrow" hidden>
+      <p class="wide ownhead"><b>OpenAI-compatible server (local or remote)</b></p>
       <label class="field grow"><span class="lbl">Server address</span><input id="ownURL" placeholder="http://localhost:8080/v1" spellcheck="false"></label>
       <label class="field"><span class="lbl">Key (if it needs one)</span><input type="password" id="ownKeyC" autocomplete="off" spellcheck="false"></label>
-      <p class="muted wide">Have your own AI server? Paste its OpenAI-compatible address (it ends in <code>/v1</code>). It must allow this page's requests (CORS); your browser may ask to reach your local network.</p>
+      <button type="button" class="small2 plain" id="ownDetect" title="Look for model servers on this computer: llama-server (8080), vLLM (8000), LM Studio (1234), Ollama (11434), text-generation-webui (5000)">Detect</button>
+      <p class="wide access" id="ownAccess" hidden></p>
+      <div class="wide muted" id="ownFound" hidden></div>
+      <p class="muted wide">The address of a server that speaks the OpenAI API (it ends in <code>/v1</code>): llama-server, vLLM, LM Studio, Ollama and others. It must allow requests from this site (CORS).</p>
     </div>
     <div class="ownrow">
       <label class="field grow"><span class="lbl">Model</span><input id="ownModel" list="ownModels" spellcheck="false" placeholder="deepseek/deepseek-v4.1-flash-1017"><datalist id="ownModels"></datalist></label>
+      <label class="field" id="ownPickBox" hidden><span class="lbl">On this server</span><select id="ownPick"></select></label>
+      <p class="muted wide" id="ownModelNote" hidden></p>
       <label class="check"><input type="checkbox" id="ownPlay"> also for the characters when I play</label>
     </div>
     <p class="muted wide">Kept in this browser only, and sent only to the provider you chose: never to this site's server.</p>
@@ -386,7 +392,9 @@ button.primary{display:inline-flex;align-items:center;gap:7px;background:var(--a
 .seg button{border:0;background:none;padding:.38rem .8rem;border-radius:8px;cursor:pointer;font-weight:600;font-size:.88rem;color:var(--muted)}.seg button[aria-checked=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.14)}.seg button:disabled{opacity:.45;cursor:not-allowed}
 .note{margin:8px 0 0;color:var(--muted);font-size:.85rem;min-height:1.3em}
 .field[hidden]{display:none}#byoNote{margin:10px 0 0;font-size:.88rem}
-.own{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:10px}.own[hidden]{display:none}.ownrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.ownrow[hidden]{display:none}.own .grow{flex:1;min-width:200px}.own input:not([type=checkbox]){padding:.45rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}.own .wide{margin:0;flex-basis:100%}.own .check{display:flex;gap:6px;align-items:center;font-size:.88rem}button.small2{padding:.45rem .9rem;font-size:.9rem}.own code{font-size:.85em}.muted{color:var(--muted);font-size:.86rem}
+.own{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:10px}.own[hidden]{display:none}.ownrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.ownrow[hidden]{display:none}.own .grow{flex:1;min-width:200px}.own input:not([type=checkbox]){padding:.45rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}.own .wide{margin:0;flex-basis:100%}.own .check{display:flex;gap:6px;align-items:center;font-size:.88rem}button.small2{padding:.45rem .9rem;font-size:.9rem}button.plain{border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:600}button.plain:disabled{opacity:.6;cursor:progress}.own .ownhead{margin:0;font-size:.9rem}.seg button small{font-weight:400}
+.own .access{margin:0;padding:.55rem .75rem;border-radius:10px;font-size:.88rem;border:1px solid var(--line);background:var(--card)}.own .access.warn{border-color:var(--bad);color:var(--fg)}.own .access.warn::before{content:'⚠ ';color:var(--bad)}.own .access code{display:block;margin-top:6px;padding:.4rem .5rem;border-radius:7px;background:var(--bg);white-space:pre-wrap;word-break:break-all;user-select:all}
+#ownFound ul{margin:.3rem 0 0;padding-left:1.2rem}#ownFound li{margin:.15rem 0}#ownFound button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:.05rem .5rem;cursor:pointer;font-size:.8rem;margin-left:6px}.own .ok{color:var(--ok)}.own .badtxt{color:var(--bad)}.own code{font-size:.85em}.muted{color:var(--muted);font-size:.86rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:18px}
 .progress .row1{display:flex;align-items:center;gap:10px}#stopBuild{order:3;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:.25rem .7rem;cursor:pointer;font-weight:600;font-size:.85rem}
 .secbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:0 0 8px;border-radius:12px;background:var(--card);border:1px solid var(--line)}.secbar[hidden]{display:none}.secbar .secsel{display:flex;gap:8px;align-items:center}.secbar select,.secbar input{padding:.35rem .55rem;border-radius:9px;border:1px solid var(--line);background:var(--bg)}
@@ -484,13 +492,71 @@ if(f){
     $('ownModels').innerHTML=(c.provider==='openrouter'?(w||OPTS.where.find(x=>x.id==='own')).models:[]).map(m=>'<option value="'+m.id+'">').join('');
     $('ownModel').value=c.model||(c.provider==='openrouter'?(w||OPTS.where.find(x=>x.id==='own')).models[0]?.id||'':'');
     $('ownModel').placeholder=c.provider==='openrouter'?'deepseek/deepseek-v4.1-flash-1017':'the server’s model name';
-    $('ownPlay').checked=!!c.useForPlay; };
+    $('ownPlay').checked=!!c.useForPlay;
+    $('ownPickBox').hidden=true; $('ownModelNote').hidden=true; $('ownFound').hidden=true;
+    // a local server: what stands between this page and it (checked each time it is shown, and live), and its models
+    if(c.provider==='custom'){ ownAccessShow(c.baseURL); ownList('load'); } else ownAccessShow(''); };
+  const escH=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const shortURL=u=>String(u).replace(/^https?:[/][/]/,'').replace(/[/]v1$/,'');
+  // a public site reaching this device: the browser's permission, Safari (worldgen-own.js access)
+  const ownAccessShow=url=>own().watchAccess(url,a=>{ const el=$('ownAccess');
+    if(own().get().provider!=='custom'||a.level==='ok'){ el.hidden=true; return; }
+    el.hidden=false; el.className='wide access'+(a.level==='prompt'?'':' warn');
+    el.innerHTML=escH(a.text)+(a.level==='prompt'?' Detect makes it ask.':'')+(a.cmd?'<code>'+escH(a.cmd)+'</code>':''); });
+  // the server's models (GET <address>/models) into the model field; the model picked for this address stays
+  let listSeq=0;
+  const ownModelsFrom=(r,url)=>{ const note=$('ownModelNote'), pick=$('ownPick'); note.hidden=false;
+    if(r.status!=='ok'){ $('ownPickBox').hidden=true; $('ownModels').innerHTML=''; note.innerHTML='<span class="badtxt">Could not read the server’s models: '+escH(own().why(r))+'.</span> You can still type the model’s name.'; return; }
+    const ms=r.models, typed=$('ownModel').value.trim(), chosen=own().chosenModel(url);
+    $('ownModels').innerHTML=ms.map(m=>'<option value="'+escH(m)+'">').join('');
+    pick.innerHTML=ms.map(m=>'<option value="'+escH(m)+'">'+escH(m)+'</option>').join(''); $('ownPickBox').hidden=!ms.length;
+    const m=chosen&&ms.includes(chosen)?chosen:!chosen&&typed&&ms.includes(typed)?typed:ms[0]||'';
+    let say='';
+    if(chosen&&!ms.includes(chosen)){ say=' “'+chosen+'” is not on this server any more'+(m?': picked '+m:'')+'.'; own().chooseModel(url,''); }
+    if(m){ $('ownModel').value=m; pick.value=m; }
+    note.innerHTML='<span class="ok">'+(ms.length?ms.length+' model'+(ms.length===1?'':'s'):'No models')+' on this server'+(r.kind?' ('+escH(r.kind)+')':'')+'.</span>'+escH(say);
+    ownSave(); agentShow(); };
+  const ownList=async when=>{ const c=own().get(), url=c.baseURL, my=++listSeq, note=$('ownModelNote');
+    if(c.provider!=='custom'||!/^https?:[/][/]/.test(url)) return;
+    // on opening, a browser that has not asked yet is not made to ask: Detect or a new address does
+    if(when==='load'&&(await own().access(url)).level==='prompt'){ if(my!==listSeq) return; note.hidden=false; note.textContent='Press Detect, or change the address, to read this server’s models.'; return; }
+    note.hidden=false; note.textContent='Reading the models on '+shortURL(url)+'…';
+    const r=await own().listModels(url,c.apiKey); if(my!==listSeq) return;
+    ownModelsFrom(r,url); };
+  // Detect: the usual local servers and the address typed (worldgen-own.js detect)
+  let found=[];
+  const useServer=r=>{ $('ownURL').value=r.base; ownSave(); ownAccessShow(r.base); listSeq++; ownModelsFrom(r,r.base); };
+  $('ownDetect').onclick=async()=>{ const b=$('ownDetect'), box=$('ownFound'); b.disabled=true; b.textContent='Detecting…'; box.hidden=false; box.textContent='Looking for model servers on this computer…';
+    try{
+      const d=await own().detect({url:$('ownURL').value.trim(),key:$('ownKeyC').value.trim(),onAsk:()=>{ box.textContent='Your browser is asking whether this site may reach apps on this device: choose Allow.'; }});
+      ownAccessShow($('ownURL').value.trim()||own().LOCAL_URL);
+      found=d.results.filter(r=>r.status==='ok');
+      if(d.access.level==='denied'||d.access.level==='safari') box.innerHTML='<span class="badtxt">Your browser does not let this site reach servers on this computer: see above.</span>';
+      else{
+        const quietKinds=['none','unreachable','timeout'], other=d.results.filter(r=>r.status!=='ok'&&r.status!=='self'&&!quietKinds.includes(r.status)), quiet=d.results.filter(r=>quietKinds.includes(r.status));
+        let h=found.length?'<b>Found:</b><ul>'+found.map((r,i)=>'<li><span class="ok">✓</span> '+escH(r.kind)+' at <code>'+escH(r.base)+'</code>: '+(r.models.length?r.models.length+' model'+(r.models.length===1?'':'s')+' ('+escH(r.models.slice(0,4).join(', '))+(r.models.length>4?', …':'')+')':'no models loaded')+(i?' <button type="button" data-use="'+i+'">use this one</button>':' (in use)')+'</li>').join('')+'</ul>':'<b>No model server found.</b>';
+        if(other.length) h+='<ul>'+other.map(r=>'<li>'+escH(own().why(r))+'</li>').join('')+'</ul>';
+        if(quiet.length) h+='<div>Nothing answered at '+quiet.map(r=>escH(shortURL(r.base))).join(', ')+'.'+(quiet.some(r=>r.status==='unreachable')?' If a server is running there, it must allow requests from '+escH(d.origin)+' (CORS); llama-server does by default.':'')+'</div>';
+        box.innerHTML=h;
+        if(found.length) useServer(found[0]);
+      }
+    }catch(e){ box.textContent='Detect failed: '+e.message; }
+    b.disabled=false; b.textContent='Detect'; };
+  $('ownFound').onclick=e=>{ const b=e.target.closest('button[data-use]'); if(!b) return; const r=found[+b.dataset.use]; if(!r) return; useServer(r);
+    for(const x of $('ownFound').querySelectorAll('button[data-use]')) x.disabled=x===b; };
+  $('ownPick').onchange=()=>{ $('ownModel').value=$('ownPick').value; own().chooseModel(own().get().baseURL,$('ownPick').value); ownSave(); agentShow(); };
   const ownSave=()=>{ const c=own().get(), p=$('ownProv').querySelector('[aria-checked=true]')?.dataset.p||c.provider;
     const key=p==='openrouter'?($('ownKeyOR').value.trim()||(c.provider==='openrouter'?c.apiKey:'')):$('ownKeyC').value.trim();
     return own().set({provider:p,baseURL:p==='custom'?$('ownURL').value.trim().replace(/[/]+$/,''):'',apiKey:key,model:$('ownModel').value.trim(),useForPlay:$('ownPlay').checked}); };
-  $('ownProv').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const c=own().get(); own().set({provider:b.dataset.p,apiKey:b.dataset.p===c.provider?c.apiKey:'',model:b.dataset.p===c.provider?c.model:''}); ownShow(); };
+  // (each provider keeps its own key and model: worldgen-own.js set)
+  $('ownProv').onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled||b.dataset.p==='tablefolk') return; own().set({provider:b.dataset.p}); ownShow(); agentShow(); };
   $('ownSignIn').onclick=()=>{ ownSave(); own().signIn(); };
-  for(const id of ['ownKeyOR','ownURL','ownKeyC','ownModel','ownPlay']) $(id).onchange=()=>{ ownSave(); if(id==='ownKeyOR') ownShow(); agentShow(); };
+  for(const id of ['ownKeyOR','ownURL','ownKeyC','ownModel','ownPlay']) $(id).onchange=()=>{
+    if(id==='ownModel'&&own().get().provider==='custom'){ own().chooseModel(own().get().baseURL,$('ownModel').value.trim()); if([...$('ownPick').options].some(o=>o.value===$('ownModel').value.trim())) $('ownPick').value=$('ownModel').value.trim(); }
+    ownSave(); if(id==='ownKeyOR') ownShow();
+    // a new address or key: what stands in the way, and its models
+    if(id==='ownURL'||id==='ownKeyC'){ ownAccessShow(own().get().baseURL); ownList('change'); }
+    agentShow(); };
   // back from OpenRouter's sign-in with ?code=: trade it for a key, then the panel shows it
   const signedIn=window.tfOwnModel?.finishSignIn().then(ok=>{ if(ok){ want.where='own'; $('whereNote').textContent='Signed in with OpenRouter: your key is kept in this browser.'; } }).catch(e=>{ want.where='own'; setTimeout(()=>{ $('whereNote').textContent=e.message; },50); });
   Promise.resolve(signedIn).then(()=>fetch('/api/worldgen/options')).then(r=>r.json()).then(o=>{ OPTS=o;
