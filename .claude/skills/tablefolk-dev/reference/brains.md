@@ -486,7 +486,7 @@ inventory item's name is its title (or the carried mesh's `opts.book`), so
 every give/take/chest path moves it without special cases.
 
 - **Turn**: world-integration.js runs `tablefolkBooks.prepare(g, cfg)` after
-  `tablefolkMind.prepare` (4 s cap) for agents with `readsBooks`; the query is
+  `tablefolkMind.prepare` (4 s cap) for agents that carry a book (all but `readsBooks: false`; before 2026-12-06 only `readsBooks: true`); the query is
   the last two "X says:" lines of `pendingChat`. `urgentLines(g)` goes after
   the speech in both prompt paths (`buildAgentMessages` urgent lines and
   `buildSimpleMessages`), once. `prepare` stores the keyword search's hits at
@@ -546,7 +546,7 @@ every give/take/chest path moves it without special cases.
   Bonsai prompts are built from it, and the passages never went there).
 - A sentence-level embedding re-rank was tried first and dropped: single
   sentences match small talk (the weather -> a comfrey sentence at .725).
-- **Warm-up**: `load(books, agents)` with any `readsBooks` agent starts the
+- **Warm-up**: `load(books, agents)` with any agent not set `readsBooks: false` starts the
   memory model, works out missing vectors and loads the re-ranker a second
   after the world opens, so the first question gets the full search (it fell
   back to keywords before: "broke his arm" shares no word with the comfrey

@@ -188,7 +188,7 @@ export function reviseRequest(scenario, request) {
     + `\nNon-wall objects: ${kept.objects.filter(o => !['wall', 'door', 'light'].includes(o.type)).slice(0, 120).map(o => `${o.type} [${Math.round(o.x)},${Math.round(o.z)}]`).join(', ')}.`
     : `\n\nYou may edit "objects", "paint" and "agents" directly, or add these fields for the edits (applied after your JSON is read): ${cmds}.`;
   // books (app/books.js) arrive as summaries from the builder; their text stays there
-  const bookNote = shown.books && Object.keys(shown.books).length ? '\n\n"books" are knowledge bases shown as summaries: keep each entry as it is (you may change title, author, about). A character carries a book by having its title in inventory.items, and answers from the books it carries with "readsBooks": true; a book can lie on the floor as {"type": "book", "book": "<id>", "x", "z"}.' : '';
+  const bookNote = shown.books && Object.keys(shown.books).length ? '\n\n"books" are knowledge bases shown as summaries: keep each entry as it is (you may change title, author, about). A character carries a book by having its title in inventory.items, and answers from the books it carries (unless "readsBooks": false); a book can lie on the floor as {"type": "book", "book": "<id>", "x", "z"}.' : '';
   // the world's own voices (app/tts/voice-sample.js) arrive without their samples
   const voiceNote = Array.isArray(shown.voices) && shown.voices.length ? '\n\n"voices" are this world\'s own voices (recorded samples, shown without their audio): keep each entry as it is (you may change name, gender, description); a character speaks with one as "ttsVoiceId": "pack:<id>".' : '';
   const json = JSON.stringify(shown);
@@ -421,7 +421,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 @media (max-width:700px){main{padding:0 12px 40px}.prompt{flex-direction:column}.create{padding:16px}.acts{margin-left:0}}
 </style></head><body><main>
 ${view === 'loading' ? loadingBody : builderBody}
-</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261120b"></script><script src="/app/books.js?v=20261205c"></script><script src="/app/world-file.js?v=20261115b"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261205a"></script><script src="/app/builder.js?v=20261205a"></script><script src="/app/worldgen-own.js?v=20261127c"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261127f"></script><script>
+</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261120b"></script><script src="/app/books.js?v=20261206a"></script><script src="/app/world-file.js?v=20261115b"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261205a"></script><script src="/app/builder.js?v=20261206a"></script><script src="/app/worldgen-own.js?v=20261127c"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261127f"></script><script>
 const qs=new URLSearchParams(${JSON.stringify(qs.toString())}), f=document.getElementById('f'), view=${JSON.stringify(view)};
 const SAVED=${JSON.stringify(saved).replace(/</g, '\\u003c')};
 const $=id=>document.getElementById(id);

@@ -326,7 +326,7 @@ like anything else, and it is drawn in the world with its own cover and spine.
     "vectors": "<base64>", "dim": 256, "model": "embeddinggemma-2"   // written by the world builder
   }
 },
-"agents": [{ "id": "mira", "readsBooks": true, "inventory": { "items": ["The Herbalist's Companion"] } }],
+"agents": [{ "id": "mira", "inventory": { "items": ["The Herbalist's Companion"] } }],
 "objects": [{ "type": "book", "book": "herbal", "x": 2, "z": 1 }]      // or lying on the floor
 ```
 
@@ -336,8 +336,8 @@ like anything else, and it is drawn in the world with its own cover and spine.
   memory model (EmbeddingGemma, 175 MB once). Give it a title, author, a
   line on what it is about, a colour, cover and spine pictures, and say where
   it is: a character's pack, the player's pack, or on the floor.
-- **Reading**: a character with `"readsBooks": true` (Characters tab:
-  "reads its books") that carries a book looks up what was just said to it,
+- **Reading**: any character that carries a book (put there in the builder,
+  or given, sold or taken in play) looks up what was just said to it,
   by the player or another character, in every book it carries: keywords and
   meaning together, then the best passages re-read with the question by a
   small re-ranking model (23 MB, loaded the first time). When the question is
@@ -348,7 +348,9 @@ like anything else, and it is drawn in the world with its own cover and spine.
   endpoint (`?bookk=N` tries another number). Its memory of that turn keeps
   only a note ("You looked in ... about: ..."), not the passages. Small talk
   finds nothing and adds nothing. Give the book away and the
-  new owner can answer from it (if it reads); the old one can't.
+  new owner answers from it; the old one can't.
+- **Not reading**: `"readsBooks": false` (Characters tab: "reads its books": no,
+  never) keeps a character from ever looking in a book it carries.
 - **Seeing what it looked up**: each look-up is a line in the log (Messages;
   "📖 kestrel looked in “…”: 7 passages (#40, #12, …, best first, by meaning
   and re-ranked; up to 7 for LiteRT, …) went into its prompt", or "nothing about that") and in This device. In dev

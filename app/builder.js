@@ -260,7 +260,7 @@
       ${field('personality / brief', p + '.personality', 'area', { wide: true, rows: 5 })}
       ${field('allowed commands (comma)', p + '.allowed', 'list', { wide: true, ph: 'scenario default' })}
       ${simpleSelect(p + '.simple', a.simple)}${spokenSelect(p + '.onlySpokenTo', a.onlySpokenTo)}
-      <label><span>reads its books (answers from the books it carries)</span><select data-path="${p}.readsBooks" data-type="bool3"><option value=""${a.readsBooks ? '' : ' selected'}>no</option><option value="true"${a.readsBooks ? ' selected' : ''}>yes</option></select></label>
+      <label><span>reads its books (answers from the books it carries)</span><select data-path="${p}.readsBooks" data-type="bool3"><option value=""${a.readsBooks === false || a.readsBooks === 'false' ? '' : ' selected'}>yes (any book it carries, given or found)</option><option value="false"${a.readsBooks === false || a.readsBooks === 'false' ? ' selected' : ''}>no, never</option></select></label>
       ${field('full system prompt (replaces the built one; {name} {style} {personality} {backstory} {commands})', p + '.systemPrompt', 'area', { wide: true, rows: 3 })}
       ${field('gold', p + '.inventory.gold', 'num')}${field('items (comma)', p + '.inventory.items', 'list')}${scn.generate ? field('in (place)', p + '.in') : field('at [x, z]', p + '.at', 'json', { rows: 1 })}
     </div></fieldset>`;
@@ -337,7 +337,7 @@
   function putBook(b, where) {
     takeAway(b);
     if (where === 'player') ((scn.player ||= { name: 'Traveller', gold: 0, items: [] }).items ||= []).push(b.title);
-    else if (where.startsWith('agent:')) { const a = scn.agents.find(a => a.id === where.slice(6)); if (a) { ((a.inventory ||= {}).items ||= []).push(b.title); if (a.readsBooks == null) a.readsBooks = true; } }
+    else if (where.startsWith('agent:')) { const a = scn.agents.find(a => a.id === where.slice(6)); if (a) { ((a.inventory ||= {}).items ||= []).push(b.title); } }
     else if (where === 'floor') { const p = scn.player?.at || [0, 0]; (scn.objects ||= []).push({ type: 'book', book: b.id, x: +p[0] + 1, z: +p[1] }); }
   }
   function booksPanel() {

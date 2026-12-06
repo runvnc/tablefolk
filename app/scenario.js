@@ -1303,7 +1303,7 @@
         // mind.js: a fresh mind each run; who it is beyond the personality
         mind: null, backstory: a.backstory ? String(a.backstory) : '', knows: Array.isArray(a.knows) ? a.knows.map(String) : [],
         // mind.js: what it hides and what it is quietly after; how much the game helps it (expect)
-        secret: a.secret ? String(a.secret).slice(0, 300) : '', agenda: a.agenda ? String(a.agenda).slice(0, 300) : '', readsBooks: a.readsBooks === true || a.readsBooks === 'true', expect: ['basic', 'capable', 'ambitious'].includes(a.expect) ? a.expect : '', autonomy: window.tablefolkProfile?.normalize?.(a.autonomy) ?? '', ...(a.reflexes === false ? { reflexes: false } : {}), hunts: a.hunts === 'everyone' ? 'everyone' : '',
+        secret: a.secret ? String(a.secret).slice(0, 300) : '', agenda: a.agenda ? String(a.agenda).slice(0, 300) : '', readsBooks: a.readsBooks === false || a.readsBooks === 'false' ? false : a.readsBooks === true || a.readsBooks === 'true' ? true : '', expect: ['basic', 'capable', 'ambitious'].includes(a.expect) ? a.expect : '', autonomy: window.tablefolkProfile?.normalize?.(a.autonomy) ?? '', ...(a.reflexes === false ? { reflexes: false } : {}), hunts: a.hunts === 'everyone' ? 'everyone' : '',
         temperament: withRole(a).temperament || '', temper: ['short', 'normal', 'long'].includes(a.temper) ? a.temper : '', hostileTo: null, role: a.role || '', prices: a.prices && typeof a.prices === 'object' ? a.prices : null,
         // Its own commands, else the scenario's "allowed" list.
         allowed: Array.isArray(a.allowed) ? a.allowed.map(String) : null,

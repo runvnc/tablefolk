@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Books: every character reads the books it carries, however it got them (given by the player, bought, taken), not only those set `"readsBooks": true`; `"readsBooks": false` (builder: "reads its books": no, never) turns it off.
+
 - One room in the other builder modes. Agent mode: a new `draw_map` tool pastes a block of glyphs at a column and row of a drawn map (a space leaves a square as it was), and `set_map` `grid` with only a size makes an empty walled room to draw into; the agent is told to use a drawn map for one room. Whole world at once (and agent mode): a new world drawn as a grid with no generated map is now a talk scene (`talk: true` set for it) instead of being refused as a living world without places, and the guide names one room (asked for, or a story in one small indoor place) as such a scene.
 
 ## 2026-12-05

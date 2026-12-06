@@ -9,7 +9,7 @@
  *               "cover": "<image URL or data URL>", "spine": "<image>", "color": "#6b2d2d",
  *               "chunks": ["passage", ...], "vectors": "<base64 int8, dim per passage>", "dim": 256,
  *               "model": "embeddinggemma-2", "source": "herbal.pdf" } }
- *   agent "readsBooks": true      answers from the books it carries
+ *   agent "readsBooks": false     never reads (the default: it answers from any book it carries)
  *   agent "inventory": { "items": ["Herbal of the North"] }, or an object
  *   { "type": "book", "book": "herbal", "x": 2, "z": 1 } on the floor.
  *
@@ -218,7 +218,9 @@
     const held = state.held?.get?.(g.id), hb = held && meta(held)?.opts?.book; if (hb && books[hb]) out.add(books[hb]);
     return [...out];
   }
-  const reads = cfg => cfg && (cfg.readsBooks === true || cfg.readsBooks === 'true');
+  // a character reads the books it carries, however it got them (given, taken, bought), unless the
+  // world says "readsBooks": false (2026-12-06; before, only "readsBooks": true read)
+  const reads = cfg => !!cfg && cfg.readsBooks !== false && cfg.readsBooks !== 'false';
 
   // keyword index (BM25), built once per book
   function index(b) {
