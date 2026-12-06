@@ -223,6 +223,8 @@ function setupMouseWheelZoom(camera){
     // what the pointer is on: the view turns so the direction under the
     // pointer stays under it (no drag needed to aim; zooming out undoes it).
     // The change is eased over a few frames (fpZoomEase) toward a goal each notch moves.
+    // While the first-person view orbits (right-drag), the wheel moves in and out from the pivot.
+    if(state.firstPerson && fpOrbit && !fpOrbit.back){ fpOrbit.dist=clamp(fpOrbit.dist*factor,.3,40); return; }
     if(state.firstPerson && fpCam){ if(factor<1 && !state.zoomHome) state.zoomHome={fp:true,fov:fpCam.fov}; fpZoom.goal=clamp((fpZoom.goal??fpCam.fov)*factor,.15,1.3); fpZoom.x=state.scene.pointerX; fpZoom.y=state.scene.pointerY; return; }
     // The follow camera zooms about the point under the pointer too: the
     // pivot is kept as an offset from you (followOffset), so it still follows
@@ -268,7 +270,9 @@ function setupMouseWheelZoom(camera){
   },{passive:false});
 }
 // Left-drag orbits the free camera about the point under the pointer where
-// the drag began; it turns the follow camera about the avatar instead
+// the drag began, which first slides to the middle of the screen (orbitPan);
+// it turns the follow camera about the avatar instead (its target, always
+// the middle of the screen already)
 // (alpha and beta only: followAvatarCamera keeps the target on the avatar).
 // (Babylon's own orbit turned about camera.target, which could
 // be far from what you look at). Eye and target turn rigidly about that
@@ -290,12 +294,34 @@ function cancelZoom(){
   return true;
 }
 window.addEventListener('keydown',e=>{
-  if(e.key!=='Escape' || !state.zoomHome) return;
+  if(e.key!=='Escape' || !(state.zoomHome || fpOrbit)) return;
   const tag=(e.target?.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select') return;
   if(document.querySelector('dialog[open], .menu-open, .tf-menu.open')) return;
+  // a first-person orbit goes back to the eye first (fpOrbitEnd), then a zoom is undone
+  if(fpOrbit && state.firstPerson){ if(fpOrbitEnd()) e.preventDefault(); return; }
   if(cancelZoom()) e.preventDefault();
 });
+// Orbit start pans first (2026-12-06): the pivot (the point grabbed) slides
+// to the middle of the screen over ORBIT_PAN_MS while the drag already turns
+// about it. The offset target - pivot lies across the view (retargetToDepth
+// put the target at the pivot's depth), so scaling it toward zero is a pan
+// (eye and target move together); the turns are rigid about the pivot and
+// commute with that scaling, so both run at once.
+const ORBIT_PAN_MS=240;
+let orbitPan=null;
+const easeOutCubic=u=>1-Math.pow(1-u,3);
+function orbitPanStep(){
+  const o=orbitPan; if(!o) return;
+  const c=o.camera;
+  if(state.firstPerson || state.scene?.activeCamera!==c){ orbitPan=null; return; }
+  const u=Math.min(1,(performance.now()-o.t0)/ORBIT_PAN_MS), left=1-easeOutCubic(u);
+  const v=c.target.subtract(o.pivot);
+  c.target.copyFrom(o.pivot.add(v.scale(o.left>1e-6?left/o.left:0))); o.left=left;
+  state.zoomFocus=c.target.clone();
+  if(u>=1){ c.target.copyFrom(o.pivot); orbitPan=null; }
+}
 function setupPivotOrbit(camera){
+  camera.getScene().onBeforeRenderObservable.add(orbitPanStep);
   const pin=camera.inputs?.attached?.pointers;
   if(pin){ pin.buttons=[0]; pin.angularSensibilityX=pin.angularSensibilityY=1e12; }
   const SPEED=.008, down=new Map();
@@ -326,6 +352,8 @@ function setupPivotOrbit(camera){
       const p=pivotUnderPointer(camera,drag.x-r.left,drag.y-r.top);
       drag.pivot=p && retargetToDepth(camera,p) ? p : camera.target.clone();
       state.followAvatar=false;
+      // the pivot first slides to the middle of the screen (orbitPan, eased)
+      orbitPan={camera,pivot:drag.pivot,t0:performance.now(),left:1};
     }
     drag.x=e.clientX; drag.y=e.clientY;
     const p=drag.pivot;
@@ -5423,19 +5451,86 @@ function turnPlayer(sign){
   if(state.firstPerson){ state.fpYaw=(state.fpYaw??0)-sign*Math.PI/2; setCharacterFacing(g,fpForward()); return; }
   const d=g.dir; setCharacterFacing(g,new BABYLON.Vector3(-d.z*sign,0,d.x*sign));
 }
-// First-person mouse look: drag to turn/tilt the view; the avatar turns to
-// the nearest grid direction you're looking along.
+// First-person mouse look: left-drag to turn/tilt the view; the avatar turns
+// to the nearest grid direction you're looking along. Right-drag orbits
+// (fpOrbit, below).
 function setupFirstPersonLook(){
-  let drag=null;
-  canvas.addEventListener('pointerdown',e=>{ if(state.firstPerson) drag={x:e.clientX,y:e.clientY}; });
-  window.addEventListener('pointerup',()=>{ drag=null; });
+  let drag=null, orb=null;
+  canvas.addEventListener('pointerdown',e=>{
+    if(!state.firstPerson) return;
+    if(e.button===2) orb={x:e.clientX,y:e.clientY,started:false}; else drag={x:e.clientX,y:e.clientY};
+  });
+  window.addEventListener('pointerup',()=>{ drag=null; orb=null; });
   canvas.addEventListener('pointermove',e=>{
-    if(!state.firstPerson || !drag || !(e.buttons&3)) return;
+    if(state.firstPerson && orb && (e.buttons&2)){
+      const dx=e.clientX-orb.x, dy=e.clientY-orb.y;
+      if(!orb.started){
+        if(Math.abs(dx)+Math.abs(dy)<4) return;   // a right-click, not a drag
+        orb.started=true; const r=canvas.getBoundingClientRect(); fpOrbitStart(orb.x-r.left,orb.y-r.top);
+      }
+      orb.x=e.clientX; orb.y=e.clientY; fpOrbitTurn(dx,dy); return;
+    }
+    if(!state.firstPerson || !drag || !(e.buttons&1)) return;
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY};
     const k=.0045*((fpCam?.fov||1)/1);   // slower when zoomed in
     state.fpYaw=(state.fpYaw??0)+dx*k; state.fpPitch=clamp((state.fpPitch??0)+dy*k,-1.25,1.25);
     const g=state.playerAvatar; if(g && !g.turnMove){ const yx=Math.sin(state.fpYaw), yz=Math.cos(state.fpYaw); setCharacterFacing(g,Math.abs(yx)>Math.abs(yz)?new BABYLON.Vector3(Math.sign(yx),0,0):new BABYLON.Vector3(0,0,Math.sign(yz))); }
   });
+}
+// First-person orbit (2026-12-06): right-drag turns the view about the point
+// under the pointer where the drag began, like the free camera's left-drag
+// (left-drag stays the mouse look). The camera leaves the eye: the pivot
+// first slides to the middle of the screen (ORBIT_PAN_MS, eased), then the
+// view turns rigidly about it; the wheel moves in and out from it; your body
+// shows once the camera is clear of your head. state.fpYaw/fpPitch (where you
+// look, where W walks, how the body faces) are left alone, so walking, a turn
+// key, a look-drag or Escape bring the view back to your eyes (eased),
+// looking where you looked before.
+let fpOrbit=null;
+const fpFwd=(yaw,pitch)=>new BABYLON.Vector3(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+const fpRight=yaw=>new BABYLON.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+const fpUp=(yaw,pitch)=>new BABYLON.Vector3(Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),Math.cos(yaw)*Math.sin(pitch));
+function fpOrbitStart(x,y){
+  const g=state.playerAvatar; if(!fpCam || !g) return;
+  fpZoom.goal=null;
+  const cur=fpOrbit && !fpOrbit.back ? fpOrbit : null;
+  // from where the camera is now (the eye, or an orbit already under way)
+  const yaw=fpCam.rotation.y, pitch=fpCam.rotation.x, eye=fpCam.position.clone(), f=fpFwd(yaw,pitch);
+  fpCam.getViewMatrix(true);
+  let p=pivotUnderPointer(fpCam,x,y), depth=p?BABYLON.Vector3.Dot(p.subtract(eye),f):0;
+  if(!p || !(depth>.15) || depth>80){ depth=cur?cur.dist:3; p=eye.add(f.scale(depth)); }
+  // the pivot's offset across the view, in the camera's right/up (rigid under the turns)
+  const off=eye.add(f.scale(depth)).subtract(p);
+  fpOrbit={pivot:p,yaw,pitch,lo:Math.min(-.5,pitch),hi:Math.max(1.4,pitch),dist:depth,a0:BABYLON.Vector3.Dot(off,fpRight(yaw)),b0:BABYLON.Vector3.Dot(off,fpUp(yaw,pitch)),t0:performance.now(),
+    fpYaw:cur?cur.fpYaw:state.fpYaw, fpPitch:cur?cur.fpPitch:state.fpPitch, feet:cur?cur.feet:g.root.position.clone(), back:null};
+}
+function fpOrbitTurn(dx,dy){
+  const o=fpOrbit; if(!o || o.back) return;
+  const SPEED=.008;   // as the free camera's orbit (setupPivotOrbit)
+  o.yaw+=dx*SPEED; o.pitch=clamp(o.pitch+dy*SPEED,o.lo,o.hi);
+}
+function fpOrbitEnd(){ const o=fpOrbit; if(!o || o.back) return false; o.back={t0:performance.now(),pos:fpCam.position.clone(),yaw:fpCam.rotation.y,pitch:fpCam.rotation.x}; return true; }
+// Each frame while orbiting (updateFirstPersonView): true when it posed the camera.
+function fpOrbitPose(g,eye){
+  const o=fpOrbit; if(!o) return false;
+  const now=performance.now();
+  if(!o.back && (state.fpYaw!==o.fpYaw || state.fpPitch!==o.fpPitch || fpHeld.size || g.turnMove || BABYLON.Vector3.Distance(g.root.position,o.feet)>.03)) fpOrbitEnd();
+  if(o.back){
+    const k=easeOutCubic(Math.min(1,(now-o.back.t0)/ORBIT_PAN_MS));
+    fpCam.position.copyFrom(BABYLON.Vector3.Lerp(o.back.pos,eye,k));
+    let d=(state.fpYaw??0)-o.back.yaw; d=Math.atan2(Math.sin(d),Math.cos(d));
+    fpCam.rotation.set(o.back.pitch+((state.fpPitch??.08)-o.back.pitch)*k,o.back.yaw+d*k,0);
+    if(k>=1){ fpOrbit=null; g.rigRoot?.setEnabled(false); return true; }
+  } else {
+    const left=1-easeOutCubic(Math.min(1,(now-o.t0)/ORBIT_PAN_MS));
+    const f=fpFwd(o.yaw,o.pitch);
+    const pos=o.pivot.subtract(f.scale(o.dist)).add(fpRight(o.yaw).scale(o.a0*left)).add(fpUp(o.yaw,o.pitch).scale(o.b0*left));
+    pos.y=Math.max(pos.y,(state.terrainTopY??0)+.12);   // not under the ground
+    fpCam.position.copyFrom(pos); fpCam.rotation.set(o.pitch,o.yaw,0);
+  }
+  // your body shows once the camera is out of your head
+  g.rigRoot?.setEnabled(BABYLON.Vector3.Distance(fpCam.position,eye)>.6);
+  return true;
 }
 // ---- walking with the keys (2026-12-03) ----
 // Third person walks freely: W/A/S/D (or the arrows, or a gamepad's left
@@ -5591,7 +5686,7 @@ function setupPlayerControls(){
 // ---- first-person view ----
 let fpCam=null;
 function setFirstPerson(on){
-  state.zoomHome=null; state.followOffset=null; fpZoom.goal=null;
+  state.zoomHome=null; state.followOffset=null; fpZoom.goal=null; fpOrbit=null;
   const sc=state.scene, g=state.playerAvatar; if(!sc) return;
   if(on && !g) return;
   state.firstPerson=!!on;
@@ -5633,11 +5728,13 @@ function setFirstPerson(on){
 function updateFirstPersonView(dt){
   const g=state.playerAvatar; if(!state.firstPerson || !g || !fpCam) return;
   const s=g.root.scaling.y||.87, p=g.root.position;
-  fpCam.position.set(p.x,p.y+(g.eyeHeight||.92*s/.87),p.z);
+  const eye=new BABYLON.Vector3(p.x,p.y+(g.eyeHeight||.92*s/.87),p.z);
   fpWalk(g,dt);
   // The body faces where you look (exactly; g.dir keeps the grid direction
   // the game logic uses).
   if(!g.turnMove){ const f=fpForward(); if(f.x!==g.dir.x || f.z!==g.dir.z) setCharacterFacing(g,f); g.root.rotation.y=Math.atan2(-Math.sin(state.fpYaw??0),-Math.cos(state.fpYaw??0)); }
+  if(fpOrbitPose(g,eye)) return;   // right-drag orbit (or its way back to the eye)
+  fpCam.position.copyFrom(eye);
   // Look direction is free (mouse drag); the avatar faces its grid-snapped
   // version, so W walks where you look.
   let d=(state.fpYaw??0)-fpCam.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d));
@@ -5649,7 +5746,7 @@ function updateFirstPersonButton(){
   const row=document.getElementById('viewBtns'); if(row) row.hidden=!state.playerAvatar;
   b.classList.toggle('active',!!state.firstPerson);
   const c=document.getElementById('cameraModeBtn');
-  if(c){ const free=state.cameraMode!=='follow' && !state.firstPerson, next=nextCameraView(); c.classList.toggle('active',free); c.querySelector('span').textContent={follow:'follow camera',first:'first person',overview:'free camera'}[next]; c.title={follow:'follow camera: centred on you, drag to turn it',first:'first person: through your avatar\'s eyes',overview:'free camera: drag to orbit, wheel to zoom'}[next]+' (C cycles free, follow, first person)'; }
+  if(c){ const free=state.cameraMode!=='follow' && !state.firstPerson, next=nextCameraView(); c.classList.toggle('active',free); c.querySelector('span').textContent={follow:'follow camera',first:'first person',overview:'free camera'}[next]; c.title={follow:'follow camera: centred on you, drag to turn it',first:'first person: through your avatar\'s eyes (drag to look, right-drag to orbit)',overview:'free camera: drag to orbit, wheel to zoom'}[next]+' (C cycles free, follow, first person)'; }
   b.title=state.firstPerson?'back to the overview (C or V)':'see through your avatar\'s eyes (C cycles to it; V too)';
   b.querySelector('span')&&(b.querySelector('span').textContent=state.firstPerson?'overview':'first person');
 }
@@ -5698,7 +5795,7 @@ function freeCameraStart(){
 function nextCameraView(){ return state.firstPerson?'overview':state.cameraMode==='follow'?'first':'follow'; }
 function toggleCameraMode(){
   const next=nextCameraView();
-  if(next==='first'){ setFirstPerson(true); window.tablefolkToast?.('camera: first person, drag to look (C for the free camera)'); return; }
+  if(next==='first'){ setFirstPerson(true); window.tablefolkToast?.('camera: first person, drag to look, right-drag to orbit (C for the free camera)'); return; }
   if(state.firstPerson) setFirstPerson(false);
   if(next==='overview') freeCameraStart(); else followCameraStart();
   updateFirstPersonButton();
@@ -6672,7 +6769,7 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
     }
   });
   canvas.addEventListener('contextmenu',e=>{ e.preventDefault(); const pick=scene.pick(scene.pointerX,scene.pointerY); if(pick?.hit && pick.pickedPoint){ const tx=Math.round(pick.pickedPoint.x), tz=Math.round(pick.pickedPoint.z); let info=`tile (${tx},${tz})`; const m=pick.pickedMesh; const mm=meta(m); if(mm?.type && mm.type!=='tile') info+=` - ${mm.type} (${mm.state||'intact'})`; const owner=m?.metadata?.ownerId; if(owner){ const g=state.characters.find(x=>x.id===owner); if(g) info+=` - ${g.id} (${g.anim||'idle'})`; } log(info); } });
-  canvas.addEventListener('pointermove',e=>{ if(e.buttons&2){ e.preventDefault(); const dx=e.movementX*0.02, dy=e.movementY*0.02; const right=camera.getDirection(BABYLON.Vector3.Right()); const up=camera.getDirection(BABYLON.Vector3.Up()); const newTarget=camera.target.add(right.scale(dx)).subtract(up.scale(dy)); newTarget.y=camera.target.y; camera.target.copyFrom(newTarget); state.zoomFocus=camera.target.clone(); } });
+  canvas.addEventListener('pointermove',e=>{ if((e.buttons&2) && !state.firstPerson){ e.preventDefault(); const dx=e.movementX*0.02, dy=e.movementY*0.02; const right=camera.getDirection(BABYLON.Vector3.Right()); const up=camera.getDirection(BABYLON.Vector3.Up()); const newTarget=camera.target.add(right.scale(dx)).subtract(up.scale(dy)); newTarget.y=camera.target.y; camera.target.copyFrom(newTarget); state.zoomFocus=camera.target.clone(); } });
   // The light (sky.js, 2026-11-20): one directional sun/moon with a shadow
   // map fitted around the camera's target, a hemispheric sky fill, the time
   // of day; local lights (lamps, fires, spells) are added by their objects.

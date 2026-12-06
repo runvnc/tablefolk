@@ -93,7 +93,9 @@
   const pulse = (t, peak) => t < peak ? ease(t / peak) : 1 - ease((t - peak) / (1 - peak));
 
   function frame() {
-    const on = state.firstPerson && rig.sc.activeCamera === rig.cam && state.playerAvatar && !state.playerAvatar.defeated;
+    // not while the view orbits out of the head (app.js fpOrbit, right-drag)
+    const orbiting = typeof fpOrbit !== 'undefined' && fpOrbit;
+    const on = state.firstPerson && rig.sc.activeCamera === rig.cam && state.playerAvatar && !state.playerAvatar.defeated && !orbiting;
     rig.root.setEnabled(!!on); if (!on) return;
     const { w, torch } = holdings(), now = performance.now(), bob = Math.sin(now * .0021) * .006;
     let t = swing ? (now - swing.t0) / swing.ms : 2; if (t > 1) swing = null;

@@ -1124,7 +1124,24 @@ ablations, each against a fresh baseline). Babylon draws everything in one
   under the pointer where the drag began: the target first moves along the
   view to its depth, then eye and target turn rigidly about it (yaw about
   the vertical, pitch about the horizontal across the view), so the point
-  stays put on screen; beta keeps its limits. Babylon's pointer input stays
+  stays put on screen; beta keeps its limits. Since 2026-12-06 the pivot
+  first slides to the middle of the screen (`orbitPan`/`orbitPanStep`,
+  `ORBIT_PAN_MS` 240, ease-out cubic, run before each frame): the offset
+  target - pivot lies across the view after `retargetToDepth`, so scaling it
+  toward zero is a pan, and it commutes with the rigid turns, so the drag
+  turns from the first pixel while the pan runs. The follow camera turns
+  about its target, already the middle of the screen. First person: left-drag
+  looks (`setupFirstPersonLook`, `fpYaw`/`fpPitch`); right-drag orbits
+  (`fpOrbitStart`/`fpOrbitTurn`/`fpOrbitPose`, state in `fpOrbit`): the
+  pivot is picked with `fpCam`, its offset across the view kept in the
+  camera's right/up and eased to zero, and the camera posed at pivot - forward
+  x dist from its own yaw/pitch (pitch -0.5..1.4, never under the ground);
+  the wheel changes dist; the body (`rigRoot`) shows when the camera is 0.6 m
+  from the eye. `fpYaw`/`fpPitch` are untouched, so a change to them (a
+  look-drag, a turn key), a held walk key, a turn move, the feet moving 3 cm
+  or Escape start the eased way back to the eye (`fpOrbitEnd`);
+  `setFirstPerson` drops it. The right-drag pan of the arc camera is off in
+  first person. Babylon's pointer input stays
   attached for pinch zoom, its turning switched off (angular sensibility
   1e12). Right-drag pans and keeps the target's height. The scenario's
   `"view"` (`overview` | `follow` | `first`, `?view=` / `&view=` win) is

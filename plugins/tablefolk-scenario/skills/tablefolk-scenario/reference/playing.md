@@ -58,7 +58,8 @@ approve the download on a user's behalf.
 | click the ground | walk there (not in first person: there only the keys walk) |
 | click a thing | what E does on it: pick up a book or an item, open a chest, sit, lie down, read a note; out of reach the avatar walks there first and then uses it (in first person it says "too far"). Clicking a character still selects it; a drag never counts as a click |
 | mouse wheel | zoom towards what the pointer is over, close enough to read a face, in every camera (the follow camera keeps following you while zoomed; in first person it narrows the view towards what the pointer is on: point and scroll, no dragging) |
-| drag | turn the free camera about what the pointer is over when you start dragging (right-drag slides it); in the follow camera, turn the view around you (it keeps that angle while it follows you) |
+| drag | turn the free camera about what the pointer is over when you start dragging: that point first slides to the middle of the screen, then the view turns about it (right-drag slides the camera); in the follow camera, turn the view around you (it keeps that angle while it follows you); in first person, look around |
+| right-drag in first person | orbit like the free camera: the view leaves your eyes and turns about what the pointer is over (it slides to the middle of the screen first; the wheel moves in and out from it, and your body shows). Walking, turning, a look-drag or Esc bring the view back to your eyes, looking where you looked before |
 | E | use what is in front of you: open a chest (take everything; E on an open, empty one closes it), sit on a seat, lie on a bed, hammer at an anvil, chop a tree, pick up, read a note, search a body, open a locked door with its key, talk; an animal's menu (milk, shear, pet, feed...) |
 | F | attack the nearest foe |
 | C | camera: the free camera, the follow camera and first person in turn (in first person your hands show the weapon and torch) |
@@ -70,7 +71,7 @@ approve the download on a user's behalf.
 | ` | the debug window (also Ctrl+Shift+D, or `?debug=1`): the selected character's last prompt and reply, model calls, book look-ups, the log, this device |
 | Enter | chat |
 | \ | open / close the side panel |
-| Esc | close the panel or a dialog; undo a zoom (back to the view before you zoomed in) |
+| Esc | close the panel or a dialog; in first person, end an orbit (back to your eyes); undo a zoom (back to the view before you zoomed in) |
 
 Chat commands: `/attack grub`, `/wield sword`, `/cast heal me`, `/steal
 rook` (skills); with animals `/milk cow`, `/shear sheep`, `/pet dog`,
@@ -109,7 +110,9 @@ stands at half height; a roof in the way turns see-through, and trees and
 tall things between the camera and you fade away (the treetops fully, trunks
 to a faint ghost) and come back as the view clears. C from first
 person goes to the free camera. First person (C from the follow camera, or V)
-looks through the avatar's eyes, with walls at full height. A world can start
+looks through the avatar's eyes, with walls at full height; drag looks
+around, right-drag orbits out of your head about what you point at (walking
+brings you back). A world can start
 in any of them (`"view"`: `overview`, `follow` or `first`); a door into a
 subworld and back keeps the view you had.
 
