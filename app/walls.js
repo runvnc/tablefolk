@@ -26,8 +26,11 @@
  * dark (vertex colours). Doors: app.js's plank leaf (now wood_planks_dark,
  * iron straps) in a timber frame (house) or a stone one. "modern" and "block"
  * keep their old looks (app.js).
+ * Lids (2026-12-06): every box drawn for a wall square is recorded; lids(cells, y)
+ * gives cutaway.js flat tops just under its cut, each piece's own footprint and
+ * material, so a cut wall reads solid (see "lids over cut walls" below).
  *
- *   window.tablefolkWalls = { build(cell, top), setNight(k), roomMeshes(room) }   (app.js rebuildWallVisuals;
+ *   window.tablefolkWalls = { build(cell, top), setNight(k), roomMeshes(room), lids(cells, y), hasLids(x, z), lidToken }   (app.js rebuildWallVisuals;
  *   roomMeshes: a house room's own wall, frame, door and floor meshes, hidden by roofs.js under a shell)
  * Loaded after app.js (uses state, meta, wallH, doorHeight, doorAxisOf,
  * buildDoorLeaf, ensureDoorAnimator, addShadow).
@@ -118,7 +121,9 @@
   }
 
   // ---- geometry: boxes with world-space UVs (in metres; the textures scale) ----
-  function batch() {
+  // name: the material it is drawn in. While lidRec.cell is set (build0, buildDoors), every box is also
+  // recorded for that wall square (lidAt: the follow camera's cut gets a lid over each box it slices)
+  function batch(name = '') {
     const P = [], N = [], U = [], C = [], I = [];
     const v3 = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
     const uvOf = (p, n) => {
@@ -130,6 +135,7 @@
     return {
       // centre c, orthonormal axes a (u), b (up), d (n); half sizes; colour
       box(c, A, B, D, ha, hb, hd, col = [1, 1, 1]) {
+        if (lidRec.cell && name && name !== 'glass') recordLid(name, c, A, B, D, ha, hb, hd, col);
         const faces = [[D, A, B, hd, ha, hb], [D.map(x => -x), A, B, hd, ha, hb], [A, D, B, ha, hd, hb], [A.map(x => -x), D, B, ha, hd, hb], [B, A, D, hb, ha, hd], [B.map(x => -x), A, D, hb, ha, hd]];
         for (const [n, u, v, hn, hu, hv] of faces) {
           const o = P.length / 3, ctr = v3(c, n, hn), pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => v3(v3(ctr, u, a * hu), v, b * hv));
@@ -138,6 +144,13 @@
           const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
           if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] > 0) I.push(o, o + 2, o + 1, o, o + 3, o + 2); else I.push(o, o + 1, o + 2, o, o + 2, o + 3);
         }
+      },
+      // a flat top facing up (the lids over cut walls), world-space UVs as box's top faces
+      top(x0, x1, z0, z1, y, col = [1, 1, 1]) {
+        const o = P.length / 3;
+        for (const p of [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]) { P.push(...p); N.push(0, 1, 0); U.push(...uvOf(p, [0, 1, 0])); C.push(col[0], col[1], col[2], 1); }
+        // (p1-p0) x (p2-p0) points down here, so box's rule winds it o, o+1, o+2 (front side up)
+        I.push(o, o + 1, o + 2, o, o + 2, o + 3);
       },
       // axis-aligned: centre, size
       add(x, y, z, sx, sy, sz, col) { this.box([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], sx / 2, sy / 2, sz / 2, col); },
@@ -150,6 +163,74 @@
       },
     };
   }
+  // ---- lids over cut walls (2026-12-06; the owner's "Arcane Study": a wall cut by the camera showed its
+  // inside, dark back faces between the lit end faces of each cell's arms) ----
+  // Every box drawn for a wall square is recorded (batch box above). cutaway.js asks lids(cells, y) for the
+  // squares it cuts at height y: each box the cut slices gets a flat top just under the cut, exactly the
+  // box's footprint at that height (a brace's slanted slice too), clipped to its square, in the box's own
+  // material with world-space UVs (stone walls: the cap's cut stone; house walls: plaster, timber). The
+  // lids use the walls' materials, so the cut plugin (and roofs.js's doorway clip) applies to them as well.
+  const lidRec = { cell: null, room: null };
+  let lidBoxes = new Map(), lidTok = 0, lidArr = null;
+  function recordLid(name, c, A, B, D, ha, hb, hd, col) {
+    const pts = new Float64Array(24); let y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const sa = i & 1 ? ha : -ha, sb = i & 2 ? hb : -hb, sd = i & 4 ? hd : -hd;
+      for (let j = 0; j < 3; j++) pts[i * 3 + j] = c[j] + A[j] * sa + B[j] * sb + D[j] * sd;
+      y0 = Math.min(y0, pts[i * 3 + 1]); y1 = Math.max(y1, pts[i * 3 + 1]);
+    }
+    const list = lidBoxes.get(lidRec.cell) || lidBoxes.set(lidRec.cell, []).get(lidRec.cell);
+    list.push({ mat: name, room: lidRec.room, pts, y0, y1, col: col.slice() });
+  }
+  // the lid's material, and how far under the cut it sits (overlapping lids of different materials must
+  // not share a plane: the narrower timber over the wider stone; cutaway.js draws back faces only below
+  // cut - .01, so they never show over a lid)
+  const LID_MAT = { rubble: 'cap', blocks: 'cap', cap: 'cap', plaster: 'plaster', timber: 'timber' };
+  const LID_DY = { timber: .002, cap: .004, plaster: .006 };
+  const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const lidsValid = () => !!lidArr && lidArr === state.wallVisuals;
+  function lids(cells, y) {
+    if (!lidsValid()) return [];
+    const M = materials(), groups = new Map();
+    for (const k of cells) {
+      const list = lidBoxes.get(k); if (!list) continue;
+      const [cx, cz] = k.split(',').map(Number);
+      for (const r of list) {
+        const mat = LID_MAT[r.mat]; if (!mat) continue;
+        const ly = y - LID_DY[mat];
+        if (r.y1 <= ly || r.y0 >= ly - .005) continue;   // wholly under the cut, or starting at it (its own top shows)
+        // the box's footprint at height ly: the bounds of where its edges cross that plane
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; const p = r.pts;
+        for (const [a, b] of EDGES) {
+          const ya = p[a * 3 + 1], yb = p[b * 3 + 1];
+          if ((ya - ly) * (yb - ly) > 0 || ya === yb) continue;
+          const t = (ly - ya) / (yb - ya), x = p[a * 3] + (p[b * 3] - p[a * 3]) * t, z = p[a * 3 + 2] + (p[b * 3 + 2] - p[a * 3 + 2]) * t;
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        }
+        // its own square only (the cut is by square: a post on a square's edge is cut on one side only)
+        x0 = Math.max(x0, cx - .5); x1 = Math.min(x1, cx + .5); z0 = Math.max(z0, cz - .5); z1 = Math.min(z1, cz + .5);
+        if (!(x1 - x0 > .002 && z1 - z0 > .002)) continue;
+        const gk = mat + '|' + (r.room || '');
+        const g = groups.get(gk) || groups.set(gk, { mat, room: r.room, b: batch() }).get(gk);
+        g.b.top(x0, x1, z0, z1, ly, r.col);
+      }
+    }
+    const out = [];
+    for (const { mat, room, b } of groups.values()) {
+      const m = b.mesh('tt_wall_lids_' + mat, () => M[mat], false); if (!m) continue;
+      m.metadata = { tfLid: true, room };
+      // a house room's lids go with its walls (roofs.js hides them under a standing shell)
+      if (room) {
+        const rm = (roomMeshes.get(room) || []).filter(q => !q.isDisposed?.());
+        const wall = rm.find(q => !/^tt_floor_room|^tt_wall_lids/.test(q.name));
+        if (wall && !wall.isEnabled()) m.setEnabled(false);
+        rm.push(m); roomMeshes.set(room, rm);
+      }
+      out.push(m);
+    }
+    return out;
+  }
+
   const hash = (a, b, c) => { let h = Math.imul(a * 73856093 ^ b * 19349663 ^ c * 83492791, 2654435761); h ^= h >>> 15; return ((h >>> 0) % 10000) / 10000; };
 
   // ---- which look each wall cell gets ----
@@ -179,10 +260,12 @@
   function build0(cell, top) {
     const M = materials(), H = wallH(), DH = doorHeight(), dark = underground(), houses = dark ? { walls: new Set(), inside: new Set() } : houseCells();
     lastSig = looksSig(dark, houses);
+    lidBoxes = new Map(); lidTok++; lidArr = state.wallVisuals; lidRec.cell = null;
     // the building kit draws the house rooms' walls and doors (and their roofs): those squares are skipped here
     let kit = null;
     try { kit = window.tablefolkBuildings?.build(cell, top, dark ? [] : houses.rooms || []) || null; } catch (e) { console.warn('[walls] kit', e); }
-    const B0 = { rubble: batch(), blocks: batch(), cap: batch(), plaster: batch(), timber: batch(), glass: batch() };
+    const named = () => ({ rubble: batch('rubble'), blocks: batch('blocks'), cap: batch('cap'), plaster: batch('plaster'), timber: batch('timber'), glass: batch('glass') });
+    const B0 = named();
     const perRoom = new Map(); let B = B0;
     const out = []; roomMeshes = new Map();
     const isDoor = k => meta(cell.get(k))?.type === 'door';
@@ -192,7 +275,8 @@
       const [x, z] = k.split(',').map(Number), st = meta(w).state, col = shade(st, x, z);
       const style = houses.walls.has(k) ? 'house' : dark ? 'blocks' : 'rubble';
       const rk = style === 'house' && houses.room?.get(k);
-      B = rk ? (perRoom.get(rk) || perRoom.set(rk, { rubble: batch(), blocks: batch(), cap: batch(), plaster: batch(), timber: batch(), glass: batch() }).get(rk)) : B0;
+      B = rk ? (perRoom.get(rk) || perRoom.set(rk, named()).get(rk)) : B0;
+      lidRec.cell = k; lidRec.room = rk || null;
       const body = style === 'blocks' ? B.blocks : style === 'house' ? B.plaster : B.rubble;
       if (meta(w).type === 'door') { doorCell(B, M, cell, x, z, top, H, DH, style, col); continue; }
       let arms = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => cell.has((x + dx) + ',' + (z + dz)));
@@ -244,6 +328,7 @@
         }
       }
     }
+    lidRec.cell = null;
     for (const name of ['rubble', 'blocks', 'cap', 'plaster', 'timber', 'glass']) {
       const m = B0[name].mesh('tt_walls_' + name, () => M[name]); if (m) out.push(m);
     }
@@ -346,11 +431,12 @@
   function buildDoors(cell, top, houses, kit) {
     const doors = [...cell.entries()].filter(([k, w]) => meta(w).type === 'door' && !kit?.cells.has(k));
     if (!doors.length) return;
-    const M = materials(), DH = doorHeight(), timber0 = batch(), stone0 = batch(), rooms = new Map();
+    const M = materials(), DH = doorHeight(), timber0 = batch('timber'), stone0 = batch('cap'), rooms = new Map();
     for (const [k, w] of doors) {
       const [x, z] = k.split(',').map(Number), alongX = doorAxisOf(cell, x, z), house = houses.walls.has(k);
       // a house door's frame goes with its room's walls (hidden under a shell)
-      const rk0 = house && houses.room?.get(k), fr = rk0 ? (rooms.get(rk0) || rooms.set(rk0, { timber: batch(), stone: batch() }).get(rk0)) : { timber: timber0, stone: stone0 };
+      const rk0 = house && houses.room?.get(k), fr = rk0 ? (rooms.get(rk0) || rooms.set(rk0, { timber: batch('timber'), stone: batch('cap') }).get(rk0)) : { timber: timber0, stone: stone0 };
+      lidRec.cell = k; lidRec.room = rk0 || null;
       const timber = fr.timber, stone = fr.stone;
       const b = house ? timber : stone, jw = house ? .13 : .16, col = [1, 1, 1];
       const putF = (ac, y, len, hgt, thick) => { alongX ? b.add(ac, y, z, len, hgt, thick, col) : b.add(x, y, ac, thick, hgt, len, col); };
@@ -360,6 +446,7 @@
       timber.add(alongX ? x : x, top + (house ? .03 : .015), alongX ? z : z, alongX ? .9 : T + .1, house ? .06 : .03, alongX ? T + .1 : .9, col);   // threshold (a house's a step above its floor)
       // a stone doorstep on the outside of a house door
       if (house) { const side = outsideSide(houses.inside, x, z, alongX); if (side) { const d = T / 2 + .2; alongX ? stone.add(x, top + .06, z + side * d, 1.05, .12, .38, col) : stone.add(x + side * d, top + .06, z, .38, .12, 1.05, col); } }
+      lidRec.cell = null;
       const g = buildDoorLeaf(state.scene, x, z, alongX, top, DH); g.door = w;
       const rk = house && houses.room?.get(k);
       for (const m of g.pivot.getChildMeshes(false)) {
@@ -381,5 +468,6 @@
   // the world finished building (rooms, the outside known): draw the walls again if their looks changed
   // (the loading cover waits for it, loading.js: the rebuild is a microtask after this)
   addEventListener('tablefolk-scenario-started', () => { const done = window.tablefolkLoading?.begin('walls'); setTimeout(() => { try { const dark = underground(); if (looksSig(dark, dark ? { walls: new Set() } : houseCells()) !== lastSig) scheduleWallRebuild(); } catch {} setTimeout(() => done?.(), 0); }, 650); });
-  window.tablefolkWalls = { build, setNight, timber: () => materials().timber, roomMeshes: r => roomMeshes.get(roomKey(r)) || [] };
+  window.tablefolkWalls = { build, setNight, timber: () => materials().timber, roomMeshes: r => roomMeshes.get(roomKey(r)) || [],
+    lids, hasLids: (x, z) => lidsValid() && lidBoxes.has(x + ',' + z), get lidToken() { return lidTok; } };
 })();

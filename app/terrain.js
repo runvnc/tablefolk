@@ -40,7 +40,7 @@
  * Graphics pane's "show grid", tablefolkTerrain.setGrid), on in the tabletop
  * print view.
  *
- *   window.tablefolkTerrain = { rebuild(), mode(), heightAt(x,z), setGrid(on), layerAt(x,z) }
+ *   window.tablefolkTerrain = { rebuild(), mode(), heightAt(x,z), setGrid(on), layerAt(x,z), rockLids(cells, y) (cutaway.js: lids over the cut rock on walls) }
  * Loaded after app.js (uses state, WORLD, paintAt, wallH, meta, PAINT_MATERIALS).
  */
 (function () {
@@ -466,9 +466,11 @@ float tfRough = tfFlags.y; float tfAO = 1.0;
     const G = [{ P: [], N: [], U: [], I: [] }, { P: [], N: [], U: [], I: [] }], tk = 1 / 2.2;
     let P, N, U, I;
     const quad = (pts, n, uvs) => { const b = P.length / 3; for (let k = 0; k < 4; k++) { P.push(...pts[k]); N.push(...n); U.push(...uvs[k]); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+    T.rockWallQuads = new Map(); T.rockTok = (T.rockTok || 0) + 1;
     for (const k of q) {
       ({ P, N, U, I } = G[qw.has(k) ? 1 : 0]);
       const [i, j] = k.split(',').map(Number), x0 = i / 2 - .5, x1 = x0 + .5, z0 = j / 2 - .5, z1 = z0 + .5;
+      if (qw.has(k)) { const ck = Math.floor(i / 2) + ',' + Math.floor(j / 2); (T.rockWallQuads.get(ck) || T.rockWallQuads.set(ck, []).get(ck)).push([x0, x1, z0, z1]); }
       quad([[x0, top, z0], [x1, top, z0], [x1, top, z1], [x0, top, z1]], [0, 1, 0], [[x0 * tk, z0 * tk], [x1 * tk, z0 * tk], [x1 * tk, z1 * tk], [x0 * tk, z1 * tk]]);
       const side = (has, pts, n, a0, a1) => { if (has) return; quad(pts, n, [[a0 * tk, 0], [a1 * tk, 0], [a1 * tk, top * tk], [a0 * tk, top * tk]]); };
       side(q.has(qk(i - 1, j)), [[x0, 0, z1], [x0, 0, z0], [x0, top, z0], [x0, top, z1]], [-1, 0, 0], z1, z0);
@@ -480,6 +482,22 @@ float tfRough = tfFlags.y; float tfAO = 1.0;
     const mk = (name, g, mat) => { const m = new BABYLON.Mesh(name, state.scene), vd = new BABYLON.VertexData(); vd.positions = g.P; vd.normals = g.N; vd.uvs = g.U; vd.indices = g.I; vd.applyToMesh(m); m.material = mat; m.isPickable = false; m.receiveShadows = true; return m; };
     const m = mk('board_rock', G[0].P.length ? G[0] : { P: [0, -9, 0, 0, -9, 0, 0, -9, 0], N: [0, 1, 0, 0, 1, 0, 0, 1, 0], U: [0, 0, 0, 0, 0, 0], I: [0, 1, 2] }, rockMaterial());
     if (G[1].P.length) { const w = mk('board_rock_wall', G[1], rockWallMaterial()); w.parent = m; }
+    return m;
+  }
+  // lids for the rock over cut walls' outer halves (cutaway.js, with walls.js lids): a flat top just under
+  // the cut height y over the half squares of the given wall squares, in the rock's own material
+  function rockLids(cells, y) {
+    if (T.mode !== 'rock' || !T.rock || T.rock.isDisposed?.() || !T.rockWallQuads) return null;
+    const P = [], N = [], U = [], I = [], tk = 1 / 2.2, ly = y - .008;
+    for (const ck of cells) for (const [x0, x1, z0, z1] of T.rockWallQuads.get(ck) || []) {
+      const b = P.length / 3;
+      for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { P.push(x, ly, z); N.push(0, 1, 0); U.push(x * tk, z * tk); }
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3);   // as buildRock's tops
+    }
+    if (!P.length) return null;
+    const m = new BABYLON.Mesh('board_rock_lids', state.scene), vd = new BABYLON.VertexData();
+    vd.positions = P; vd.normals = N; vd.uvs = U; vd.indices = I; vd.applyToMesh(m);
+    m.material = rockWallMaterial(); m.isPickable = false; m.receiveShadows = true;
     return m;
   }
   // the rock over walls' outer halves: cut like the walls (cutaway.js), its inside drawn dark
@@ -681,5 +699,5 @@ float tfRough = tfFlags.y; float tfAO = 1.0;
   // darkness.js: the explored area grew; the rock over unexplored rooms follows (throttled)
   let rockTimer = null;
   function refreshRock() { if (T.mode !== 'rock' || rockTimer) return; rockTimer = setTimeout(() => { rockTimer = null; try { const old = T.rock; T.rock = buildRock(); old?.dispose(); state.boardMeshes = [T.mesh, T.far, T.rock, T.sea].filter(Boolean); } catch (e) { console.warn('[terrain] rock', e); } }, 350); }
-  window.tablefolkTerrain = { rebuild, refreshRock, mode: () => T.mode, heightAt, waterAt, isRock: (x, z) => T.mode === 'rock' && !!T.rockCells?.has(Math.round(x) + ',' + Math.round(z)), setGrid, setHoles: h => { T.holes = (h || []).slice(0, 4); }, layerAt: (x, z) => cellLayers(T.mode).at(Math.round(x), Math.round(z)), get layers() { return T.layers; }, get state() { return T; } };
+  window.tablefolkTerrain = { rebuild, refreshRock, mode: () => T.mode, heightAt, waterAt, isRock: (x, z) => T.mode === 'rock' && !!T.rockCells?.has(Math.round(x) + ',' + Math.round(z)), setGrid, setHoles: h => { T.holes = (h || []).slice(0, 4); }, rockLids, get rockToken() { return T.mode === 'rock' ? T.rockTok || 0 : 0; }, layerAt: (x, z) => cellLayers(T.mode).at(Math.round(x), Math.round(z)), get layers() { return T.layers; }, get state() { return T; } };
 })();
