@@ -20,7 +20,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const OR = /openrouter\.ai/;
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
-  const own = () => window.tfOwnModel?.get() || {};
+  const own = () => window.tfOwnModel?.get('openrouter') || {};   // the OpenRouter key (the builder keeps one per provider)
   const usingOnline = () => { try { return localStorage.getItem('tablefolk_model') === 'endpoint' && OR.test(read('tablefolk_llm_endpoint').baseURL || ''); } catch { return false; } };
 
   // use OpenRouter with this key (and model) for the characters, then reload
@@ -36,7 +36,7 @@
       localStorage.removeItem('tablefolk_model');
       if (OR.test(read('tablefolk_llm_endpoint').baseURL || '')) localStorage.removeItem('tablefolk_llm_endpoint');
     } catch {}
-    window.tfOwnModel?.set({ useForPlay: false, ...(forget ? { apiKey: '' } : {}) });
+    window.tfOwnModel?.set({ useForPlay: false }); if (forget) window.tfOwnModel?.forgetKey('openrouter');
     location.reload();
   }
 

@@ -88,14 +88,30 @@ double-height.
   no jobs, threats or living-world rules). Generated maps (procgen) have 3
   rooms at least, so a single room needs these words.
   `tools/browser-test/worldgen-test.html?prompt=...` runs it on its own.
-- *your own key*: your OpenRouter account (the **Sign in with OpenRouter**
-  button makes a key for this site and brings you back; or paste one from
-  openrouter.ai/keys), or the address of an AI server you already run (any
-  OpenAI-compatible one; the address ends in `/v1`). Your browser calls
-  it directly and the key is kept only in this browser; the server only
-  hands out the same prompt its own model would get and checks the answer.
-  A server on your own computer must allow the page's requests (CORS); the
-  browser may ask to reach the local network. Type any model the provider has (presets for OpenRouter); a
+- *local server*: an AI server you already run (any OpenAI-compatible
+  one, on this computer or elsewhere; the address ends in `/v1`, by default
+  `http://localhost:8080/v1`), or your OpenRouter account (the **Sign in
+  with OpenRouter** button makes a key for this site and brings you back;
+  or paste one from openrouter.ai/keys). *This Tablefolk server* is shown
+  greyed out: not available yet. Your browser calls the server
+  directly and the key is kept only in this browser (one per provider); the
+  Tablefolk server only hands out the same prompt its own model would get
+  and checks the answer. **Detect** looks for llama-server (port 8080),
+  vLLM (8000), LM Studio (1234), Ollama (11434) and text-generation-webui
+  (5000) on this computer, and the address typed, and fills in the first it
+  finds; the models of the server set are read from its `/v1/models` and
+  offered in the model field ("n models on this server"; a model you picked
+  for an address stays picked). It says what went wrong: nothing answered,
+  the browser blocks the site, or the server answered but does not allow
+  requests from this site (CORS: llama-server allows them by default; a
+  cross-origin isolated page cannot always tell this from "nothing
+  answered", and says both). On a public website (tablefolk.world) the
+  browser must allow the site to reach apps on this device: Chrome and
+  Firefox ask once (choose Allow); when it was refused, the panel says how
+  to allow it in that browser; Safari cannot reach a server on this
+  computer from a website at all, so the panel suggests Chrome or Firefox,
+  or running Tablefolk with Docker (README). Test switches in the address:
+  `?hosted=1`, `?lna=prompt|granted|denied`, `?safari=1`. Type any model the provider has (presets for OpenRouter); a
   reasoning model like DeepSeek V4.1 Flash writes the best worlds. Tick
   "also for the characters when I play" to have the game's characters use
   the same key (with Gemma 4 26B, quick and cheap). The game's Brain options

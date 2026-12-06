@@ -6,7 +6,16 @@
  * the same checks, one repair round with its problems).
  *
  *   window.tfOwnModel = {
- *     get(), set(cfg)          { provider: 'openrouter'|'custom', baseURL, apiKey, model, useForPlay, context }
+ *     get(p?), set(cfg)        { provider: 'openrouter'|'custom', baseURL, apiKey, model, useForPlay, context }
+ *                              (key and model kept per provider; get('openrouter') reads that one's; 'custom'
+ *                              is the builder's "Local server", http://localhost:8080/v1 until changed)
+ *     forgetKey(p), chooseModel(url, model), chosenModel(url)   a provider's key; the model picked per server address
+ *     isHosted(), hostKind(host), access(url), watchAccess(url, cb)   a public site reaching this device or the
+ *                              local network: the browser's permission ('loopback-network' / 'local-network'),
+ *                              Safari; {level: ok|prompt|denied|safari, text, cmd}
+ *     probe(base, key), listModels(base, key), detect({url, key, onAsk}), why(result)   GET <base>/models at an
+ *                              address, or at the usual local servers' (llama-server 8080, vLLM 8000, LM Studio 1234,
+ *                              Ollama 11434, text-generation-webui 5000), and a line about a failure
  *     modelInfo(cfg?)          { context, maxOutput, tools, source }: what the provider reports (answers get
  *                              what the window leaves, within the model's limit; 32768 when nothing says)
  *                              (this browser's localStorage, 'tablefolk_own_model')
@@ -29,14 +38,25 @@
   const PLAY_MODEL = 'google/gemma-4-26b-a4b-it';   // the server's default characters' model: quick and cheap
   const CLIENT = '/libs/brain/engines/openai.js';
 
-  function get() {
-    let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
-    const provider = c.provider === 'custom' ? 'custom' : 'openrouter';
-    return { provider, baseURL: provider === 'openrouter' ? OPENROUTER : String(c.baseURL || ''), apiKey: String(c.apiKey || ''), model: String(c.model || ''), useForPlay: !!c.useForPlay, context: +c.context > 0 ? +c.context : null };
+  // Kept per provider: the key and the model of each ('keys', 'models'); the
+  // local server's address stays while OpenRouter is picked. A browser with
+  // nothing saved starts on a local server at http://localhost:8080/v1.
+  const LOCAL_URL = 'http://localhost:8080/v1';
+  function raw() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {} return c; }
+  // get(): the chosen provider; get('openrouter'|'custom'): that one's settings
+  function get(which) {
+    const c = raw(), cur = c.provider === 'openrouter' ? 'openrouter' : 'custom', provider = which === 'openrouter' || which === 'custom' ? which : cur;
+    const apiKey = c.keys?.[provider] ?? (provider === cur ? c.apiKey : '');
+    const model = c.models?.[provider] ?? (provider === cur ? c.model : '');
+    return { provider, baseURL: provider === 'openrouter' ? OPENROUTER : String(c.baseURL || LOCAL_URL), apiKey: String(apiKey || ''), model: String(model || ''), useForPlay: !!c.useForPlay, context: +c.context > 0 ? +c.context : null };
   }
   function set(cfg) {
-    const c = { ...get(), ...cfg };
-    try { localStorage.setItem(KEY, JSON.stringify({ provider: c.provider, baseURL: c.provider === 'custom' ? c.baseURL : '', apiKey: c.apiKey, model: c.model, useForPlay: !!c.useForPlay, context: +c.context > 0 ? +c.context : null })); } catch {}
+    const old = raw(), from = get();
+    // another provider: its own key and model, unless given
+    const c = { ...(cfg.provider && cfg.provider !== from.provider ? get(cfg.provider) : from), ...cfg };
+    const keys = { ...(old.keys || {}), [c.provider]: c.apiKey }, models = { ...(old.models || {}), [c.provider]: c.model };
+    const baseURL = c.provider === 'custom' ? c.baseURL : String(old.baseURL || '');
+    try { localStorage.setItem(KEY, JSON.stringify({ provider: c.provider, baseURL, apiKey: c.apiKey, model: c.model, keys, models, useForPlay: !!c.useForPlay, context: +c.context > 0 ? +c.context : null })); } catch {}
     if (c.useForPlay && (c.apiKey || c.provider === 'custom')) {
       try {
         localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify({ baseURL: c.baseURL, apiKey: c.apiKey, model: c.provider === 'openrouter' ? PLAY_MODEL : c.model }));
@@ -44,6 +64,162 @@
       } catch {}
     }
     return c;
+  }
+  // forget one provider's key (the game's "forget the key" is OpenRouter's)
+  function forgetKey(provider = 'openrouter') {
+    const c = raw(); c.keys = { ...(c.keys || {}), [provider]: '' };
+    if ((c.provider === 'openrouter' ? 'openrouter' : 'custom') === provider) c.apiKey = '';
+    try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
+  }
+  // the model the visitor picked for a server address (kept when its list is read again)
+  const CHOICE = 'tablefolk_own_model_choice';
+  const choices = () => { try { return JSON.parse(localStorage.getItem(CHOICE) || '{}') || {}; } catch { return {}; } };
+  const normURL = u => String(u || '').trim().replace(/\/+$/, '');
+  function chooseModel(url, model) { const c = choices(); if (model) c[normURL(url)] = model; else delete c[normURL(url)]; try { localStorage.setItem(CHOICE, JSON.stringify(c)); } catch {} }
+  const chosenModel = url => choices()[normURL(url)] || '';
+
+  // ---- reaching a server on this device or the local network ----
+  // A page on a public website (tablefolk.world) needs the browser's permission
+  // to reach http://localhost ('loopback-network', Chrome and Firefox) or a
+  // private address ('local-network'); requests made before the visitor
+  // allows it never reach the server. Safari blocks https -> http://localhost
+  // outright (mixed content). Test overrides in the page's address:
+  // ?hosted=1 (act as a public site), ?lna=prompt|granted|denied, ?safari=1.
+  const T = new URLSearchParams(location.search);
+  const DOCKER = 'git clone https://github.com/runvnc/tablefolk.git && cd tablefolk && docker build -t tablefolk . && docker run --rm -p 127.0.0.1:8000:8000 tablefolk';
+  function hostKind(host) {
+    const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (h === 'localhost' || h.endsWith('.localhost') || /^127\./.test(h) || h === '::1' || h === '0.0.0.0') return 'loopback';
+    if (h.endsWith('.local') || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || /^f[cd][0-9a-f]{0,2}:/.test(h) || /^fe80:/.test(h)) return 'lan';
+    return 'public';
+  }
+  const isHosted = () => T.get('hosted') === '1' || hostKind(location.hostname) === 'public';
+  function browserName() {
+    const u = navigator.userAgent;
+    if (T.get('safari') === '1' || /iPhone|iPad|iPod/.test(u)) return 'safari';   // every browser on iOS is Safari underneath
+    if (/Firefox\//.test(u)) return 'firefox';
+    if (/Chrome|Chromium|Edg\//.test(u)) return 'chrome';
+    if (/Safari\//.test(u)) return 'safari';
+    return 'other';
+  }
+  async function permission(target) {
+    if (['prompt', 'granted', 'denied'].includes(T.get('lna'))) return { state: T.get('lna'), status: null };
+    for (const name of target === 'lan' ? ['local-network', 'local-network-access'] : ['loopback-network', 'local-network-access']) {
+      try { const status = await navigator.permissions.query({ name }); return { state: status.state, status }; } catch {}
+    }
+    return { state: 'unknown', status: null };
+  }
+  // What stands between this page and the server at url:
+  // { level: 'ok'|'prompt'|'denied'|'safari', text, cmd (the Docker line, when it helps), target, status }
+  async function access(url) {
+    let u; try { u = new URL(url); } catch { return { level: 'ok' }; }
+    const target = hostKind(u.hostname);
+    if (!isHosted() || target === 'public') return { level: 'ok', target };
+    const lan = target === 'lan', b = browserName();
+    if (b === 'safari' && u.protocol === 'http:' && (location.protocol === 'https:' || T.has('hosted')))
+      return { level: 'safari', target, cmd: DOCKER, text: `Safari cannot reach servers on ${lan ? 'your local network' : 'this computer'} from a website. Use Chrome or Firefox, or run Tablefolk on your computer with Docker, then open http://localhost:8000/:` };
+    const { state, status } = await permission(target);
+    const what = lan ? 'devices on your local network' : 'apps on this device';
+    if (state === 'prompt') return { level: 'prompt', target, status, text: `Your browser will ask to allow this site to reach ${what}: choose Allow.` };
+    if (state === 'denied') {
+      const chrome = `click the site-information icon at the left of the address bar → “${lan ? 'Local network' : 'Apps on device'}” → Allow (not listed there? choose “Site settings” in that panel), then reload this page`;
+      const firefox = `click the blocked-permission icon in the address bar (or the lock icon) and clear the block (or Settings → Privacy & Security → Permissions → “${lan ? 'Local network devices' : 'Device apps and services'}” → Settings…), then reload this page`;
+      const how = b === 'chrome' ? 'To allow it: ' + chrome : b === 'firefox' ? 'To allow it: ' + firefox : `To allow it in Chrome: ${chrome}. In Firefox: ${firefox}`;
+      return { level: 'denied', target, status, cmd: DOCKER, text: `Your browser blocks this site from reaching ${what}. ${how}. Or run Tablefolk on your computer with Docker, then open http://localhost:8000/:` };
+    }
+    return { level: 'ok', target, status };
+  }
+  // access(url) now and again whenever the browser's permission changes
+  let watched = null;
+  async function watchAccess(url, cb) {
+    if (watched) watched.onchange = null;
+    const a = await access(url); cb(a);
+    watched = a.status || null;
+    if (watched) watched.onchange = () => access(url).then(cb);
+    return a;
+  }
+
+  // ---- what answers at an address: GET <base>/models ----
+  // { base, status: 'ok' (kind, models) | 'key' (wants a key) | 'cors' (answered, refuses this site) |
+  //   'none' (nothing answered) | 'unreachable' (nothing, or it refuses this site: a cross-origin isolated
+  //   page cannot tell these apart) | 'timeout' | 'notopenai' (answered, no model list; tablefolk: it is Tablefolk) |
+  //   'self' (this Tablefolk) | 'blocked' (the browser's permission or Safari: access) }
+  const PORTS = [[8080, 'llama-server'], [8000, 'vLLM'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
+  function kindOf(d, base) {
+    const list = d?.data || [], owners = list.map(m => String(m.owned_by || '')).join(' ');
+    if (/llamacpp/i.test(owners) || (Array.isArray(d?.models) && list.some(m => m.meta))) return 'llama-server';
+    if (/vllm/i.test(owners) || list.some(m => m.max_model_len)) return 'vLLM';
+    if (/organization_owner/.test(owners)) return 'LM Studio';
+    if (/\blibrary\b/.test(owners)) return 'Ollama';
+    let port = ''; try { port = +new URL(base).port; } catch {}
+    const guess = PORTS.find(p => p[0] === port);
+    return guess ? 'probably ' + guess[1] : 'OpenAI-compatible server';
+  }
+  async function isTablefolk(base) {
+    try { const r = await fetch(new URL(base).origin + '/app/preflight.js', { signal: AbortSignal.timeout(1500), cache: 'no-store' }); return r.ok && /DEV FLAGS/.test(await r.text()); } catch { return false; }
+  }
+  async function probe(base, key = '', ms = 1500) {
+    base = normURL(base);
+    try { if (new URL(base).origin === location.origin) return { base, status: 'self' }; } catch { return { base, status: 'none' }; }
+    const url = base + '/models';
+    try {
+      const r = await fetch(url, { headers: key ? { Authorization: 'Bearer ' + key } : {}, signal: AbortSignal.timeout(ms), cache: 'no-store' });
+      if (r.status === 401 || r.status === 403) return { base, status: 'key', http: r.status };
+      const d = r.ok ? await r.json().catch(() => null) : null;
+      if (!d || !Array.isArray(d.data)) return { base, status: 'notopenai', http: r.status, tablefolk: await isTablefolk(base) };
+      return { base, status: 'ok', kind: kindOf(d, base), models: d.data.map(m => m?.id).filter(Boolean) };
+    } catch (e) {
+      if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return { base, status: 'timeout' };
+      // a page that is not cross-origin isolated can tell "refused this site" from "nothing there":
+      // a no-cors request gets an (unreadable) answer from a server that is there
+      if (!self.crossOriginIsolated) {
+        try { await fetch(url, { mode: 'no-cors', signal: AbortSignal.timeout(ms), cache: 'no-store' }); return { base, status: 'cors' }; } catch { return { base, status: 'none' }; }
+      }
+      return { base, status: 'unreachable' };
+    }
+  }
+  // the models at one address, for the model field: probe() plus the browser's permission
+  async function listModels(base, key = '') {
+    const a = await access(base);
+    if (a.level === 'safari' || a.level === 'denied') return { base: normURL(base), status: 'blocked', access: a };
+    return { ...(await probe(base, key, a.level === 'prompt' ? 60000 : 4000)), access: a };
+  }
+  // hosted and the browser has not decided: one request makes it ask; wait (up to a minute) for the answer
+  async function askPermission(a, base) {
+    const trigger = fetch(normURL(base) + '/models', { signal: AbortSignal.timeout(60000), cache: 'no-store' }).catch(() => {});
+    if (!a.status) { await trigger; return; }
+    const t0 = Date.now();
+    while (a.status.state === 'prompt' && Date.now() - t0 < 60000) await new Promise(r => setTimeout(r, 400));
+  }
+  // Detect: the usual local servers and the address typed (with its key), in parallel.
+  // onAsk(): called while the browser asks for its permission.
+  async function detect({ url = '', key = '', onAsk } = {}) {
+    const typed = normURL(url);
+    const bases = [...new Set([/^https?:\/\//.test(typed) ? typed : '', ...PORTS.map(([p]) => `http://localhost:${p}/v1`)].filter(Boolean))];
+    let a = await access('http://localhost/');
+    if (a.level === 'prompt') { onAsk?.(a); await askPermission(a, bases.find(b => hostKind(new URL(b).hostname) === 'loopback') || bases[0]); a = await access('http://localhost/'); }
+    const results = await Promise.all(bases.map(async b => {
+      const kind = hostKind(new URL(b).hostname);
+      if (kind === 'loopback' && (a.level === 'denied' || a.level === 'safari')) return { base: b, status: 'blocked', access: a };
+      if (kind !== 'loopback') return listModels(b, b === typed ? key : '');
+      return probe(b, b === typed ? key : '');
+    }));
+    return { results, access: a, isolated: !!self.crossOriginIsolated, origin: location.origin };
+  }
+  // A line about one failed result, for the page (the same words for Detect and the model list)
+  function why(r) {
+    const at = r.base.replace(/^https?:\/\//, '').replace(/\/v1$/, '');
+    switch (r.status) {
+      case 'key': return `${at} wants a key: type it under Key`;
+      case 'cors': return `a server answered at ${at} but does not allow requests from this site: it must allow requests from ${location.origin} (CORS)`;
+      case 'none': return `nothing answered at ${at}`;
+      case 'timeout': return `no answer from ${at} within the time allowed`;
+      case 'unreachable': return `no answer from ${at}: nothing is running there, or it does not allow requests from ${location.origin} (CORS)`;
+      case 'notopenai': return r.tablefolk ? `${at} is Tablefolk, not a model server` : `${at} answered (HTTP ${r.http}) but has no OpenAI-compatible model list at ${r.base}/models`;
+      case 'self': return `${at} is this Tablefolk`;
+      case 'blocked': return r.access?.level === 'safari' ? 'Safari blocks this site from reaching it' : 'your browser blocks this site from reaching it';
+      default: return '';
+    }
   }
 
   // ---- OpenRouter sign-in (OAuth PKCE: no secret on our side) ----
@@ -81,7 +257,7 @@
     if (e?.status === 401 || /401|unauthori[sz]ed|invalid.*key|no auth/i.test(m)) return cfg.provider === 'openrouter' ? 'OpenRouter did not accept the key: sign in again or paste a new one' : 'the server did not accept the key';
     if (e?.status === 402 || /402|credit|insufficient/i.test(m)) return 'the key has no credit left (openrouter.ai/settings/credits)';
     if (e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(m)) return cfg.provider === 'custom'
-      ? `could not reach ${cfg.baseURL}: is it running, and does it allow requests from this page (CORS)? llama.cpp's llama-server allows them; Ollama needs OLLAMA_ORIGINS=* ; LM Studio: turn on "Enable CORS" in its server settings`
+      ? `could not reach ${cfg.baseURL}: is it running, and does it allow requests from ${location.origin} (CORS)?${isHosted() && hostKind((() => { try { return new URL(cfg.baseURL).hostname; } catch { return ''; } })()) !== 'public' ? ' Your browser must also allow this site to reach apps on this device (the Local server panel says how).' : ''}`
       : 'could not reach OpenRouter (offline?)';
     return m;
   }
@@ -239,5 +415,6 @@
   const run = (prompt, mode, emit, opts = {}) => opts.agent ? runAgent(prompt, mode, emit, null, null, opts) : runWith({ prompt, mode }, prompt, emit);
   const revise = (scenario, request, emit, opts = {}) => opts.agent ? runAgent('', '', emit, scenario, request, opts) : runWith({ scenario, request }, 'change: ' + request, emit);
 
-  window.tfOwnModel = { get, set, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL };
+  window.tfOwnModel = { get, set, forgetKey, chooseModel, chosenModel, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL, LOCAL_URL,
+    isHosted, hostKind, access, watchAccess, probe, listModels, detect, why };
 })();

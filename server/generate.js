@@ -48,7 +48,7 @@ export async function worldgenOptions(req) {
   const local = await localModels();
   const where = [], may = id => admin || guestMay.build(id);
   if (may('browser')) where.push({ id: 'browser', label: 'In this browser', note: 'free and private: the model runs on your own graphics card (downloaded once, then kept)', models: BROWSER_MODELS.map(([id, label]) => ({ id, label })) });
-  if (may('own')) where.push({ id: 'own', label: 'Your own key', note: 'your OpenRouter key, or any OpenAI-compatible server (a local one too); your browser calls it directly, the key never reaches this server', models: OWN_MODELS.map(id => ({ id, label: id })) });
+  if (may('own')) where.push({ id: 'own', label: 'Local server', note: 'an OpenAI-compatible server (local or remote), or your OpenRouter key; your browser calls it directly, the key never reaches this server', models: OWN_MODELS.map(id => ({ id, label: id })) });
   // tools: whether the provider says the model takes tools (agent mode is on by default where it does)
   if (may('server') && (local?.length || admin)) where.push({ id: 'server', label: 'On this server', note: local ? 'the local model server' : 'the local model server is not running', models: (local?.length ? local : [endpoint('local', '', '', '').model]).map(id => ({ id, label: id, tools: null })), down: !local });
   if (may('cloud')) {
