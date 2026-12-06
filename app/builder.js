@@ -568,6 +568,13 @@
     if (ed || !window.tfMapEditor || !$('mapEditor')) return ed;
     ed = window.tfMapEditor.mount($('mapEditor'), {
       onChange(s) { putSection(secPath, s); formsSoon(); },
+      // a book clicked on the map: its card on the Books tab
+      onSelect(info) {
+        if (info?.kind !== 'book') return;
+        tabNow = 'books'; render();
+        const card = document.querySelector(`#editor [data-book="${CSS.escape(info.id)}"]`);
+        if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '3px solid var(--accent,#4a7fd0)'; setTimeout(() => { card.style.outline = ''; }, 1800); }
+      },
       sections: linkTargets,
       onNewSection: spec => newSection(spec),
       onEditInside({ id, type }) {

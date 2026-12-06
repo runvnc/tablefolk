@@ -349,6 +349,9 @@ like anything else, and it is drawn in the world with its own cover and spine.
   only a note ("You looked in ... about: ..."), not the passages. Small talk
   finds nothing and adds nothing. Give the book away and the
   new owner answers from it; the old one can't.
+- **On the builder's map**: a carried book shows as a small book on the top
+  right of its carrier's square; clicking it (or a book on the floor) opens
+  its card on the Books tab.
 - **In the builder**: each book's card says whether its search index is
   valid ("✓ indexed by meaning", or "⚠ no valid index" and why: not indexed
   yet, made with another model, it covers only some passages, damaged), with

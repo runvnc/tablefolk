@@ -2,6 +2,7 @@
  * (fast: a canvas, no 3D), and edited by hand.
  *
  *   const ed = tfMapEditor.mount(el, { onChange(scn), onSelect(info), sections(), onNewSection(spec), onEditInside(info) })
+ *   (onSelect({kind: 'book', id}): one of the world's books clicked, on the floor or on whoever carries it)
  *   ed.load(scenario)    show a scenario (a copy is laid out; the original
  *                        is changed only when something is edited)
  *   ed.fit()             the whole board in view
@@ -576,6 +577,7 @@
         const { pad } = PG.doorPad(o); if (!inBoard(...pad)) continue;
         push(Math.round(o.z) + z0 + .1, () => { const [px, py] = cellToPx(...pad); ctx.fillStyle = 'rgba(255,209,90,.45)'; ctx.strokeStyle = '#ffd15a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px + s / 2, py + s / 2, s * .4, s * .4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); if (s >= 20) { ctx.font = `700 ${Math.round(s * .26)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2a08'; ctx.fillText('door', px + s / 2, py + s / 2); } });
       }
+      bookHits = [];
       const folk = [...L.agents.filter(at).map(a => ({ a, kind: 'agent' })), ...(at(L.player) ? [{ a: L.player, kind: 'player' }] : [])];
       for (const f of folk) { const r = f.a.at[1] + z0; push(r + .4, () => drawFolk(ctx, f)); }
       for (const r of [...rows.keys()].sort((a, b) => a - b)) for (const f of rows.get(r)) f();
@@ -776,11 +778,30 @@
       ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(8, Math.round(s * .3))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(name).slice(0, 2).toUpperCase(), px + s / 2, py + s / 2 + 1);
     }
+    // the world's books (books.js) someone carries: a small book on the top right of its square;
+    // clicking it opens that book in the builder (opts.onSelect({kind: 'book', id}))
+    let bookHits = [];
+    function booksOf(f) {
+      const bs = Object.entries(scn?.books || {}); if (!bs.length) return [];
+      const items = (f.kind === 'player' ? f.a.items : f.a.inventory?.items) || [];
+      const names = new Set(items.map(i => String(typeof i === 'string' ? i : i?.name || '').toLowerCase()));
+      return bs.filter(([, b]) => names.has(String(b.title || '').toLowerCase()));
+    }
+    function drawCarriedBooks(ctx, f, px, py, s) {
+      booksOf(f).slice(0, 3).forEach(([id, b], i) => {
+        const w = Math.max(6, s * .26), h = Math.max(8, s * .34), x0 = px + s - w - 1 - i * (w * .55), y0 = py + 1 + i * 2;
+        ctx.fillStyle = b.color || '#7a3b2e'; ctx.strokeStyle = '#fff7e0'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,247,224,.85)'; ctx.fillRect(x0 + w * .22, y0 + h * .25, w * .56, Math.max(1, h * .08));
+        bookHits.push({ x0: x0 - 2, y0: y0 - 2, x1: x0 + w + 2, y1: y0 + h + 2, id });
+      });
+    }
     function drawFolk(ctx, f) {
       const s = view.s, [x, z] = f.a.at, [px, py] = cellToPx(x, z);
       const ring = f.kind === 'player' ? '#f2c94c' : isHostile(f.a) ? '#e05a4a' : '#5aa0ea';
       ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, s * .07); ctx.beginPath(); ctx.ellipse(px + s / 2, py + s * .62, s * .4, s * .2, 0, 0, Math.PI * 2); ctx.stroke();
       drawThing(ctx, 'characters', f.a.model || (f.kind === 'player' ? 'adventurer' : 'critter'), x, z, sel?.ref === f.a);
+      drawCarriedBooks(ctx, f, px, py, s);
     }
     function drawLabel(ctx, f) {
       const s = view.s, [px, py] = cellToPx(...f.a.at), name = f.kind === 'player' ? (f.a.name || 'you') : f.a.id;
@@ -813,7 +834,11 @@
       if (e.button === 1 || e.button === 2 || spaceDown) { panning = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy }; e.preventDefault(); return; }
       if (armed) { place(armed.kind, armed.name, x, z); return; }
       if (toolName === 'select') {
+        const hb = bookHits.find(h => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1);
+        if (hb && opts.onSelect) { opts.onSelect({ kind: 'book', id: hb.id }); return; }
         let t = inBoard(x, z) ? thingAt(x, z) : null;
+        // one of the world's books on the floor: selected (it can still be dragged) and opened in the builder
+        if (t?.kind === 'object' && t.ref.type === 'book' && t.ref.book && scn?.books?.[t.ref.book]) opts.onSelect?.({ kind: 'book', id: t.ref.book });
         if (!t && inBoard(x, z) && linkAt(x, z)) { sel = { kind: 'link', ref: linkAt(x, z) }; renderInspector(); dirty = true; return; }
         sel = t; renderInspector(); dirty = true;
         if (t) drag = { t, from: [x, z], to: null };

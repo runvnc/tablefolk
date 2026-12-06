@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Builder map: a book the player or a character carries shows as a small book (in its colour) on the top right of their square; clicking it, or one of the world's books lying on the floor, opens the Books tab at that book's card.
+
 - Books: the debug Books tab says where each book is (on the floor and where, in a chest, in your pack, carried by whom, or nowhere) and counts plain book props on the floor; picking up a floor book keeps its title even when the object lost its name; the builder's book card warns when a book is placed nowhere.
 
 - Voice: ZONOS3-Mini is offered whenever it fits and is not downloaded (once per visit, after the characters' model is ready), even when a voice was picked in Settings; before, at most twice per browser ever, and never once a voice had been picked. The This device tab's "Get the better voice" button now shows from the first voice choice on.
