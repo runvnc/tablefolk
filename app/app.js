@@ -199,7 +199,26 @@ const ZOOM_NEAR=.45;   // the closest the wheel takes the eye to the point under
 // First-person wheel zoom in progress: the field of view eases toward goal
 // (null: none), about the pointer where the last notch was.
 const fpZoom={goal:null,x:0,y:0};
+// Turning in first person unzooms first (2026-12-06): a look-drag or a turn
+// key (fpUnzoom) eases the field of view back to where it was before the
+// wheel zoomed in (FP_UNZOOM_MS, about the middle of the screen, no re-aim),
+// so you never turn while zoomed in. A wider view (zoomed out) is kept.
+const FP_FOV=1.0, FP_UNZOOM_MS=200;
+let fpUnzoomAnim=null;   // {from,to,t0} while easing back
+function fpUnzoom(){
+  if(!state.firstPerson || !fpCam || fpUnzoomAnim) return;
+  const home=state.zoomHome?.fp ? Math.max(FP_FOV,state.zoomHome.fov) : FP_FOV;
+  const zoomedIn=fpCam.fov<home-.002 || (fpZoom.goal!=null && fpZoom.goal<home-.002);
+  if(!zoomedIn) return;
+  fpZoom.goal=null; if(state.zoomHome?.fp) state.zoomHome=null;
+  fpUnzoomAnim={from:fpCam.fov,to:home,t0:performance.now()};
+}
 function fpZoomEase(){
+  if(fpUnzoomAnim){
+    if(!state.firstPerson || !fpCam) fpUnzoomAnim=null;
+    else { const u=Math.min(1,(performance.now()-fpUnzoomAnim.t0)/FP_UNZOOM_MS), k=1-Math.pow(1-u,3);
+      fpCam.fov=fpUnzoomAnim.from+(fpUnzoomAnim.to-fpUnzoomAnim.from)*k; if(u>=1) fpUnzoomAnim=null; }
+  }
   if(fpZoom.goal==null) return;
   if(!state.firstPerson || !fpCam){ fpZoom.goal=null; return; }
   const dt=Math.min(.1,(state.engine?.getDeltaTime?.()||16)/1000), d=fpZoom.goal-fpCam.fov;
@@ -225,7 +244,7 @@ function setupMouseWheelZoom(camera){
     // The change is eased over a few frames (fpZoomEase) toward a goal each notch moves.
     // While the first-person view orbits (right-drag), the wheel moves in and out from the pivot.
     if(state.firstPerson && fpOrbit && !fpOrbit.back){ fpOrbit.dist=clamp(fpOrbit.dist*factor,.3,40); return; }
-    if(state.firstPerson && fpCam){ if(factor<1 && !state.zoomHome) state.zoomHome={fp:true,fov:fpCam.fov}; fpZoom.goal=clamp((fpZoom.goal??fpCam.fov)*factor,.15,1.3); fpZoom.x=state.scene.pointerX; fpZoom.y=state.scene.pointerY; return; }
+    if(state.firstPerson && fpCam){ fpUnzoomAnim=null; if(factor<1 && !state.zoomHome) state.zoomHome={fp:true,fov:fpCam.fov}; fpZoom.goal=clamp((fpZoom.goal??fpCam.fov)*factor,.15,1.3); fpZoom.x=state.scene.pointerX; fpZoom.y=state.scene.pointerY; return; }
     // The follow camera zooms about the point under the pointer too: the
     // pivot is kept as an offset from you (followOffset), so it still follows
     // you; zooming back out past where you started drops the offset.
@@ -280,7 +299,7 @@ function setupMouseWheelZoom(camera){
 // pointer input stays attached for pinch zoom, with its turning switched off.
 // Escape: back to the view from before you zoomed in (any camera), eased.
 function cancelZoom(){
-  const h=state.zoomHome; if(!h) return false; state.zoomHome=null; fpZoom.goal=null;
+  const h=state.zoomHome; if(!h) return false; state.zoomHome=null; fpZoom.goal=null; fpUnzoomAnim=null;
   const cam=state.camera, t0=performance.now(), D=280;
   const from=h.fp?{fov:fpCam?.fov}:{target:cam.target.clone(),radius:cam.radius,alpha:cam.alpha,beta:cam.beta};
   if(h.follow) state.followOffset=null;
@@ -5448,7 +5467,7 @@ function fpForward(){ const yx=Math.sin(state.fpYaw??0), yz=Math.cos(state.fpYaw
 // degrees); the body faces the grid direction nearest the new view.
 function turnPlayer(sign){
   const g=state.playerAvatar; if(!g || g.turnMove) return;
-  if(state.firstPerson){ state.fpYaw=(state.fpYaw??0)-sign*Math.PI/2; setCharacterFacing(g,fpForward()); return; }
+  if(state.firstPerson){ fpUnzoom(); state.fpYaw=(state.fpYaw??0)-sign*Math.PI/2; setCharacterFacing(g,fpForward()); return; }
   const d=g.dir; setCharacterFacing(g,new BABYLON.Vector3(-d.z*sign,0,d.x*sign));
 }
 // First-person mouse look: left-drag to turn/tilt the view; the avatar turns
@@ -5471,7 +5490,8 @@ function setupFirstPersonLook(){
       orb.x=e.clientX; orb.y=e.clientY; fpOrbitTurn(dx,dy); return;
     }
     if(!state.firstPerson || !drag || !(e.buttons&1)) return;
-    const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY};
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY,moved:(drag.moved||0)+Math.abs(dx)+Math.abs(dy)};
+    if(drag.moved>=3) fpUnzoom();   // turning unzooms first (eased; not on a click's jitter)
     const k=.0045*((fpCam?.fov||1)/1);   // slower when zoomed in
     state.fpYaw=(state.fpYaw??0)+dx*k; state.fpPitch=clamp((state.fpPitch??0)+dy*k,-1.25,1.25);
     const g=state.playerAvatar; if(g && !g.turnMove){ const yx=Math.sin(state.fpYaw), yz=Math.cos(state.fpYaw); setCharacterFacing(g,Math.abs(yx)>Math.abs(yz)?new BABYLON.Vector3(Math.sign(yx),0,0):new BABYLON.Vector3(0,0,Math.sign(yz))); }
@@ -5686,7 +5706,7 @@ function setupPlayerControls(){
 // ---- first-person view ----
 let fpCam=null;
 function setFirstPerson(on){
-  state.zoomHome=null; state.followOffset=null; fpZoom.goal=null; fpOrbit=null;
+  state.zoomHome=null; state.followOffset=null; fpZoom.goal=null; fpUnzoomAnim=null; fpOrbit=null;
   const sc=state.scene, g=state.playerAvatar; if(!sc) return;
   if(on && !g) return;
   state.firstPerson=!!on;

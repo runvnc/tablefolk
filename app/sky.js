@@ -17,7 +17,7 @@
  *   it as tablefolk.setTimeOfDay (the world clock, clock.js, calls that).
  *
  * The sky is a dome with a gradient painted for the hour (its horizon is the
- * fog colour, so the land fades into it), stars at night, a sun or moon disc
+ * fog colour, so the land fades into it), stars at night (a mesh of dots), a sun or moon disc
  * and a sheet of soft clouds drifting overhead. Fog is linear and starts a
  * little past the camera's target, so the board stays clear at any zoom and
  * the land beyond fades out. Loaded before app.js; app.js main() calls
@@ -28,7 +28,7 @@
   const C3 = (r, g, b) => new BABYLON.Color3(r, g, b);
   const hex = h => BABYLON.Color3.FromHexString(h);
   const GFX = () => window.TABLEFOLK_GFX || {};
-  let sc = null, cam = null, sun = null, hemi = null, shadow = null, dome = null, domeTex = null, clouds = null, cloudMat = null, disc = null, discMat = null;
+  let sc = null, cam = null, sun = null, hemi = null, shadow = null, dome = null, domeTex = null, clouds = null, cloudMat = null, disc = null, discMat = null, stars = null;
   let hours = 10, world = { underground: false, fogNear: 6, fogFar: 140, sky: true }, painted = '', cur = null, cloudsOn = true, hills = null, hillMat = null;
 
   // keyframes: hour, sun colour, sun intensity, moon intensity, sky top, horizon, hemi sky, hemi ground, hemi intensity, environment, exposure, clouds, stars
@@ -70,30 +70,70 @@
   const MOON_V = new BABYLON.Vector3(.4, .78, .45).normalize();
 
   // ---- the dome's picture for an hour ----
-  function paintDome(L) {
-    const key = [L.top, L.hor].map(c => c.toHexString()).join() + (L.stars > .02 ? (L.stars * 10 | 0) : 0);
+  // (2026-12-06) The dome wraps across its seam (wrapU: the sphere's u=0/1
+  // edge faces west, +x, where the sun sets) and clamps at the poles; the
+  // clouds along the horizon are drawn wrapped around the canvas edges, so no
+  // cloud is cut off there. Stars are no longer painted into it (a texel of
+  // a 512-wide picture stretched over 360 degrees showed as a 15-20 px blur):
+  // they are a mesh of small round dots (buildStars). Its lower half is the
+  // fog colour, so the land, the far hills and the sky meet without a band.
+  const DOME_W = 1024, DOME_H = 512;
+  function paintDome(L, fog) {
+    fog = fog || L.hor;
+    const key = [L.top, L.hor, fog, L.cl].map(c => c.toHexString()).join() + (L.cl && cloudsOn ? (Math.min(1, .3 + L.sunI * .3 + L.moonI * .4) * 20 | 0) : '');
     if (key === painted || !domeTex) return; painted = key;
-    const c = domeTex.getContext(), W = 512, H = 256;
+    const c = domeTex.getContext(), W = DOME_W, H = DOME_H, sx = W / 512, sy = H / 256;
     const g = c.createLinearGradient(0, 0, 0, H);
-    const top = L.top.toHexString(), hor = L.hor.toHexString(), mid = lc(L.top, L.hor, .55).toHexString();
-    // v runs up the sphere: the canvas top is the zenith
-    g.addColorStop(0, top); g.addColorStop(.32, mid); g.addColorStop(.47, hor); g.addColorStop(1, hor);
+    const top = L.top.toHexString(), hor = L.hor.toHexString(), mid = lc(L.top, L.hor, .55).toHexString(), low = fog.toHexString();
+    // v runs up the sphere: the canvas top is the zenith, the middle the horizon
+    g.addColorStop(0, top); g.addColorStop(.32, mid); g.addColorStop(.45, hor); g.addColorStop(.5, low); g.addColorStop(1, low);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     // soft clouds along the horizon band (the follow camera sees the sky only near the horizon)
     if (L.cl && cloudsOn) {
       let s2 = 4211; const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647, cc = L.cl;
+      const rgb = `${cc.r * 255 | 0},${cc.g * 255 | 0},${cc.b * 255 | 0}`, lit = Math.min(1, .3 + L.sunI * .3 + L.moonI * .4);
       for (let i = 0; i < 46; i++) {
-        const x = r2() * W, y = H * (.3 + r2() * .14), rw = 18 + r2() * 46, rh = 5 + r2() * 9, a = (.25 + r2() * .35) * Math.min(1, .3 + L.sunI * .3 + L.moonI * .4);
-        const g2 = c.createRadialGradient(x, y, 0, x, y, rw);
-        g2.addColorStop(0, `rgba(${cc.r * 255 | 0},${cc.g * 255 | 0},${cc.b * 255 | 0},${a.toFixed(3)})`); g2.addColorStop(1, 'rgba(255,255,255,0)');
-        c.save(); c.translate(x, y); c.scale(1, rh / rw); c.translate(-x, -y); c.fillStyle = g2; c.fillRect(x - rw, y - rw, rw * 2, rw * 2); c.restore();
+        const x0 = r2() * W, y = H * (.3 + r2() * .14), rw = (18 + r2() * 46) * sx, rh = (5 + r2() * 9) * sy, a = (.25 + r2() * .35) * lit;
+        // a cloud crossing an edge is drawn again on the other side (the texture wraps there)
+        for (const x of [x0, x0 - W, x0 + W]) {
+          if (x + rw < 0 || x - rw > W) continue;
+          const g2 = c.createRadialGradient(x, y, 0, x, y, rw);
+          g2.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`); g2.addColorStop(1, `rgba(${rgb},0)`);
+          c.save(); c.translate(x, y); c.scale(1, rh / rw); c.translate(-x, -y); c.fillStyle = g2; c.fillRect(x - rw, y - rw, rw * 2, rw * 2); c.restore();
+        }
       }
     }
-    if (L.stars > .02) {
-      let s = 9137; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 420; i++) { const x = r() * W, y = r() * H * .44, a = (.25 + r() * .75) * L.stars * (1 - y / (H * .5)); c.fillStyle = `rgba(255,250,240,${a.toFixed(3)})`; c.fillRect(x, y, r() < .1 ? 1.6 : 1, r() < .1 ? 1.6 : 1); }
-    }
     domeTex.update(false);
+  }
+  // ---- stars: ~520 small round dots on the upper sky, one draw call ----
+  function buildStars() {
+    const N = 32, t = new BABYLON.DynamicTexture('sky_star', { width: N, height: N }, sc, true), c = t.getContext();
+    const g = c.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.75)'); g.addColorStop(.6, 'rgba(255,255,255,.15)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, N, N); t.update(false); t.hasAlpha = true;
+    const P = [], C = [], U = [], I = [], R = 470; let s = 9137; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 520; i++) {
+      // uniform over the sky above ~6 degrees (y uniform on a sphere's zone), fainter low down
+      const az = r() * Math.PI * 2, y = .1 + r() * .9, h = Math.sqrt(1 - y * y);
+      const d = new BABYLON.Vector3(Math.cos(az) * h, y, Math.sin(az) * h);
+      const t1 = BABYLON.Vector3.Cross(d, Math.abs(d.y) > .99 ? BABYLON.Axis.X : BABYLON.Axis.Y).normalize(), t2 = BABYLON.Vector3.Cross(d, t1);
+      // ~1.6 m across at 470 m: about 3 px at the first-person field of view on a 1080p screen, the bright core a third of it
+      const big = r() < .1, sz = (big ? 2.4 : 1.6) * (.8 + r() * .4) / 2;
+      const a = (.3 + r() * .7) * Math.min(1, .25 + (y - .1) * 2.5), tint = r();
+      const cr = tint < .15 ? .85 : 1, cb = tint > .85 ? .85 : 1, k = P.length / 3;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        P.push(d.x * R + (t1.x * u + t2.x * v) * sz, d.y * R + (t1.y * u + t2.y * v) * sz, d.z * R + (t1.z * u + t2.z * v) * sz);
+        C.push(cr, .97, cb, a); U.push((u + 1) / 2, (v + 1) / 2);
+      }
+      I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    const m = new BABYLON.Mesh('sky_stars', sc), vd = new BABYLON.VertexData();
+    vd.positions = P; vd.colors = C; vd.uvs = U; vd.indices = I; vd.applyToMesh(m); m.hasVertexAlpha = true;
+    const mat = new BABYLON.StandardMaterial('sky_stars_mat', sc);
+    mat.opacityTexture = t; mat.diffuseColor = C3(0, 0, 0); mat.specularColor = C3(0, 0, 0); mat.emissiveColor = C3(1, 1, 1);
+    mat.disableLighting = true; mat.backFaceCulling = false; mat.fogEnabled = false; mat.useVertexColors = true; mat.disableDepthWrite = true;
+    m.material = mat; m.isPickable = false; m.infiniteDistance = true; m.applyFog = false; m.alphaIndex = -950; m.setEnabled(false);
+    return m;
   }
   function cloudTexture() {
     const N = 256, t = new BABYLON.DynamicTexture('sky_clouds', { width: N, height: N }, sc, true), c = t.getContext(), img = c.createImageData(N, N);
@@ -118,12 +158,14 @@
   }
   function buildSky() {
     const tabletop = !!window.TABLEFOLK_TABLETOP;
-    domeTex = new BABYLON.DynamicTexture('sky_dome_tex', { width: 512, height: 256 }, sc, false);
+    domeTex = new BABYLON.DynamicTexture('sky_dome_tex', { width: DOME_W, height: DOME_H }, sc, false);
+    domeTex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE; domeTex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;   // round the seam, not across the poles
     const m = new BABYLON.StandardMaterial('sky_mat', sc);
     m.emissiveTexture = domeTex; m.diffuseColor = C3(0, 0, 0); m.specularColor = C3(0, 0, 0); m.disableLighting = true; m.backFaceCulling = false; m.fogEnabled = false;
-    dome = BABYLON.MeshBuilder.CreateSphere('sky_dome', { diameter: 1000, segments: 16, sideOrientation: BABYLON.Mesh.BACKSIDE }, sc);
+    dome = BABYLON.MeshBuilder.CreateSphere('sky_dome', { diameter: 1000, segments: 32, sideOrientation: BABYLON.Mesh.BACKSIDE }, sc);
     dome.material = m; dome.isPickable = false; dome.infiniteDistance = true; dome.applyFog = false; dome.renderingGroupId = 0; dome.alphaIndex = -1000;
     if (tabletop) dome.setEnabled(false);
+    stars = buildStars();
     // clouds: a sheet overhead that fades out toward the horizon (vertex alpha)
     clouds = BABYLON.MeshBuilder.CreateGround('sky_clouds', { width: 900, height: 900, subdivisions: 24 }, sc);
     const pos = clouds.getVerticesData(BABYLON.VertexBuffer.PositionKind), col = [];
@@ -211,7 +253,8 @@
     // haze: the horizon colour leaned a little blue (aerial perspective)
     const fog = u ? C3(0, 0, 0) : lc(L.hor, C3(.62, .72, .86), .18 * Math.min(1, L.sunI / 2));
     sc.fogColor = fog; sc.clearColor = new BABYLON.Color4(fog.r, fog.g, fog.b, 1);
-    if (dome) { dome.setEnabled(!u && world.sky && !window.TABLEFOLK_TABLETOP); paintDome(L); }
+    if (dome) { dome.setEnabled(!u && world.sky && !window.TABLEFOLK_TABLETOP); paintDome(L, fog); }
+    if (stars) { stars.material.alpha = Math.min(1, L.stars); stars.setEnabled(!u && world.sky && !window.TABLEFOLK_TABLETOP && L.stars > .02); }
     if (hills) { hills.setEnabled(!u && world.sky && world.hills !== false && !window.TABLEFOLK_TABLETOP); hillMat.emissiveColor = lc(fog, lc(L.top, C3(.2, .26, .34), .5), .32); }
     if (cloudMat) { cloudMat.emissiveColor = L.cl; cloudMat.alpha = .75; clouds.setEnabled(!u && world.sky && !window.TABLEFOLK_TABLETOP); }
     if (disc) {

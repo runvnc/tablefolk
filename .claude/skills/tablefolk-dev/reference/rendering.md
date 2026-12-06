@@ -65,9 +65,16 @@ neutral vignette, FXAA, mild sharpen; SSAO (strength 1.6) only at high.
   camera's distance to its target; land 30/200, street 8/32, underground
   6/26), recomputed each frame, so the board is
   clear at any zoom; its colour is the horizon's (the clear colour too).
-- Sky: a 1000 m back-faced sphere (`sky_dome`, infinite distance, no fog)
-  wearing a 512 x 256 DynamicTexture repainted when the hour's colours change
-  (gradient, horizon band = fog colour, ~420 stars at night); `sky_clouds`, a
+- Sky: a 1000 m back-faced sphere (`sky_dome`, 32 segments, infinite
+  distance, no fog) wearing a 1024 x 512 DynamicTexture (no mipmaps, wrapU
+  WRAP and wrapV CLAMP: DynamicTexture clamps both by default, which showed a
+  seam where the sphere's u=0/1 edge faces west, +x) repainted when the
+  hour's colours change (gradient, the lower half the fog colour, soft
+  clouds along the horizon band drawn wrapped across the canvas edges);
+  `sky_stars` (2026-12-06), ~520 round dots (a 32 px radial texture) on
+  quads at 470 m, one mesh and one draw, alpha = the hour's star strength
+  (they were 1 px canvas dots before: 15-20 px blurs once the 512-wide
+  picture was stretched over 360 degrees); `sky_clouds`, a
   900 m sheet at 110 m with a tiling fbm cloud texture drifting (vertex alpha
   fades it toward the horizon); `sky_sun`, an additive billboard disc in the
   light's direction (smaller and pale as the moon). Off in the tabletop view.
@@ -1129,7 +1136,12 @@ ablations, each against a fresh baseline). Babylon draws everything in one
   (`fpZoomAt`, 2026-11-08): the field of view narrows (0.15-1.3) and the
   view turns at once (yaw and pitch, a few corrections with the real
   picking ray) so the direction under the pointer stays under it: moving
-  the mouse aims the zoom, no drag; zooming out undoes it. The near clip follows
+  the mouse aims the zoom, no drag; zooming out undoes it. Turning unzooms
+  first (`fpUnzoom`, 2026-12-06): a look-drag (past 3 px) or a turn key
+  eases the field of view back to the one before the zoom (at least 1.0)
+  in 200 ms (`FP_UNZOOM_MS`, about the middle of the screen, no re-aim); a
+  wheel notch, Escape or leaving first person stop the ease; the right-drag
+  orbit and walking leave the zoom alone. The near clip follows
   the radius (`minZ` = radius x 0.08 in 0.04-0.5, in `followAvatarCamera`;
   skipped while senses.js poses the camera, which clears the limits). The
   follow camera only changes the radius; first person narrows the field of
