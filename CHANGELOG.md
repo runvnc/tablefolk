@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-05
 
+- One-room worlds: the model may choose one room itself (the plan's KIND line: a story set in one room or one small indoor place, e.g. a study, a shop, a cell), not only when the request says "one room".
+
 - World builder, step by step in the browser: **one room** worlds. "A single room", "one room", "one-room", "just one room" (or the plan's KIND line `room`) now builds one walled room with a door, its furniture and things against the walls and the characters in the middle, as a talk scene. Before, every generated map had at least 3 rooms (procgen and the step-by-step builder both forced it), so E4B could not make one.
 
 - Book indexing no longer piles up graphics memory (`app/embed-worker.js`): ORT's WebGPU buffer cache ('bucket', the default) kept every working buffer it made, one set per padded passage length, so EmbeddingGemma went from 0.55 GB loaded to 1.9-2.1 GB while indexing and held it (RTX 2060, 16 passages a run). Now `storageBufferCacheMode: 'lazyRelease'` and four passages per run inside the worker (same API, same speed, vectors identical to cosine 0.99999999): 0.64 GB between batches, 0.80 GB peak, flat over 1200 passages.

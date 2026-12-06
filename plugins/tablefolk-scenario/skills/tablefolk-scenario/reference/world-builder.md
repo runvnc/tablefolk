@@ -73,7 +73,8 @@ double-height.
   fix rounds. 20-45 s with E2B on an RTX 2060.
   **One room**: a request that says so ("a single room", "one room",
   "one-room", "just one room", "room only"), or a plan whose KIND line says
-  `room`, is drawn by code as one walled room (11 by 9, or 13 by 11 with
+  `room` (the model may choose it for a story set in one small indoor place:
+  "a tense meeting in a wizard's study"), is drawn by code as one walled room (11 by 9, or 13 by 11 with
   more than 9 things) with a door in the south wall, the player just inside
   it, its furniture and the story's things against the walls, and the
   characters in the middle (`roomMap`). It is a talk scene (`"talk": true`:
