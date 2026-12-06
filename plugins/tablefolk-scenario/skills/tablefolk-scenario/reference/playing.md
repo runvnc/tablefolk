@@ -56,6 +56,7 @@ approve the download on a user's behalf.
 |---|---|
 | W A S D / arrows | walk, relative to the camera: up is away from you on screen, two keys together go diagonally, the avatar turns to face where it goes and slides along walls (in first person: W/S walk where you look, A/D turn); hold Shift to run; a gamepad's left stick walks too (pressed in, or the right trigger, runs). In turn-by-turn play and the tabletop view the keys step a square at a time. The arrows also walk while the chat box is empty, so you can say something and walk on while the answer comes |
 | click the ground | walk there (not in first person: there only the keys walk) |
+| click a thing | what E does on it: pick up a book or an item, open a chest, sit, lie down, read a note; out of reach the avatar walks there first and then uses it (in first person it says "too far"). Clicking a character still selects it; a drag never counts as a click |
 | mouse wheel | zoom towards what the pointer is over, close enough to read a face, in every camera (the follow camera keeps following you while zoomed; in first person it narrows the view towards what the pointer is on: point and scroll, no dragging) |
 | drag | turn the free camera about what the pointer is over when you start dragging (right-drag slides it); in the follow camera, turn the view around you (it keeps that angle while it follows you) |
 | E | use what is in front of you: open a chest (take everything; E on an open, empty one closes it), sit on a seat, lie on a bed, hammer at an anvil, chop a tree, pick up, read a note, search a body, open a locked door with its key, talk; an animal's menu (milk, shear, pet, feed...) |
@@ -65,7 +66,8 @@ approve the download on a user's behalf.
 | H | window view: the webcam follows your head and the screen becomes a window onto the board: move your head and the board slides behind the frame; lean in to bring it closer (or, with the Graphics pane's "leaning in", to see more as through a real window) (face tracking in the browser; a small preview shows while it runs; hold still for half a second at the start) |
 | P | living world (everyone acts on their own; the button in the top bar) / pause |
 | Space, N | turn mode: end your turn (everyone near takes one; living.md, "How the game runs") |
-| I | the Adventurer pane |
+| Tab, I | the Adventurer pane (Tab is not taken while you type in the chat or a box) |
+| ` | the debug window (also Ctrl+Shift+D, or `?debug=1`): the selected character's last prompt and reply, model calls, book look-ups, the log, this device |
 | Enter | chat |
 | \ | open / close the side panel |
 | Esc | close the panel or a dialog; undo a zoom (back to the view before you zoomed in) |
@@ -133,7 +135,7 @@ back. It speaks softly to someone beside it and louder across a room.
 ## Panes and modes
 
 User mode (the default) keeps the screen for the world. The left rail has
-three icons: **Adventurer** (`I`: health, gold, wielded weapon, goal, items
+three icons: **Adventurer** (Tab or `I`: health, gold, wielded weapon, goal, items
 with give / drink / read / wield / drop, then the view buttons, pace and
 "living world", then the controls) and **Settings** (your chat name;
 **Running now**: the characters' model, the voice, the speech input and the

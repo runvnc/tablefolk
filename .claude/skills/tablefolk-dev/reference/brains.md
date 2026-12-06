@@ -352,7 +352,7 @@ a give-up after 2 minutes, and a timeline of the last 40 calls
 (`window.tablefolkModelCalls.calls()`: agentId, kind, priority, queued, started,
 first token, ended, engine done, outcome, what was ahead when it was queued,
 what the engine was still on when it started). The debug panel's **Calls** tab
-(Ctrl+Shift+D, `debug-panel.js`) shows it; a give-up logs a line naming what
+(the `` ` `` key or Ctrl+Shift+D, `debug-panel.js`) shows it; a give-up logs a line naming what
 was ahead of the call and what the engine is still on (console `[model]`, the
 game log, This device).
 

@@ -6,10 +6,12 @@
  *              note, search a body (what it carried; a monster with nothing
  *              has a little by kind, BODY_LOOT), or talk to the character
  *              there (selects it, focuses chat)
+ *   click      a thing in the world: what E does on it (clickUse; walks
+ *              there first when out of reach, not in first person)
  *   walk over  gold (coin piles) is picked up on its own
  *   give       drag an item (or the gold) from the Adventurer pane onto a
  *              character close by, or press its "give" button (the nearest)
- *   I          the Adventurer pane: health, gold, what you carry (drink a
+ *   Tab, I     the Adventurer pane: health, gold, what you carry (drink a
  *              potion, wield or put away a weapon, drop); in user mode the
  *              view buttons and pace sit under it (tabs.js moves them)
  *
@@ -158,24 +160,31 @@
     const score = q => { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); return d > REACH ? null : d - .6 * ((dx * f.x + dz * f.z) / (d || 1)); };
     let best = null;
     const consider = (kind, thing, q) => { if (!kind) return; const s = score(q); if (s != null && (!best || s < best.s)) best = { kind, thing, s }; };
-    for (const m of state.props) {
-      if (!alive(m)) continue;
-      const t = meta(m)?.type;
-      if (window.tablefolkPacks?.items[t]?.use) consider('use', m, posOf(m));   // packages.js
-      else if (t === 'chest' || t === 'iron_chest') consider('chest', m, posOf(m));
-      else if (window.tablefolkUses?.kindOf(t)) consider('thing', m, posOf(m));   // beds, seats, an anvil, a tree: uses.js
-      else if (PICKUPS[t]) consider('item', m, posOf(m));
-      else if (t === 'coin_pile') consider('gold', m, posOf(m));
-      else if (t === 'note') consider('note', m, posOf(m));
-    }
-    for (const d of state.blocks) if (meta(d)?.type === 'door' && meta(d).locked) consider('door', d, posOf(d));
+    for (const m of state.props) if (alive(m)) consider(thingKind(m, false), m, posOf(m));
+    for (const d of state.blocks) consider(thingKind(d, true), d, posOf(d));
     for (const c of state.characters) consider(c.defeated ? (getBrainConfig(c.id).looted ? null : 'body') : 'person', c, c.logicalPos || c.root.position);
     return best?.kind ? best : null;
+  }
+  // What E does on a prop or a block (null: nothing).
+  function thingKind(m, isBlock = state.blocks.includes(m)) {
+    const mm = meta(m), t = mm?.type; if (!t) return null;
+    if (isBlock) return t === 'door' && mm.locked ? 'door' : null;
+    if (window.tablefolkPacks?.items[t]?.use) return 'use';   // packages.js
+    if (t === 'chest' || t === 'iron_chest') return 'chest';
+    if (window.tablefolkUses?.kindOf(t)) return 'thing';   // beds, seats, an anvil, a tree: uses.js
+    if (PICKUPS[t]) return 'item';
+    if (t === 'coin_pile') return 'gold';
+    if (t === 'note') return 'note';
+    return null;
   }
   function use() {
     const g = me(); if (!g || g.defeated || state.npcBusy) return;
     const u = usable();
     if (!u) { toast('Nothing to use here. Walk up to a chest, a bed, a seat, an item or a person and press E.'); return; }
+    useIt(u, g);
+  }
+  // E's action on a found usable thing ({ kind, thing }).
+  function useIt(u, g) {
     if (u.kind === 'person') {
       selectCharacter(u.thing);
       // an animal: its actions (animals.js: milk, shear, pet, feed...)
@@ -198,6 +207,55 @@
     if (p) setCharacterFacing(g, new BABYLON.Vector3(p.x - myPos().x, 0, p.z - myPos().z));
     const done = u.kind === 'chest' ? openChest(u.thing) : u.kind === 'gold' ? (takeGold(u.thing), true) : pickUp(u.thing);
     if (done) acted('use');
+  }
+
+  // ---------------------------------------------------------------- click: use
+  // A left click (no drag) on a thing in the world does what E does on it:
+  // a book or an item is picked up, a chest opens, a bed or a seat is used.
+  // Within reach at once; farther off the avatar walks there first (the
+  // ground click's walk) and uses it on arriving, unless something else moved
+  // it meanwhile; in first person (no click walking) it says "too far".
+  // A tiny thing (a book, a key) counts when the click lands within half a
+  // square of it. Characters keep their own click (app.js). Returns true
+  // when the click was taken.
+  let clickToken = 0;
+  function rootOf(mesh) {
+    for (let m = mesh, n = 0; m && n < 8; m = m.parent, n++) {
+      const r = (state.meta.get(m) || m.metadata)?.proxy || m;
+      if (state.props.includes(r) || state.blocks.includes(r)) return r;
+    }
+    return null;
+  }
+  function clickedThing(pick) {
+    const r = rootOf(pick.pickedMesh); if (r && alive(r) && thingKind(r)) return r;
+    const q = pick.pickedPoint; if (!q) return null;
+    let best = null, bd = .55;
+    for (const m of state.props) {
+      if (!alive(m)) continue; const k = thingKind(m, false); if (k !== 'item' && k !== 'note' && k !== 'gold') continue;
+      const p = posOf(m), d = Math.hypot(p.x - q.x, p.z - q.z); if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+  const distXZ = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  function clickUse(pick) {
+    const g = me(); if (!g || !pick?.pickedMesh || pick.pickedMesh.metadata?.ownerId) return false;
+    const m = clickedThing(pick); if (!m) return false;
+    if (g.defeated || state.npcBusy) return true;
+    const token = ++clickToken, kind = thingKind(m);
+    const go = () => { if (token !== clickToken || !alive(m) || g.defeated || state.npcBusy) return; useIt({ kind, thing: m }, g); };
+    if (distXZ(myPos(), posOf(m)) <= REACH) { go(); return true; }
+    if (state.firstPerson || g.turnMove || g.falling || typeof walk !== 'function') { toast('Too far: walk closer first'); return true; }
+    const p = posOf(m);
+    walk(g, { type: 'coord', x: Math.round(p.x), z: Math.round(p.z), object: true, label: 'the ' + (meta(m).type || 'thing').replace(/_/g, ' ') });
+    const tm = g.turnMove; if (!tm) { toast('Too far, and no way there'); return true; }
+    state.followAvatar = true; acted('move');
+    const t0 = performance.now(), wait = () => {
+      if (token !== clickToken || !alive(m) || (g.turnMove && g.turnMove !== tm)) return;   // another walk took over
+      if (g.turnMove) { if (performance.now() - t0 < 20000) setTimeout(wait, 120); return; }
+      if (distXZ(myPos(), posOf(m)) <= REACH) go(); else toast('Could not get close enough');
+    };
+    setTimeout(wait, 150);
+    return true;
   }
 
   // ---------------------------------------------------------------- inventory
@@ -495,7 +553,11 @@
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'e' && me()) { e.preventDefault(); use(); }
-    else if (k === 'i') { e.preventDefault(); window.tablefolkTabs?.toggle?.('adventurer'); render(); }
+    // Tab (or I): the Adventurer pane, instead of the browser's focus hop;
+    // an open dialog, a menu or the debug window keeps Tab for its controls
+    else if (k === 'i' || (k === 'tab' && !e.shiftKey && !document.querySelector('dialog[open],.tf-menu.open,#debugPanel') && !document.activeElement?.closest?.('dialog,[role=dialog],.tf-menu,#debugPanel'))) {
+      e.preventDefault(); window.tablefolkTabs?.toggle?.('adventurer'); render();
+    }
   });
 
   // ---------------------------------------------------------------- messages
@@ -542,5 +604,5 @@
     }, 700);
   });
 
-  window.tablefolkPlay = { hostileTarget, isAnimal, ANIMALS, giveTo, remember, renderMessages, hurtFlash, use, acted, openChest, pickUp, takeGold, drink, drop, render, isHostile, talksToo, fighterTurn, preyFor, get busy() { return busy; } };
+  window.tablefolkPlay = { clickUse, thingKind, hostileTarget, isAnimal, ANIMALS, giveTo, remember, renderMessages, hurtFlash, use, acted, openChest, pickUp, takeGold, drink, drop, render, isHostile, talksToo, fighterTurn, preyFor, get busy() { return busy; } };
 })();

@@ -196,7 +196,19 @@ function fpZoomAt(fov,x,y){
   fpCam.rotation.set(pitch,yaw,0); state.fpYaw=yaw; state.fpPitch=pitch;
 }
 const ZOOM_NEAR=.45;   // the closest the wheel takes the eye to the point under the pointer
+// First-person wheel zoom in progress: the field of view eases toward goal
+// (null: none), about the pointer where the last notch was.
+const fpZoom={goal:null,x:0,y:0};
+function fpZoomEase(){
+  if(fpZoom.goal==null) return;
+  if(!state.firstPerson || !fpCam){ fpZoom.goal=null; return; }
+  const dt=Math.min(.1,(state.engine?.getDeltaTime?.()||16)/1000), d=fpZoom.goal-fpCam.fov;
+  const fov=Math.abs(d)<.002?fpZoom.goal:fpCam.fov+d*Math.min(1,dt*16);
+  fpZoomAt(fov,fpZoom.x,fpZoom.y);
+  if(fov===fpZoom.goal){ fpZoom.goal=null; if(state.zoomHome?.fp && fpCam.fov>=state.zoomHome.fov-.01) state.zoomHome=null; }
+}
 function setupMouseWheelZoom(camera){
+  camera.getScene().onBeforeRenderObservable.add(fpZoomEase);
   // This handler owns wheel zoom; Babylon's own wheel input would zoom a
   // second time on every notch.
   camera.inputs.removeByType('ArcRotateCameraMouseWheelInput');
@@ -210,7 +222,8 @@ function setupMouseWheelZoom(camera){
     // First person: the wheel zooms by narrowing the field of view, towards
     // what the pointer is on: the view turns so the direction under the
     // pointer stays under it (no drag needed to aim; zooming out undoes it).
-    if(state.firstPerson && fpCam){ if(factor<1 && !state.zoomHome) state.zoomHome={fp:true,fov:fpCam.fov}; fpZoomAt(clamp(fpCam.fov*factor,.15,1.3),state.scene.pointerX,state.scene.pointerY); if(state.zoomHome?.fp && fpCam.fov>=state.zoomHome.fov-.01) state.zoomHome=null; return; }
+    // The change is eased over a few frames (fpZoomEase) toward a goal each notch moves.
+    if(state.firstPerson && fpCam){ if(factor<1 && !state.zoomHome) state.zoomHome={fp:true,fov:fpCam.fov}; fpZoom.goal=clamp((fpZoom.goal??fpCam.fov)*factor,.15,1.3); fpZoom.x=state.scene.pointerX; fpZoom.y=state.scene.pointerY; return; }
     // The follow camera zooms about the point under the pointer too: the
     // pivot is kept as an offset from you (followOffset), so it still follows
     // you; zooming back out past where you started drops the offset.
@@ -263,7 +276,7 @@ function setupMouseWheelZoom(camera){
 // pointer input stays attached for pinch zoom, with its turning switched off.
 // Escape: back to the view from before you zoomed in (any camera), eased.
 function cancelZoom(){
-  const h=state.zoomHome; if(!h) return false; state.zoomHome=null;
+  const h=state.zoomHome; if(!h) return false; state.zoomHome=null; fpZoom.goal=null;
   const cam=state.camera, t0=performance.now(), D=280;
   const from=h.fp?{fov:fpCam?.fov}:{target:cam.target.clone(),radius:cam.radius,alpha:cam.alpha,beta:cam.beta};
   if(h.follow) state.followOffset=null;
@@ -5516,7 +5529,7 @@ function setupPlayerControls(){
 // ---- first-person view ----
 let fpCam=null;
 function setFirstPerson(on){
-  state.zoomHome=null; state.followOffset=null;
+  state.zoomHome=null; state.followOffset=null; fpZoom.goal=null;
   const sc=state.scene, g=state.playerAvatar; if(!sc) return;
   if(on && !g) return;
   state.firstPerson=!!on;
@@ -6574,6 +6587,9 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
             Promise.resolve(spawnAt(state.spawnMode.type,tx,tz)).catch(err=>console.error('spawn failed',err));
             return;
           }
+          // A thing (a book or an item, a chest, a bed or a seat): what E does
+          // on it, walking there first when out of reach (play.js clickUse).
+          if(!e.altKey && window.tablefolkPlay?.clickUse?.(pick)) return;
           // First person walks with the keys only; a click never sends you off.
           if(state.firstPerson) return;
           // With an avatar, clicking the ground walks it there (clicks on

@@ -1,5 +1,5 @@
-/* debug-panel.js -- the player's view with a look under the hood: Ctrl+Shift+D
- * (or ?debug=1) opens a floating panel in any mode, without switching to dev
+/* debug-panel.js -- the player's view with a look under the hood: ` (backquote;
+ * also Ctrl+Shift+D, or ?debug=1) opens a floating panel in any mode, without switching to dev
  * mode. Tabs:
  *   Prompt  the selected character's last prompt and reply (world-integration.js
  *           keeps window.tablefolkTurns[id] = { prompt, reply, ms, at })
@@ -9,7 +9,7 @@
  *   Books   book look-ups (books.js event 'tablefolk-book-lookup')
  *   Log     the game log's last lines (app.js log(): window.tablefolkLogTail)
  *   Device  the memory budget and the "This device" notes (diagnostics.js: what loaded, from where, how fast)
- * Esc or Ctrl+Shift+D closes it.
+ * Esc, ` or Ctrl+Shift+D closes it.
  */
 (function () {
   let box = null, tab = 'prompt', timer = 0;
@@ -107,7 +107,7 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
       #debugPanel .dbg-body{flex:1;overflow:auto;padding:8px}
       #debugPanel pre{white-space:pre-wrap;word-break:break-word;margin:0 0 8px;font:11px/1.35 ui-monospace,monospace;background:rgba(255,255,255,.04);padding:6px;border-radius:4px}
       #debugPanel h4{margin:8px 0 4px;font-size:12px}#debugPanel p{margin:0 0 6px}.dbg-muted{opacity:.7}
-    </style><div class="dbg-head"><div class="dbg-tabs">${[['prompt', 'Prompt'], ['calls', 'Calls'], ['books', 'Books'], ['log', 'Log'], ['device', 'Device']].map(([t, n]) => `<button type="button" data-t="${t}">${n}</button>`).join('')}</div><button type="button" data-copy title="copy this tab's text">copy</button><button type="button" data-x title="close (Ctrl+Shift+D)">✕</button></div><div class="dbg-body"></div>`;
+    </style><div class="dbg-head"><div class="dbg-tabs">${[['prompt', 'Prompt'], ['calls', 'Calls'], ['books', 'Books'], ['log', 'Log'], ['device', 'Device']].map(([t, n]) => `<button type="button" data-t="${t}">${n}</button>`).join('')}</div><button type="button" data-copy title="copy this tab's text">copy</button><button type="button" data-x title="close (&#96; or Esc)">✕</button></div><div class="dbg-body"></div>`;
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.t) { tab = b.dataset.t; render(); box.querySelector('.dbg-body').scrollTop = 0; }
@@ -121,7 +121,10 @@ the engine still on when it started: ${esc(c.busyAtStart.join('; '))}` : '') + '
   }
   function close() { clearInterval(timer); box?.remove(); box = null; }
   addEventListener('keydown', e => {
-    if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { e.preventDefault(); box ? close() : open(); }
+    // ` (the key left of 1, any layout: e.code), not while typing; Ctrl+Shift+D too
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable;
+    const tick = (e.code === 'Backquote' || e.key === '`') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    if (tick || (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd'))) { e.preventDefault(); box ? close() : open(); }
     else if (e.key === 'Escape' && box) close();
   }, true);
   // (preflight.js loads this after the page's load event: then at once)

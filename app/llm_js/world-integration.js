@@ -1224,7 +1224,7 @@ async function main() {
 
 `;
       showPrompt(g.id, displayText, messages[0]?.content || '');
-      // debug-panel.js (Ctrl+Shift+D): each character's last prompt and reply, in any mode
+      // debug-panel.js (` or Ctrl+Shift+D): each character's last prompt and reply, in any mode
       try { (window.tablefolkTurns ||= {})[g.id] = { prompt: displayText, reply: null, at: Date.now() }; window.dispatchEvent(new CustomEvent('tablefolk-turn', { detail: { agentId: g.id } })); } catch {}
       // Save base text for streaming overlay
       const promptOut = document.getElementById('promptOut');
