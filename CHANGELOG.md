@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Camera: right-drag orbits in first person (about the point under the pointer; moving, looking or Esc goes back to the eye); an orbit in the free camera first eases the grabbed point to the centre of the screen.
+- Cut walls look solid: walls cut at half height (free camera, or the follow camera turned away) had no tops at all and showed their insides; every wall box (arms, posts, caps, jambs, lintels, frames) now gets a lid at the cut in its own material, cave rock too, and the follow camera's lids fit the wall instead of a whole square.
+
 - Game controls: Tab opens the Adventurer pane (I too); clicking a thing does what E does (pick up a book or item, open a chest; walks there first when out of reach); the debug window opens with ` (Ctrl+Shift+D kept); first-person wheel zoom eases.
 - Books in play: a book reader (cover, title page, facing pages, arrows/swipes, Esc; IM Fell English and EB Garamond); a character's prompt says which books it carries and how to give them, and item matching takes "the book", the title without punctuation, the author or most of the title's words.
 - The live button and the line under the chat show the real mode: "Characters: waiting for you" in a wait world (who is engaged now), living, paused; the tooltip says what a click does.
