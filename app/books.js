@@ -174,6 +174,8 @@
   // once, slower). onNote(text) says which.
   async function embedDocs(chunks, onProgress, onModel, onNote) {
     const game = window.tablefolkEmbed?.state === 'ready';
+    clearTimeout(ownIdle);
+    if (!game) try { window.tfPaint?.unload?.(); } catch {}   // the builder's painter (builder-paint.js): ~1.5 GB, reloads when needed
     const out = []; let tries = 0, ok = game || await ownWorker(onModel);
     while (out.length < chunks.length) {
       let v = null, err = null;
@@ -187,8 +189,12 @@
       else onNote?.('the graphics card was full: going on with the processor (slower; a 314 MB file once)…');
       ok = await ownWorker(onModel, freed ? undefined : 'wasm');
     }
+    // the builder's own worker is only for indexing: let it go a minute after the last book (it
+    // holds the model and its graphics buffers, ~0.3-0.5 GB, otherwise for as long as the tab is open)
+    if (!game) ownIdle = setTimeout(dropOwn, 60000);
     return out;
   }
+  let ownIdle = 0;
 
   // ---- the books of this world ----
   let loads = 0;

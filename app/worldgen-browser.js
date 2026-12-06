@@ -573,6 +573,7 @@
   async function runAgent(prompt, emit, opts = {}) {
     try { const b = await agentBackend(emit); await window.tfWorldAgent.build(prompt, b, emit, opts); }
     catch (e) { emit('failed', { error: e.message || String(e) }); }
+    finally { try { L?.clear?.('worldgen-agent'); } catch {} }   // the agent's conversation (its cached prompt) is not kept after the build
   }
   // The game opens in another tab, which loads its own model: a copy this tab holds (Bonsai 2, the
   // llama.cpp models, LiteRT outside the shared worker) would double the memory. held() names it

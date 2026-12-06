@@ -28,6 +28,12 @@
   // output sizes [w, h]: covers are book-shaped, tapestries tall
   const SIZE = { painting: [320, 320], tapestry: [256, 448], sign: [384, 240], poster: [320, 320], cover: [256, 360] };
   let painter = null, loading = null;
+  // tiny-sd holds about 1.5 GB of graphics memory while loaded: let go 60 s after the last picture
+  // (it reloads from the browser's cache in a few seconds), and at once before a book is indexed
+  // (books.js) so E4B, the painter and the memory model are never all on a 6 GB card together
+  let idleTimer = 0;
+  function unload() { clearTimeout(idleTimer); if (painter) { try { painter.unload(); } catch {} window.tablefolkDiag?.note?.('paint', 'the painter was let go (graphics memory freed)'); } painter = null; loading = null; }
+  const idleSoon = () => { clearTimeout(idleTimer); idleTimer = setTimeout(unload, 60000); };
 
   const agreed = () => { try { return localStorage.getItem(OK) === '1'; } catch { return false; } };
   async function consent() {
@@ -60,8 +66,9 @@
     if (kind === 'tapestry' && !/tapestry/i.test(prompt)) prompt = 'woven tapestry ' + prompt;
     if (/^(painting|woven tapestry)\s*$/i.test(prompt)) throw new Error('write what it shows first');
     if (!(await consent())) throw new Error('the painter was not downloaded');
+    clearTimeout(idleTimer);
     let p = await getPainter(onStatus);
-    for (;;) {
+    try { for (;;) {
       try {
         onStatus(`painting with ${p.label}…`);
         const r = await p.paint(prompt + (STYLE[kind] || STYLE.painting), { negative: NEGATIVE, seed, onStep: (d, t) => onStatus(`painting ${d}/${t}`) });
@@ -77,9 +84,9 @@
         p.unload(); painter = null;
         p = await getPainter(onStatus, next);
       }
-    }
+    } } finally { idleSoon(); }
   }
   const fromFile = (file, { kind = 'painting' } = {}) => toJpeg(file, SIZE[kind] || SIZE.painting);
 
-  window.tfPaint = { paint, fromFile, agreed, SIZE };
+  window.tfPaint = { paint, fromFile, agreed, unload, SIZE };
 })();

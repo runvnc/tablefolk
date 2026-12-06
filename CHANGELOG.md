@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-05
 
+- World builder graphics memory: the painter (tiny-sd, ~1.5 GB) is let go 60 s after the last picture and before a book is indexed; the builder's book-indexing worker (EmbeddingGemma) a minute after the last book; agent mode's conversation is cleared after the build. Before, both models stayed on the card for as long as the tab was open.
+
 - Gemma 4 E4B counts as 3.3 GB of graphics memory beside it (`memGB`, an estimate, not measured; it was the whole 6 GB card it is offered on), so a voice such as ZONOS3-Mini can fit beside it. The Memory budget says it is an estimate.
 - Indexing a book in the world builder survives a full graphics card (seen with E4B loaded in the builder on a 6 GB card): it unloads the builder's own chat model (also the shared one, when no game tab uses it) and goes on from where it stopped, else goes on with the processor; a batch with no answer in 90 s counts as failed (`books.js` `embedDocs`, `worldgen-browser.js` `freeForBooks`).
 
