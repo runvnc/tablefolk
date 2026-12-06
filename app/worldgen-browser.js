@@ -357,7 +357,7 @@
   const WAIT_ASKED = /\b(wait (until|till|for) (i|you|the player)|interact[- ]only|(don'?t|do not|never) (move|act|do anything) until|only (act|move) when (i|you|the player))/i;
   function pressure(plan, scn) {
     if (plan.talk) { scn.talk = true; return; }
-    scn.live = true; scn.time = '07:00'; scn.dayMinutes = 12;
+    scn.time = '07:00'; scn.dayMinutes = 12;   // "live" is the server's (worldgen-living.js: "wait" unless asked for)
     const t = plan.pressure + ' ' + plan.goal;
     const hit = THREAT_WORDS.find(([re]) => re.test(t));
     if (hit && !scn.agents.some(a => a.model === hit[1].who && a.hostile !== false && hit[1].count === 1)) {
@@ -465,7 +465,7 @@
         buildAgents(planLike, { agents: chars.agents || [] }, built, scn);
         scn.goal = null;
         let s = WP().shapeSection(plan, i, scn);
-        if (i === 0) { pressure(planLike, s); s.live = true; }
+        if (i === 0) pressure(planLike, s);
         let r = await finish(s, prompt, t0);
         if (r.problems?.length) {
           repairs.push(`${sec.title}: ${r.problems.join('; ').slice(0, 200)}; built from the plan by procgen instead`);
@@ -487,7 +487,7 @@
 
   async function run(prompt, emit, opts = {}) {
     if (+opts.sections > 1) {
-      if (!WP()) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '/app/worldgen-plan.js?v=20261120b'; sc.onload = res; sc.onerror = () => rej(new Error('could not load worldgen-plan.js')); document.head.appendChild(sc); }).catch(e => emit('failed', { error: e.message }));
+      if (!WP()) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '/app/worldgen-plan.js?v=20261206a'; sc.onload = res; sc.onerror = () => rej(new Error('could not load worldgen-plan.js')); document.head.appendChild(sc); }).catch(e => emit('failed', { error: e.message }));
       if (WP()) return runSections(prompt, emit, Math.min(5, +opts.sections), ['levels', 'region'].includes(opts.shape) ? opts.shape : 'auto');
       return;
     }
@@ -533,7 +533,8 @@
       const auto = autonomyAsked(prompt); if (auto) scn.autonomy = auto;
       // 5. what happens now and then (director.js), and the world lives on its own (or, asked for, waits for the
       // player: "live": "wait", nobody acts until engaged)
-      scn.live = WAIT_ASKED.test(String(prompt)) ? 'wait' : true;
+      // (left out: the server makes it "wait" unless the request asks for characters living on their own)
+      if (WAIT_ASKED.test(String(prompt))) scn.live = 'wait';
       try {
         const names = scn.agents.filter(a => !MINDLESS.has(a.model)).map(a => a.id);
         const evText = await ask(emit, 'events', 'step 5/5: what happens now and then', 'You write little events for a game scene. Plain lines only.',

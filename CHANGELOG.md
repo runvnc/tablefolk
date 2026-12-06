@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- New worlds: characters wait until you interact (`"live": "wait"`) by default; they live on their own (`"live": true`) only when the request asks ("a living village", "daily routines", "go about their day", "bustling", "simulation") or the model or agent sets `live` itself. The guide's example no longer shows `"live": true`, and the step-by-step and sections builders no longer set it (the server decides: worldgen-living.js LIVE_ASKED).
+- Builder, books: each book card says whether its search index is valid (and why not: not indexed, another model, partial, damaged) with an "index by meaning" / "index again" button; a notice in the corner when indexing finishes or fails, and once per book shown with no valid index.
+
 - Books: every character reads the books it carries, however it got them (given by the player, bought, taken), not only those set `"readsBooks": true`; `"readsBooks": false` (builder: "reads its books": no, never) turns it off.
 
 - One room in the other builder modes. Agent mode: a new `draw_map` tool pastes a block of glyphs at a column and row of a drawn map (a space leaves a square as it was), and `set_map` `grid` with only a size makes an empty walled room to draw into; the agent is told to use a drawn map for one room. Whole world at once (and agent mode): a new world drawn as a grid with no generated map is now a talk scene (`talk: true` set for it) instead of being refused as a living world without places, and the guide names one room (asked for, or a story in one small indoor place) as such a scene.

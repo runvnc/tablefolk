@@ -27,6 +27,13 @@ the game checks (`survived_days`, `stock_at_least`, `threat_defeated`,
 name (working village, frontier outpost under raids, dungeon delve with a
 camp at the entrance, wilderness camp, mining camp, market town with bandits
 on the road, farmstead, haunted manor or mystery); the request always wins.
+**Who acts when** (2026-12-06): a new world's characters wait until you
+interact with them (`"live": "wait"`: they answer and act once you engage
+them). They live on their own (`"live": true`: jobs, meals, sleep on the
+clock) only when the request asks for it ("a living village", "people go
+about their day", "daily routines", "bustling", "a simulation"), or when the
+model or the agent set `live` itself. The Story tab's "characters" select
+changes it.
 Each person gets one want, one opinion of a neighbour, maybe a secret or an
 agenda. Then the server's checks make it true rather than hope: a missing job
 is inferred from the role, a workplace and a home are picked from the map,

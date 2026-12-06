@@ -14,6 +14,10 @@ import { JOBS } from './jobs-table.js';
 import '../app/procgen.js';
 const Procgen = globalThis.TablefolkProcgen;
 
+// a request that asks for characters living on their own (jobs, meals, sleep on the clock): "live": true.
+// Otherwise a new world's characters wait for the player ("live": "wait", 2026-12-06), unless the
+// model or the agent set "live" itself.
+export const LIVE_ASKED = /\b(living (world|village|town|city|settlement|place)|(live|lives|living) (on )?(their|its) own|lives of their own|daily (life|lives|routines?)|routines?|go(es)? about their (day|days|lives|business|work)|bustling|simulat(e|ed|ion)|day[- ]and[- ]night (cycle|routine)|on their own schedules?)\b/i;
 export const TALK_ONLY = /\b(interview|job interview|trial|court ?room|hearing|conversation|dialogue|chat|talk(?:ing)?[ -]only|just talk|negotiat\w*|interrogat\w*|audition|first date|a date\b|debate|confession|tea party|dinner party|no combat|no fighting|without (?:combat|fighting)|peaceful talk|therapy|tavern (?:chat|talk|conversation))\b/i;
 
 const MINDLESS = new Set(['skeleton', 'skeleton_warrior', 'skeleton_farmer', 'zombie', 'rat', 'spider', 'wolf', 'bat', 'slime', 'ghost', 'giant', 'demon', 'dragon', 'wyrmling', 'imp', 'mushroom_warrior', 'bunny', 'snake', 'wasp', 'frog', 'minotaur', 'lizardman', 'werewolf', 'mummy', 'bear', 'gnoll', 'gargoyle', 'dark_knight', 'red_dragon']);
@@ -145,7 +149,7 @@ export function livingWorld(s, { prompt = '', fresh = false, notes = [] } = {}) 
   // an edit of an older world (no "generate", or not living) is left as it is
   if (!fresh && !(s.live && s.generate)) return problems;
   const note = t => { notes.push(t); };
-  if (!s.live) { s.live = true; note('live: true'); }
+  if (s.live == null || s.live === '') { s.live = LIVE_ASKED.test(String(prompt)) ? true : 'wait'; note(s.live === true ? 'live: true (asked for)' : 'live: "wait" (characters wait until the player interacts)'); }
   if (!s.time) { s.time = '07:00'; note('time 07:00'); }
   if (s.dayMinutes == null) { s.dayMinutes = 12; note('dayMinutes 12'); }
   if (!s.generate) { problems.push('a living world needs a place with several buildings, rooms or areas where people live and work: use "generate" (village, farm, forest, cave or dungeon), not one room (or, for a talk-only scene, set "talk": true)'); return problems; }

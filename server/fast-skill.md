@@ -34,7 +34,7 @@ Archetypes:
 
 {"v": 1, "title": "Ashford Hollow", "subtitle": "The granary is half empty and the wolves are hungry.",
  "intro": "Three families and a guard hold Ashford through the winter. The wheat is low, wolves come at night.",
- "seed": 7, "live": true, "time": "07:00", "dayMinutes": 12, "temper": "normal", "monsters": "everyone",
+ "seed": 7, "time": "07:00", "dayMinutes": 12, "temper": "normal", "monsters": "everyone",
  "generate": {"kind": "village", "buildings": 6, "places": ["tavern", "smithy", "shop", "guardhouse"]},
  "allowed": ["say", "walk", "face", "emote", "give", "sell"],
  "food": [{"name": "ale", "drink": true}],
@@ -56,8 +56,9 @@ Archetypes:
 
 Top: v 1, title, subtitle, intro (2-3 sentences), seed, lighting ("bright" |
 "night"), dark (fog of war: dungeons default true), "talk": true (talk-only).
-Living: "live": true ("wait" when the prompt asks that characters wait
-until the player interacts: nobody moves or thinks until engaged); "time": "07:00" start; "dayMinutes": real minutes a
+Living: "live": true only when the request asks for characters living on
+their own (jobs, meals, sleep on the clock); left out, they wait until the
+player interacts; "time": "07:00" start; "dayMinutes": real minutes a
 game day takes (12); "monsters": "everyone" (monsters hunt everyone, default
 in living worlds) | "player"; "temper": short | normal | long (how fast
 insults make people refuse, order out or fight); "harsh": true (starving

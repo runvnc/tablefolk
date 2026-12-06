@@ -277,6 +277,7 @@
   function render() {
     const box = $('editor'); if (!box || !scn) return;
     box.hidden = false; $('workspace').hidden = false;
+    warnBooks();
     $('wsTitle').textContent = scn.title || 'Untitled world';
     $('wsSub').textContent = [scn.subtitle, meta.model ? 'built with ' + meta.model : ''].filter(Boolean).join(' · ');
     const typed = $('aiReq')?.value || '', said = $('aiMsg')?.textContent || '', canAsk = revise.where !== undefined;
@@ -354,21 +355,55 @@
         <label><span>cover art ${b.cover ? '<button type="button" class="ghost small" data-bookact="nocover">clear</button>' : ''}</span><span style="display:flex;gap:8px;align-items:center">${img(b.cover, 52, 72, b)}<input type="file" accept="image/*" data-bookfile="cover"></span></label>
         <label class="wide"><span>cover picture: what it shows (painted in this browser)</span><span style="display:flex;gap:8px;align-items:center"><input data-bookfield="coverPrompt" value="${esc(b.coverPrompt || '')}" placeholder="${esc([b.title, b.about].filter(Boolean).join(', '))}" style="flex:1"><button type="button" data-bookact="paintCover" ${window.tfPaint ? '' : 'disabled'}>🎨 paint the cover</button></span></label>
         <label><span>spine art ${b.spine ? '<button type="button" class="ghost small" data-bookact="nospine">clear</button>' : ''}</span><span style="display:flex;gap:8px;align-items:center">${img(b.spine, 14, 72, b)}<input type="file" accept="image/*" data-bookfile="spine"></span></label>
-        <p class="muted" style="grid-column:1/-1;margin:0">${(b.chunks || []).length} passages${b.source ? ' from ' + esc(b.source) : ''}${b.emptyPages ? ` · <b style="color:var(--warn,#c80)">${b.emptyPages} of ${b.pages} pages had no text</b> (scanned pictures of pages: not in the book)` : ''} · ${b.vectors ? 'indexed by meaning' : 'keywords only (index it below, or the game does it when the model is ready)'} · ${Math.round(JSON.stringify(b).length / 1024)} KB <span data-bookmsg>${esc(bookMsg[id] || '')}</span></p>
+        <p class="muted" style="grid-column:1/-1;margin:0">${(b.chunks || []).length} passages${b.source ? ' from ' + esc(b.source) : ''}${b.emptyPages ? ` · <b style="color:var(--warn,#c80)">${b.emptyPages} of ${b.pages} pages had no text</b> (scanned pictures of pages: not in the book)` : ''} · ${(() => { const bad = indexProblem(b); return bad ? `<b style="color:var(--warn,#c80)">⚠ no valid index: ${esc(bad)}</b> (searched by keywords only until it is indexed: the button below, or the game does it when the model is ready)` : '✓ indexed by meaning'; })()} · ${Math.round(JSON.stringify(b).length / 1024)} KB <span data-bookmsg>${esc(bookMsg[id] || '')}</span></p>
         <label class="wide"><span>replace the text (PDF, .txt, .md)</span><input type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf" data-bookfile="text"></label>
-        ${b.vectors ? '' : '<button type="button" data-bookact="index">index by meaning</button>'}
+        ${indexProblem(b) ? `<button type="button" data-bookact="index">${b.vectors ? 'index again' : 'index by meaning'}</button>` : ''}
       </div></fieldset>`; }).join('')}
       <label class="wide"><span>+ add a book from a file (PDF, .txt, .md)</span><input type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf" data-bookfile="new"></label>`;
   }
   function slug(t) { let base = String(t).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'book', id = base; for (let n = 2; scn.books?.[id]; n++) id = base + '_' + n; return id; }
   function bookSay(id, t) { bookMsg[id] = t; const el = document.querySelector(`[data-book="${CSS.escape(id)}"] [data-bookmsg]`); if (el) el.textContent = t; else if (id === '_new') msg(t); }
+  // why a book's search index is missing or unusable ('' when it is fine): the game decodes it the same way (books.js load)
+  function indexProblem(b) {
+    if (!(b.chunks || []).length) return 'the book has no text';
+    if (!b.vectors) return 'not indexed yet';
+    if ((b.dim || B().DIM) !== B().DIM || (b.model && b.model !== B().MODEL)) return `made with another model (${b.model || '?'}, ${b.dim || '?'} dimensions)`;
+    try { const n = B().decode(b.vectors, b.dim || B().DIM).length; if (n !== b.chunks.length) return `it covers ${n} of ${b.chunks.length} passages`; } catch { return 'the index is damaged'; }
+    return '';
+  }
+  // a notice on the page (the builder has no toasts): bottom right, gone after a while; errors stay until clicked
+  function notice(text, type = 'info') {
+    let host = document.getElementById('bNotices');
+    if (!host) { host = document.createElement('div'); host.id = 'bNotices'; host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 32px))'; document.body.appendChild(host); }
+    const el = document.createElement('div'), col = { success: '#2f9e5b', error: '#d0453a', warn: '#c88a1c', info: '#4a7fd0' }[type] || '#4a7fd0';
+    el.style.cssText = `padding:10px 14px;border-radius:10px;background:var(--card,#fff);color:var(--fg,#222);border:1px solid var(--line,#ccc);border-left:5px solid ${col};box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:.9rem;cursor:pointer`;
+    el.textContent = text; el.title = 'click to close'; el.onclick = () => el.remove(); host.appendChild(el);
+    if (type !== 'error') setTimeout(() => el.remove(), 9000);
+  }
+  // a world shown with a book whose index is missing or unusable: said once per book and problem
+  const warned = new Set();
+  function warnBooks() {
+    for (const [id, b] of Object.entries(scn?.books || {})) {
+      if (bookMsg[id]) continue;   // being read or indexed now
+      const bad = indexProblem(b), k = id + '|' + bad;
+      if (!bad || warned.has(k)) continue;
+      warned.add(k); notice(`“${b.title || id}” has no valid index (${bad}): characters search it by keywords only. Books tab → “index by meaning”.`, 'warn');
+    }
+  }
   async function indexBook(id) {
-    const b = scn.books[id];
-    bookSay(id, 'loading the memory model…');
-    const vecs = await B().embedDocs(b.chunks, f => bookSay(id, `indexing… ${Math.round(f * 100)}%`), f => bookSay(id, `downloading the memory model (175 MB, once)… ${Math.round(f * 100)}%`), t => window.tablefolkToast ? window.tablefolkToast(t) : msg(t));
-    if (scn.books[id] !== b) return;
-    b.vectors = B().encode(vecs); b.dim = B().DIM; b.model = B().MODEL;
-    bookMsg[id] = ''; render();
+    const b = scn.books[id], title = b?.title || id;
+    try {
+      bookSay(id, 'loading the memory model…');
+      const vecs = await B().embedDocs(b.chunks, f => bookSay(id, `indexing… ${Math.round(f * 100)}%`), f => bookSay(id, `downloading the memory model (175 MB, once)… ${Math.round(f * 100)}%`), t => notice(t, 'warn'));
+      if (scn.books[id] !== b) return;
+      if (!Array.isArray(vecs) || vecs.length !== b.chunks.length) throw new Error(`the model gave ${vecs?.length ?? 0} of ${b.chunks.length} passages`);
+      b.vectors = B().encode(vecs); b.dim = B().DIM; b.model = B().MODEL;
+      bookMsg[id] = ''; render();
+      notice(`“${title}” indexed: ${b.chunks.length} passages, searchable by meaning.`, 'success');
+    } catch (e) {
+      bookSay(id, 'indexing failed: ' + (e.message || e));
+      notice(`Indexing “${title}” failed: ${e.message || e}. It is searched by keywords only; try “index by meaning” again.`, 'error');
+    }
   }
   async function readText(id, file) {
     const isNew = id === '_new';
@@ -380,7 +415,7 @@
     remember();
     if (isNew) {
       const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 60);
-      id = slug(title); (scn.books ||= {})[id] = { title, chunks, source: file.name, ...(empty ? { emptyPages: empty, pages: st.pages } : {}) }; tabNow = 'books'; render();
+      id = slug(title); (scn.books ||= {})[id] = { title, chunks, source: file.name, ...(empty ? { emptyPages: empty, pages: st.pages } : {}) }; tabNow = 'books'; bookMsg[id] = 'loading the memory model…'; render();
     } else { const b = scn.books[id]; Object.assign(b, { chunks, source: file.name }); delete b.emptyPages; delete b.pages; if (empty) Object.assign(b, { emptyPages: empty, pages: st.pages }); delete b.vectors; delete b.dim; delete b.model; render(); }
     await indexBook(id);
   }
@@ -412,7 +447,7 @@
     const act = bt.dataset.bookact;
     if (act === 'remove') { remember(); takeAway(b); delete scn.books[id]; if (!Object.keys(scn.books).length) delete scn.books; render(); mapSoon(); }
     else if (act === 'nocover' || act === 'nospine') { remember(); delete b[act.slice(2)]; render(); mapSoon(); }
-    else if (act === 'index') indexBook(id).catch(err => bookSay(id, 'failed: ' + err.message));
+    else if (act === 'index') indexBook(id);
     else if (act === 'paintCover') paintCover(id);
   }, true);
   // a cover painted from "coverPrompt" (or the title and what it is about)

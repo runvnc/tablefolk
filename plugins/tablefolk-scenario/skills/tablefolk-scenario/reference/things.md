@@ -349,6 +349,12 @@ like anything else, and it is drawn in the world with its own cover and spine.
   only a note ("You looked in ... about: ..."), not the passages. Small talk
   finds nothing and adds nothing. Give the book away and the
   new owner answers from it; the old one can't.
+- **In the builder**: each book's card says whether its search index is
+  valid ("✓ indexed by meaning", or "⚠ no valid index" and why: not indexed
+  yet, made with another model, it covers only some passages, damaged), with
+  a button to index it (again). A notice in the corner says when indexing
+  finishes or fails, and once when a world is shown with a book that has no
+  valid index.
 - **Not reading**: `"readsBooks": false` (Characters tab: "reads its books": no,
   never) keeps a character from ever looking in a book it carries.
 - **Seeing what it looked up**: each look-up is a line in the log (Messages;

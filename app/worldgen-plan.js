@@ -94,7 +94,7 @@ Write section ${i + 1} of ${plan.sections.length} ONLY: "${s.title}" (${s.kind})
 It is one map of this world; the other sections are written separately and the links between them are added afterwards (do not write "links" or "subworlds").
 Map: map method A, "generate": ${JSON.stringify({ ...g, places: g.places || '[...]' })} with places from: ${places}.
 Characters: exactly these ids: ${s.who.map(a => a.id).join(', ') || '(none planned: add 0-3 that fit)'} (bodies and jobs as planned; you may add 1-2 more that fit this place).
-${i === 0 ? `This is where the player starts: "title": "${plan.title}", the world's "intro", "live": true, "time", "dayMinutes", "player". Do NOT write "goal" (the world's goal is added afterwards).` : `Do NOT write "goal", "player", "intro", "live" or "time" (they are the world's). Give it its own "title" ("${s.title}") and "subtitle".`}
+${i === 0 ? `This is where the player starts: "title": "${plan.title}", the world's "intro", "time", "dayMinutes", "player". Do NOT write "goal" (the world's goal is added afterwards).` : `Do NOT write "goal", "player", "intro", "live" or "time" (they are the world's). Give it its own "title" ("${s.title}") and "subtitle".`}
 "threats": only a danger that lives HERE (the world's pressure: ${plan.pressure || 'none given'}); none when nobody here could be threatened.
 Reply with the JSON object only.`;
   }
@@ -128,7 +128,7 @@ Reply with the JSON object only.`;
   function fallbackSection(plan, i) {
     const sec = plan.sections[i], g = GEN[sec.kind] || GEN.dungeon;
     const s = { title: sec.title, subtitle: sec.about.slice(0, 120), generate: { ...g }, agents: sec.who.map(a => planAgent(a, sec)), objects: [] };
-    if (i === 0) Object.assign(s, { title: plan.title, intro: plan.intro, live: true, time: '07:00', dayMinutes: 12 });
+    if (i === 0) Object.assign(s, { title: plan.title, intro: plan.intro, time: '07:00', dayMinutes: 12 });
     if (sec.light === 'night') s.lighting = 'night';
     if (!s.agents.length) s.agents = UNDER.has(sec.kind) ? [{ id: idOf(sec.key + '_bat'), model: 'bat', hostile: true }] : [{ id: idOf(sec.key + '_keeper'), model: 'villager', personality: `The keeper of ${sec.title}. You want strangers to mind their step. Say it plain.` }];
     return s;
