@@ -410,9 +410,16 @@ the ground is outside them (a world that is all one building); else land.
   a second mode (`half()`, uniform `tfCut.z` = 2): every wall fragment above
   half the wall height is discarded, with no lids; the fog boxes' plugin
   (`attach(mat, true)`) ignores that mode. So do kit houses (`attach(mat, false, true)`,
-  `noHalf`: a house keeps its walls under its roof), and cut kit wall squares
-  get no lid (`tablefolkBuildings.claims`: the solid kit wall needs none, and
-  the 1-square lid stuck out past its .18 thickness). `suspend(true)` returns the mode,
+  `noHalf`: a house keeps its walls under its roof). Cut kit wall squares
+  (`tablefolkBuildings.claims`) get lids their wall's own thickness
+  (`tablefolkBuildings.lidRects(x, z)`: the square's centre and an arm to each
+  wall neighbour, .29 wide on timbered ground floors, .19 on stone; 2026-12-06:
+  with no lid the cut kit wall showed its frame, posts and panel ends inside,
+  and the 1-square lid stuck out past its .18 panel). The kit's storey clip
+  (`clip()`, the storey above clipped at `H - .2` while the player is inside,
+  or every house with `'all'`) gets the same strips in the kit's timber just
+  under the cut (`clipLids`, one mesh rebuilt when the clip changes; where the
+  cutaway cuts lower, its discard takes them). `suspend(true)` returns the mode,
   `suspend(mode)` restores it.
 
 ## Darkness
@@ -790,6 +797,15 @@ models' steps and porches cover the first). `tablefolkRoofs.doorway()` and `shel
 (alpha, target, walls enabled) for tests.
 
 ## Characters
+
+- Figures stand on their feet in every clip (app.js `standOnFeet`,
+  2026-12-06): each idle, walk, run and talk clip is measured while it plays
+  (its lowest skinned vertex below the root, 16 samples every 8th frame after
+  its first 12 frames), and the body is raised by that clip's dip (up to
+  8 cm), easing between clips. Only idle was measured before; wizard.glb's
+  Walk dips ~1 cm and its Run ~2 cm (game units) lower than its Idle, so a
+  foot sank into the ground while it walked. `g.feetCheck.clips` lists the
+  raise per clip measured.
 
 - KayKit people's body parts (one material) are merged into one skinned mesh
   after the mouth is placed (`mergePersonParts`): each part comes with its
