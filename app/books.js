@@ -137,10 +137,10 @@
   // ---- the embedding model: the game's (embed.js), or a worker of our own in the builder ----
   const D = t => 'title: none | text: ' + t, Q = t => 'task: search result | query: ' + t;
   let own = null, ownSeq = 0; const ownWait = new Map();
-  function ownWorker(onProgress) {
+  function ownWorker(onProgress, device) {
     if (own) return own.ready;
     const w = new Worker(new URL('/app/embed-worker.js?v=20261115a', location.href), { type: 'module' });
-    own = { w, ready: null };
+    own = { w, ready: null, device };
     own.ready = new Promise(res => {
       w.onmessage = e => {
         const d = e.data;
@@ -150,22 +150,43 @@
         const p = ownWait.get(d.id); if (p) { ownWait.delete(d.id); d.error ? p.reject(new Error(d.error)) : p.resolve(d.vectors); }
       };
       w.onerror = () => res(false);
-      w.postMessage({ type: 'load' });
+      w.postMessage({ type: 'load', device });
     });
     return own.ready;
   }
-  async function rawVectors(texts) {
+  function dropOwn() {
+    try { own?.w.terminate(); } catch {}
+    own = null; for (const [, p] of ownWait) p.reject(new Error('restarted')); ownWait.clear();
+  }
+  // ms: a batch that never answers (a lost graphics device) counts as failed
+  async function rawVectors(texts, ms = 0) {
     const E = window.tablefolkEmbed;
     if (E?.vectors && E.state === 'ready') return E.vectors(texts);
     if (!own) return null;
     if (!await own.ready) return null;
-    return new Promise((resolve, reject) => { const id = ++ownSeq; ownWait.set(id, { resolve, reject }); own.w.postMessage({ id, texts }); });
+    const run = new Promise((resolve, reject) => { const id = ++ownSeq; ownWait.set(id, { resolve, reject }); own.w.postMessage({ id, texts }); });
+    return ms ? Promise.race([run, new Promise((_, rej) => setTimeout(() => rej(new Error('no answer in ' + ms / 1000 + ' s')), ms))]) : run;
   }
-  // the builder: every passage, 16 at a time
-  async function embedDocs(chunks, onProgress, onModel) {
-    if (!(window.tablefolkEmbed?.state === 'ready') && !await ownWorker(onModel)) throw new Error('could not load the embedding model');
-    const out = [];
-    for (let i = 0; i < chunks.length; i += 16) { const v = await rawVectors(chunks.slice(i, i + 16).map(D)); if (!v) throw new Error('the embedding model stopped'); out.push(...v); onProgress?.(out.length / chunks.length); }
+  // The builder: every passage, 16 at a time, in a worker of its own. When the graphics card runs
+  // out of memory (seen 2026-12-05: E4B loaded in the builder on a 6 GB card, 9% in), the worker is
+  // restarted where it stopped: first with the builder's own chat model unloaded (window.tfWorldgen
+  // .freeForBooks: it loads again for the next build), else on the processor (the int8 file, ~314 MB
+  // once, slower). onNote(text) says which.
+  async function embedDocs(chunks, onProgress, onModel, onNote) {
+    const game = window.tablefolkEmbed?.state === 'ready';
+    const out = []; let tries = 0, ok = game || await ownWorker(onModel);
+    while (out.length < chunks.length) {
+      let v = null, err = null;
+      if (ok) try { v = await rawVectors(chunks.slice(out.length, out.length + 16).map(D), game ? 0 : 90000); } catch (e) { err = e; }
+      if (v?.length) { out.push(...v); onProgress?.(out.length / chunks.length); continue; }
+      if (game || tries >= 2 || own?.device === 'wasm') throw new Error('the embedding model stopped' + (err ? ': ' + err.message : ''));
+      tries++; dropOwn();
+      console.warn('[books] indexing failed at passage', out.length, err?.message || '(the model did not load)');
+      const freed = tries === 1 ? await window.tfWorldgen?.freeForBooks?.().catch(() => null) : null;
+      if (freed) onNote?.(`the graphics card was full: unloaded ${freed} from the builder (it loads again for the next build); going on…`);
+      else onNote?.('the graphics card was full: going on with the processor (slower; a 314 MB file once)…');
+      ok = await ownWorker(onModel, freed ? undefined : 'wasm');
+    }
     return out;
   }
 

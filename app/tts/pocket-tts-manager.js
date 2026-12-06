@@ -86,7 +86,7 @@
     const modelGB=m?.memGB??m?.needGB??3; let gfx=null; try{ gfx=window.tablefolkGfxGB?.()??null; }catch{}
     const gx=gfxExtraGB();
     return {usableGB:+(f+modelGB).toFixed(2),memWhy:hw?.memWhy||'',gpu:hw?.gpu||'',shared:!!hw?.shared,model:m?.label?.replace(/ \(.*/,'')||m?.key||'?',modelGB,
-      modelFrom:m?.memGB!=null?'measured on the card'+(m?.context?', with its '+m.context+'-token context':''):m?.needGB!=null?'the size it is picked at (needGB: the model, its context and 0.5 GB of drawing)':'a guess (3 GB)',
+      modelFrom:m?.memGB!=null?(m?.memWhy||'measured on the card')+(m?.context?', with its '+m.context+'-token context':''):m?.needGB!=null?'the size it is picked at (needGB: the model, its context and 0.5 GB of drawing)':'a guess (3 GB)',
       freeAfterModel:+f.toFixed(2),quality:window.TABLEFOLK_GFX?.quality||'',gfxGB:gfx==null?null:+gfx.toFixed(2),gfxExtraGB:+gx.toFixed(2),free:+(f-gx).toFixed(2),tight:!!window.tablefolkTightCard?.()};
   }
   function noteBudget(id,need,free,why){

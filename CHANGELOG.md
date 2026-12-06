@@ -4,6 +4,11 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-05
+
+- Gemma 4 E4B counts as 3.3 GB of graphics memory beside it (`memGB`, an estimate, not measured; it was the whole 6 GB card it is offered on), so a voice such as ZONOS3-Mini can fit beside it. The Memory budget says it is an estimate.
+- Indexing a book in the world builder survives a full graphics card (seen with E4B loaded in the builder on a 6 GB card): it unloads the builder's own chat model (also the shared one, when no game tab uses it) and goes on from where it stopped, else goes on with the processor; a batch with no answer in 90 s counts as failed (`books.js` `embedDocs`, `worldgen-browser.js` `freeForBooks`).
+
 ## 2026-12-04
 
 - **Nobody runs off while you talk to them** (every mode and kind of world with your avatar): a character is engaged while you stand within 3 squares with the chat box on it (focused or holding words), have it picked or face it standing still, or a line or deed passed between you in the last 25 s (then out to 5 squares). Engaged, it starts no job step, routine, wander or walk away (its own model's walks too: "stays here: you are talking with it"), a walk under way stops, and it faces you; walks toward you, and anywhere you asked it to go ("follow me", "show me", "take me to"...) for 90 s, still go. Released 25 s after the last exchange or when you are more than 5 squares off. One test, `tablefolkModes.engaged(g)`, that every mover asks (the walk primitives in app.js included). Fighters are never held.

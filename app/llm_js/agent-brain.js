@@ -34,7 +34,9 @@ const SUPPORTED_MODELS = {
   'minicpm5-1b-wgpu-q8': { label: 'MiniCPM5-1B (WebGPU GGUF Q8_0)', engine: 'wllama3', size: '~1.15 GB', hidden: true },
   'minicpm5-1b-gpu': { label: 'MiniCPM5-1B (GPU/WebGPU)', engine: 'transformers.js', size: '~1.4 GB', hidden: true },
   'gemma4-e2b-litert': { label: 'Gemma 4 E2B (LiteRT-LM)', engine: 'litert-lm', size: '~2 GB', needGB: 3, readGB: 1.3 },
-  'gemma4-e4b-litert': { label: 'Gemma 4 E4B (LiteRT-LM, larger)', engine: 'litert-lm', size: '~3 GB', needGB: 6, readGB: 2.3 },
+  // memGB 3.3: the owner's estimate (2026-12-05), not measured: needGB 6 is the card it is offered on, and the
+  // voice's room check used to take all 6 as the model's (Zonos never fit beside it on a 6 or 8 GB card)
+  'gemma4-e4b-litert': { label: 'Gemma 4 E4B (LiteRT-LM, larger)', engine: 'litert-lm', size: '~3 GB', needGB: 6, readGB: 2.3, memGB: 3.3, memWhy: 'an estimate, not measured (the 3 GB file; its per-layer weights are read from storage)' },
   // NVIDIA's post-trained Gemma 4 E4B: takes the E4B's place once its
   // .litertlm is on R2 (tools/convert-litertlm.sh); hidden until then.
   'gemma4-12b-litert': { label: 'Gemma 4 12B (LiteRT-LM; needs a 10 GB+ graphics card)', engine: 'litert-lm', size: '~5.6 GB', needGB: 10, readGB: 5.6 },
@@ -443,7 +445,7 @@ export function createAgentBrainManager(config = {}) {
     setModel,
     getModelKey,
     pickForDevice,
-    getSupportedModels: () => Object.entries(SUPPORTED_MODELS).map(([key, cfg]) => ({ key, label: cfg.label, engine: cfg.engine, size: cfg.size, needGB: cfg.needGB, fitGB: cfg.fitGB, memGB: cfg.memGB != null ? +(cfg.memGB + (ctxExtraGB[key] || 0)).toFixed(2) : cfg.memGB, readGB: cfg.readGB, parallel: cfg.parallel || 1, tightGB: cfg.tightGB, tightNote: cfg.tightNote, hidden: !!cfg.hidden, simple: !!cfg.simple, autoLoad: !!cfg.autoLoad, context: ctxTokens[key] || null })),
+    getSupportedModels: () => Object.entries(SUPPORTED_MODELS).map(([key, cfg]) => ({ key, label: cfg.label, engine: cfg.engine, size: cfg.size, needGB: cfg.needGB, fitGB: cfg.fitGB, memGB: cfg.memGB != null ? +(cfg.memGB + (ctxExtraGB[key] || 0)).toFixed(2) : cfg.memGB, memWhy: cfg.memWhy, readGB: cfg.readGB, parallel: cfg.parallel || 1, tightGB: cfg.tightGB, tightNote: cfg.tightNote, hidden: !!cfg.hidden, simple: !!cfg.simple, autoLoad: !!cfg.autoLoad, context: ctxTokens[key] || null })),
     clearConversations: (agentId = null) => { if (getEngineType() === 'litert-lm') clearLiteRTConversations(agentId); },
   };
 }

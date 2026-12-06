@@ -579,5 +579,12 @@
   // (null when there is none, or it is the shared LiteRT engine the game will use too); release() frees it.
   const held = () => L && !L.shared ? { key: modelKey } : null;
   function release() { const l = L; L = null; modelKey = ''; try { l?.unload?.(); } catch (e) { console.warn('[worldgen] unload', e); } }
-  window.tfWorldgen = { held, release, run, runOne, runSections, runAgent, agentBackend, parsePlan, parseSectionPlan, pressure, json, log, stop: () => { stopping = true; } };
+  // books.js, the graphics card full while indexing a book: unload this tab's chat model, the shared
+  // LiteRT engine too when no other tab holds it (a game tab would lose its model). The key, or null.
+  async function freeForBooks() {
+    if (!L) return null;
+    if (L.shared) { let n = 2; try { n = ((await navigator.locks.query()).held || []).filter(l => String(l.name).startsWith('tablefolk-litert-page-')).length; } catch {} if (n > 1) return null; }
+    const k = modelKey.replace(/-litert$/, ''); release(); return k;
+  }
+  window.tfWorldgen = { held, release, freeForBooks, run, runOne, runSections, runAgent, agentBackend, parsePlan, parseSectionPlan, pressure, json, log, stop: () => { stopping = true; } };
 })();

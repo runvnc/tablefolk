@@ -365,7 +365,7 @@
   async function indexBook(id) {
     const b = scn.books[id];
     bookSay(id, 'loading the memory model…');
-    const vecs = await B().embedDocs(b.chunks, f => bookSay(id, `indexing… ${Math.round(f * 100)}%`), f => bookSay(id, `downloading the memory model (175 MB, once)… ${Math.round(f * 100)}%`));
+    const vecs = await B().embedDocs(b.chunks, f => bookSay(id, `indexing… ${Math.round(f * 100)}%`), f => bookSay(id, `downloading the memory model (175 MB, once)… ${Math.round(f * 100)}%`), t => window.tablefolkToast ? window.tablefolkToast(t) : msg(t));
     if (scn.books[id] !== b) return;
     b.vectors = B().encode(vecs); b.dim = B().DIM; b.model = B().MODEL;
     bookMsg[id] = ''; render();
