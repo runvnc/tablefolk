@@ -18,8 +18,9 @@
 Chat apps and some sites cut long links short or drop the part after `#`.
 A world can travel as a file instead (`app/world-file.js`; the world
 builder's **Share as a picture**, **.zip** and **.json**, and the same in the
-Scenario pane). Drop the file on the game or the world builder, or use
-**open a world file** / **Open a file**, to open it; the game puts its `#s=`
+Scenario pane). Drop the file on the game (its welcome screen too) or the
+world builder, or use **Open a world file** (the welcome screen) / **open a
+world file** / **Open a file**, to open it; the game puts its `#s=`
 link in the address bar.
 
 - **The picture** (PNG, 1200 x 675, about 0.8 MB): a card with the title,

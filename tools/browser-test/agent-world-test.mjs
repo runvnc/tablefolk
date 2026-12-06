@@ -26,9 +26,9 @@ const t0 = Date.now(), say = s => console.log(`[${((Date.now() - t0) / 1000).toF
 // ENGINE_LOG=1: the in-browser engine's per-call lines (prefix reads, llama.cpp timings, elapsed), for step times
 if (process.env.ENGINE_LOG) page.on('console', m => { const t = m.text(); if (/\[tablefolk-wllama3\] (prefix read|llama\.cpp timings|RAW OUTPUT)|\[bonsai2\].*(tok\/s|prefill)/i.test(t)) say(t.replace(/\s+/g, ' ').slice(0, 260)); });
 await page.setViewportSize({ width: 1280, height: 900 });
-await page.goto(base + '/world/?t=' + Date.now());
+await page.goto(base + '/builder/?t=' + Date.now());
 if (WHERE === 'own') await page.evaluate(([k, m]) => localStorage.setItem('tablefolk_own_model', JSON.stringify({ provider: 'openrouter', apiKey: k, model: m })), [key, model]);
-await page.goto(`${base}/world/${encodeURIComponent(prompt).replace(/%20/g, '+')}?where=${WHERE}&agent=1&model=${encodeURIComponent(model)}${process.env.SECTIONS ? '&sections=' + process.env.SECTIONS + '&shape=' + (process.env.SHAPE || 'auto') : ''}`);
+await page.goto(`${base}/builder/${encodeURIComponent(prompt).replace(/%20/g, '+')}?where=${WHERE}&agent=1&model=${encodeURIComponent(model)}${process.env.SECTIONS ? '&sections=' + process.env.SECTIONS + '&shape=' + (process.env.SHAPE || 'auto') : ''}`);
 // the form's toggle: on for this model by default
 await page.waitForTimeout(1500);
 say('agent toggle: ' + JSON.stringify(await page.evaluate(() => ({ checked: document.forms.f?.agent?.checked, disabled: document.forms.f?.agent?.disabled, note: document.getElementById('agentNote')?.textContent }))));

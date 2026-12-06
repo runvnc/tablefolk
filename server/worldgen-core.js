@@ -10,7 +10,7 @@
 //   reviseRequest(scenario, req)   its request for a change ({ user, maxTokens, kept })
 //   mergeKept(s, kept)             a big map's change merged into the kept layout
 //   finishScenario(body, packVoices)  POST /api/finish's work: { problems } or { scenario, code }
-//   worldPage(url, opts)           the /world/ page (builder or loading view), HTML
+//   worldPage(url, opts)           the /builder/ page (builder or loading view), HTML
 import { deflateRawSync } from 'node:zlib';
 import '../app/procgen.js';
 import '../app/autonomy-profile.js';
@@ -307,10 +307,10 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 // little made-up chores, for showing to players). The server's default is
 // config.worldView (WORLD_VIEW=loading or --world-loading); ?view= overrides.
 export function worldPage(url, { saved = null, admin = false, defaultView = 'builder' } = {}) {
-  const words = decodeURIComponent(url.pathname.replace(/^\/world\/?/, '').replace(/\+/g, ' ')).replace(/[/_]+/g, ' ').trim();
+  const words = decodeURIComponent(url.pathname.replace(/^\/(builder|world)\/?/, '').replace(/\+/g, ' ')).replace(/[/_]+/g, ' ').trim();
   const qs = new URLSearchParams(url.search);
   const view = words && (qs.get('view') || defaultView) === 'loading' ? 'loading' : 'builder';
-  const builderBody = `<header class="top"><a class="brand" href="/world/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22l12 7 12-7-12-7z" fill="var(--accent)" opacity=".35"/><path d="M4 16l12 7 12-7-12-7z" fill="var(--accent)" opacity=".6"/><path d="M4 10l12 7 12-7L16 3z" fill="var(--accent)"/></svg><b>Tablefolk</b><span>world builder</span></a>
+  const builderBody = `<header class="top"><a class="brand" href="/builder/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22l12 7 12-7-12-7z" fill="var(--accent)" opacity=".35"/><path d="M4 16l12 7 12-7-12-7z" fill="var(--accent)" opacity=".6"/><path d="M4 10l12 7 12-7L16 3z" fill="var(--accent)"/></svg><b>Tablefolk</b><span>world builder</span></a>
 <nav><a href="/app/?play=1">play the world</a>${admin ? '<a href="/admin">admin</a>' : ''}</nav></header>
 <section class="create${words || saved ? ' compact' : ''}">
 <h1>${words || saved ? 'Build another world' : 'Describe a world, and it is built for you'}</h1>
@@ -517,7 +517,7 @@ if(f){
     // review rounds: in the browser only in agent mode (the agent reviews its own world)
     if(f.improve.value&&(where!=='browser'||q.get('agent')==='1')) q.set('improve',f.improve.value);
     if(where==='browser'&&q.get('agent')!=='1'){ if(f.style.value==='one') q.set('oneanswer','1'); if(f.think.checked) q.set('think','1'); }
-    location.href='/world/'+encodeURIComponent(p).replace(/%2B/g,'+')+'?'+q;}; }
+    location.href='/builder/'+encodeURIComponent(p).replace(/%2B/g,'+')+'?'+q;}; }
 const words=${JSON.stringify(words)};
 // App options pass through: ?art=1 (no model), ?brain=<model key> (the app's ?model=), ?llm=<endpoint URL>.
 const appLink=l=>{const a=new URLSearchParams(); a.set('play','1'); if(qs.has('art')) a.set('art','1'); if(qs.get('brain')) a.set('model',qs.get('brain')); if(qs.get('llm')) a.set('llm',qs.get('llm')); const s=a.toString(); return s? l.replace('/app/#','/app/?'+s+'#') : l;};

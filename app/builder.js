@@ -1,4 +1,4 @@
-/* builder.js -- the world builder's workspace (server/generate.js, /world/
+/* builder.js -- the world builder's workspace (server/generate.js, /builder/
  * in the builder view): the map editor (app/map-editor.js) over the
  * generated scenario, and below it the story, the player and the characters
  * as forms, asking the AI for changes, and the raw JSON.

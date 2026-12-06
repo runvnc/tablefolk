@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core';
 const out = process.argv[2];
 const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_PORT || 9223));
-const page = b.contexts()[0].pages().find(p => p.url().includes('/world/'));
+const page = b.contexts()[0].pages().find(p => p.url().includes('/builder/'));
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 await page.evaluate(() => document.getElementById('mapEditor').scrollIntoView({ block: 'start' })); await page.waitForTimeout(300);

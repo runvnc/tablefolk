@@ -102,7 +102,7 @@
       return v;
     };
     const light = walk(scn);
-    const readme = `${scn.title || 'A Tablefolk world'}\n\nTo play it, open https://tablefolk.world/app/ and drop this .zip on the page\n(or the world builder at https://tablefolk.world/world/ to change it).\n\nworld.json is the world (the scenario format: https://github.com/runvnc/tablefolk);\nits voices and pictures are in voices/ and media/, named there as "zip:<path>".\n`;
+    const readme = `${scn.title || 'A Tablefolk world'}\n\nTo play it, open https://tablefolk.world/app/ and drop this .zip on the page\n(or the world builder at https://tablefolk.world/builder/ to change it).\n\nworld.json is the world (the scenario format: https://github.com/runvnc/tablefolk);\nits voices and pictures are in voices/ and media/, named there as "zip:<path>".\n`;
     files.unshift({ path: 'world.json', bytes: enc.encode(JSON.stringify(light, null, 2)) }, { path: 'README.txt', bytes: enc.encode(readme) });
     // a plain zip: deflated text, stored media
     const parts = [], central = []; let off = 0;

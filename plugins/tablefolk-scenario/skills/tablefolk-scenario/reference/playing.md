@@ -1,8 +1,9 @@
 # Playing: the app, controls, brains and voices
 
 The app is `/app/` (`app/index.html`). It needs WebGPU (see "Browsers"
-below; desktop Chrome or Edge works best). Opened without a scenario it shows the welcome screen (a few worlds
-and "build your own"); the "worlds" button brings it back.
+below; desktop Chrome or Edge works best). Opened without a scenario it shows the welcome screen (a few worlds,
+"build your own", and at the top **Open a world file** for a world shared as a picture, a .zip or a .json,
+which can also be dropped on that screen); the "worlds" button brings it back.
 
 ## Browsers
 

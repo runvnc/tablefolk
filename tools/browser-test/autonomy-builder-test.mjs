@@ -10,7 +10,7 @@ const page = await b.contexts()[0].newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 try {
-  await page.goto(base + '/world/?t=' + Date.now());
+  await page.goto(base + '/builder/?t=' + Date.now());
   await page.evaluate(async () => { const s = await (await fetch('/scenarios/goblin-bakery.json')).json(); delete s.autonomy; window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: {} }); });
   await page.waitForTimeout(800);
   const S = () => page.evaluate(() => window.tfBuilder.scenario);

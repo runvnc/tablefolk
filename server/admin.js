@@ -8,7 +8,7 @@
 //
 // The page: server status, links (the world as players see it, the world in
 // dev mode, the world builder), the LLM endpoints for the characters and the
-// generator (with a test button), the /world view players get, voice
+// generator (with a test button), the /builder view players get, voice
 // descriptions (also used by the generator and the app's voice picker),
 // recent generations, the saved worlds in generated/, and the password.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, unlinkSync, rmSync } from 'node:fs';
@@ -100,7 +100,7 @@ function generatedList() {
   return readdirSync(dir).filter(f => f.endsWith('.json')).map(f => ({ f, t: statSync(join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t).slice(0, 60).map(({ f, t }) => {
     try {
       const { prompt, mode, model, ...scn } = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-      return { file: f, at: t, title: scn.title || f, prompt: prompt || '', model: model || '', link: '/app/#s=' + encodeScenario(scn), builder: '/world/?edit=' + encodeURIComponent(f) };
+      return { file: f, at: t, title: scn.title || f, prompt: prompt || '', model: model || '', link: '/app/#s=' + encodeScenario(scn), builder: '/builder/?edit=' + encodeURIComponent(f) };
     } catch { return { file: f, at: t, title: f + ' (unreadable)', prompt: '', model: '', link: '' }; }
   });
 }
@@ -218,7 +218,7 @@ td .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.voices td
 <p class="muted" style="margin-top:18px">Forgot it? Delete <code>.admin/password.json</code> on the server and restart it: it asks for a new one.</p></section></div>
 <div id="app" hidden>
 <header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22l12 7 12-7-12-7z" fill="var(--accent)" opacity=".35"/><path d="M4 16l12 7 12-7-12-7z" fill="var(--accent)" opacity=".6"/><path d="M4 10l12 7 12-7L16 3z" fill="var(--accent)"/></svg><b>Tablefolk</b><span>admin</span></div>
-<nav><a class="btn" href="/world/" target="_blank">World builder ↗</a><a class="btn" href="/app/?play=1" target="_blank">Play ↗</a><button class="btn quiet" id="logout">Log out</button></nav></header>
+<nav><a class="btn" href="/builder/" target="_blank">World builder ↗</a><a class="btn" href="/app/?play=1" target="_blank">Play ↗</a><button class="btn quiet" id="logout">Log out</button></nav></header>
 <div class="wrap"><aside class="side" aria-label="sections"><a href="#overview">Overview</a><a href="#models">Language models</a><a href="#builder">World builder</a><a href="#speech">Speech &amp; voices</a><a href="#worlds">Worlds</a><a href="#security">Password</a></aside>
 <main>
 <section id="overview"><h2>Overview</h2><p class="lead" id="status"></p>
@@ -227,8 +227,8 @@ td .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.voices td
 <div class="tiles">
 <a class="go" href="/app/?play=1" target="_blank"><b><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>The world, as players see it</b><span>No developer panels.</span></a>
 <a class="go" href="/app/?dev=1" target="_blank"><b><svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>The world in dev mode</b><span>Every panel: brains, prompts, tests.</span></a>
-<a class="go" href="/world/" target="_blank"><b><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>World builder</b><span>Write, draw and edit worlds.</span></a>
-<a class="go" href="/world/a+haunted+mill+with+a+ghost?view=loading" target="_blank"><b><svg viewBox="0 0 24 24"><path d="M4 12h16M4 12a8 8 0 0116 0"/></svg>Players' loading screen</b><span>What a /world link shows players.</span></a>
+<a class="go" href="/builder/" target="_blank"><b><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>World builder</b><span>Write, draw and edit worlds.</span></a>
+<a class="go" href="/builder/a+haunted+mill+with+a+ghost?view=loading" target="_blank"><b><svg viewBox="0 0 24 24"><path d="M4 12h16M4 12a8 8 0 0116 0"/></svg>Players' loading screen</b><span>What a /builder link shows players.</span></a>
 </div></section>
 <section id="models"><h2>Language models</h2><p class="lead">Each endpoint uses OpenRouter, OpenAI, the local model server (litert-lm serve on this machine) or any OpenAI-compatible URL. Empty fields use the server's environment (.env). Keys stay on the server and are never sent to pages.</p>
 <div class="grid2" id="eps"></div>
@@ -242,7 +242,7 @@ td .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.voices td
 <div class="grid2"><div>
 <label for="cloudModels">Cloud models offered (one per line, as the provider names them)</label><textarea id="cloudModels" rows="5" spellcheck="false" placeholder="deepseek/deepseek-v4.1-flash-1017"></textarea>
 <p class="muted" style="margin:.4rem 0 0">The scenario generator's model (above) is always offered too.</p>
-<label for="worldView">What a /world/&lt;prompt&gt; link shows</label>
+<label for="worldView">What a /builder/&lt;prompt&gt; link shows</label>
 <select id="worldView"><option value="builder">the world builder: prompt, progress, map editor</option><option value="loading">a plain loading screen with a progress bar, then the game</option></select></div>
 <div class="card2"><h3>Guests may use</h3>
 <div class="checks" style="flex-direction:column">
@@ -299,7 +299,7 @@ function render(){
     +stat('Local model server',st.local.up?'<span class="pill ok">running</span>':'<span class="pill off">not running</span>',esc(st.local.url))
     +stat('Saved worlds',String(S.generated.length),S.recent.length?S.recent.length+' run'+(S.recent.length===1?'':'s')+' since start':'none since start')
     +(st.initialPassword?stat('Password','<span class="pill bad">made up at startup</span>','<a href="#security">change it</a>'):'');
-  $('eps').innerHTML=epBox('characters',"Characters' endpoint brain",'What characters think with when a player picks the server brain.')+epBox('generator','Scenario generator','What writes worlds in the cloud (/world).');
+  $('eps').innerHTML=epBox('characters',"Characters' endpoint brain",'What characters think with when a player picks the server brain.')+epBox('generator','Scenario generator','What writes worlds in the cloud (/builder).');
   const kb=(p,t)=>{ const x=se.keys?.[p]||{}; return '<div class="card2"><label style="margin-top:0">'+t+' key '+(x.saved?'<span class="pill ok">saved</span>':x.env?'<span class="pill ok">from .env</span>':'<span class="pill bad">none</span>')+'</label><input type="password" data-key="'+p+'" autocomplete="off" placeholder="'+(x.saved?'leave empty to keep the saved key':(p==='openai'?'sk-...':'sk-or-...'))+'">'
     +'<div class="row"><button class="btn primary" data-savekey="'+p+'">Save</button>'+(x.saved?'<button class="btn danger" data-clearkey="'+p+'">Forget saved key</button>':'')+'</div></div>'; };
   $('keys').innerHTML=kb('openrouter','OpenRouter')+kb('openai','OpenAI');

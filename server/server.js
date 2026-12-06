@@ -7,9 +7,10 @@
 //   /api/llm/v1/...     OpenAI-compatible proxy for the characters' "endpoint"
 //                       brain (LLM_* settings; the key never reaches the page)
 //   /api/local/v1/...   the same, to litert-lm serve on this machine
-//   /world/<prompt>     writes a scenario from a prompt and opens it (the
+//   /builder/<prompt>   writes a scenario from a prompt and opens it (the
 //                       builder page, or with --world-loading / WORLD_VIEW=loading
-//                       a plain loading screen; ?view= overrides per link)
+//                       a plain loading screen; ?view= overrides per link);
+//                       /world and /world/... (the old address) redirect there
 //   /api/generate       the generator itself (JSON or a server-sent-event stream)
 //   /api/revise         POST {scenario, request}: the generator changes a scenario
 //   /api/critique       POST {scenario, mapText, image}: one review round of the builder's agent
@@ -205,7 +206,9 @@ const server = Bun.serve({
     }
     if (p === '/api/skills') return listSkills();
     if (p === '/api/roles') return listRoles();
-    if (p === '/world' || p.startsWith('/world/')) return handleWorld(req, url, { saved: url.searchParams.get('edit') ? savedWorld(req, url.searchParams.get('edit')) : null });
+    // the builder's old address: /world/... -> /builder/... (308 keeps the method)
+    if (p === '/world' || p.startsWith('/world/')) return new Response(null, { status: 308, headers: { Location: '/builder' + p.slice(6) + url.search } });
+    if (p === '/builder' || p.startsWith('/builder/')) return handleWorld(req, url, { saved: url.searchParams.get('edit') ? savedWorld(req, url.searchParams.get('edit')) : null });
     if (p === '/admin' || p === '/admin/' || p.startsWith('/api/admin/') || p === '/api/voices') return handleAdmin(req, url);
     if (p === '/api/status') return Response.json({
       characters: { baseURL: config.characters.baseURL, model: config.characters.model, key: !!config.characters.apiKey },

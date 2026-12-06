@@ -6,7 +6,7 @@ const page = await b.contexts()[0].newPage(); const errs = []; page.on('pageerro
 let critiques = 0;
 await page.route('**/api/critique*', r => { critiques++; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ verdict: 'good', problems: [], ideas: [], request: '' }) }); });
 const show = () => page.evaluate(async () => { const s = await (await fetch('/scenarios/goblin-bakery.json')).json(); window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: { where: 'test' } }); await new Promise(r => setTimeout(r, 2500)); });
-await page.goto(base + '/world/?t=' + Date.now()); await page.evaluate(() => localStorage.removeItem('tablefolk.builderAgent'));
+await page.goto(base + '/builder/?t=' + Date.now()); await page.evaluate(() => localStorage.removeItem('tablefolk.builderAgent'));
 await show(); console.log('toggle off: critiques', critiques);
 await page.check('#aiAuto'); await page.selectOption('#aiRounds', '2');
 await page.reload(); await show();

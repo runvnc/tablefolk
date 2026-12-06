@@ -1,6 +1,6 @@
 // Scenario generator: a prompt in, a playable scenario link out.
 //
-//   GET /world/<prompt words>[?mode=generate|grid|map&model=...&endpoint=local&view=builder|loading]
+//   GET /builder/<prompt words>[?mode=generate|grid|map&model=...&endpoint=local&view=builder|loading]
 //       a page that shows progress and then opens the scenario
 //   GET /api/generate?prompt=...&mode=...&model=...&endpoint=...[&stream=1]
 //       the JSON result ({ scenario, code, link, warnings, ms }), or with
@@ -390,7 +390,7 @@ export async function handleFinish(req) {
 }
 
 
-// The /world/ page (worldgen-core.js worldPage): the builder, or the loading
+// The /builder/ page (worldgen-core.js worldPage): the builder, or the loading
 // view (config.worldView; ?view= overrides).
 export async function handleWorld(req, url, { saved = null } = {}) {
   const page = worldPage(url, { saved, admin: isAdmin(req), defaultView: config.worldView });

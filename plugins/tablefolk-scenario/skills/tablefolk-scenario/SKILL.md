@@ -33,7 +33,7 @@ bun server/server.js 8000               # serves http://localhost:8000/app/
   cached afterwards). Never approve the download on the user's behalf.
 - Open links in the user's own browser (`xdg-open`, `open`, `start`) or just
   print them.
-- `/world/<prompt>` on the server writes a whole world from a prompt
+- `/builder/<prompt>` on the server writes a whole world from a prompt
   ([reference/world-builder.md](reference/world-builder.md)).
 
 ## Make a link
@@ -101,7 +101,7 @@ lines (`map`, quick natural scenes), explicit `objects` / `paint`, and
 | [api.md](reference/api.md) | making a game as a package: the module contract, the `api` for code, the supported `window.tablefolk`, every event, the data schemas with examples |
 | [links-and-testing.md](reference/links-and-testing.md) | links, the Scenario pane, the example scenarios, testing tactics |
 | [playing.md](reference/playing.md) | the app for players: controls, cameras, panes, dev mode, brains, voices, URL flags, the tabletop view |
-| [world-builder.md](reference/world-builder.md) | `/world/<prompt>`: where the model runs, the map editor, AI changes, tiles |
+| [world-builder.md](reference/world-builder.md) | `/builder/<prompt>`: where the model runs, the map editor, AI changes, tiles |
 | [server.md](reference/server.md) | running the Bun server: settings, routes, the admin page, visitor limits, local models |
 
 To find one thing quickly: `grep -n '^#' reference/*.md` lists every heading;

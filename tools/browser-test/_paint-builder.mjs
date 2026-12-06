@@ -6,7 +6,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const page = await b.contexts()[0].newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.setViewportSize({ width: 1440, height: 1000 });
-await page.goto('http://localhost:8000/world/?t=' + Date.now());
+await page.goto('http://localhost:8000/builder/?t=' + Date.now());
 const scn = JSON.parse(readFileSync(process.env.SCN_FILE, 'utf8')); delete scn._noTestPictures;
 await page.evaluate(s => { localStorage.setItem('tablefolk.paintOk', '1'); s.books = { herbal: { title: 'The Herbal', about: 'healing plants', coverPrompt: 'a green herb wreath around a mortar', chunks: ['Willowbark eases fever.'] } }; window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: {} }); }, scn);
 await page.waitForTimeout(1200);

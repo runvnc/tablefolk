@@ -6,7 +6,7 @@
 // the generator's prompt and checks the result, with the server's own code
 // (server/worldgen-core.js). Requests reach it only when no file matches.
 //
-//   /world, /world/<prompt>     the builder page (worldPage)
+//   /builder, /builder/<prompt> the builder page (worldPage); /world/... redirects there
 //   /api/worldgen/options       in this browser, your own key
 //   /api/worldgen/messages      POST: the generator's messages for your own model
 //   /api/finish                 POST: checks a world (nothing is saved)
@@ -76,7 +76,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     // www. and the workers.dev name lead to the one address
     if (url.hostname === 'www.tablefolk.world') return Response.redirect('https://tablefolk.world' + p + url.search, 301);
-    if (p === '/world' || p.startsWith('/world/')) return new Response(worldPage(url, { admin: false, defaultView: 'builder' }), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...ISOLATE } });
+    if (p === '/world' || p.startsWith('/world/')) return new Response(null, { status: 308, headers: { Location: '/builder' + p.slice(6) + url.search } });
+    if (p === '/builder' || p.startsWith('/builder/')) return new Response(worldPage(url, { admin: false, defaultView: 'builder' }), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...ISOLATE } });
     if (p === '/api/worldgen/options') return json(options());
     if (p === '/api/worldgen/messages') return req.method === 'POST' ? messages(req) : json({ error: 'POST {prompt, mode} or {scenario, request}' }, 405);
     if (p === '/api/finish') return req.method === 'POST' ? finish(req) : json({ error: 'POST {scenario}' }, 405);

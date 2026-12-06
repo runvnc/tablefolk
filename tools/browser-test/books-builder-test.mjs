@@ -10,7 +10,7 @@ for (const p of b.contexts()[0].pages()) if (p !== page) await p.close();
 page.on('console', m => { if (/embed|books|error/i.test(m.text())) console.log('[page]', m.text().slice(0, 200)); });
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.setViewportSize({ width: 1300, height: 1100 });
-await page.goto(base + '/world/?t=' + Date.now());
+await page.goto(base + '/builder/?t=' + Date.now());
 await page.evaluate(async () => { const s = await (await fetch('/scenarios/goblin-bakery.json')).json(); window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: {} }); });
 await page.waitForTimeout(1000);
 await page.click('[data-tab="books"]');

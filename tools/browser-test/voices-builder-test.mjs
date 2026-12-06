@@ -12,7 +12,7 @@ page.on('console', m => { if (/voice|zonos|tts|error/i.test(m.text())) console.l
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 const wait = async (f, ms, what) => { const t0 = Date.now(); for (;;) { const r = await page.evaluate(f).catch(() => null); if (r) return r; if (Date.now() - t0 > ms) throw new Error('timed out: ' + what); await page.waitForTimeout(300); } };
 await page.setViewportSize({ width: 1300, height: 1300 });
-await page.goto(base + '/world/?t=' + Date.now());
+await page.goto(base + '/builder/?t=' + Date.now());
 if (process.env.ZONOS === '1') await page.evaluate(() => localStorage.setItem('tablefolkZonosWebReady', '1'));   // its weights are cached in this Chrome already
 const zonosHere = await page.evaluate(() => localStorage.getItem('tablefolkZonosWebReady') === '1');
 console.log('ZONOS3-Mini downloaded in this Chrome:', zonosHere);

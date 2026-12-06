@@ -1,10 +1,10 @@
-# The world builder (`/world/`)
+# The world builder (`/builder/`)
 
 A page on the Tablefolk server that writes a whole scenario from a prompt,
 then lets you edit it by hand or by asking the AI, and play it.
 
 ```
-http://localhost:8000/world/a+small+dungeon+with+a+sorceress+and+goblins
+http://localhost:8000/builder/a+small+dungeon+with+a+sorceress+and+goblins
 ```
 
 ## Writing a world
@@ -306,7 +306,7 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   .zip or .json; or drop one on the page, also before building anything):
   [links-and-testing.md](links-and-testing.md), "World files".
 
-`/world/?edit=<file>` (admin) edits a saved world from `generated/`.
+`/builder/?edit=<file>` (admin) edits a saved world from `generated/`.
 
 ## Tiles
 

@@ -7,7 +7,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const page = await b.contexts()[0].newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.setViewportSize({ width: 1440, height: 1000 });
-await page.goto(base + '/world/?t=' + Date.now());
+await page.goto(base + '/builder/?t=' + Date.now());
 await page.evaluate(async () => { const s = await (await fetch('/scenarios/goblin-bakery.json')).json(); window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: {} }); });
 await page.waitForTimeout(1500);
 await page.evaluate(() => document.getElementById('mapEditor').scrollIntoView({ block: 'start' })); await page.waitForTimeout(300);

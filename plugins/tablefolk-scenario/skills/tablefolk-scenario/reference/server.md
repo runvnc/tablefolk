@@ -9,12 +9,12 @@ git clone --depth 1 https://github.com/runvnc/tablefolk.git
 cd tablefolk
 bun server/server.js 8000                    # http://localhost:8000/ (landing), /app/ (the app)
 bun server/server.js 8000 --litert           # also start `litert-lm serve` (native Gemma on this machine)
-bun server/server.js 8000 --world-loading    # /world/ shows players a loading bar, not the builder
+bun server/server.js 8000 --world-loading    # /builder/ shows players a loading bar, not the builder
 bun server/server.js 8000 --reset-admin      # ask for a new admin password
 ```
 
 Without Bun, any static server works for playing links (`python3 -m
-http.server 8000` in the repo, then `/app/`), but not for `/world/`,
+http.server 8000` in the repo, then `/app/`), but not for `/builder/`,
 `/admin` or the endpoint brain's proxy.
 
 ## Settings
@@ -48,7 +48,7 @@ litert-lm import --from-huggingface-repo litert-community/gemma-4-E2B-it-litert-
 |---|---|
 | `/` | landing page (`index.html`, `home.js`) |
 | `/app/` | the app |
-| `/world/<prompt>` | the world builder ([world-builder.md](world-builder.md)) |
+| `/builder/<prompt>` | the world builder ([world-builder.md](world-builder.md)); the old `/world/...` links redirect here |
 | `/admin` | the admin page |
 | `/api/llm/v1/...` | OpenAI-compatible proxy for the characters' endpoint brain |
 | `/api/local/v1/...` | the same, to `litert-lm serve` |
@@ -72,7 +72,7 @@ The page has: an overview (status, links to the world for players, the world
 in dev mode `/app/?dev=1`, the world builder); both LLM endpoints with a
 provider select, custom URL, test button, and saved OpenRouter and OpenAI
 keys; the world builder's models (cloud models offered, what guests may use)
-and what `/world/` shows players; what visitors may use for characters (the
+and what `/builder/` shows players; what visitors may use for characters (the
 endpoint brain on by default, the local model off); the players' speech
 engine; voice genders and descriptions (used to cast voices and by the
 generator); recent generations and the saved worlds in `generated/` (play,

@@ -8,7 +8,7 @@ through walls and get on each other's nerves, while you watch or join in.
 
 - A world is a **scenario**: JSON shared as a link (`#s=...`), so the link
   is the world. Write one by hand, with the agent skill, or from a prompt in
-  the **world builder** (`/world/<prompt>`).
+  the **world builder** (`/builder/<prompt>`).
 - Characters can run on a model in your browser (free, private, no server),
   on your own OpenRouter account, or on any OpenAI-compatible server. Worlds
   can also be fully **scripted, with no language model at all**: menus,

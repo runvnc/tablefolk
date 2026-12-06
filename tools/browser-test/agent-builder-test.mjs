@@ -8,7 +8,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const page = await b.contexts()[0].newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await page.setViewportSize({ width: 1440, height: 1000 });
-await page.goto(base + '/world/?t=' + Date.now());
+await page.goto(base + '/builder/?t=' + Date.now());
 // SCN_FILE: a scenario file on disk instead (pictures with "in" in a generated map)
 const scenario = process.env.SCN_FILE ? JSON.parse(readFileSync(process.env.SCN_FILE, 'utf8')) : process.env.SCN || '/scenarios/goblin-bakery.json';
 const res = await page.evaluate(async scn => {

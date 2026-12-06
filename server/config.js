@@ -5,7 +5,7 @@
 //   characters  LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
 //               what the browser's "endpoint" brain uses through /api/llm/v1
 //   generator   GEN_BASE_URL, GEN_API_KEY, GEN_MODEL
-//               what /world/<prompt> uses to write scenarios
+//               what /builder/<prompt> uses to write scenarios
 //
 // A base URL may be the shorthand "openrouter", "openai" (api.openai.com) or
 // "local" (litert-lm serve on this machine, LITERT_URL). Keys default to
@@ -59,7 +59,7 @@ export const config = {
   generator: endpoint(env('GEN_BASE_URL'), env('GEN_API_KEY'), env('GEN_MODEL'), DEFAULT_MODELS.generator),
   // Start `litert-lm serve` with the server (or pass --litert).
   startLitert: env('START_LITERT') === '1',
-  // What /world/<prompt> shows while it builds: "builder" (the prompt form and
+  // What /builder/<prompt> shows while it builds: "builder" (the prompt form and
   // live progress) or "loading" (a plain progress bar for players).
   worldView: env('WORLD_VIEW', 'builder') === 'loading' ? 'loading' : 'builder',
   // Visitors bring their own model (BYO_MODEL=1 or --byo-model; the admin

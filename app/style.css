@@ -562,6 +562,17 @@ html:fullscreen #ttBar { display:none; }
 #welcome .wl-build:hover { background:#e7c48e; }
 #welcome .wl-x { position:absolute; top:12px; right:14px; width:34px; height:34px; border-radius:50%; border:0; background:rgba(255,255,255,.06); color:#cbbfa9; font-size:20px; cursor:pointer; }
 #welcome .wl-x:hover { background:rgba(255,255,255,.14); }
+/* welcome.js: open a world file (button at the top, or drop one on the screen) */
+#welcome .wl-open { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 44px 18px 0; }
+#welcome .wl-open-btn { padding:.5rem .95rem; border-radius:10px; border:1px solid rgba(255,217,138,.45); background:rgba(255,217,138,.1); color:#ffd98a; font-family:inherit; font-size:14px; font-weight:600; line-height:1.2; cursor:pointer; }
+#welcome .wl-open-btn:hover, #welcome .wl-open-btn:focus-visible { background:rgba(255,217,138,.2); border-color:rgba(255,217,138,.8); outline:none; }
+#welcome .wl-open-hint { font-size:12.5px; color:#9d917d; }
+#welcome .wl-open-msg { flex-basis:100%; font-size:13px; color:#cbbfa9; }
+#welcome .wl-open-msg:empty { display:none; }
+#welcome .wl-open-msg.wl-error { color:#ff9b8a; }
+#welcome .wl-drop { display:none; position:fixed; inset:12px; z-index:2; pointer-events:none; flex-direction:column; align-items:center; justify-content:center; gap:6px; border:3px dashed #ffd98a; border-radius:22px; background:rgba(27,24,20,.82); color:#cbbfa9; font-size:14px; text-align:center; }
+#welcome .wl-drop b { font:700 24px/1.2 Georgia,serif; color:#ffd98a; }
+#welcome.wl-dropping .wl-drop { display:flex; }
 .worlds-btn { flex:none; width:auto; margin-left:8px; padding:4px 12px; border-radius:999px; border:1px solid rgba(255,214,140,.4); background:rgba(255,200,110,.1); color:#ffe2ad; font-weight:700; font-size:12px; cursor:pointer; }
 .worlds-btn:hover { background:rgba(255,200,110,.22); }
 @media (max-width:600px) { #welcome .wl-card { padding:20px 16px; } #welcome header h1 { font-size:24px; } }

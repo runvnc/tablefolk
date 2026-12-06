@@ -5,7 +5,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const page = await b.contexts()[0].newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.setViewportSize({ width: 1280, height: 800 });
-await page.goto('http://localhost:8000/world/?t=' + Date.now());
+await page.goto('http://localhost:8000/builder/?t=' + Date.now());
 const code = await page.evaluate(async () => {
   const s = await (await fetch('/scenarios/goblin-bakery.json')).json();
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');

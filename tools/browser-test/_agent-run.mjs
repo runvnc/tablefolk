@@ -6,7 +6,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const page = await b.contexts()[0].newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.setViewportSize({ width: 1440, height: 1000 });
-await page.goto((process.env.BASE || 'http://localhost:8000') + '/world/?t=' + Date.now());
+await page.goto((process.env.BASE || 'http://localhost:8000') + '/builder/?t=' + Date.now());
 await page.evaluate(() => { localStorage.removeItem('tablefolk.builderAgent'); window.tfBuilder.agent.auto = false; });   // "always" would start it on its own
 await page.evaluate(async ([where, model, scn]) => { const s = typeof scn === 'string' ? await (await fetch(scn)).json() : scn; window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: { where, model } }); }, [where, model, process.env.SCN_FILE ? JSON.parse(readFileSync(process.env.SCN_FILE, 'utf8')) : process.env.SCN || '/scenarios/goblin-bakery.json']);
 await page.waitForTimeout(1500);

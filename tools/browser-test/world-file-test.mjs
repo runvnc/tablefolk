@@ -10,7 +10,7 @@ for (const p of b.contexts()[0].pages()) if (p !== page) await p.close();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 mkdirSync(new URL('results/', import.meta.url), { recursive: true });
 await page.setViewportSize({ width: 1300, height: 1100 });
-await page.goto(base + '/world/?t=' + Date.now());
+await page.goto(base + '/builder/?t=' + Date.now());
 await page.evaluate(async () => { const s = await (await fetch('/scenarios/goblin-bakery.json')).json(); window.tfBuilder.show({ scenario: s, model: 'test', ms: 0 }, { revise: {} }); });
 await page.waitForTimeout(800);
 // a world with a voice in it (a data URL) and a picture
@@ -50,7 +50,7 @@ const drop = async (bytes64, name, type) => page.evaluate(async ([b64, name, typ
 const png64 = (await import('fs')).readFileSync(new URL('results/world-card.png', import.meta.url)).toString('base64');
 const zip64 = (await import('fs')).readFileSync(new URL('results/world.zip', import.meta.url)).toString('base64');
 // the builder: a fresh page, the .zip dropped on it
-await page.goto(base + '/world/?t=' + Date.now()); await page.waitForTimeout(500);
+await page.goto(base + '/builder/?t=' + Date.now()); await page.waitForTimeout(500);
 await drop(zip64, 'world.zip', 'application/zip');
 for (let i = 0; i < 30 && !(await page.evaluate(() => window.tfBuilder?.scenario)); i++) await page.waitForTimeout(200);
 console.log('builder opened the .zip:', await page.evaluate(() => ({ title: tfBuilder.scenario?.title, voices: tfBuilder.scenario?.voices?.map(v => v.id + ' ' + v.sample.slice(0, 15)), msg: document.getElementById('edmsg')?.textContent })));

@@ -360,7 +360,7 @@ cd cloud && wrangler deploy    # or: bun cloud/build.mjs --deploy
   settings), the world names, the skills and roles. Rebuild before every
   deploy, or the site serves the last build.
 - Files are served first; the Worker (`worker.js`) gets only what no file
-  matches: `/world/` (`worldPage` from `server/worldgen-core.js`, the code
+  matches: `/builder/` (`/world/...`, its old address, redirects there with a 308; `worldPage` from `server/worldgen-core.js`, the code
   the Bun server uses), `/api/worldgen/options` (browser and own key),
   `/api/worldgen/messages`, `/api/finish` (checks, saves nothing),
   `/api/voices|status|skills|roles` from `data.js`, the short links, and
