@@ -838,7 +838,8 @@
         if (hb && opts.onSelect) { opts.onSelect({ kind: 'book', id: hb.id }); return; }
         let t = inBoard(x, z) ? thingAt(x, z) : null;
         // one of the world's books on the floor: selected (it can still be dragged) and opened in the builder
-        if (t?.kind === 'object' && t.ref.type === 'book' && t.ref.book && scn?.books?.[t.ref.book]) opts.onSelect?.({ kind: 'book', id: t.ref.book });
+        // (any book: the builder says when it is a plain book prop rather than one of the world's books)
+        if (t?.kind === 'object' && t.ref.type === 'book') opts.onSelect?.({ kind: 'book', id: t.ref.book || null, at: [x, z] });
         if (!t && inBoard(x, z) && linkAt(x, z)) { sel = { kind: 'link', ref: linkAt(x, z) }; renderInspector(); dirty = true; return; }
         sel = t; renderInspector(); dirty = true;
         if (t) drag = { t, from: [x, z], to: null };

@@ -571,7 +571,13 @@
       // a book clicked on the map: its card on the Books tab
       onSelect(info) {
         if (info?.kind !== 'book') return;
+        const books = scn?.books || cur()?.books || {};
         tabNow = 'books'; render();
+        if (!info.id || !books[info.id]) {
+          const n = Object.keys(books).length;
+          notice(info.id ? `This book on the map points to a book this world no longer has ("${info.id}").` : `This is a plain book prop (a thing on the floor with nothing inside), not one of this world's books.${n ? ' Your book' + (n > 1 ? 's are' : ' is') + ' listed on the Books tab: set "where it is" to place one.' : ' Add one on the Books tab.'}`, 'warn');
+          return;
+        }
         const card = document.querySelector(`#editor [data-book="${CSS.escape(info.id)}"]`);
         if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '3px solid var(--accent,#4a7fd0)'; setTimeout(() => { card.style.outline = ''; }, 1800); }
       },
