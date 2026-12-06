@@ -6,6 +6,11 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- The builder moved to /builder (/world and /world/... redirect with 308). The game's opening screen opens a world file (picture, .zip or .json: a button, or drop it on the screen).
+- Builder, "Local server" (was "your own key"): an OpenAI-compatible server is the default (http://localhost:8080/v1); Detect probes llama-server, vLLM, LM Studio, Ollama and text-generation-webui ports; the server's models are listed and the first is picked until you choose one. On a public site it checks the browser's local-access permission (loopback-network) and says how to allow it (Chrome: site-information icon → Apps on device; Firefox: the blocked icon or Device apps and services), and on Safari recommends Chrome/Firefox or Docker. "This Tablefolk server" is shown, disabled (not available yet).
+- Dockerfile: `docker build -t tablefolk . && docker run --rm -p 127.0.0.1:8000:8000 tablefolk` (Bun 1.4.3, HOST=0.0.0.0 inside, no compose).
+- First person: turning eases a wheel zoom back first. Sky: the dome texture wraps (the seam on the sunset side was cut-off clouds), 1024x512, 32 segments, fog-coloured horizon, stars as round points.
+
 - Camera: right-drag orbits in first person (about the point under the pointer; moving, looking or Esc goes back to the eye); an orbit in the free camera first eases the grabbed point to the centre of the screen.
 - Cut walls look solid: walls cut at half height (free camera, or the follow camera turned away) had no tops at all and showed their insides; every wall box (arms, posts, caps, jambs, lintels, frames) now gets a lid at the cut in its own material, cave rock too, and the follow camera's lids fit the wall instead of a whole square.
 
