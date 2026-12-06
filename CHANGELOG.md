@@ -6,6 +6,11 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Game controls: Tab opens the Adventurer pane (I too); clicking a thing does what E does (pick up a book or item, open a chest; walks there first when out of reach); the debug window opens with ` (Ctrl+Shift+D kept); first-person wheel zoom eases.
+- Books in play: a book reader (cover, title page, facing pages, arrows/swipes, Esc; IM Fell English and EB Garamond); a character's prompt says which books it carries and how to give them, and item matching takes "the book", the title without punctuation, the author or most of the title's words.
+- The live button and the line under the chat show the real mode: "Characters: waiting for you" in a wait world (who is engaged now), living, paused; the tooltip says what a click does.
+- Rendering: figures are lifted per clip (idle, walk, run, talk measured as they play: the wizard's run dipped below the floor); kit walls cut by the follow camera or the storey clip get closed tops.
+
 - Builder, books: fixed "lying on the floor" placing an unlinked plain book (the builder used the book's `id` field, which its records do not have: the floor object had no `book`, so the game made a plain prop, the map click found nothing, and "where" could not see or take it back). The floor book now goes on a free square next to where the player starts as the map draws it (a generated map's start; it was [1, 0], often under a character), and the map draws the world's floor books as a small book in their colour.
 
 - Builder map: clicking any book on the floor opens the Books tab; a plain book prop (nothing inside) or a book the world no longer has says so in a notice instead of doing nothing.
