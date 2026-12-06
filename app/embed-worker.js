@@ -7,7 +7,7 @@
 // -10 unrelated) for each passage read together with the question.
 import { pipeline, AutoTokenizer, AutoModelForSequenceClassification } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-const MODEL = 'onnx-community/embeddinggemma-2-ONNX', DIM = 256;
+const MODEL = 'onnx-community/embeddinggemma-2-ONNX', DIM = 256, SUB = 4;
 let extractor = null;
 
 async function load(want) {
@@ -16,7 +16,12 @@ async function load(want) {
   // (314 MB: WASM has no GatherBlockQuantized for q4).
   for (const device of (want !== 'wasm' && self.navigator?.gpu ? ['webgpu', 'wasm'] : ['wasm'])) {
     try {
-      extractor = await pipeline('feature-extraction', MODEL, { device, dtype: device === 'wasm' ? 'quantized' : 'q4', progress_callback: progress });
+      // lazyRelease: ORT's WebGPU default ('bucket') keeps every working buffer it ever made, one
+      // set per padded length, so graphics memory only grew while indexing a book (measured
+      // 2026-12-05, RTX 2060, 16 at a time: 0.55 GB loaded, 1.9-2.1 GB working and still held
+      // after; lazyRelease frees them after each run, 0.57 GB after)
+      const session_options = device === 'webgpu' ? { executionProviders: [{ name: 'webgpu', storageBufferCacheMode: 'lazyRelease' }] } : undefined;
+      extractor = await pipeline('feature-extraction', MODEL, { device, dtype: device === 'wasm' ? 'quantized' : 'q4', progress_callback: progress, session_options });
       await extractor(['title: none | text: warm up'], { pooling: 'mean', normalize: true });
       postMessage({ type: 'ready', device });
       return;
@@ -50,9 +55,15 @@ self.onmessage = async e => {
   if (d.rerank) { try { postMessage({ id: d.id, scores: await rerank(d.rerank.query, d.rerank.docs) }); } catch (err) { ce = null; postMessage({ id: d.id, error: String(err?.message || err) }); } return; }
   if (!extractor) return postMessage({ id: d.id, error: 'not loaded' });
   try {
-    const out = await extractor(d.texts, { pooling: 'mean', normalize: true });
-    const [n, dim] = out.dims, data = out.data, vectors = [];
-    for (let i = 0; i < n; i++) vectors.push(shrink(Float32Array.from(data.subarray(i * dim, (i + 1) * dim))));
+    // SUB at a time: the working memory grows with the batch (16: ~0.6 GB above the model, 4:
+    // ~0.2 GB) and on WebGPU four at a time is as fast per passage (measured 2026-12-05)
+    const vectors = [];
+    for (let s = 0; s < d.texts.length; s += SUB) {
+      const out = await extractor(d.texts.slice(s, s + SUB), { pooling: 'mean', normalize: true });
+      const [n, dim] = out.dims, data = out.data;
+      for (let i = 0; i < n; i++) vectors.push(shrink(Float32Array.from(data.subarray(i * dim, (i + 1) * dim))));
+      out.dispose?.();
+    }
     postMessage({ id: d.id, vectors }, vectors.map(v => v.buffer));
   } catch (err) { postMessage({ id: d.id, error: String(err?.message || err) }); }
 };

@@ -139,7 +139,7 @@
   let own = null, ownSeq = 0; const ownWait = new Map();
   function ownWorker(onProgress, device) {
     if (own) return own.ready;
-    const w = new Worker(new URL('/app/embed-worker.js?v=20261115a', location.href), { type: 'module' });
+    const w = new Worker(new URL('/app/embed-worker.js?v=20261205a', location.href), { type: 'module' });
     own = { w, ready: null, device };
     own.ready = new Promise(res => {
       w.onmessage = e => {

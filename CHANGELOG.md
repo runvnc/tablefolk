@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-05
 
+- Book indexing no longer piles up graphics memory (`app/embed-worker.js`): ORT's WebGPU buffer cache ('bucket', the default) kept every working buffer it made, one set per padded passage length, so EmbeddingGemma went from 0.55 GB loaded to 1.9-2.1 GB while indexing and held it (RTX 2060, 16 passages a run). Now `storageBufferCacheMode: 'lazyRelease'` and four passages per run inside the worker (same API, same speed, vectors identical to cosine 0.99999999): 0.64 GB between batches, 0.80 GB peak, flat over 1200 passages.
 - World builder graphics memory: the painter (tiny-sd, ~1.5 GB) is let go 60 s after the last picture and before a book is indexed; the builder's book-indexing worker (EmbeddingGemma) a minute after the last book; agent mode's conversation is cleared after the build. Before, both models stayed on the card for as long as the tab was open.
 
 - Gemma 4 E4B counts as 3.3 GB of graphics memory beside it (`memGB`, an estimate, not measured; it was the whole 6 GB card it is offered on), so a voice such as ZONOS3-Mini can fit beside it. The Memory budget says it is an estimate.

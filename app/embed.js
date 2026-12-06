@@ -31,7 +31,7 @@
     if (off()) { api.state = 'off'; return Promise.resolve(false); }
     api.state = 'loading';
     ready = new Promise(resolve => {
-      worker = new Worker(new URL('embed-worker.js?v=20261115a', location.href), { type: 'module' });
+      worker = new Worker(new URL('embed-worker.js?v=20261205a', location.href), { type: 'module' });
       // the "downloading" toast only for a real download: not when Transformers.js
       // already has the weights in Cache Storage (they still stream in with progress)
       let toasted = false, dl = null;
