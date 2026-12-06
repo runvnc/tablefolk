@@ -77,7 +77,7 @@
     ['mind.js?v=20261204a'],
     ['uses.js?v=20261122a'],
     ['roles.js?v=20261120c'],
-    ['play.js?v=20261127a'],
+    ['play.js?v=20261206a'],
     ['animals.js?v=20261114c'],
     ['live.js?v=20261204a'],
     ['director.js?v=20261127a'],
