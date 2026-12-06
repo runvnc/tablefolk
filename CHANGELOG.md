@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-06
+
+- One room in the other builder modes. Agent mode: a new `draw_map` tool pastes a block of glyphs at a column and row of a drawn map (a space leaves a square as it was), and `set_map` `grid` with only a size makes an empty walled room to draw into; the agent is told to use a drawn map for one room. Whole world at once (and agent mode): a new world drawn as a grid with no generated map is now a talk scene (`talk: true` set for it) instead of being refused as a living world without places, and the guide names one room (asked for, or a story in one small indoor place) as such a scene.
+
 ## 2026-12-05
 
 - One-room worlds: the model may choose one room itself (the plan's KIND line: a story set in one room or one small indoor place, e.g. a study, a shop, a cell), not only when the request says "one room".

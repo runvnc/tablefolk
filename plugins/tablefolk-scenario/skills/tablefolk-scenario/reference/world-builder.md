@@ -165,11 +165,16 @@ when its tools were refused, writes the world as one answer).
 
 The tools (`server/worldgen-tools.js`): `get_scenario`, `get_catalog`
 (bodies, objects, jobs, places, building fields, commands, goals),
-`set_meta`, `set_map`, `place` (add, remove, style a building), `character`,
+`set_meta`, `set_map`, `draw_map` (a block of grid glyphs pasted at a
+column and row of a drawn map: walls, doors, floors, things, characters; a
+space leaves a square as it was), `place` (add, remove, style a building), `character`,
 `object`, `event`, `plan_sections` (a world in sections, planned at once),
 `section` (one section: add, link from any section, remove), `plan` (walls
 and marked work by relation), `validate`, `preview`, `undo`, `finish`; the
-map tools take `"section"` in a world of sections. Each change is checked as it is made (ids, bodies, jobs,
+map tools take `"section"` in a world of sections. One room: `set_map`
+with `method: "grid"` and either the whole map as rows, or only `size` for an
+empty walled room (a door in the south wall, the player by it) that
+`draw_map` then fills in; a drawn map is a talk scene. Each change is checked as it is made (ids, bodies, jobs,
 object types, places); a refused change goes back to the model with the
 reason. Your own key: the answer may use what the model's window leaves
 (the provider reports the window and the longest answer; a server that

@@ -138,6 +138,9 @@ export function livingWorld(s, { prompt = '', fresh = false, notes = [] } = {}) 
   const problems = [];
   if (!s || typeof s !== 'object' || !Array.isArray(s.agents)) return problems;
   if (fresh && TALK_ONLY.test(String(prompt)) && s.talk == null) s.talk = true;
+  // one room (2026-12-06): a new world drawn as a "grid" with no "generate" (the request asked for one
+  // room, or the model chose it) is a talk scene, not a living world missing its places
+  if (fresh && s.talk == null && s.grid && !s.generate && !(Array.isArray(s.map) && s.map.length)) { s.talk = true; notes.push('talk: true (one drawn room)'); }
   if (s.talk === true) { if (fresh) oneRoom(s, t => notes.push(t)); return problems; }
   // an edit of an older world (no "generate", or not living) is left as it is
   if (!fresh && !(s.live && s.generate)) return problems;

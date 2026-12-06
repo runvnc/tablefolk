@@ -15,7 +15,9 @@ conversation, a date, "no combat"), make a LIVING WORLD:
 Talk still matters: each person gets ONE want, ONE opinion of a neighbour,
 maybe a secret or an agenda, in 2-4 plain sentences.
 A talk-only scene: "talk": true and ONE room drawn with "grid" (B, below), sized
-to the cast; no "generate", no jobs, no threats.
+to the cast; no "generate", no jobs, no threats. The same for ONE ROOM: asked
+for ("a single room", "one room"), or the whole story happens in one small
+indoor place (a study, a shop, a cell, a cottage, an inn's common room).
 The request always wins: pick the nearest archetype, or follow it literally.
 
 Archetypes:

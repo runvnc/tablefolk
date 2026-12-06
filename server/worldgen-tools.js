@@ -90,10 +90,12 @@ export const TOOLS = [
     obj({ what: { type: 'string' } })),
   fn('set_meta', 'Set top-level fields: title, subtitle, intro, lighting ("bright"|"night"), dark, talk, live, time, dayMinutes, monsters, temper, harsh, prices, food, autonomy ("rails"|"assisted"|"guided"|"free" or an object), allowed, player, goal ({text, win, lose, winText, loseText}), threats (a list), director, skills, menus, flags, facts, triggers, locked. A field set to null is removed.',
     withSec(obj({ fields: anyObj('the fields to set, e.g. {"title": "Ashford Hollow", "dayMinutes": 12}') }, ['fields']))),
-  fn('set_map', 'Choose how the map is made (replaces the current map method). method "generate": kind village|dungeon|forest|farm|cave, buildings (village 3-14) or rooms (dungeon 3-16, cave), style, places (place kinds that must exist), houses, seed, size [cols, rows]. method "grid": rows of glyphs (talk-only rooms) with legend. method "map": layout lines with floor.',
+  fn('set_map', 'Choose how the map is made (replaces the current map method). method "generate": kind village|dungeon|forest|farm|cave, buildings (village 3-14) or rooms (dungeon 3-16, cave), style, places (place kinds that must exist), houses, seed, size [cols, rows]. method "grid": rows of glyphs (one room or a few drawn rooms; a talk scene) with legend, or only size [cols, rows] for an empty walled room of plain floor to draw into with draw_map. method "map": layout lines with floor.',
     obj({ method: { type: 'string', enum: ['generate', 'grid', 'map'] }, kind: { type: 'string' }, buildings: { type: 'integer' }, rooms: { type: 'integer' }, style: { type: 'string' }, places: { type: 'array', items: { type: 'string' } },
       houses: anyObj('per place id or kind: {style, storeys, roof, pitch, jetty, chimney, porch, sign, dormers, seed}'), seed: { type: 'integer' }, size: { type: 'array', items: { type: 'integer' } },
       grid: { type: 'array', items: { type: 'string' } }, legend: anyObj('extra glyphs: {"x": "chest on stone"}'), map: { type: 'array', items: { type: 'string' } }, floor: { type: 'string' }, ...SEC }, ['method'])),
+  fn('draw_map', 'Draw a block of glyphs onto the drawn ("grid") map: rows are pasted with their first character at column col, row row (0-based from the top-left, the northwest corner); a space leaves that square as it was. Use it to put up walls (#) and doors (+) for rooms, paint floors and place things piece by piece. The glyphs are those of "grid" (and its legend); digits 1-9 are the characters in order, Y the player.',
+    obj({ col: { type: 'integer' }, row: { type: 'integer' }, rows: { type: 'array', items: { type: 'string' } }, legend: anyObj('extra glyphs: {"x": "chest on stone"}'), ...SEC }, ['rows'])),
   fn('place', 'Add, remove or style a place of a generated map. action "add" makes sure a place kind exists ("tavern", "house"); "remove" drops it from the places asked for; "style" sets how its building looks (villages and farms): building {style: plaster_timber|stone_timber|stone_cottage|plank_barn, storeys 1|2, roof shingle|tile|thatch, pitch 30-60, jetty, chimney left|right|false, porch, sign, dormers 0-3, seed}.',
     withSec(obj({ action: { type: 'string', enum: ['add', 'remove', 'style'] }, place: { type: 'string' }, building: anyObj('style fields') }, ['action', 'place']))),
   fn('character', 'Add, change or remove a character. add: fields with id (1-24 letters, digits, _ or -), model (a body), job, home, workplace, in (a place), style, personality (2-4 sentences: who, one want, one opinion of a neighbour), secret, agenda, relations, temper, hostile, hp, wield, inventory {gold, items}, allowed, ttsVoiceId, autonomy. update: id and only the fields to change (null removes one). remove: id.',
@@ -291,7 +293,7 @@ function autoFix(s, problems, notes) {
 const worldLinkProblems = w => { try { return Plan.checkWorld(clone(w)).problems; } catch { return []; } };
 
 // ---- running one tool ----
-const SECTION_TOOLS = new Set(['get_scenario', 'set_meta', 'set_map', 'place', 'character', 'object', 'event', 'plan', 'validate', 'preview']);
+const SECTION_TOOLS = new Set(['get_scenario', 'set_meta', 'set_map', 'draw_map', 'place', 'character', 'object', 'event', 'plan', 'validate', 'preview']);
 export function runTool(scenario, name, args = {}, ctx = {}) {
   args = args && typeof args === 'object' ? args : {};
   // a map tool on one section of a world in sections: the same tool on that subworld
@@ -362,12 +364,21 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
           return ok({ places: b.places.map(p => p.id), warnings: b.warnings, ...(keep ? { kept: 'the places and building styles asked for before (same kind of map)' } : {}), ...(kind === 'village' ? { note: 'a building nobody lives or works in, and with nothing put in it, stays a closed building: give places to characters (in, home, workplace) and things (in) to open them' } : {}) }, `made a ${kind} map${g.buildings ? ' with ' + g.buildings + ' buildings' : g.rooms ? ' with ' + g.rooms + ' rooms' : ''}: ${b.places.map(p => p.id).join(', ')}`);
         }
         if (m === 'grid') {
-          const g = args.grid;
+          let g = args.grid;
+          // only a size: an empty room (a wall all round, plain floor, a door in the south wall) for draw_map
+          if ((!Array.isArray(g) || !g.length) && Array.isArray(args.size) && args.size.length === 2) {
+            const [W, H] = args.size.map(n => Math.round(+n));
+            if (!(W >= 5 && W <= 63 && H >= 5 && H <= 63)) return no('size: [cols, rows], each 5-63');
+            g = Array.from({ length: H }, (_, z) => Array.from({ length: W }, (_, x) => x === 0 || z === 0 || x === W - 1 || z === H - 1 ? '#' : '.').join(''));
+            const c = Math.floor(W / 2); g[H - 1] = g[H - 1].slice(0, c) + '+' + g[H - 1].slice(c + 1); g[H - 2] = g[H - 2].slice(0, c) + 'Y' + g[H - 2].slice(c + 1);
+            if (args.floor) s.floor = args.floor;
+          }
           if (!Array.isArray(g) || g.length < 3) return no('grid: a list of rows (top = north), all the same length');
           const w = [...g[0]].length; if (g.some(r => [...r].length !== w)) return no('grid: every row the same length');
           if (w > 63 || g.length > 63) return no('grid: at most 63 x 63');
           s.grid = g; if (args.legend) s.legend = args.legend;
-          return ok({ size: [w, g.length] }, `drew a ${w} x ${g.length} room`);
+          if (s.talk == null) s.talk = true;   // a drawn map is a talk scene (a living world needs "generate")
+          return ok({ size: [w, g.length], talk: true, ...(args.grid ? {} : { rows: g, note: 'an empty room with the player (Y) by the door (+): draw walls, doors, things and the characters (1-9) into it with draw_map' }) }, `drew a ${w} x ${g.length} room`);
         }
         if (m === 'map') {
           if (!Array.isArray(args.map) || !args.map.length) return no('map: a list of layout lines ("place campfire at center")');
@@ -375,6 +386,18 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
           return ok({ lines: args.map.length }, `laid out the scene in ${args.map.length} lines`);
         }
         return no('method: generate, grid or map');
+      }
+      case 'draw_map': {
+        if (!Array.isArray(s.grid) || !s.grid.length) return no('there is no drawn map: set_map with method "grid" (rows, or only size [cols, rows] for an empty room) first');
+        const rows = (Array.isArray(args.rows) ? args.rows : typeof args.rows === 'string' ? args.rows.split('\n') : []).map(String);
+        if (!rows.length) return no('rows: a list of strings, the block to draw');
+        const col = Math.round(+args.col || 0), row = Math.round(+args.row || 0), H = s.grid.length, W = [...s.grid[0]].length;
+        const g = s.grid.map(r => [...r]); let n = 0, off = 0;
+        rows.forEach((r, i) => [...r].forEach((ch, j) => { if (ch === ' ') return; const z = row + i, x = col + j; if (z < 0 || x < 0 || z >= H || x >= W) { off++; return; } if (g[z][x] !== ch) { g[z][x] = ch; n++; } }));
+        if (/Y/.test(rows.join(''))) g.forEach((r, z) => r.forEach((ch, x) => { if (ch === 'Y' && !(z >= row && z < row + rows.length && rows[z - row][x - col] === 'Y')) r[x] = '.'; }));   // one player
+        s.grid = g.map(r => r.join(''));
+        if (args.legend) s.legend = { ...(s.legend || {}), ...args.legend };
+        return ok({ changed: n, ...(off ? { outside: `${off} squares fell outside the ${W} x ${H} map and were left out` } : {}), rows: s.grid }, `drew ${n} squares at column ${col}, row ${row}`);
       }
       case 'place': {
         if (!s.generate) return no('the map is not generated: set_map with method "generate" first');
@@ -581,7 +604,7 @@ export function agentSystem(skill, voices) {
   return `You are the world builder of Tablefolk, a 3D tabletop game whose characters are played by AI models. You build and change a world (a scenario) by calling tools; the player sees the world when you call finish.
 
 How to work:
-- Start with set_map (the kind of map; a living world uses "generate"), then set_meta (title, subtitle, intro, time, dayMinutes, threats, goal), then add the characters one by one with character, then things (object), events, and building styles (place style) where they help.
+- Start with set_map (the kind of map; a living world uses "generate"; ONE ROOM, or a few rooms drawn square by square, uses "grid": asked for as one room, or the whole story happens in one small indoor place such as a study, a shop or a cell. Give it the whole map as rows at once, or only a size for an empty walled room and then draw_map blocks into it: walls and doors for inner rooms, things, the characters' digits. A drawn map is a talk scene: no jobs, homes or threats), then set_meta (title, subtitle, intro, time, dayMinutes, threats, goal), then add the characters one by one with character, then things (object), events, and building styles (place style) where they help.
 - Use get_catalog when unsure of a body, job, object type, place or building field; use preview to see where everything lands; validate to see the problems.
 - A tool that fails tells you why: fix the arguments and call it again. Do not repeat a call that worked.
 - Keep each call small: one character, one object. Several calls in one turn are fine.
