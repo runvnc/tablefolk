@@ -5168,33 +5168,63 @@ function lowestSkinnedY(ms,c){
   return lo;
 }
 let feetChecks=0;
+// Figures stand on their feet in every clip they move in (2026-12-06; the owner
+// saw a wizard's foot sink into the ground): each idle, walk, run and talk clip
+// is measured on its own while it plays (every 8th frame, FEET_SAMPLES samples,
+// after its first 12 frames of blending), and the body is raised by the dip
+// below the floor that clip has, easing between clips as they blend. Only the
+// idle clip used to be checked, once: wizard.glb's Walk dips 2.8 cm and its Run
+// 6 cm (model units, ~1 and 2 cm in the game) lower than its Idle. The first
+// sample skins every vertex and keeps each mesh's lowest ones (within 12 cm,
+// the soles); the rest skin only those. Figures take turns (a different frame
+// of the 8 each). Once every clip played is measured, only the easing runs.
+// g.feetCheck: {lowestBelowRoot, raised} of the idle clip as before, and
+// clips: {clip name: raised} for each clip measured.
+const FEET_MODES=new Set(['idle','walk','run','panic','talk']), FEET_SAMPLES=16, FEET_MAX=.08;
 function standOnFeet(g,inner){
-  // sampled every 8 frames for about two seconds of the idle clip (a foot dips
-  // part of the way through). The first sample skins every vertex and keeps
-  // each mesh's lowest ones (within 12 cm); the rest skin only those. Figures
-  // take turns (a different frame of the 8 each).
-  let frames=0, lo=Infinity; const V=new BABYLON.Vector3(), turn=feetChecks++%8, cache=new Map();
+  const turn=feetChecks++%8, cache=new Map(), base=inner.position.y, V=new BABYLON.Vector3();
+  const clips=new Map();   // AnimationGroup -> {lo, n, raise}
+  let frames=0, cur=0, want=0, lastAg=null, since=0;
+  g.feetCheck={lowestBelowRoot:null,raised:0,clips:{}};
+  const sample=()=>{
+    let lo=Infinity;
+    for(const ms of g.root.getChildMeshes(false)){
+      if(!ms.skeleton || !(ms.getTotalVertices?.()>0)) continue;   // hidden ones too: first person hides the player's body
+      const c=cache.get(ms);
+      if(c?.idx){ const y=lowestSkinnedY(ms,c)-g.root.position.y; if(y<lo) lo=y; continue; }
+      const pos=ms.getPositionData(true,true); if(!pos) continue; const W=ms.getWorldMatrix(), ys=new Float32Array(pos.length/3);
+      let mlo=Infinity;
+      for(let i=0;i<pos.length;i+=3){ BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(pos[i],pos[i+1],pos[i+2],W,V); const rel=V.y-g.root.position.y; ys[i/3]=rel; if(rel<mlo) mlo=rel; }
+      if(mlo<lo) lo=mlo;
+      const idx=[]; for(let v=0;v<ys.length;v++) if(ys[v]<mlo+.12) idx.push(v);
+      idx.sort((a,b)=>ys[a]-ys[b]); cache.set(ms,{idx:idx.slice(0,400)});
+    }
+    return lo;
+  };
   const obs=state.scene.onAfterRenderObservable.add(()=>{
     frames++;
     if(!g.root || g.root.isDisposed?.() || g.defeated){ state.scene.onAfterRenderObservable.remove(obs); return; }
-    if((frames+turn)%8) return;
+    const ag=g.activeRigAnim;
+    if(ag!==lastAg){ lastAg=ag; since=0; }
+    since++;
+    const rec=ag && FEET_MODES.has(g.rigMode) ? (clips.get(ag) || clips.set(ag,{lo:Infinity,n:0,raise:0}).get(ag)) : null;
+    // the raise this clip wants; a clip still being measured keeps the last one meanwhile
+    if(rec) want=rec.n>=FEET_SAMPLES ? rec.raise : Math.max(want,rec.raise);
+    if(Math.abs(want-cur)>1e-4){
+      cur+=(want-cur)*Math.min(1,(state.scene.getEngine().getDeltaTime()||16)/1000*6); if(Math.abs(want-cur)<5e-4) cur=want;
+      inner.position.y=base+cur/(g.root.scaling.y||1);
+    }
+    if(!rec || rec.n>=FEET_SAMPLES || since<12 || (frames+turn)%8) return;
     try{
-      for(const ms of g.root.getChildMeshes(false)){
-        if(!ms.skeleton || !(ms.getTotalVertices?.()>0)) continue;   // hidden ones too: first person hides the player's body
-        const c=cache.get(ms);
-        if(c?.idx){ const y=lowestSkinnedY(ms,c)-g.root.position.y; if(y<lo) lo=y; continue; }
-        const pos=ms.getPositionData(true,true); if(!pos) continue; const W=ms.getWorldMatrix(), ys=new Float32Array(pos.length/3);
-        let mlo=Infinity;
-        for(let i=0;i<pos.length;i+=3){ BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(pos[i],pos[i+1],pos[i+2],W,V); const rel=V.y-g.root.position.y; ys[i/3]=rel; if(rel<mlo) mlo=rel; }
-        if(mlo<lo) lo=mlo;
-        const idx=[]; for(let v=0;v<ys.length;v++) if(ys[v]<mlo+.12) idx.push(v);
-        idx.sort((a,b)=>ys[a]-ys[b]); cache.set(ms,{idx:idx.slice(0,400)});
+      const lo=sample()-cur;   // below the root, without our raise
+      if(!Number.isFinite(lo)) return;
+      rec.n++; if(lo<rec.lo) rec.lo=lo;
+      const sink=-rec.lo; rec.raise=sink>.002 ? Math.min(sink,FEET_MAX) : 0;
+      if(rec.n===FEET_SAMPLES){
+        g.feetCheck.clips[ag.name]=+rec.raise.toFixed(4);
+        if(g.rigMode==='idle' && g.feetCheck.lowestBelowRoot==null){ g.feetCheck.lowestBelowRoot=+rec.lo.toFixed(4); g.feetCheck.raised=+rec.raise.toFixed(4); }
       }
     }catch(e){ console.warn('[figure] stand on feet',e); }
-    if(frames<128) return;
-    state.scene.onAfterRenderObservable.remove(obs);
-    const sink=-lo; g.feetCheck={lowestBelowRoot:+lo.toFixed(4),raised:0};
-    if(Number.isFinite(lo) && sink>.002 && sink<.06){ inner.position.y+=sink/(g.root.scaling.y||1); g.feetCheck.raised=+sink.toFixed(4); }
   });
 }
 async function createFigure(id,pos,model,label){

@@ -1447,6 +1447,7 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
   function frame() {
     if (fadeDirty && fadeTex && !fadeTex.isDisposed?.()) { fadeTex.update(fadeData); fadeDirty = false; }
     if (list.length || closedList.length) { lod(false); if (instanced.length) cutPieces(); }
+    if (clipU.on || clipLid) clipLids();
   }
   function start() { state.scene.onBeforeRenderObservable.add(frame); }
   if (window.TABLEFOLK_SCENE_READY) start(); else addEventListener('tablefolk-scene-ready', start, { once: true });
@@ -1485,6 +1486,70 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
     b.pl = null;
   }
   function roomBuilding(room) { const k = roomKey(room); return list.find(b => b.rooms.some(r => roomKey(r) === k)) || null; }
+
+  // ---- lids over cut walls (2026-12-06; the owner: "tops of walls look unfinished in third person") ----
+  // A wall cut per pixel (the storey clip below, the follow camera's cutaway) is an open box: the timber
+  // frame, posts and panel ends inside it showed from above. The squares of a cut wall get a flat top
+  // just under the cut, the wall's own thickness (the frame's on timbered ground floors), along the run
+  // from the square's centre to each wall neighbour. lidRects(x, z): those rectangles [cx, cz, sx, sz].
+  let lidIdx = null, lidIdxSig = '';
+  function lidIndex() {
+    const sig = builtTok + ':' + list.length + ':' + closedList.length;
+    if (lidIdx && sig === lidIdxSig) return lidIdx;
+    lidIdx = new Map(); lidIdxSig = sig;
+    for (const b of all()) {
+      const walls = b.sp?.walls; if (!walls) continue;
+      // timbered ground floors: the frame (posts .28 deep) stands out of the .18 panel
+      const w = /^(plaster_timber|plank_barn)$/.test(b.spec?.style || b.sp?.style || '') ? .29 : .19;
+      for (const k of walls) if (!lidIdx.has(k)) lidIdx.set(k, { walls, w });
+    }
+    return lidIdx;
+  }
+  function lidRects(x, z) {
+    const e = lidIndex().get(x + ',' + z); if (!e) return [];
+    const { walls, w } = e, out = [[x, z, w, w]], a = .5 - w / 2, c = w / 2 + a / 2;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (walls.has((x + dx) + ',' + (z + dz))) out.push(dx ? [x + dx * c, z, a, w] : [x, z + dz * c, w, a]);
+    return out;
+  }
+  // the storey clip's lids: timber (the look of the top plate just above the cut), one mesh, world-space UVs;
+  // rebuilt when the clip changes. In squares the cutaway cuts lower, its discard takes them too (the timber
+  // material carries the cut plugin).
+  let clipLid = null, clipLidSig = '';
+  function clipLids() {
+    const sig = clipU.on ? [clipU.x0, clipU.z0, clipU.x1, clipU.z1, clipU.y.toFixed(3), builtTok, list.length, closedList.length].join('|') : '';
+    if (sig === clipLidSig && (!clipLid || (!clipLid.isDisposed() && clipLid.getScene() === state.scene))) return;
+    clipLidSig = sig;
+    if (clipLid) { try { clipLid.dispose(false, false); } catch {} clipLid = null; }
+    if (!sig || !state.scene) return;
+    const P = [], N = [], U = [], I = [], y1 = clipU.y - .005, y0 = y1 - .05, [tu, tv] = tile('timber');
+    for (const k of lidIndex().keys()) {
+      const [x, z] = k.split(',').map(Number);
+      if (x < clipU.x0 || x > clipU.x1 || z < clipU.z0 || z > clipU.z1) continue;
+      for (const [cx, cz, sx, sz] of lidRects(x, z)) {
+        const xa = cx - sx / 2, xb = cx + sx / 2, za = cz - sz / 2, zb = cz + sz / 2, along = sx >= sz;
+        // top, then the four sides (no bottom: never seen); grain along the run
+        const quads = [[[xa, y1, za], [xb, y1, za], [xb, y1, zb], [xa, y1, zb], [0, 1, 0]],
+          [[xa, y0, za], [xb, y0, za], [xb, y1, za], [xa, y1, za], [0, 0, -1]], [[xb, y0, zb], [xa, y0, zb], [xa, y1, zb], [xb, y1, zb], [0, 0, 1]],
+          [[xa, y0, zb], [xa, y0, za], [xa, y1, za], [xa, y1, zb], [-1, 0, 0]], [[xb, y0, za], [xb, y0, zb], [xb, y1, zb], [xb, y1, za], [1, 0, 0]]];
+        for (const [p0, p1, p2, p3, n] of quads) {
+          const o = P.length / 3;
+          for (const p of [p0, p1, p2, p3]) {
+            P.push(...p); N.push(...n);
+            const u = n[1] ? (along ? p[0] : p[2]) : (n[0] ? p[2] : p[0]), v = n[1] ? (along ? p[2] : p[0]) : p[1];
+            U.push(u / tu, v / tv);
+          }
+          // wound so the front is the normal's side (walls.js batch's rule; the cut plugin discards back faces)
+          const cr = cross(sub(p1, p0), sub(p2, p0));
+          if (dot(cr, n) > 0) I.push(o, o + 2, o + 1, o, o + 3, o + 2); else I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        }
+      }
+    }
+    if (!P.length) return;
+    const m = new BABYLON.Mesh('kit_clip_lids', state.scene), vd = new BABYLON.VertexData();
+    vd.positions = P; vd.normals = N; vd.uvs = U; vd.indices = I; vd.applyToMesh(m);
+    m.material = materials().wall.timber; m.isPickable = false; m.receiveShadows = true;
+    clipLid = m;
+  }
   function clip(key) {
     if (!key) { clipU.on = 0; return; }
     if (key === 'all') { Object.assign(clipU, { on: 1, x0: -1e6, z0: -1e6, x1: 1e6, z1: 1e6, y: (state.terrainTopY ?? 0) + wallH() - .2 }); return; }
@@ -1502,7 +1567,7 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
     enabled, kitOn, build, group, assemble, specFor, closedWanted, closed, closedList: () => closedList,
     setAlpha: (key, a) => { const b = byKey.get(key); if (!b || !b.rid || b.rid > 255) return; const v = Math.round(Math.max(0, Math.min(1, a)) * 255); if (fadeData[b.rid * 4] !== v) { fadeData[b.rid * 4] = v; fadeDirty = true; } },
     roofBox: key => byKey.get(key)?.roofBox || null,
-    claims: (x, z) => claimedCells.has(x + ',' + z),
+    claims: (x, z) => claimedCells.has(x + ',' + z), lidRects,
     solidAt: (x, z) => solidCells.size > 0 && solidCells.has(Math.round(x) + ',' + Math.round(z)), stairBodies: () => stairBodies.length,
     has: key => byKey.has(key), roomBuilding, clip, list: () => list, stats, lod: () => lod(true), get clipState() { return { ...clipU }; },
   };
