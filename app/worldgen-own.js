@@ -14,8 +14,9 @@
  *                              local network: the browser's permission ('loopback-network' / 'local-network'),
  *                              Safari; {level: ok|prompt|denied|safari, text, cmd}
  *     probe(base, key), listModels(base, key), detect({url, key, onAsk}), why(result)   GET <base>/models at an
- *                              address, or at the usual local servers' (llama-server 8080, vLLM 8000, LM Studio 1234,
- *                              Ollama 11434, text-generation-webui 5000), and a line about a failure
+ *                              address, or at the usual local servers' (llama-server / Basalt 8080, Strata 8791, vLLM / oMLX 8000,
+ *                              LM Studio 1234, Ollama 11434, text-generation-webui 5000; nothing there: a wider
+ *                              scan of EXTRA_PORTS), and a line about a failure
  *     modelInfo(cfg?)          { context, maxOutput, tools, source }: what the provider reports (answers get
  *                              what the window leaves, within the model's limit; 32768 when nothing says)
  *                              (this browser's localStorage, 'tablefolk_own_model')
@@ -144,7 +145,9 @@
   //   'none' (nothing answered) | 'unreachable' (nothing, or it refuses this site: a cross-origin isolated
   //   page cannot tell these apart) | 'timeout' | 'notopenai' (answered, no model list; tablefolk: it is Tablefolk) |
   //   'self' (this Tablefolk) | 'blocked' (the browser's permission or Safari: access) }
-  const PORTS = [[8080, 'llama-server'], [8000, 'vLLM'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
+  // the usual ports first; when none of them has a model server, a wider second scan (EXTRA_PORTS)
+  const PORTS = [[8080, 'llama-server (or Basalt, Project Maya, an older Strata)'], [8791, 'Strata'], [8000, 'vLLM (or oMLX)'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
+  const EXTRA_PORTS = [[10240, 'oMLX'], [5001, 'KoboldCpp'], [1337, 'Jan'], [39281, 'Jan'], [4891, 'GPT4All'], [52415, 'exo'], [8081, ''], [8082, ''], [8001, ''], [8002, ''], [8888, ''], [9000, ''], [3000, ''], [7860, ''], [8880, '']];
   function kindOf(d, base) {
     const list = d?.data || [], owners = list.map(m => String(m.owned_by || '')).join(' ');
     if (/llamacpp/i.test(owners) || (Array.isArray(d?.models) && list.some(m => m.meta))) return 'llama-server';
@@ -152,7 +155,7 @@
     if (/organization_owner/.test(owners)) return 'LM Studio';
     if (/\blibrary\b/.test(owners)) return 'Ollama';
     let port = ''; try { port = +new URL(base).port; } catch {}
-    const guess = PORTS.find(p => p[0] === port);
+    const guess = [...PORTS, ...EXTRA_PORTS].find(p => p[0] === port && p[1]);
     return guess ? 'probably ' + guess[1] : 'OpenAI-compatible server';
   }
   async function isTablefolk(base) {
@@ -198,13 +201,21 @@
     const bases = [...new Set([/^https?:\/\//.test(typed) ? typed : '', ...PORTS.map(([p]) => `http://localhost:${p}/v1`)].filter(Boolean))];
     let a = await access('http://localhost/');
     if (a.level === 'prompt') { onAsk?.(a); await askPermission(a, bases.find(b => hostKind(new URL(b).hostname) === 'loopback') || bases[0]); a = await access('http://localhost/'); }
-    const results = await Promise.all(bases.map(async b => {
+    const one = async b => {
       const kind = hostKind(new URL(b).hostname);
       if (kind === 'loopback' && (a.level === 'denied' || a.level === 'safari')) return { base: b, status: 'blocked', access: a };
       if (kind !== 'loopback') return listModels(b, b === typed ? key : '');
       return probe(b, b === typed ? key : '');
-    }));
-    return { results, access: a, isolated: !!self.crossOriginIsolated, origin: location.origin };
+    };
+    let results = await Promise.all(bases.map(one));
+    // nothing found on the usual ports: scan the less common ones too (Strata 8791 is in the first list)
+    let wider = false;
+    if (!results.some(r => r.status === 'ok') && a.level !== 'denied' && a.level !== 'safari') {
+      wider = true;
+      const more = EXTRA_PORTS.map(([p]) => `http://localhost:${p}/v1`).filter(b => !bases.includes(b));
+      results = results.concat(await Promise.all(more.map(one)));
+    }
+    return { results, access: a, wider, isolated: !!self.crossOriginIsolated, origin: location.origin };
   }
   // A line about one failed result, for the page (the same words for Detect and the model list)
   function why(r) {

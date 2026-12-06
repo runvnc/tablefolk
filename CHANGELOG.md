@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-06
 
+- Builder, Detect: Strata (8791) among the usual ports (8080 also covers Basalt, Project Maya and older Strata; 8000 vLLM or oMLX); when none has a model server, a wider scan (oMLX 10240, KoboldCpp 5001, Jan 1337/39281, GPT4All 4891, exo 52415, and 8081, 8082, 8001, 8002, 8888, 9000, 3000, 7860, 8880).
+
 - The builder moved to /builder (/world and /world/... redirect with 308). The game's opening screen opens a world file (picture, .zip or .json: a button, or drop it on the screen).
 - Builder, "Local server" (was "your own key"): an OpenAI-compatible server is the default (http://localhost:8080/v1); Detect probes llama-server, vLLM, LM Studio, Ollama and text-generation-webui ports; the server's models are listed and the first is picked until you choose one. On a public site it checks the browser's local-access permission (loopback-network) and says how to allow it (Chrome: site-information icon → Apps on device; Firefox: the blocked icon or Device apps and services), and on Safari recommends Chrome/Firefox or Docker. "This Tablefolk server" is shown, disabled (not available yet).
 - Dockerfile: `docker build -t tablefolk . && docker run --rm -p 127.0.0.1:8000:8000 tablefolk` (Bun 1.4.3, HOST=0.0.0.0 inside, no compose).
