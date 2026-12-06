@@ -577,7 +577,7 @@
         const { pad } = PG.doorPad(o); if (!inBoard(...pad)) continue;
         push(Math.round(o.z) + z0 + .1, () => { const [px, py] = cellToPx(...pad); ctx.fillStyle = 'rgba(255,209,90,.45)'; ctx.strokeStyle = '#ffd15a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px + s / 2, py + s / 2, s * .4, s * .4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); if (s >= 20) { ctx.font = `700 ${Math.round(s * .26)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2a08'; ctx.fillText('door', px + s / 2, py + s / 2); } });
       }
-      bookHits = [];
+      onScreen = !target; if (onScreen) bookHits = [];
       const folk = [...L.agents.filter(at).map(a => ({ a, kind: 'agent' })), ...(at(L.player) ? [{ a: L.player, kind: 'player' }] : [])];
       for (const f of folk) { const r = f.a.at[1] + z0; push(r + .4, () => drawFolk(ctx, f)); }
       for (const r of [...rows.keys()].sort((a, b) => a - b)) for (const f of rows.get(r)) f();
@@ -780,7 +780,7 @@
     }
     // the world's books (books.js) someone carries: a small book on the top right of its square;
     // clicking it opens that book in the builder (opts.onSelect({kind: 'book', id}))
-    let bookHits = [];
+    let bookHits = [], onScreen = true;   // (a drawing for a picture, draw(target), keeps the screen's click areas)
     function booksOf(f) {
       const bs = Object.entries(scn?.books || {}); if (!bs.length) return [];
       const items = (f.kind === 'player' ? f.a.items : f.a.inventory?.items) || [];
@@ -793,7 +793,7 @@
         ctx.fillStyle = b.color || '#7a3b2e'; ctx.strokeStyle = '#fff7e0'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = 'rgba(255,247,224,.85)'; ctx.fillRect(x0 + w * .22, y0 + h * .25, w * .56, Math.max(1, h * .08));
-        bookHits.push({ x0: x0 - 2, y0: y0 - 2, x1: x0 + w + 2, y1: y0 + h + 2, id });
+        if (onScreen) bookHits.push({ x0: x0 - 2, y0: y0 - 2, x1: x0 + w + 2, y1: y0 + h + 2, id });
       });
     }
     function drawFolk(ctx, f) {
