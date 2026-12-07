@@ -6,7 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-07
 
-- Builder, Detect: when a server refuses the page (or nothing could be read), an info card shows how to allow it, one opening section per server: Strata (cors_origins in strata-<model>.json, with the install folder per OS), llama-server, Ollama (OLLAMA_ORIGINS on Linux, Mac, Windows), LM Studio, vLLM, Jan, text-generation-webui, KoboldCpp.
+- Builder, Detect: when a server refuses the page (or nothing could be read), an info card shows how to allow it, one opening section per server: Strata (cors_origins in strata-<model>.json, with the install folder per OS), llama-server, Ollama (OLLAMA_ORIGINS on Linux, Mac, Windows), LM Studio, vLLM, Jan, text-generation-webui, KoboldCpp. The card is highlighted (accent border and tint).
 - Builder, Detect on a cross-origin-isolated page (tablefolk.world): when no model list could be read, it no longer says "nothing answered"; it says a running server is probably refusing the page (CORS), that the page cannot tell a refusal from an empty port, and names the setting (llama-server allows by default; Strata `cors_origins`).
 
 ## 2026-12-06
