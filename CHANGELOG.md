@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-07
+
+- Builder, Detect on a cross-origin-isolated page (tablefolk.world): when no model list could be read, it no longer says "nothing answered"; it says a running server is probably refusing the page (CORS), that the page cannot tell a refusal from an empty port, and names the setting (llama-server allows by default; Strata `cors_origins`).
+
 ## 2026-12-06
 
 - Builder, Detect: Strata (8791) among the usual ports (8080 also covers Basalt, Project Maya and older Strata; 8000 vLLM or oMLX); when none has a model server, a wider scan (oMLX 10240, KoboldCpp 5001, Jan 1337/39281, GPT4All 4891, exo 52415, and 8081, 8082, 8001, 8002, 8888, 9000, 3000, 7860, 8880).
