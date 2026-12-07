@@ -224,7 +224,7 @@
     const c = s => '<code>' + e(s) + '</code>', pre = s => '<pre>' + e(s) + '</pre>';
     const S = [
       ['Strata', 'Off until the page is listed in the model\'s config.', [
-        'Open the model\'s config file, <b>strata-&lt;model&gt;.json</b> in Strata\'s install folder:<ul><li>Linux and Mac: ' + c('~/.local/share/strata/install/') + ' (or ' + c('$XDG_DATA_HOME/strata/install/') + ')</li><li>Windows: ' + c('%LOCALAPPDATA%\\Strata\\install\\') + '</li><li>Set ' + c('STRATA_INSTALL_DIR') + ', or installed elsewhere: the ' + c('install') + ' folder there.</li></ul>On Linux or Mac, ' + c('ls ~/.local/share/strata/install/strata-*.json') + ' lists them. Not ' + c('run-defaults.json') + ' or the launch presets: they cannot hold this key.',
+        'Open the model\'s config file, <b>strata-&lt;model&gt;.json</b> in Strata\'s install folder:<ul><li>Linux and Mac: ' + c('~/.local/share/strata/install/') + ' (or ' + c('$XDG_DATA_HOME/strata/install/') + ')</li><li>Windows: ' + c('%LOCALAPPDATA%\\Strata\\install\\') + '</li><li>Installed somewhere else, or ' + c('STRATA_INSTALL_DIR') + ' set: the ' + c('install') + ' folder there.</li></ul>On Linux or Mac, ' + c('ls ~/.local/share/strata/install/strata-*.json') + ' lists them. Not ' + c('run-defaults.json') + ' or the launch presets: they cannot hold this key.',
         'Add this key (to the top-level object):' + pre('"cors_origins": ["' + o + '"]'),
         'Stop Strata and start it again (' + c('strata launch') + ' copies the file at each start).']],
       ['llama-server (llama.cpp)', 'Open to every page by default.', [
