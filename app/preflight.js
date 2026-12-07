@@ -98,7 +98,7 @@
     ['orders.js?v=20261203a'],
     ['decider.js?v=20261127c'],
     ['speech-input.js?v=20261204b'],
-    ['worldgen-own.js?v=20261206b'],
+    ['worldgen-own.js?v=20261207a'],
     ['online-brain.js?v=20261206a'],
     ['menus.js?v=20261203a', 'module'],
     ['story.js?v=20261127a', 'module'],

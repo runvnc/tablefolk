@@ -217,6 +217,39 @@
     }
     return { results, access: a, wider, isolated: !!self.crossOriginIsolated, origin: location.origin };
   }
+  // How to let this page in (CORS), per server: an info card of <details> (checked 2026-12-07 against each
+  // server's source and docs). open: the server to show opened (a Detect kind, e.g. 'Strata').
+  function corsHelp(open = '') {
+    const o = location.origin, host = location.host, e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const c = s => '<code>' + e(s) + '</code>', pre = s => '<pre>' + e(s) + '</pre>';
+    const S = [
+      ['Strata', 'Off until the page is listed in the model\'s config.', [
+        'Open the model\'s config file, <b>strata-&lt;model&gt;.json</b> in Strata\'s install folder:<ul><li>Linux and Mac: ' + c('~/.local/share/strata/install/') + ' (or ' + c('$XDG_DATA_HOME/strata/install/') + ')</li><li>Windows: ' + c('%LOCALAPPDATA%\\Strata\\install\\') + '</li><li>Set ' + c('STRATA_INSTALL_DIR') + ', or installed elsewhere: the ' + c('install') + ' folder there.</li></ul>On Linux or Mac, ' + c('ls ~/.local/share/strata/install/strata-*.json') + ' lists them. Not ' + c('run-defaults.json') + ' or the launch presets: they cannot hold this key.',
+        'Add this key (to the top-level object):' + pre('"cors_origins": ["' + o + '"]'),
+        'Stop Strata and start it again (' + c('strata launch') + ' copies the file at each start).']],
+      ['llama-server (llama.cpp)', 'Open to every page by default.', [
+        'If it was started with ' + c('--tools') + ', ' + c('--agent') + ' or MCP servers, it allows only its own page: add ' + c('--cors-origins ' + o) + ' to its command line (or set ' + c('LLAMA_ARG_CORS_ORIGINS=' + o) + ') and start it again.']],
+      ['Ollama', 'Allows only localhost pages by default; the setting is OLLAMA_ORIGINS.', [
+        '<b>Linux</b> (the service): ' + c('sudo systemctl edit ollama.service') + ', add under ' + c('[Service]') + ':' + pre('Environment="OLLAMA_ORIGINS=' + o + '"') + 'then ' + c('sudo systemctl daemon-reload && sudo systemctl restart ollama') + '.',
+        '<b>Mac</b> (the app): ' + c('launchctl setenv OLLAMA_ORIGINS "' + o + '"') + ' in Terminal, then quit Ollama from the menu bar and open it again (again after a restart of the Mac).',
+        '<b>Windows</b>: quit Ollama from the taskbar; Settings → search "environment variables" → Edit environment variables for your account → New: ' + c('OLLAMA_ORIGINS') + ' = ' + c(o) + '; start Ollama again.']],
+      ['LM Studio', 'Off by default.', [
+        'Developer tab → server settings → turn on <b>Enable CORS</b>, and restart the server.',
+        'Or from a terminal: ' + c('lms server start --cors') + '.']],
+      ['vLLM', 'Off by default.', [
+        'Add ' + c('--allowed-origins \'["' + o + '"]\'') + ' (a JSON list) to ' + c('vllm serve') + ' and start it again.']],
+      ['Jan', 'Allows only localhost and its own app by default.', [
+        'Settings → <b>Local API Server</b> → Configuration (top right).',
+        'Under <b>Trusted Hosts</b> add ' + c(host) + '; leave Cross-Origin Resource Sharing on; restart the server.']],
+      ['text-generation-webui', 'With --api it allows only localhost pages.', [
+        'It has no setting for one site: starting it with ' + c('--api --listen') + ' allows every page (and opens it to your network: add ' + c('--api-key') + ').']],
+      ['KoboldCpp', 'Open to every page by default: nothing to change.', []],
+    ];
+    return '<div class="corsHelp"><b>How to let this page use your server</b> (it must allow requests from ' + c(o) + '):' +
+      S.map(([name, line, steps]) => '<details' + (open && name.toLowerCase().startsWith(String(open).toLowerCase().split(/[ (]/)[0]) ? ' open' : '') + '><summary>' + e(name) + ' <span class="muted">' + e(line) + '</span></summary>' +
+        (steps.length ? '<ol>' + steps.map(s => '<li>' + s + '</li>').join('') + '</ol>' : '') + '</details>').join('') +
+      '<div class="muted">Then press Detect again.' + (isHosted() ? ' The browser also asks once whether this site may reach apps on this device: allow it.' : '') + '</div></div>';
+  }
   // A line about one failed result, for the page (the same words for Detect and the model list)
   function why(r) {
     const at = r.base.replace(/^https?:\/\//, '').replace(/\/v1$/, '');
@@ -427,5 +460,5 @@
   const revise = (scenario, request, emit, opts = {}) => opts.agent ? runAgent('', '', emit, scenario, request, opts) : runWith({ scenario, request }, 'change: ' + request, emit);
 
   window.tfOwnModel = { get, set, forgetKey, chooseModel, chosenModel, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL, LOCAL_URL,
-    isHosted, hostKind, access, watchAccess, probe, listModels, detect, why };
+    isHosted, hostKind, access, watchAccess, probe, listModels, detect, why, corsHelp };
 })();
