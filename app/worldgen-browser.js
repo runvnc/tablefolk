@@ -80,7 +80,7 @@
       let ctx = context || 0;
       try { const dev = await import('/libs/device/index.js'), hw = await dev.detectHardware(); ctx = Math.max(ctx, b.contextFor((dev.usableGB(hw) || 0) - (size === '9B' ? 3.4 : 9.4) - .8, size, { max: 32768 })); } catch {}
       const engine = await b.loadBonsai2(status, { size, ...(ctx ? { context: ctx } : {}) });
-      L = { generate: (messages, opts, onToken) => b.generateBonsai2(engine, '', { messages, maxTokens: opts.maxTokens || 2048, temperature: opts.temperature, enableThinking: !!opts.enableThinking, onToken }), clear: () => {}, context: engine.context || ctx || 8192, engine, bonsai: b, unload: () => engine.unload?.() };
+      L = { generate: (messages, opts, onToken) => b.generateBonsai2(engine, '', { messages, maxTokens: opts.maxTokens || 2048, temperature: opts.temperature, enableThinking: !!opts.enableThinking, onToken }), clear: () => {}, sees: !!engine.sees, context: engine.context || ctx || 8192, engine, bonsai: b, unload: () => engine.unload?.() };
     } else if (WLLAMA_FAST.test(key)) {
       // Inkling 2 Mini, SenseNova-Loop-9B on the fast llama.cpp build (agent mode only):
       // a 32k window (their caches are small: 112 MB at 8k for SenseNova)
@@ -608,7 +608,7 @@
     await model(emit, { context: 16384 });
     const can = A.canAgent(modelKey);
     if (!can.ok) throw new Error(`agent mode cannot run ${modelKey}: ${can.why}`);
-    return A.localBackend({ name: modelKey + ' (in this browser)', format: can.format, context: L.context || 8192,
+    return A.localBackend({ name: modelKey + ' (in this browser)', format: can.format, context: L.context || 8192, sees: !!L.sees,
       generate: (messages, opts, onToken) => L.generate(messages, { agentId: 'worldgen-agent', temperature: opts.temperature, maxTokens: opts.maxTokens }, onToken),
       raw: L.raw ? (prompt, opts, onToken) => L.raw(prompt, opts, onToken) : null });
   }

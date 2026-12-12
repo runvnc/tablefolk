@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Bonsai sees: Settings → "Bonsai sees" (or `?bonsaisight=1`) loads Qwen's vision projector beside Bonsai 2 9B / 2.5 27B in the browser (+0.9 GB), so `look()` and `map()` give it the picture itself, in the game and in the builder's agent mode; skipped, with a note, on a card without room (9B: 8 GB, 27B: 16 GB).
+- `tools/bump.py`: `sight.js` no longer bumps `model-sight.js` too.
 - Homestead package (`packages/homestead`, `scenarios/thornfield.json`, the scenario skill's `homestead.md`): thirst on the clock with water (wells, springs, ponds, streams) and `drink_water()`, a waterskin; berry bushes, herb patches and mushrooms to forage; `plant(crop)` grows what was harvested; deer, stags and foxes wander in for hunters and give meat and hides; `craft(thing)` and `brew(thing)` (waterskin, bandage, torch, bow, snare, campfire; healing potion, tonic, stew); forager, herbalist and hunter jobs.
 - Packages: `api.place`, `api.floorAt`, `api.despawn`; a command with its own `allowed(g)` test can let the player use it too (`allowPlayer: true`).
 - Map picture (`map()`): the parts above the wall tops are hidden mesh by mesh instead of with a clip plane (the plane's shader variants froze a village for 7 s on the first map), labels go beside their mark wherever there is room, fences are not labelled.

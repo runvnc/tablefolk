@@ -10,7 +10,7 @@ import { loadModel as loadModelWllama3, getCapabilityInfo as getCapWllama3 } fro
 import { generate as generateWllama3, createWllama3Engine } from '../../libs/brain/engines/wllama-runner.js';
 import { OpenAI, collect } from '../../libs/brain/engines/openai.js';
 import { getBuiltInResponseFormat, getGrammarInstruction, buildDynamicGrammar } from './grammar.js?v=20261018a';
-import { loadBonsai2, generateBonsai2, contextFor as bonsaiContextFor, extraGBFor as bonsaiExtraGB } from '../../libs/brain/engines/bonsai2.js';
+import { loadBonsai2, generateBonsai2, contextFor as bonsaiContextFor, extraGBFor as bonsaiExtraGB, sightGB as bonsaiSightGB, bonsaiSightWanted } from '../../libs/brain/engines/bonsai2.js';
 import { loadLfm3, generateLfm3 } from './lfm3-engine.js?v=20261030d';
 import { detectHardware, recommendModel, noteBrainSpeed, usableGB, deferMeasuring, runDeferred } from '../../libs/device/index.js';
 // A first visit's GPU measurements (bandwidth, memory probe) do not run during the
@@ -248,8 +248,17 @@ export function createAgentBrainManager(config = {}) {
       // 16384 for character turns (their prompts are a few thousand tokens; the builder takes more)
       const size = SUPPORTED_MODELS[currentModelKey]?.bonsaiSize || '27B', mem = SUPPORTED_MODELS[currentModelKey]?.memGB || 9.4;
       const context = bonsaiContextFor((usableGB(hw) || 0) - mem - 1.9 - 2, size, { max: 16384 });
-      engine = await loadBonsai2(status => onStatus(status), { size, context });
-      ctxExtraGB[currentModelKey] = bonsaiExtraGB(engine.context || context, size);
+      // sight (Settings > "Bonsai sees"): the projector only where the card holds it beside the model
+      // and the game (a 6 GB RTX 2060 ran out in the game's first look, 2026-12-12: 2.6 GB free beside it)
+      let sight = bonsaiSightWanted();
+      const free = usableGB(hw);
+      if (sight && free != null && free < mem + bonsaiSightGB(size) + 1.9 + .5) {
+        sight = false;
+        window.tablefolkDiag?.note('sight', `Bonsai sees is on, but this card (${free} GB usable) has no room for its vision part beside ${SUPPORTED_MODELS[currentModelKey].label.split(' (')[0]} and the game (${(mem + bonsaiSightGB(size) + 2.4).toFixed(1)} GB): it reads words only`);
+      }
+      engine = await loadBonsai2(status => onStatus(status), { size, context, sight });
+      ctxExtraGB[currentModelKey] = bonsaiExtraGB(engine.context || context, size) + (engine.sees ? bonsaiSightGB(size) : 0);
+      if (engine.sees || engine.sightError) window.tablefolkDiag?.note('sight', engine.sees ? `Bonsai sees: its vision projector is loaded (look() and map() show it pictures)` : `Bonsai's vision projector did not load (${String(engine.sightError).slice(0, 160)}): it reads words only`);
       ctxTokens[currentModelKey] = engine.context || context;   // (books.js: how many passages a turn gets)
       window.tablefolkDiag?.note('brain', `Bonsai 2 window ${engine.context || context} tokens`);
       const sessions = engine.maxSessions || 1;

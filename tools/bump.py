@@ -31,7 +31,7 @@ def bump(name):
         p = os.path.join(ROOT, ref)
         if not os.path.exists(p): continue
         s = open(p).read()
-        pat = re.compile(re.escape(base) + r'\?v=(\w+)')
+        pat = re.compile(r'(?<![\w.-])' + re.escape(base) + r'\?v=(\w+)')   # (not model-sight.js for sight.js)
         if not pat.search(s): continue
         s2 = pat.sub(lambda m: base + '?v=' + nextv(m.group(1)), s)
         if s2 != s:

@@ -29,6 +29,28 @@ export const SIZES = {
   '27B': { repo: 'prism-ml/Ternary-Bonsai-2.5-27B-GGUF', revision: '28a7093cc25bc151cc2b284c5570f12ce343fdcf', file: 'Ternary-Bonsai-2.5-27B-PTQ1_0.gguf', mirror: 'https://geebr-models.mindroot.io/bonsai/hf/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf', flag: '_bonsai25_loaded', name: 'Bonsai 2.5 27B', replaces: 'Ternary-Bonsai-2-27B-PTQ1_0.gguf' },   // mirrored on R2 2026-11-27 (SHA-256 checked)
   '9B': { repo: 'prism-ml/Ternary-Bonsai-2-9B-gguf', file: 'Ternary-Bonsai-2-9B-PTQ1_0.gguf', mirror: 'https://geebr-models.mindroot.io/bonsai/hf/prism-ml/Ternary-Bonsai-2-9B-gguf/resolve/82265ccc78ddaac4700286a35e9badcc32376dd9/Ternary-Bonsai-2-9B-PTQ1_0.gguf', flag: '_bonsai2_loaded_9B', name: 'Bonsai 2 9B' },   // mirrored on R2 2026-11-27 at Hugging Face revision 82265cc (SHA-256 checked); the fallback stays unpinned
 };
+// Sight (optional): the engine's vision tower takes a Qwen3.5 "mmproj" GGUF. Prism ML ships
+// one only for the 2B; the Bonsai README calls the 2B's the stock Qwen3.5 tower (its BF16 file is
+// byte for byte the size of Qwen3.5-2B's), the Hadamard rotation being applied inside the language
+// model, so the 9B and 27B take their base models' projectors: Qwen3.5-9B's and Qwen3.8-27B's
+// (unsloth's F16 files, Apache-2.0, pinned; the engine wants F16 or F32 for its vector tensors,
+// so not BF16). The engine checks the projector's width against the model when it loads.
+const MMPROJ = {
+  '9B': { url: 'https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf', gb: 0.86 },
+  '27B': { url: 'https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-F16.gguf', gb: 0.86 },
+};
+export const sightGB = (size = '27B') => MMPROJ[size]?.gb || 0;
+// the player's choice: ?bonsaisight=1 (or 0), else localStorage tablefolk_bonsai_sight ('1' on)
+export function bonsaiSightWanted() {
+  try {
+    const q = new URLSearchParams(globalThis.location?.search || '').get('bonsaisight');
+    if (q !== null) return q !== '0' && q !== 'off';
+    return globalThis.localStorage?.getItem('tablefolk_bonsai_sight') === '1';
+  } catch { return false; }
+}
+let seesNow = false;
+// whether the Bonsai loaded last can take pictures (its projector loaded)
+export const bonsaiSees = () => seesNow;
 export const BONSAI2_FILE = SIZES['27B'].file;
 import { mirrorAllowed, local, downloadTracker } from '../../models/index.js';
 const LOADED = '_bonsai2_loaded';   // the old flag (Bonsai 2 27B); per size: SIZES[size].flag, '1' cached from Hugging Face, 'r2' from the mirror
@@ -98,7 +120,7 @@ const pageContext = () => {
   const n = Math.round(Number(v));
   return n >= 1024 && n <= 131072 ? n : null;
 };
-export async function loadBonsai2(onStatus = () => {}, { context = CONTEXT, size = '27B', sessions = pageSessions() ?? 1 } = {}) {
+export async function loadBonsai2(onStatus = () => {}, { context = CONTEXT, size = '27B', sessions = pageSessions() ?? 1, sight = bonsaiSightWanted() } = {}) {
   context = pageContext() ?? context;   // ?bonsaictx= wins over the caller's choice
   patchMirrorHead();
   const S = SIZES[size] || SIZES['27B'], key = S.flag;
@@ -116,16 +138,25 @@ export async function loadBonsai2(onStatus = () => {}, { context = CONTEXT, size
   // a download names its source and speed (@tablefolk/models); its summary goes to "This device"
   const srcUrl = source === S.mirror ? S.mirror : 'https://huggingface.co/' + S.repo;
   let dl = null;
-  const model = await E.Qwen3_5ForConditionalGeneration.from_pretrained(source, {
-    file: S.file, mmproj: null, maxLength: context, ...(S.revision && source === S.repo ? { revision: S.revision } : {}),
+  const proj = sight ? MMPROJ[size]?.url || null : null;
+  const load = mmproj => E.Qwen3_5ForConditionalGeneration.from_pretrained(source, {
+    file: S.file, mmproj, maxLength: context, ...(S.revision && source === S.repo ? { revision: S.revision } : {}),
     onProgress: e => {
       if (e.kind === 'bytes' && e.total > 0 && !e.fromCache) { dl ||= downloadTracker(S.name, srcUrl, { lib: 'brain' }); dl.progress(e.loaded, e.total); onStatus(dl.text()); }
       else if (e.kind === 'bytes' && e.total > 0) onStatus(`reading cached ${S.name} ${Math.floor(100 * e.loaded / e.total)}% (${gb(e.loaded)} / ${gb(e.total)} GB)`);
-      else if (e.kind === 'tensors') onStatus('preparing ' + S.name + '…');
+      else if (e.kind === 'tensors') onStatus('preparing ' + S.name + (mmproj ? ' and its sight' : '') + '…');
       else onStatus(e.message || e.status || 'loading ' + S.name);
     },
   });
+  // with sight: the projector too; a projector that will not load (a download cut, a layout the
+  // engine refuses) leaves a Bonsai that reads text, as without sight
+  let model, sightError = null;
+  if (proj) {
+    try { model = await load(proj); }
+    catch (e) { sightError = String(e?.message || e); console.warn('[bonsai2] no sight:', sightError); dl = null; model = await load(null); }
+  } else model = await load(null);
   dl?.done();
+  seesNow = !!(proj && !sightError);
   local.set(key, source === S.mirror ? 'r2' : '1');
   // (a console line, not onStatus: the status line must end on the caller's "ready")
   if (S.replaces) dropCached(S.replaces).then(n => { if (n) { local.remove(LOADED); console.info('[bonsai2] removed the replaced Bonsai 2 27B from the cache'); } }).catch(() => {});
@@ -135,7 +166,7 @@ export async function loadBonsai2(onStatus = () => {}, { context = CONTEXT, size
   // 2,000-token prompt on an RTX 4070). Each extra one holds a KV cache of the
   // window (about 0.6 GB at 8192).
   const first = model.create_session();
-  return { model, size, context, session: first, pool: new Map([['', first]]), maxSessions: Math.max(1, Math.min(6, sessions | 0)), queue: Promise.resolve(), unload() { try { model.dispose?.(); } catch {} } };
+  return { model, size, context, sees: seesNow, sightError, session: first, pool: new Map([['', first]]), maxSessions: Math.max(1, Math.min(6, sessions | 0)), queue: Promise.resolve(), unload() { seesNow = false; try { model.dispose?.(); } catch {} } };
 }
 
 // The answer without its reasoning. When the reasoning comes inline (the
@@ -151,6 +182,31 @@ export function answerOf(text, thinking) {
 }
 
 const plain = c => typeof c === 'string' ? c : (c || []).filter(p => p.type === 'text').map(p => p.text).join('\n');
+// A message for an engine that sees: text parts kept, OpenAI image_url parts (data: or http URLs)
+// decoded to ImageBitmaps in their place. A picture decoded once is the same object after (the
+// engine caches its plan by object), for a few pictures.
+const bitmaps = new Map();
+async function bitmapOf(url) {
+  if (bitmaps.has(url)) { const b = bitmaps.get(url); bitmaps.delete(url); bitmaps.set(url, b); return b; }
+  const b = await createImageBitmap(await (await fetch(url)).blob(), { imageOrientation: 'from-image' });
+  bitmaps.set(url, b);
+  while (bitmaps.size > 6) { const [k, old] = bitmaps.entries().next().value; bitmaps.delete(k); try { old.close?.(); } catch {} }
+  return b;
+}
+async function withPictures(c) {
+  if (typeof c === 'string' || !Array.isArray(c)) return plain(c);
+  if (!c.some(p => p?.type === 'image_url' || p?.type === 'image')) return plain(c);
+  const out = [];
+  for (const p of c) {
+    if (p?.type === 'text') out.push({ type: 'text', text: p.text });
+    else if (p?.type === 'image_url' || p?.type === 'image') {
+      const url = p.image_url?.url || p.image_url || p.url;
+      if (p.image && typeof p.image === 'object') out.push({ type: 'image', image: p.image });
+      else if (url) { try { out.push({ type: 'image', image: await bitmapOf(url) }); } catch (e) { console.warn('[bonsai2] a picture would not decode:', e?.message || e); } }
+    }
+  }
+  return out;
+}
 
 // The session for a speaker: side calls (a plan, a reflection, a menu choice:
 // agent ids with "~", or not a character's) share one so they do not push a
@@ -174,7 +230,10 @@ function sessionFor(engine, agentId) {
 export function generateBonsai2(engine, _prompt, opts = {}) {
   const run = async () => {
     if (opts.dryRun) return '';
-    const messages = (opts.messages || []).map(m => ({ role: m.role, content: plain(m.content) }));
+    // pictures only for an engine that sees (its projector loaded); else the words of each message
+    const messages = engine.sees
+      ? await Promise.all((opts.messages || []).map(async m => ({ role: m.role, content: await withPictures(m.content) })))
+      : (opts.messages || []).map(m => ({ role: m.role, content: plain(m.content) }));
     const t = opts.temperature ?? 0.7;
     const sampling = t > 0 ? { do_sample: true, temperature: t, top_p: opts.topP ?? 0.95, top_k: Math.min(64, opts.topK ?? 20), ...(opts.minP ? { min_p: opts.minP } : {}) } : {};
     let text = '';

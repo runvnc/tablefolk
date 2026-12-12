@@ -445,6 +445,7 @@
         <label class="spawn-mode-toggle"><input id="agentVision" type="checkbox" /> vision: send each character a picture of what it sees (needs a model that takes images; slower)</label>
         <div class="llm-endpoint-note">Have your own AI server or an OpenRouter key? Paste it here. Any OpenAI-compatible address works (it ends in <code>/v1</code>, e.g. <code>http://localhost:8080/v1</code>, and must allow this page's requests: CORS). The key stays in this browser; the OpenRouter presets use the key you signed in with on the world builder.</div>
       </details>
+      <label class="spawn-mode-toggle" title="Loads Qwen's vision projector beside Bonsai 2 9B or Bonsai 2.5 27B: look() and map() show it the picture itself. About 0.9 GB more to download and on the graphics card; takes effect when Bonsai loads next."><input id="bonsaiSight" type="checkbox" /> Bonsai sees: load its vision part too (+0.9 GB)</label>
       <label class="spawn-mode-toggle"><input id="chatTestMode" type="checkbox" /> chat test mode (bare conversation, no perception)</label>
       <label class="spawn-mode-toggle"><input id="antiEcho" type="checkbox" /> anti-echo instructions (off by default - small models can confuse negative prompts)</label>
       <div class="cache-controls">
@@ -500,6 +501,6 @@
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
   <script src="diagnostics.js?v=20261204b"></script>
-  <script src="preflight.js?v=20261212b"></script>
+  <script src="preflight.js?v=20261212c"></script>
 </body>
 </html>

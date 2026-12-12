@@ -1,10 +1,10 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
-import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261205a';
+import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261212a';
 import { localClient } from '../../libs/brain/engines/openai.js';
-import { installDevConsole } from './dev-console.js?v=20261205a';
+import { installDevConsole } from './dev-console.js?v=20261212a';
 import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached, litertClient } from '../../libs/brain/engines/litert.js';
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261030g';
-import { hasBonsai2Cached, clearBonsai2Cache } from '../../libs/brain/engines/bonsai2.js';
+import { hasBonsai2Cached, clearBonsai2Cache, bonsaiSees } from '../../libs/brain/engines/bonsai2.js';
 import { hasLfm3Cached } from './lfm3-engine.js?v=20261030d';
 import { modelSees } from '../model-sight.js?v=20261212c';
 import { describeHardware, usableGB, setCardMemory } from '../../libs/device/index.js';
@@ -1791,11 +1791,12 @@ async function main() {
   window.tablefolkVision = {
     available() {
       const eng = getActiveEngine(manager);
-      return manager.isLoaded() && ((eng === 'litert-lm' && litertClient.canSee()) || (eng === 'openai' && (!!el('agentVision')?.checked || endpointSees())));
+      return manager.isLoaded() && ((eng === 'litert-lm' && litertClient.canSee()) || (eng === 'openai' && (!!el('agentVision')?.checked || endpointSees())) || (eng === 'bonsai2' && bonsaiSees()));
     },
     // the brain itself takes the picture on its next turn (not words about it)
-    direct() { return manager.isLoaded() && getActiveEngine(manager) === 'openai' && (!!el('agentVision')?.checked || endpointSees()); },
-    get how() { return getActiveEngine(manager) === 'litert-lm' ? (litertClient.canSee() ? 'captions' : '') : (el('agentVision')?.checked ? 'the vision setting' : sightOf.how); },
+    // (Bonsai with its projector loaded, Settings > "Bonsai sees": the pictures go into its own turn, bonsai2.js)
+    direct() { const eng = getActiveEngine(manager); return manager.isLoaded() && ((eng === 'openai' && (!!el('agentVision')?.checked || endpointSees())) || (eng === 'bonsai2' && bonsaiSees())); },
+    get how() { const eng = getActiveEngine(manager); return eng === 'litert-lm' ? (litertClient.canSee() ? 'captions' : '') : eng === 'bonsai2' ? (bonsaiSees() ? 'its vision projector' : '') : (el('agentVision')?.checked ? 'the vision setting' : sightOf.how); },
     show(id, img, text) { showSight(id, img, text); },
     // a picture put in words by the brain (a map for a captioning brain)
     async describe(g, img, prompt) {
@@ -1858,6 +1859,17 @@ async function main() {
     card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
     clearTimeout(showSight.t); showSight.t = setTimeout(() => card.classList.remove('show'), 10000);
   }
+  // Settings > "Bonsai sees": Bonsai 2 / 2.5 load Qwen's vision projector too (~0.9 GB more; bonsai2.js),
+  // so look() and map() hand it the picture itself. Takes effect when Bonsai loads next.
+  { const box = el('bonsaiSight');
+    if (box) {
+      try { box.checked = localStorage.getItem('tablefolk_bonsai_sight') === '1'; } catch {}
+      box.addEventListener('change', () => {
+        try { localStorage.setItem('tablefolk_bonsai_sight', box.checked ? '1' : '0'); } catch {}
+        const on = getActiveEngine(manager) === 'bonsai2';
+        appendLog(box.checked ? `Bonsai will see${on ? ': reload the page (or pick the model again) to load its vision part' : ' when it loads'}` : `Bonsai will not see${on && bonsaiSees() ? ' after the model loads again' : ''}`);
+      });
+    } }
   el('chatSend')?.addEventListener('click', sendChatToAgent);
   el('chatInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') sendChatToAgent(); });
 }

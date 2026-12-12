@@ -183,6 +183,32 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     block (and an early, prefetched turn is skipped while a picture waits,
     so the picture goes on the real turn). mind.js glances queue the same
     way, so a seeing endpoint brain looks with no extra model call.
+  - **Bonsai with sight (2026-12-12)**: `libs/brain/engines/bonsai2.js`
+    loads a projector beside the model when `bonsaiSightWanted()`
+    (`?bonsaisight=1`/`0`, localStorage `tablefolk_bonsai_sight` = '1', the
+    Settings box `#bonsaiSight`). Prism ships one only for the 2B, and it is
+    stock Qwen3.5 (its BF16 file is exactly Qwen3.5-2B's size; the Hadamard
+    rotation lives inside the language model), so the 9B takes unsloth's
+    Qwen3.5-9B `mmproj-F16.gguf` and the 27B Qwen3.8-27B's (pinned
+    revisions, Hugging Face; not mirrored on R2 yet). F16, not BF16: the
+    engine wants F16/F32 vector tensors. The engine's header check
+    (`Qwen3_5ForConditionalGeneration.checkAvailability(repo, {file,
+    mmproj})`) says ok for both pairs and refuses a wrong one ("projects to
+    4096 features but the language model is 5120 wide"). A projector that
+    fails to load leaves text-only Bonsai (`engine.sightError`). With
+    `engine.sees`, generateBonsai2 turns OpenAI `image_url` parts into
+    `{type:'image', image: ImageBitmap}` (decoded bitmaps cached by URL, so
+    the engine's own plan cache hits). `tablefolkVision.direct()` is true for
+    `bonsai2` with `bonsaiSees()`; the builder's local agent backend carries
+    `sees` (view_map) and `renderMessages` keeps array content.
+    agent-brain.js skips the projector when `usableGB < memGB + 0.86 + 2.4`
+    (a diag note): on the RTX 2060 (6 GB) the full game ran out of memory at
+    the first picture (`graph-image_features`, device lost, and the GPU gave
+    "!!!!" output until Chrome restarted). Measured on that 2060 outside the
+    game: 9B + projector loads from cache in seconds, a 512 px picture turn
+    4-5 s; on Thornfield's map it read every label and the grid numbers and
+    put the spring "two squares north" (exact). The 27B with sight is not
+    yet run (needs a 16 GB card). Scratch: `tools/browser-test/bonsai-sight-test.mjs`.
   - **The map from above** (`app/sight.js`, classic script after senses.js):
     `mapPicture(g, {radius = 8, size = 640})` renders one frame with the
     main camera made orthographic and straight down (from the south, a
@@ -198,11 +224,9 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     command registered through `tablefolkSkills.addCommand(..., 'core')`
     with `allowed(g)` = a seeing brain (package resets remove only what a
     package added, so it stays). Test: `tools/browser-test/sight-test.mjs`.
-  - **Next for sight in the browser**: the Bonsai engine is the `qwen35-vision`
-    module loaded with `mmproj: null`; Qwen 3.5 is multimodal, so a
-    projector GGUF for Bonsai 2.5 27B would give the strongest in-browser
-    brain direct sight (not tried: a download, and the kernels' vision path
-    is untested here).
+  - **Next for sight in the browser**: run Bonsai 2.5 27B with its projector
+    on a 16 GB card (rented) through `bonsai-sight-test.mjs 27B` and the map
+    questions; mirror both projectors on R2 if it stays.
   - **For players: Settings > "Characters' brain online"** (`online-brain.js`,
     2026-11-12): "sign in with OpenRouter" (OAuth PKCE through
     `worldgen-own.js`, the world builder's own sign-in: OpenRouter returns

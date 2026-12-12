@@ -141,6 +141,14 @@ a ring in, and the player finds it there. The player does the same with E.
     The picture goes on the character's next turn, beside its prompt, so the
     model looks with everything it knows in mind. Brain options > vision
     sends its view every turn instead (slower, more expensive).
+  - Bonsai 2 9B or Bonsai 2.5 27B in the browser with Settings → "Bonsai
+    sees" ticked (or `?bonsaisight=1`): Qwen's vision part is loaded beside
+    it (about 0.9 GB more to download and on the graphics card), and the
+    picture goes on its next turn as for an endpoint. Only where the card
+    holds model, vision part and game: the 9B wants an 8 GB card, the 27B
+    16 GB; on a smaller one it reads words only, and "This device" says
+    why. The 9B read a village map's labels and grid and named the spring
+    "two squares north" exactly.
   - Gemma 4 E2B, E4B or 12B with sight in the browser: the picture is put in
     a sentence or two in the character's own voice, and the words go to it.
 

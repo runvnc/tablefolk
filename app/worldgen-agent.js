@@ -168,7 +168,8 @@
         if (last?.toolResults) last.content += '\n' + block; else out.push({ role: 'user', content: block, toolResults: true });
         continue;
       }
-      out.push({ role: m.role, content: String(m.content) });
+      // (a picture from view_map: kept as parts for a brain that sees; bonsai2.js decodes it)
+      out.push({ role: m.role, content: Array.isArray(m.content) ? m.content : String(m.content) });
     }
     return out.map(({ role, content }) => ({ role, content }));
   }
@@ -280,7 +281,7 @@
   // (chat messages, for qwen-xml), raw(prompt, {maxTokens, temperature, stops}, onToken) (a whole prompt, for inkling) }
   function localBackend(spec) {
     return {
-      name: spec.name, kind: 'local', context: spec.context || 8192, format: spec.format,
+      name: spec.name, kind: 'local', context: spec.context || 8192, format: spec.format, sees: !!spec.sees,
       async step(messages, tools, onStream) {
         const promptChars = chars(messages) + JSON.stringify(tools).length;
         const maxTokens = Math.max(1024, Math.min(4096, (spec.context || 8192) - Math.ceil(promptChars / 3.2) - 64));
@@ -343,6 +344,7 @@
     return { url: shot?.url || null, text: viewer.describe() };
   }
   async function backendSees(B) {
+    if (B?.kind === 'local') return !!B.sees && !!W?.tfMapEditor;   // Bonsai with its projector (worldgen-browser.js)
     if (B?.kind !== 'openai' || !B.cfg || !W?.tfMapEditor) return false;
     try { const m = await import('/app/model-sight.js?v=20261212c'); return !!(await m.modelSees(B.cfg)).sees; } catch { return false; }
   }
