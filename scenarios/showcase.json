@@ -1,5 +1,75 @@
 [
  {
+  "file": "thornfield.json",
+  "title": "Thornfield",
+  "pitch": "No market, no road: forage, hunt, plant, draw water and brew to get by.",
+  "who": [
+   "peasant_woman",
+   "witch",
+   "huntress"
+  ],
+  "tags": [
+   "living off the land",
+   "package: homestead"
+  ]
+ },
+ {
+  "file": "keeper-lair.json",
+  "title": "The Keeper's Lair",
+  "pitch": "A heart in the rock and three imps. Dig for gold, build rooms, hold off the heroes.",
+  "who": [
+   "imp",
+   "imp",
+   "imp"
+  ],
+  "tags": [
+   "dungeon keeper",
+   "package: keeper"
+  ]
+ },
+ {
+  "file": "nightwatch.json",
+  "title": "The Night Watch",
+  "pitch": "Keep the beacon burning till dawn while the dire wolves circle.",
+  "who": [
+   "swordswoman",
+   "farmer",
+   "villager_woman"
+  ],
+  "tags": [
+   "survive the night",
+   "package: nightwatch"
+  ]
+ },
+ {
+  "file": "god-village.json",
+  "title": "God of Ashford",
+  "pitch": "You are their god: answer prayers, send signs, and keep them believing.",
+  "who": [
+   "priest",
+   "peasant_woman",
+   "villager"
+  ],
+  "tags": [
+   "god game",
+   "package: god"
+  ]
+ },
+ {
+  "file": "hearth-spirit.json",
+  "title": "Hearth Spirit",
+  "pitch": "The spirit of a village hearth: mark work, give orders, spend your favour.",
+  "who": [
+   "priest",
+   "farmer",
+   "villager"
+  ],
+  "tags": [
+   "village spirit",
+   "package: hearth-spirit"
+  ]
+ },
+ {
   "file": "hearthvale.json",
   "title": "Hearthvale",
   "pitch": "A village that has to feed itself before the wolves come.",

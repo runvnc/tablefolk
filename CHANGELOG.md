@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Worlds to try (the app's welcome screen and the home page, `scenarios/showcase.json`) start with the package games: Thornfield (homestead), The Keeper's Lair, The Night Watch, God of Ashford and Hearth Spirit.
 - Documentation at tablefolk.world/docs/, linked from the home page (Documentation in the header, and a section of its own): pages for players (start playing, how a world plays, every world), for making worlds (the builder and map editor, JSON, what to read for what, the built-in skills, roles and jobs), for agent skills (what they are, installing the scenario skill), for developers (start here, the libraries, the packages, the test tools), with the scenario guide and the maintainer manual. The world, catalogue, library and package pages are made from the repository when the site is built; the local server serves it at `/docs/`.
 - Bonsai sees: Settings → "Bonsai sees" (or `?bonsaisight=1`) loads Qwen's vision projector beside Bonsai 2 9B / 2.5 27B in the browser (+0.9 GB), so `look()` and `map()` give it the picture itself, in the game and in the builder's agent mode; skipped, with a note, on a card without room (9B: 8 GB, 27B: 16 GB). The two projectors are mirrored on R2 and load from there on tablefolk.world and localhost.
 - `tools/bump.py`: `sight.js` no longer bumps `model-sight.js` too.
