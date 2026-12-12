@@ -49,8 +49,6 @@
     const ag = b && window.tablefolkAgency?.diagRow?.(); if (ag) out.push(ag);
     // the game mode (modes.js: living, adventure, turns) and why
     const md = window.tablefolkModes?.diagRow?.(); if (md) out.push(md);
-    // the decision model beside the brain (decider.js)
-    const dr = window.tablefolkDecision?.diagRow?.(); if (dr) out.push(dr);
     // the voice
     const tts = window.tablefolkTTS;
     if (tts) {
@@ -63,17 +61,18 @@
     if (sp) out.push(['Speech input', sp.engine || 'none', sp.status || '', sp.ready ? 'ok' : sp.error ? 'bad' : 'busy', sp.why || '']);
     // graphics
     const g = window.TABLEFOLK_GFX, e = window.TABLEFOLK_STATE?.engine;
-    out.push(['Graphics', (g?.quality || '?') + ' quality', e ? `${e.getRenderWidth()}×${e.getRenderHeight()} · ${Math.round(e.getFps?.() || 0)} fps` : '', 'ok', 'change it in Graphics']);
+    const gfxName = window.tablefolkGfxMode || (g?.cpu2d ? '2D Tiles (0 GPU)' : g?.ultralow ? 'Retro 3D (WebGL2)' : (g?.quality || '?') + ' quality');
+    const gfxWhy = window.tablefolkGfxWhy || g?.why || 'change it in Graphics';
+    const gfxStat = e ? (e._isCpu2D ? `${e.getRenderWidth()}×${e.getRenderHeight()} · CPU 2D` : `${e.getRenderWidth()}×${e.getRenderHeight()} · ${Math.round(e.getFps?.() || 0)} fps`) : '';
+    out.push(['Graphics', gfxName, gfxStat, 'ok', gfxWhy]);
     return out;
   }
   function renderRunning() {
     const box = document.getElementById('runningNow'); if (!box) return;
     const tts = window.tablefolkTTS;
     const offer = tts?.canOfferBreeze?.() ? `<button type="button" class="diag-offer" data-diag="breeze">Get the better voice: ${esc(tts.offerLabel?.() || 'Breeze TTS 2 (2.5 GB, runs on this graphics card)')}</button>` : '';
-    box.innerHTML = rows().map(([what, val, st, cls, why]) => `<div class="diag-row ${cls}"><b>${esc(what)}</b><span>${esc(val)}</span><small>${esc(st)}${why ? ` · <i>${esc(why)}</i>` : ''}</small></div>`).join('') + offer + deciderButtons();
+    box.innerHTML = rows().map(([what, val, st, cls, why]) => `<div class="diag-row ${cls}"><b>${esc(what)}</b><span>${esc(val)}</span><small>${esc(st)}${why ? ` · <i>${esc(why)}</i>` : ''}</small></div>`).join('') + offer;
   }
-  // the decision model: auto (when it fits beside the brain and is already downloaded), on, off
-  const deciderButtons = () => { const D = window.tablefolkDecision; if (!D) return ''; const v = D.setting(); return `<div class="diag-decider"><small>Decision model (Strands Decider, 2 GB: words to fixed outcomes, faster than the brain):</small> ${['auto', 'on', 'off'].map(k => `<button type="button" class="diag-vram${k === v ? ' on' : ''}" data-diag="decider" data-v="${k}">${k}</button>`).join(' ')}</div>`; };
   const gb = n => n == null ? '?' : (Math.round(n * 10) / 10) + ' GB';
   let storage = null;
   // ---- the graphics-memory budget: the numbers each choice used when it was made
@@ -88,10 +87,15 @@
     const rows = [];   // [step, amount, left, how]
     const memHow = hw.vramGB ? 'the card\'s own memory: ' + (hw.memWhy || 'from its name') : hw.shared ? 'shared with the system' + (hw.sharedGB ? ', about ' + hw.sharedGB + ' GB (' + hw.memWhy + ')' : '') : 'not known (the card is not in the table, nothing measured)';
     rows.push(['Graphics memory detected', hw.vramGB ? g(hw.vramGB) : hw.sharedGB ? '~' + g(hw.sharedGB) : '?', '', memHow + (hw.gpu ? ' · ' + hw.gpu : '')]);
+    const lv = window.tablefolkLiveVRAM;
+    if (lv && lv.freeGB != null) {
+      const usedEst = hw.vramGB && !lv.capped ? Math.max(0, +(hw.vramGB - lv.freeGB).toFixed(2)) : null;
+      rows.push(['Live free VRAM (measured)', usedEst != null ? '~' + g(usedEst) + ' in use' : '', (lv.capped ? '≥ ' : '~') + lv.freeGB.toFixed(2) + ' GB', `probed on ${lv.method} in ${lv.ms} ms (${lv.why})${window.tablefolkGfxAuto ? ' · auto-detect would pick ' + window.tablefolkGfxAuto.mode + ' (' + window.tablefolkGfxAuto.why + ')' : ''}`]);
+    }
     if (base) {
       if (hw.shared) rows.push(['Usable by models', g(base.usableGB), g(base.usableGB), /mac/i.test(hw.os || '') || hw.vendor === 'apple' ? 'two thirds of shared memory (Metal\'s limit)' : hw.cls === 'computer' ? 'half of shared memory' : '40% on a phone or tablet']);
       rows.push(['− Characters\' model: ' + base.model, g(base.modelGB), g(base.freeAfterModel), base.modelFrom]);
-      rows.push(['− Graphics beyond that 0.5 GB', g(base.gfxExtraGB), g(base.free), `${base.quality || '?'} quality: the scene takes ${g(base.gfxGB)} (its textures counted, never under the quality's floor: light 0.45, medium 0.8, high 1.6)`]);
+      rows.push(['− Graphics beyond that 0.5 GB', g(base.gfxExtraGB), g(base.free), `${base.quality || '?'} quality: the scene takes ${g(base.gfxGB)} (its textures counted, never under the quality's floor: 2D Tiles 0, Retro 3D 0.15, light 0.45, medium 0.8, high 1.6)`]);
     } else rows.push(['Left beside the characters\' model', '', g(d.freeGB), 'the voice has not been chosen yet']);
     const table = '<table class="diag-table diag-budget"><tr><th></th><th>takes</th><th>left</th></tr>' + rows.map(([a, b, c, how]) => `<tr><th>${esc(a)}${how ? `<small>${esc(how)}</small>` : ''}</th><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join('') + '</table>';
     // the voice: each engine on the card against what was left, then the pick
@@ -102,14 +106,12 @@
       voice = `<div class="diag-budget-h">Voice${when(V.at)}</div><ul class="diag-budget-list">${items.join('')}</ul>`
         + (V.pick ? `<p class="diag-budget-pick">Chosen: <b>${esc(V.pickLabel || V.pick)}</b>: ${esc(V.pickWhy || '')}</p>` : '');
     }
-    // beside them: speech input (Underdog Bark) and the decision model, each with its own sum
+    // beside them: speech input (Underdog Bark)
     const more = [];
     const bk = B.bark;
     if (bk) more.push(`<li class="${bk.gpu ? 'yes' : 'no'}"><b>Speech input (Underdog Bark)</b>${when(bk.at)}: ${g(bk.freeGB)} left beside the characters' model${bk.voiceGB ? ' − ' + g(bk.voiceGB) + ' for the voice' : ''}, wants ${g(bk.need)} on the card: ${bk.gpu ? 'the graphics card' : 'the processor'} (${esc(bk.why || '')})</li>`);
-    const ds = window.tablefolkDecision?.state?.();
-    if (ds && (ds.status !== 'off' || ds.free != null)) more.push(`<li class="${ds.fits ? 'yes' : 'no'}"><b>Decision model</b>: ${g(ds.free)} left beside the characters' model${/breeze/i.test(window.tablefolkTTS?.engine || '') ? ' and Breeze' : ''}, wants ${g(ds.needGB)} and 0.5 spare: ${esc(ds.status || '')}${ds.why ? ', ' + esc(ds.why) : ''}</li>`);
     const em = window.tablefolkEmbed;
-    more.push(`<li class="na"><b>Not counted</b>: the search-by-meaning model (EmbeddingGemma, about 0.2 GB${em?.device ? ', on ' + esc(em.device) : ''}${em?.state ? ', ' + esc(em.state) : ''})${!bk ? ', speech input (not decided yet)' : ''}; the voice's check does not count Bark or the decision model</li>`);
+    more.push(`<li class="na"><b>Not counted</b>: the search-by-meaning model (EmbeddingGemma, about 0.2 GB${em?.device ? ', on ' + esc(em.device) : ''}${em?.state ? ', ' + esc(em.state) : ''})${!bk ? ', speech input (not decided yet)' : ''}; the voice's check does not count Bark</li>`);
     return table + voice + `<ul class="diag-budget-list">${more.join('')}</ul>`;
   }
   function renderDevice() {
@@ -117,6 +119,11 @@
     const d = window.tablefolkDevice, hw = d?.hw, B = window.tablefolkBrowser || {};
     const kv = pairs => '<table class="diag-table">' + pairs.filter(Boolean).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('') + '</table>';
     const yes = v => v ? 'yes' : 'no';
+    const ua = navigator.userAgent || '';
+    const isFF = /Firefox\//i.test(ua), isSafari = /Safari\//i.test(ua) && !/Chrom|Edg|OPR|Firefox/i.test(ua);
+    const browserHint = isFF ? 'Firefox hides system memory and currently runs WebGPU compute slower on macOS (so larger in-browser models like Bonsai 2 or Gemma 4 E4B may be skipped). Use Chrome/Edge for big in-browser models, or click Detect in Settings → Brain to connect a local server (Strata, oMLX, Ollama).'
+      : isSafari ? 'Safari lacks JSPI (needed by larger in-browser WASM/WebGPU engines) and blocks https → localhost. Use Chrome/Edge for in-browser AI or local servers, or Sign in with OpenRouter.'
+      : '';
     const sections = [
       ['Memory budget', budgetHtml()],
       ['Graphics card', kv([
@@ -125,6 +132,8 @@
         ['WebGPU adapter', hw?.adapter || [B.adapter?.vendor, B.adapter?.architecture].filter(Boolean).join(' ') || (B.webgpu === false ? 'none' : '')],
         ['Device', hw ? [{ phone: 'phone', tablet: 'tablet', xr: 'headset', computer: 'computer' }[hw.cls], hw.model, hw.os, hw.arch].filter(Boolean).join(', ') : 'checking…'],
         ['Graphics memory', hw ? (hw.vramGB ? hw.vramGB + ' GB (' + (hw.memWhy || 'from the card\'s name') + ')' : hw.shared ? 'shared with the system' + (hw.sharedGB ? ', about ' + hw.sharedGB + ' GB (' + hw.memWhy + ')' : '') : 'unknown (card not in the table)') : 'checking…'],
+        window.tablefolkLiveVRAM && ['Live free VRAM (measured)', (window.tablefolkLiveVRAM.capped ? '≥ ' : '~') + window.tablefolkLiveVRAM.freeGB.toFixed(2) + ' GB (' + window.tablefolkLiveVRAM.method + ', ' + window.tablefolkLiveVRAM.why + ')'],
+        window.tablefolkGfxAuto && ['Graphics auto-detect', window.tablefolkGfxAuto.mode + ' (' + window.tablefolkGfxAuto.why + ')'],
         hw?.vramOptions && ['Which one is yours', '__VRAM__'],
         ['Memory bandwidth (measured)', hw?.bwGBs ? hw.bwGBs + ' GB/s' : hw ? 'not measured' : '?'],
         ['Model choice', hw?.choiceWhy || ''],
@@ -135,13 +144,14 @@
       ])],
       ['This browser', kv([
         ['Browser', [B.name, B.version, B.os && 'on ' + B.os].filter(Boolean).join(' ') || navigator.userAgent],
+        browserHint && ['Browser note', browserHint],
         ['JSPI (Breeze, Qwen on the graphics card)', B.jspi != null ? yes(B.jspi) : '?'],
         ['Cross-origin isolated (threads)', yes(window.crossOriginIsolated)],
         ['Processor threads', navigator.hardwareConcurrency || '?'],
         ['System memory (as the browser reports it, rounded)', navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '?'],
         ['Stored by this site', storage ? `${gb(storage.usage / 2 ** 30)} of ${gb(storage.quota / 2 ** 30)} allowed` : 'checking…'],
       ])],
-      ['Running now', '<div class="running-now">' + rows().map(([what, val, st, cls, why]) => `<div class="diag-row ${cls}"><b>${esc(what)}</b><span>${esc(val)}</span><small>${esc(st)}${why ? ` · <i>${esc(why)}</i>` : ''}</small></div>`).join('') + deciderButtons() + '</div>'],
+      ['Running now', '<div class="running-now">' + rows().map(([what, val, st, cls, why]) => `<div class="diag-row ${cls}"><b>${esc(what)}</b><span>${esc(val)}</span><small>${esc(st)}${why ? ` · <i>${esc(why)}</i>` : ''}</small></div>`).join('') + '</div>'],
       ['Decisions and fallbacks', list.length ? '<ol class="diag-log">' + list.map(n => `<li><span>${((n.t - t0) / 1000).toFixed(1)} s</span><b>${esc(n.area)}</b> ${esc(n.text)}</li>`).join('') + '</ol>' : '<p class="pane-note">none yet</p>'],
     ];
     const vram = (hw?.vramOptions || []).map(n => `<button type="button" class="diag-vram${n === hw.vramGB ? ' on' : ''}" data-diag="vram" data-gb="${n}">${n} GB</button>`).join(' ') + ' <small>(the page reloads to pick models again)</small>';

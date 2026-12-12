@@ -545,7 +545,7 @@ float tfRough = tfFlags.y; float tfAO = 1.0;
   async function buildCover(C) {
     for (const m of T.cover) try { m.dispose(); } catch {}
     T.cover = [];
-    if (window.TABLEFOLK_TABLETOP || T.mode === 'rock' || T.mode === 'street' || /nocover/.test(location.search)) return;
+    if (window.TABLEFOLK_TABLETOP || GFX().ultralow || T.mode === 'rock' || T.mode === 'street' || /nocover/.test(location.search)) return;
     await window.tablefolkDressGate?.();
     const lite = !!GFX().lite, models = await loadCover(); if (!models.length) return;
     const blocked = new Set();
@@ -664,7 +664,7 @@ float tfRough = tfFlags.y; float tfAO = 1.0;
     const key = C.names.join(',') + '|' + (hi ? 2 : 1);
     // the textures wait until the world has started (the mean-colour ground shows until then), so they are
     // decoded once, off the world's critical path
-    if (!/notex/.test(location.search) && (T.started || !window.tablefolkScenario)) {
+    if (!/notex/.test(location.search) && !GFX().ultralow && (T.started || !window.tablefolkScenario)) {
       if (key !== T.arraysKey) {
         T.arraysKey = key;
         const tA = performance.now(); const arr = await buildArrays(C.names, hi); tfMark('terrain.arrays(async)', tA);

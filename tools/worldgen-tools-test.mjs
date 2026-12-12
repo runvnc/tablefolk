@@ -265,6 +265,61 @@ t('compaction keeps the start and the recent turns', () => {
   assert.equal(out[0].role, 'system'); assert.equal(out[1].content, 'U'); assert.match(out[2].content, /added a/); assert.ok(JSON.stringify(out).length < JSON.stringify(m).length / 3);
   assert.notEqual(out[3].role, 'tool');   // never starts on a tool result without its call
 });
+t('set_map handles size formats, clamping, aliases, sub-kinds, and resizing', () => {
+  const r1 = runTool({}, 'set_map', { method: 'generate', kind: 'village', size: [10, 10], buildings: 2, style: 'default' });
+  assert.ok(r1.result.ok, JSON.stringify(r1.result)); assert.deepEqual(r1.scenario.generate.size, [15, 15]); assert.equal(r1.scenario.generate.buildings, 3); assert.ok(r1.result.clamped);
+  const r2 = runTool(r1.scenario, 'set_map', { size: '41x31' });
+  assert.ok(r2.result.ok, JSON.stringify(r2.result)); assert.equal(r2.scenario.generate.kind, 'village'); assert.deepEqual(r2.scenario.generate.size, [41, 31]);
+  const r3 = runTool({}, 'set_map', { type: 'castle', size: { width: 35, height: 29 } });
+  assert.ok(r3.result.ok, JSON.stringify(r3.result)); assert.equal(r3.scenario.generate.kind, 'dungeon'); assert.equal(r3.scenario.generate.style, 'castle'); assert.deepEqual(r3.scenario.generate.size, [35, 29]);
+  const r4 = runTool({}, 'set_map', { method: 'generate', generate: { kind: 'mine', rooms: 5 } });
+  assert.ok(r4.result.ok, JSON.stringify(r4.result)); assert.equal(r4.scenario.generate.kind, 'cave'); assert.equal(r4.scenario.generate.style, 'mine');
+  const r5 = runTool({}, 'set_map', { method: 'grid', grid: '#####\n#.Y.#\n##+##' });
+  assert.ok(r5.result.ok, JSON.stringify(r5.result)); assert.equal(r5.scenario.grid.length, 3);
+  assert.match(runTool({}, 'set_meta', { fields: { size: [20, 20] } }).result.error, /own tool/);
+});
+t('readAnswer and loop preserve reasoning_content and raw tool arguments for KV-cache reuse', async () => {
+  const rawArgs = '{ "method": "generate", "kind": "village" }';
+  const ans = A.readAnswer({ text: '', reasoning: 'plan first', reasoningKey: 'reasoning_content', tool_calls: [{ id: 'tc1', type: 'function', function: { name: 'set_map', arguments: rawArgs } }] });
+  assert.equal(ans.reasoning, 'plan first'); assert.equal(ans.reasoningKey, 'reasoning_content'); assert.equal(ans.calls[0].rawArgs, rawArgs);
+  const seen = [];
+  const backend = { name: 'mock-strata', kind: 'openai', context: 32768, async step(messages) {
+    seen.push(JSON.parse(JSON.stringify(messages)));
+    if (seen.length === 1) return { text: '', reasoning: 'think step 1', reasoningKey: 'reasoning_content', calls: [{ id: 'tc1', name: 'set_map', args: { method: 'generate', kind: 'village' }, rawArgs }], usage: {} };
+    if (seen.length === 2) return { text: '', calls: [{ id: 'tc2', name: 'character', args: { action: 'add', id: 'mara', fields: { model: 'peasant_woman', personality: 'Mara bakes.' } } }], usage: {} };
+    return { text: '', calls: [{ id: 'tc3', name: 'finish', args: { summary: 'Done.' } }], usage: {} };
+  } };
+  const r = await runBuild('a village', backend);
+  assert.equal(r.ev, 'done', JSON.stringify(r.d).slice(0, 300));
+  const turn2Assistant = seen[1].find(m => m.role === 'assistant');
+  assert.equal(turn2Assistant.reasoning_content, 'think step 1');
+  assert.equal(turn2Assistant.tool_calls[0].function.arguments, rawArgs);
+});
+t('agent prompt + tools stay streamlined', () => {
+  const total = agentSystem('x', 'builtin:alba (male), pack:dragon_m (Ashmaw, male, A colossal ancient dragon with a very long description)').length + JSON.stringify(TOOLS).length;
+  assert.ok(total < 15000, `expected < 15000 chars, got ${total}`);
+});
+t('object ids stay stable across multiple sequential and batch removals', () => {
+  let s = { generate: { kind: 'village' }, objects: [
+    { type: 'barrel', x: 1, z: 1 },
+    { type: 'crate', x: 2, z: 2 },
+    { type: 'chest', x: 3, z: 3 },
+    { type: 'table', x: 4, z: 4 },
+    { type: 'bookcase', x: 5, z: 5 },
+  ] };
+  const listed = runTool(s, 'get_scenario', { part: 'objects' });
+  assert.deepEqual(listed.result.objects.map(o => o.id), ['o1', 'o2', 'o3', 'o4', 'o5']);
+  // Remove o2 then o4 sequentially: o4 must still remove the table (not shift onto bookcase!)
+  let r = runTool(s, 'object', { action: 'remove', id: 'o2' });
+  assert.equal(r.result.ok, true); s = r.scenario;
+  r = runTool(s, 'object', { action: 'remove', id: 'o4' });
+  assert.equal(r.result.ok, true); s = r.scenario;
+  assert.deepEqual(s.objects.map(o => [o.id, o.type]), [['o1', 'barrel'], ['o3', 'chest'], ['o5', 'bookcase']]);
+  // Batch remove o1 and o5 at once
+  r = runTool(s, 'object', { action: 'remove', ids: ['o1', 'o5'] });
+  assert.equal(r.result.ok, true); s = r.scenario;
+  assert.deepEqual(s.objects.map(o => [o.id, o.type]), [['o3', 'chest']]);
+});
 
 for (const [name, f] of later) { n++; try { await f(); } catch (e) { failed++; console.log('FAIL', name, '\n ', e.message); } }
 console.log(`${n - failed}/${n} passed`);

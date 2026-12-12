@@ -19,7 +19,7 @@
  */
 (function () {
   const KEY = 'tablefolkEmbed';
-  const off = () => { try { return localStorage.getItem(KEY) === 'off'; } catch { return false; } } ;
+  const off = () => { try { return localStorage.getItem(KEY) === 'off' || !!window.TABLEFOLK_GFX?.ultralow || !!window.TABLEFOLK_GFX?.cpu2d; } catch { return false; } };
   const art = new URLSearchParams(location.search).has('art');
   let worker = null, ready = null, seq = 0, device = '';
   const waiting = new Map(), vecs = new Map();   // text (with prefix) -> Float32Array
@@ -31,7 +31,7 @@
     if (off()) { api.state = 'off'; return Promise.resolve(false); }
     api.state = 'loading';
     ready = new Promise(resolve => {
-      worker = new Worker(new URL('embed-worker.js?v=20261205a', location.href), { type: 'module' });
+      worker = new Worker(new URL('embed-worker.js?v=20261211p', location.href), { type: 'module' });
       // the "downloading" toast only for a real download: not when Transformers.js
       // already has the weights in Cache Storage (they still stream in with progress)
       let toasted = false, dl = null;
@@ -47,7 +47,7 @@
         }
         if (d.type === 'ready' && dl) { dl.done(); dl = null; window.tablefolkLoad?.set('embed', { label: '🧠 Memory model', text: 'ready', state: 'ready' }); }
         if (d.type === 'error' && dl) { dl = null; window.tablefolkLoad?.set('embed', { label: '🧠 Memory model', text: d.error, state: 'error' }); }
-        if (d.type === 'ready') { api.state = 'ready'; api.device = device = d.device; console.log('[embed] ready on', d.device); resolve(true); return; }
+        if (d.type === 'ready') { api.state = 'ready'; api.device = device = d.device; api.model = d.model || ''; api.dim = d.dim || 256; console.log('[embed] ready on', d.device, api.model); resolve(true); return; }
         if (d.type === 'error') { api.state = 'error'; console.warn('[embed]', d.error); resolve(false); return; }
         const w = waiting.get(d.id); if (w) { waiting.delete(d.id); d.error ? w.reject(new Error(d.error)) : w.resolve(d.scores || d.vectors); }
       };

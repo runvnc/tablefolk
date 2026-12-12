@@ -183,7 +183,7 @@
     const p = me(); if (!p || p.defeated) { endEncounter('the player is gone'); return; }
     const pp = posOf(p), d = {};
     for (const id of enc.members) { const g = byId(id); if (g && !g.defeated) d[id] = dist(posOf(g), pp); }
-    const busy = enc.members.some(id => { const g = byId(id); return g && (g._replying || g._turnRunning || (getBrainConfig(id).pendingChat || []).length); });
+    const busy = enc.members.some(id => { const g = byId(id); return g && (g._replying || g._turnRunning || g._needsFollowUp || g._followUpTurn || g.turnMove || (getBrainConfig(id).pendingChat || []).length); });
     const r = enc.check({ dist: d, leave: ear() + 2, idleMs: 90000, busy });
     if (r) endEncounter(r);
   }, 1000);
@@ -436,9 +436,9 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     if (!p || p.defeated) return !!(waiting() && (g._replying || spokenToBy(g) || recent(g)));
     const d = dist(posOf(g), posOf(p));
     // (a "wait" world: the one the player spoke to answers wherever it is)
-    if (waiting() && (g._replying || spokenToBy(g))) return true;
-    if (d > FAR) return false;
-    if (g._replying || spokenToBy(g) || recent(g)) return true;
+    if (waiting() && (g._replying || g._needsFollowUp || g._followUpTurn || spokenToBy(g))) return true;
+    if (d > FAR && !g._needsFollowUp && !g._followUpTurn) return false;
+    if (g._replying || g._needsFollowUp || g._followUpTurn || spokenToBy(g) || recent(g)) return true;
     if (d > NEAR) return false;
     if (chatting() && chatTarget() === g) return true;
     if (state.selected === g && performance.now() - avMovedAt > 800) return true;

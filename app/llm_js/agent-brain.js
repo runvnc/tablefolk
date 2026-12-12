@@ -132,14 +132,14 @@ async function generateEndpoint(engine, _prompt, opts = {}) {
   if (opts.minP != null) body.min_p = opts.minP;
   if (samplingFor(fresh.model)?.repetition_penalty) body.repetition_penalty = opts.repetitionPenalty;
   if (samplingFor(fresh.model)?.presence_penalty != null) body.presence_penalty = samplingFor(fresh.model).presence_penalty;   // Raon-1
-  // The models in libs/brain/sampling.js think by default in their chat templates (LFM3:
-  // enable_thinking defaults to true, and all of max_tokens went into
-  // reasoning_content, leaving no answer); llama.cpp and vLLM take the switch.
-  // Not sent to others: strict APIs refuse unknown fields.
-  if (samplingFor(fresh.model) && !opts.enableThinking) body.chat_template_kwargs = { enable_thinking: false };
-  // OpenRouter's reasoning models (prism-ml/ternary-bonsai-2-27b) reason by default and spent a
-  // 50-token budget on it, answering nothing: reasoning off unless this turn asks to think
-  if (!opts.enableThinking && /\//.test(fresh.model || '')) body.reasoning = { enabled: false };
+  // Disable thinking when enableThinking is false: local/custom OpenAI-compatible servers (Strata, llama.cpp, vLLM, Ollama)
+  // take chat_template_kwargs.enable_thinking; OpenRouter takes reasoning.enabled; strict api.openai.com rejects unknown fields.
+  const isStrictOpenAI = /api\.openai\.com/i.test(fresh.baseURL || '');
+  const isOpenRouter = /openrouter\.ai/i.test(fresh.baseURL || '') || /\//.test(fresh.model || '');
+  if (!opts.enableThinking) {
+    if (isOpenRouter) body.reasoning = { enabled: false };
+    else if (!isStrictOpenAI) body.chat_template_kwargs = { enable_thinking: false };
+  }
   if (opts.dryRun) return '';
   // token counts in the last chunk (llama.cpp, vLLM, OpenRouter)
   if (samplingFor(fresh.model)) body.stream_options = { include_usage: true };

@@ -188,7 +188,7 @@
       try { await Promise.race([Promise.resolve().then(fn), new Promise(r => setTimeout(r, FINISH_MS))]); } catch (e) { console.warn('[loading] ' + name, e); }
       log.push({ name, start: +((tf - t0) / 1000).toFixed(2), end: +((now() - t0) / 1000).toFixed(2) });
     }
-    try { if (sc?.whenReadyAsync) await Promise.race([sc.whenReadyAsync(), new Promise(r => setTimeout(r, SETTLE_MS))]); } catch {}
+    try { if (!window.TABLEFOLK_GFX?.cpu2d && sc?.whenReadyAsync) await Promise.race([sc.whenReadyAsync(), new Promise(r => setTimeout(r, SETTLE_MS))]); } catch {}
     const f0 = window.TABLEFOLK_FRAMES || 0, tf = now();
     while ((window.TABLEFOLK_FRAMES || 0) < f0 + FRAMES && now() - tf < 1500) await new Promise(r => setTimeout(r, 30));
     log.push({ name: 'settle', start: +((ts - t0) / 1000).toFixed(2), end: +((now() - t0) / 1000).toFixed(2) });

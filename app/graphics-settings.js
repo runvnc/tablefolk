@@ -40,18 +40,28 @@
   // maps onto it; settings.lite stays in sync for code that reads it.
   // Light is the default (2026-11-07): the scene shares the graphics card with
   // the characters' model and the voice.
-  if (!['high', 'medium', 'light'].includes(settings.quality)) settings.quality = 'light';
-  settings.lite = settings.quality === 'light';
+  if (!['high', 'medium', 'light', 'ultralow', 'cpu2d'].includes(settings.quality)) settings.quality = 'light';
+  let hasSavedQuality = false;
+  try { hasSavedQuality = !!JSON.parse(localStorage.getItem(KEY) || '{}').quality; } catch {}
+  settings.why = hasSavedQuality ? 'saved choice in Settings → Graphics' : 'default light quality (leaves GPU memory for the characters\' model)';
+  try { if (sessionStorage.getItem('tablefolk_ultralow_fallback') === '1') { settings.quality = 'ultralow'; settings.why = 'switched to Retro 3D (WebGL2) after WebGPU failure or tight GPU memory'; window.TABLEFOLK_GFX_NOSAVE = true; } } catch {}
+  try { if (sessionStorage.getItem('tablefolk_cpu2d') === '1') { settings.quality = 'cpu2d'; settings.why = 'selected 2D Tiles (0 GPU) for this session'; window.TABLEFOLK_GFX_NOSAVE = true; } } catch {}
+  settings.cpu2d = settings.quality === 'cpu2d';
+  settings.ultralow = settings.quality === 'ultralow' || settings.cpu2d;
+  settings.lite = settings.quality === 'light' || settings.ultralow;
+  if (settings.ultralow) Object.assign(settings, { keyShadowEnabled: false, campfireShadowEnabled: false, seaWaveEnabled: false, seaFoamEnabled: false });
   // Tabletop view (?tabletop=1): 1k textures, no shadow maps or moving sea,
   // for this page only (nothing is saved).
-  if (window.TABLEFOLK_TABLETOP) Object.assign(settings, { quality: 'medium', lite: false, keyShadowEnabled: false, campfireShadowEnabled: false, seaWaveEnabled: false, seaFoamEnabled: false });
-  // ?gfx=light|medium|high sets the quality for this page only (nothing is
+  if (window.TABLEFOLK_TABLETOP) Object.assign(settings, { quality: 'medium', lite: false, ultralow: false, cpu2d: false, why: 'tabletop view (?tabletop=1)', keyShadowEnabled: false, campfireShadowEnabled: false, seaWaveEnabled: false, seaFoamEnabled: false });
+  // ?gfx=2d|cpu2d|ultralow|light|medium|high sets the quality for this page only (nothing is
   // saved), with shadow maps and the moving sea off below high: for headless
-  // tests that need the whole game running at low cost.
-  const gfxParam = new URLSearchParams(location.search).get('gfx');
-  if (['high', 'medium', 'light'].includes(gfxParam)) {
-    Object.assign(settings, { quality: gfxParam, lite: gfxParam === 'light' });
+  // tests or tight-VRAM machines.
+  const rawGfxParam = new URLSearchParams(location.search).get('gfx');
+  const gfxParam = rawGfxParam === '2d' ? 'cpu2d' : rawGfxParam;
+  if (['high', 'medium', 'light', 'ultralow', 'cpu2d'].includes(gfxParam)) {
+    Object.assign(settings, { quality: gfxParam, cpu2d: gfxParam === 'cpu2d', ultralow: gfxParam === 'ultralow' || gfxParam === 'cpu2d', lite: gfxParam === 'light' || gfxParam === 'ultralow' || gfxParam === 'cpu2d', why: `set by ?gfx=${rawGfxParam} in the URL` });
     if (gfxParam !== 'high') Object.assign(settings, { campfireShadowEnabled: false, seaWaveEnabled: false, seaFoamEnabled: false });
+    if (gfxParam === 'ultralow' || gfxParam === 'cpu2d') settings.keyShadowEnabled = false;
     window.TABLEFOLK_GFX_NOSAVE = true;
   }
   // High with a brain that only just fits the card (Bonsai 2.5 27B on 12 GB: world-integration.js tightGB) runs at
@@ -59,7 +69,7 @@
   if (settings.quality === 'high' && !['high'].includes(gfxParam)) {
     let tight = false;
     try { const m = new URLSearchParams(location.search).get('model'); tight = m ? JSON.parse(localStorage.getItem('tablefolkTightModels') || '[]').includes(m) : localStorage.getItem('tablefolkTightNow') === '1'; } catch {}
-    if (tight) { settings.quality = 'medium'; settings.lite = false; settings.tightCapped = true; }
+    if (tight) { settings.quality = 'medium'; settings.lite = false; settings.tightCapped = true; settings.why = 'capped from high to medium because the characters\' model nearly fills this GPU'; }
   }
   window.TABLEFOLK_GFX = settings;
   // Light quality: at most 6 lights per material. Every light is computed for
@@ -68,7 +78,7 @@
   // scene's four (key, rim, sky, fill) plus the two nearest lamps, lanterns or
   // spell lights (scenery.js budgets those per mesh, by distance). Code that
   // asks for 8 gets 6: the setter is clamped once here.
-  window.TABLEFOLK_MAX_LIGHTS = settings.lite ? 6 : 8;
+  window.TABLEFOLK_MAX_LIGHTS = settings.ultralow ? 3 : settings.lite ? 6 : 8;
   if (settings.lite && window.BABYLON) for (const C of [BABYLON.StandardMaterial, BABYLON.PBRMaterial]) {
     let p = C?.prototype, d = null;
     while (p && !(d = Object.getOwnPropertyDescriptor(p, 'maxSimultaneousLights'))) p = Object.getPrototypeOf(p);
@@ -99,7 +109,7 @@
   // and shadow maps included, plus ~0.3 GB of buffers and the screen's own; never under the
   // quality's floor (high draws 4k building textures, SSAO, bloom). The voice picker
   // (pocket-tts-manager.js) leaves a heavy voice out when the brain and this leave too little.
-  const FLOOR_GB = { light: .45, medium: .8, high: 1.6 };
+  const FLOOR_GB = { cpu2d: 0, ultralow: .15, light: .45, medium: .8, high: 1.6 };
   let gfxMeasured = null, gfxAt = 0;
   window.tablefolkGfxGB = function () {
     const sc = window.TABLEFOLK_STATE?.scene;
@@ -154,7 +164,7 @@
     const qualitySel = el('gfxQuality');
     if (qualitySel) {
       qualitySel.value = settings.quality;
-      qualitySel.addEventListener('change', () => { settings.quality = qualitySel.value; delete settings.tightCapped; settings.lite = settings.quality === 'light'; save(); location.reload(); });
+      qualitySel.addEventListener('change', () => { settings.quality = qualitySel.value; delete settings.tightCapped; settings.cpu2d = settings.quality === 'cpu2d'; settings.ultralow = settings.quality === 'ultralow' || settings.cpu2d; settings.lite = settings.quality === 'light' || settings.ultralow; try { sessionStorage.removeItem('tablefolk_ultralow_fallback'); sessionStorage.removeItem('tablefolk_cpu2d'); } catch {} save(); location.reload(); });
     }
     if (!keyEn) return; // markup not present in this build; skip silently
 

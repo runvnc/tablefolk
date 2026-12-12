@@ -199,8 +199,8 @@
 
   // ---- the sun's shadow map ----
   function buildShadow() {
-    const q = GFX().quality, lite = !!GFX().lite, url = new URLSearchParams(location.search).get('sunshadow');
-    const on = url != null ? url !== '0' : (lite ? GFX().sunShadowLight !== false : GFX().sunShadow !== false);
+    const q = GFX().quality, lite = !!GFX().lite, ultra = !!GFX().ultralow, url = new URLSearchParams(location.search).get('sunshadow');
+    const on = url != null ? url !== '0' : (!ultra && (lite ? GFX().sunShadowLight !== false : GFX().sunShadow !== false));
     if (!on || window.TABLEFOLK_TABLETOP) return null;
     const size = lite ? 1024 : 2048;
     const g = new BABYLON.ShadowGenerator(size, sun);
@@ -281,7 +281,7 @@
     shadow = buildShadow();
     sc.fogMode = BABYLON.Scene.FOGMODE_LINEAR; sc.fogStart = 30; sc.fogEnd = 170;
     if (window.TABLEFOLK_TABLETOP) sc.fogMode = BABYLON.Scene.FOGMODE_NONE;
-    buildSky();
+    if (!GFX().cpu2d) buildSky();
     apply(10);
     sc.onBeforeRenderObservable.add(() => { cam = sc.activeCamera || cam; fitShadow(); fitFog(); });
     return { sun, hemi, shadow };

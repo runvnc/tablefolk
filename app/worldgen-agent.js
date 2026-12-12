@@ -222,34 +222,62 @@
     const note = { role: 'user', content: 'Earlier steps, summarised (the details are in the world: read it with get_scenario):\n- ' + log.slice(-80).join('\n- ') };
     return [...head, note, ...keep];
   }
-  const chars = messages => messages.reduce((n, m) => n + partsLen(m.content) + JSON.stringify(m.tool_calls || '').length, 0);
+  const chars = messages => messages.reduce((n, m) => n + partsLen(m.content) + String(m.reasoning_content || m.reasoning || '').length + JSON.stringify(m.tool_calls || '').length, 0);
 
   // ---- backends ----
   // an OpenAI-compatible endpoint with "tools" (the visitor's key or server)
-  function openaiBackend(cfg, info = {}) {
+  function openaiBackend(cfg, info = {}, opts = {}) {
     let client = null, lib = null;
-    const OPENROUTER = /openrouter\.ai/.test(cfg.baseURL);
+    const OPENROUTER = /openrouter\.ai/.test(cfg.baseURL), STRICT_OPENAI = /api\.openai\.com/i.test(cfg.baseURL || '');
+    const think = opts.think !== false;
     return {
-      name: cfg.model, kind: 'openai', context: info.context || 32768, cfg,
+      name: cfg.model, kind: 'openai', context: info.context || 32768, think, cfg,
       async step(messages, tools, onStream, signal) {
         lib ||= await import('/libs/brain/engines/openai.js');
         client ||= new lib.OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey, timeout: 600000, defaultHeaders: OPENROUTER ? { 'HTTP-Referer': location.origin, 'X-Title': 'Tablefolk' } : {} });
-        const room = Math.max(2048, (info.context || 32768) - Math.ceil(JSON.stringify(messages).length / 3.5) - Math.ceil(JSON.stringify(tools).length / 3.5) - 512);
-        const body = { model: cfg.model, messages, tools, tool_choice: 'auto', stream: true, temperature: 0.4, max_tokens: Math.min(info.maxOutput || room, room, 32768), ...(OPENROUTER ? { usage: { include: true } } : { stream_options: { include_usage: true } }) };
-        let res;
-        try { res = await client.chat.completions.create(body, { signal }); }
-        catch (e) { if ((e?.status === 402 || /max_tokens|fewer/i.test(e?.message)) && body.max_tokens > 8192) res = await client.chat.completions.create({ ...body, max_tokens: 8192 }, { signal }); else throw e; }
-        const out = await lib.collect(res, t => onStream?.({ text: t }), (n, tail) => onStream?.({ thought: n, tail }), calls => onStream?.({ calls: calls.map(c => ({ name: c.function.name, chars: c.function.arguments.length })) }));
+        const room = Math.max(1024, (info.context || 32768) - Math.ceil(JSON.stringify(messages).length / 3.5) - Math.ceil(JSON.stringify(tools).length / 3.5) - 512);
+        const stepCap = think ? 8192 : 4096;
+        const body = { model: cfg.model, messages, tools, tool_choice: 'auto', stream: true, temperature: 0.4, max_tokens: Math.min(info.maxOutput || stepCap, room, stepCap), ...(OPENROUTER ? { usage: { include: true } } : { stream_options: { include_usage: true } }) };
+        if (!think) {
+          if (OPENROUTER) body.reasoning = { enabled: false };
+          else if (!STRICT_OPENAI) body.chat_template_kwargs = { enable_thinking: false };
+        }
+        const stepCtl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (stepCtl && signal) { if (signal.aborted) stepCtl.abort(); else signal.addEventListener('abort', () => stepCtl.abort(), { once: true }); }
+        let res, runaway = '';
+        const guardLoop = (len, tail) => {
+          if (runaway) return;
+          if (len > 28000) { runaway = 'step exceeded 28,000 characters'; stepCtl?.abort(); return; }
+          if (tail && tail.length >= 320) {
+            const chunk = tail.slice(-80);
+            if (chunk.trim().length > 20 && tail.split(chunk).length >= 5) { runaway = 'model stuck repeating itself'; stepCtl?.abort(); }
+          }
+        };
+        try { res = await client.chat.completions.create(body, { signal: stepCtl?.signal || signal }); }
+        catch (e) { if ((e?.status === 402 || /max_tokens|fewer/i.test(e?.message)) && body.max_tokens > 4096) res = await client.chat.completions.create({ ...body, max_tokens: 4096 }, { signal: stepCtl?.signal || signal }); else throw e; }
+        let out;
+        try {
+          out = await lib.collect(res, t => { guardLoop(t.length, t.slice(-600)); onStream?.({ text: t }); }, (n, tail) => { guardLoop(n, tail); onStream?.({ thought: n, tail }); }, calls => onStream?.({ calls: calls.map(c => ({ name: c.function.name, chars: c.function.arguments.length })) }));
+        } catch (e) {
+          if (runaway) throw new Error('stopped runaway generation (' + runaway + ')');
+          throw e;
+        }
         return readAnswer(out);
       },
     };
   }
-  // an OpenAI-style answer {text, tool_calls, usage} -> { text, calls, usage, cost }
+  // an OpenAI-style answer {text, tool_calls, usage, reasoning?, reasoningKey?} -> { text, calls, usage, cost, reasoning?, reasoningKey? }
   function readAnswer(out) {
-    const calls = (out.tool_calls || []).filter(tc => tc?.function?.name).map(tc => { let args = {}, bad = null; try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) { const j = looseJSON(tc.function.arguments); if (j) args = j.value; else bad = 'the arguments were not valid JSON: ' + e.message; } return { id: tc.id || callId(), name: tc.function.name, args, bad }; });
+    const extra = out.reasoning && out.reasoningKey ? { reasoning: out.reasoning, reasoningKey: out.reasoningKey } : {};
+    const calls = (out.tool_calls || []).filter(tc => tc?.function?.name).map(tc => {
+      const rawArgs = typeof tc.function.arguments === 'string' ? tc.function.arguments : null;
+      let args = {}, bad = null;
+      try { args = JSON.parse(rawArgs || '{}'); } catch (e) { const j = looseJSON(rawArgs); if (j) args = j.value; else bad = 'the arguments were not valid JSON: ' + e.message; }
+      return { id: tc.id || callId(), name: tc.function.name, args, bad, ...(rawArgs != null && !bad ? { rawArgs } : {}) };
+    });
     // a model that writes its calls as text despite the tools (some local servers): read them from the text
-    if (!calls.length && /<tool_call>|<function=|"arguments"\s*:/.test(out.text || '')) { const p = parseToolCalls(out.text, 'qwen-xml'); return { text: p.text, calls: p.calls, usage: out.usage, cost: out.usage?.cost }; }
-    return { text: out.text || '', calls, usage: out.usage, cost: out.usage?.cost };
+    if (!calls.length && /<tool_call>|<function=|"arguments"\s*:/.test(out.text || '')) { const p = parseToolCalls(out.text, 'qwen-xml'); return { text: p.text, calls: p.calls, usage: out.usage, cost: out.usage?.cost, ...extra }; }
+    return { text: out.text || '', calls, usage: out.usage, cost: out.usage?.cost, ...extra };
   }
   // the server's own model ("Cloud" or "On this server"): each step through POST /api/worldgen/step,
   // which puts the server's system message and tools in front and streams back progress, then the answer
@@ -392,13 +420,13 @@
   async function loop(emit, t0) {
     const S = session, B = S.backend;
     let nudges = 0, why = '';
-    stopping = false; S.calls = []; S.idle = 0; S.stuck = 0; S.problems = null;
+    stopping = false; S.calls = []; S.idle = 0; S.stuck = 0; S.problems = null; S.turnReplies = [];
     for (let n = 0; n < MAX_STEPS; n++) {
       if (stopping) { why = 'was stopped'; break; }
       if (S.tokens > TOKEN_BUDGET()) { why = `used up the token budget (${TOKEN_BUDGET().toLocaleString()})`; S.log.push('stopped: ' + why); break; }
-      // the window: compact at 60% of it (about 3.5 characters a token)
-      const limit = B.context * 3.5 * 0.6;
-      if (chars(S.messages) + JSON.stringify(S.tools).length > limit) S.messages = compact(S.messages, S.log, Math.max(4000, limit * 0.5 - chars(S.messages.slice(0, 2))));
+      // the window: compact at 80% of it (about 3.5 characters a token) so prompt caches stay warm
+      const limit = B.context * 3.5 * 0.8;
+      if (chars(S.messages) + JSON.stringify(S.tools).length > limit) S.messages = compact(S.messages, S.log, Math.max(4000, limit * 0.65 - chars(S.messages.slice(0, 2))));
       S.steps++;
       say(emit, `step ${S.steps}: ${B.kind === 'local' ? 'the model is writing' : 'waiting for ' + B.name}…`, { step: S.steps });
       let r;
@@ -418,9 +446,23 @@
         why = `failed at step ${S.steps} (${String(e?.message || e).slice(0, 200)})`; S.log.push('the model ' + why); break;
       }
       S.tokens += (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0); if (r.cost) S.cost += +r.cost || 0;
-      S.messages.push({ role: 'assistant', content: r.text || '', ...(B.format === 'inkling' && r.raw != null ? { raw: r.raw } : {}), ...(r.calls.length ? { tool_calls: r.calls.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })) } : {}) });
+      // keep exact reasoning_content and raw tool-call arguments so local servers (Strata, llama-server, vLLM) reuse the KV cache
+      const amsg = { role: 'assistant', content: r.text || '' };
+      if (r.text && r.text.trim()) {
+        S.turnReplies.push(r.text.trim());
+        say(emit, r.text.trim(), { step: S.steps, reply: r.text.trim() });
+      }
+      if (r.reasoning && r.reasoningKey) amsg[r.reasoningKey] = r.reasoning;
+      if (B.format === 'inkling' && r.raw != null) amsg.raw = r.raw;
+      if (r.calls.length) amsg.tool_calls = r.calls.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.rawArgs != null ? c.rawArgs : JSON.stringify(c.args) } }));
+      S.messages.push(amsg);
+      emit('progress', { stage: 'agent', step: S.steps, hist: true });
       if (!r.calls.length) {
         if (r.text) S.log.push('the model: ' + r.text.slice(0, 160));
+        // On a follow-up turn on an existing world (!S.fresh), a plain text reply with no tool calls means the agent answered conversationally (e.g. "You're welcome!") — finish immediately without nudging it to rebuild.
+        if (!S.fresh && S.version > 0 && r.text && r.text.trim()) {
+          return done(emit, { scenario: S.scenario, summary: '' }, t0);
+        }
         if (++nudges > 2) { why = 'stopped calling tools'; S.log.push('the model stopped calling tools'); break; }
         S.messages.push({ role: 'user', content: (S.version ? `The world now: ${worldNow(S.scenario)}. Next: ${nextStep(S)}. ` : '') + 'Use the tools to build the world (one call or several); when it is complete and validate shows no problems, call finish with a short summary.' });
         continue;
@@ -454,10 +496,10 @@
         S.calls.push({ sig, name: c.name, ok: !d.result?.error && d.result?.ok !== false && !d.repeat, error: d.result?.error || (d.result?.problems || []).join('; ') });
         if (S.calls.length > 40) S.calls.shift();
         S.messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(d.result).slice(0, 12000) });
+        emit('progress', { stage: 'agent', step: S.steps, hist: true });
         if (d.log) { S.log.push(d.log); say(emit, d.log, { step: S.steps }); }
         if (d.done) return done(emit, d.done, t0);
       }
-      S.idle = S.version > v0 ? 0 : S.idle + 1;
       // the pictures view_map drew, after all the step's tool results
       if (pictures.length) {
         dropPictures(S.messages);
@@ -465,6 +507,10 @@
         S.messages.push({ role: 'user', content: [{ type: 'text', text: `The map${p.section ? ' of section ' + p.section : ''} from above, as view_map drew it (north up; the numbers on the edges are x along the top, z down the side):` }, { type: 'image_url', image_url: { url: p.url } }] });
         emit('progress', { stage: 'agent', step: S.steps, hist: true, picture: p.url });
       }
+      if (S.version > v0) {
+        try { emit('progress', { stage: 'agent', step: S.steps, round: true, scenario: JSON.parse(JSON.stringify(S.scenario)) }); } catch {}
+      }
+      S.idle = S.version > v0 ? 0 : S.idle + 1;
       const stuck = watch(S);
       if (stuck) {
         S.stuck++; S.calls = []; S.idle = 0;
@@ -487,13 +533,22 @@
   }
   async function done(emit, d, t0, why = '') {
     const S = session;
-    S.scenario = d.scenario; S.history.push(JSON.stringify(d.scenario));
     // the server's record and link, as other built worlds (no request: the checks already ran)
     let saved = null; try { saved = await post('/api/finish', { scenario: d.scenario, model: S.backend.name + ' (agent)', ms: Date.now() - t0, mode: 'agent' }); } catch {}
+    const finalScn = saved?.scenario || d.scenario;
+    S.scenario = finalScn; S.history.push(JSON.stringify(finalScn));
     const cost = S.cost ? ` · $${S.cost.toFixed(4)}` : '';
     const auto = d.auto?.length ? ` (The agent ${why || 'ended early'}; code completed: ${d.auto.join('; ')}.)` : why ? ` (The agent ${why}.)` : '';
-    emit('done', { scenario: saved?.scenario || d.scenario, code: saved?.code || d.code, link: saved?.link || d.link, ms: Date.now() - t0, model: `${S.backend.name} (agent mode, ${S.steps} steps${cost})`,
+    emit('done', { scenario: finalScn, code: saved?.code || d.code, link: saved?.link || d.link, ms: Date.now() - t0, model: `${S.backend.name} (agent mode, ${S.steps} steps${cost})`,
+      reply: (S.turnReplies || []).join('\n\n'),
       summary: (d.summary || '') + auto, agent: true, steps: S.steps, tokens: S.tokens, cost: S.cost, log: S.log.slice(), report: d.report, ended: why || null });
+  }
+  const STRIP_COMPARE = new Set(['image', 'dataUrl', 'vectors', 'passages', 'cover', 'hasCover', 'ttsVoiceId']);
+  function stableScenarioJson(v) {
+    if (v == null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(stableScenarioJson).join(',') + ']';
+    const ks = Object.keys(v).filter(k => !STRIP_COMPARE.has(k) && v[k] !== undefined).sort();
+    return '{' + ks.map(k => JSON.stringify(k) + ':' + stableScenarioJson(v[k])).join(',') + '}';
   }
   async function start(body) {
     const d = await post('/api/worldgen/agent', body);
@@ -517,10 +572,11 @@
       if (!session && !backend) throw new Error('no agent session: build a world in agent mode first');
       const body = opts.review ? { review: opts.review } : { request };
       if (!session || (backend && backend !== session.backend)) {
-        const d = await start({ ...body, system: true });
+        const d = await start({ ...body, edited: true, system: true });
         session = fresh(backend || session.backend, d, scenario, '');
       } else {
-        const d = await start(body);
+        const edited = stableScenarioJson(scenario) !== stableScenarioJson(session.scenario);
+        const d = await start({ ...body, edited });
         session.messages.push({ role: 'user', content: d.user });
         session.scenario = scenario; session.fresh = false;
       }

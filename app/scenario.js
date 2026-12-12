@@ -1014,6 +1014,8 @@
       brain: s.brain === 'none' ? 'none' : null,
       workflows: s.workflows && typeof s.workflows === 'object' && !Array.isArray(s.workflows) ? s.workflows : {},
       packs: Array.isArray(s.packs) ? s.packs.filter(u => typeof u === 'string' && u).slice(0, 8) : [],
+      // Inline custom asset packs (builder-assets.js): self-contained { id, name, description, items: { type: { file: "data:model/gltf-binary;base64,...", w, h, d, ... } } }
+      customPacks: Array.isArray(s.customPacks) ? s.customPacks.filter(p => p && typeof p === 'object' && p.items && typeof p.items === 'object').slice(0, 16) : [],
       // packages.js: tablefolk.json packages (items, skills, roles, workflows, code)
       packages: Array.isArray(s.packages) ? s.packages.filter(u => typeof u === 'string' && u).slice(0, 16) : [],
       // bodies.js: the ids of the bodies its packs and packages bring (a hint for checks that cannot fetch them: the world builder, scenario_link.py)
@@ -1203,7 +1205,10 @@
     const prevView = w.getCameraView?.();   // a door in or out keeps the view you had
     const base = normalizeScenario(input);
     if (!opts.sub && !opts.restore && !opts.testing) window.tablefolkUseModel?.(base.defaultModel);
-    // Extra asset packs first, so their object types exist for the layout.
+    // Inline custom asset packs first, then external pack URLs, so their object types exist for the layout.
+    for (const cp of base.customPacks) {
+      try { window.tablefolkPacks?.add?.(cp, location.href); } catch (e) { console.warn('[customPacks]', e); }
+    }
     for (const r of await Promise.allSettled(base.packs.map(u => window.tablefolkPacks.load(u)))) {
       if (r.status === 'rejected') { console.error(r.reason); window.tablefolkToast?.('asset pack failed: ' + r.reason.message, { type: 'error' }); }
     }

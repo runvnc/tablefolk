@@ -52,7 +52,7 @@
   const PEOPLE = ['villager', 'peasant', 'peasant_woman', 'farmer', 'woodsman', 'huntress', 'adventurer', 'adventurer_woman', 'hooded', 'king', 'witch', 'wizard', 'swordswoman', 'sorceress', 'swordsman', 'wanderer', 'villager_woman', 'dwarf', 'elf', 'priest', 'guard', 'merchant', 'bandit', 'cultist'];
   const MINDLESS = new Set(['skeleton', 'skeleton_classic', 'skeleton_warrior', 'skeleton_warrior_classic', 'skeleton_farmer', 'zombie', 'rat', 'spider', 'wolf', 'bat', 'slime', 'ghost', 'giant', 'demon', 'dragon', 'troll', 'wyrmling', 'imp', 'mushroom_warrior', 'bunny', 'snake', 'wasp', 'frog', 'minotaur', 'lizardman', 'werewolf', 'mummy', 'bear', 'gnoll', 'zombie_classic', 'kobold_classic', 'demon_classic', 'giant_classic', 'imp_classic', 'gargoyle', 'dark_knight']);
   const OBJECT_GROUPS = [
-    ['Treasure', ['chest', 'iron_chest', 'coin_pile', 'key', 'potion', 'scroll', 'chalice', 'bag', 'note', 'gold_bars', 'crown', 'necklace', 'coin_pouch', 'crystals', 'book', 'open_book']],
+    ['Treasure', ['chest', 'iron_chest', 'coin_pile', 'key', 'potion', 'scroll', 'chalice', 'bag', 'note', 'gold_bars', 'crown', 'necklace', 'coin_pouch', 'crystals', 'book', 'open_book', 'book_stack', 'book_row']],
     ['Arms', ['sword', 'greatsword', 'dagger', 'spear', 'war_hammer', 'hunting_bow', 'shield', 'round_shield', 'leather_armor', 'plate_armor']],
     ['Light', ['torch', 'candelabra', 'candles', 'lantern', 'lamp', 'campfire', 'floor_lamp', 'crystal_ball', 'scrying_pool', 'rune_circle']],
     ['Furniture', ['picture', 'table', 'bench', 'stool', 'wooden_chair', 'bed', 'double_bed', 'bookcase', 'bookshelf', 'cabinet', 'nightstand', 'desk', 'lectern', 'armchair', 'sofa', 'coffee_table', 'office_chair', 'plant']],
@@ -376,8 +376,13 @@
       const m = tiles.manifest || { objects: {}, characters: {} };
       if (tab === 'objects') {
         const known = new Set(OBJECT_GROUPS.flatMap(g => g[1]));
-        const extra = Object.keys(m.objects).filter(k => !known.has(k)).sort();
-        return [...OBJECT_GROUPS, ...(extra.length ? [['More', extra]] : [])].map(([g, list]) => [g, list.filter(n => !query || n.includes(query))]).filter(g => g[1].length);
+        const custom = [];
+        for (const cp of scn?.customPacks || []) {
+          for (const k of Object.keys(cp?.items || {})) if (!custom.includes(k)) custom.push(k);
+        }
+        const customSet = new Set(custom);
+        const extra = Object.keys(m.objects).filter(k => !known.has(k) && !customSet.has(k)).sort();
+        return [...(custom.length ? [['Custom packs', custom]] : []), ...OBJECT_GROUPS, ...(extra.length ? [['More', extra]] : [])].map(([g, list]) => [g, list.filter(n => !query || n.includes(query))]).filter(g => g[1].length);
       }
       const match = n => !query || n.includes(query);
       if (tab === 'people') return [['People', PEOPLE.filter(match)]];
@@ -845,9 +850,10 @@
         const hb = bookHits.find(h => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1);
         if (hb && opts.onSelect) { opts.onSelect({ kind: 'book', id: hb.id }); return; }
         let t = inBoard(x, z) ? thingAt(x, z) : null;
-        // one of the world's books on the floor: selected (it can still be dragged) and opened in the builder
-        // (any book: the builder says when it is a plain book prop rather than one of the world's books)
+        // one of the world's books, a character, or the player clicked: notify the builder so it selects the right tab/card
         if (t?.kind === 'object' && t.ref.type === 'book') opts.onSelect?.({ kind: 'book', id: t.ref.book || null, at: [x, z] });
+        else if (t?.kind === 'agent') opts.onSelect?.({ kind: 'agent', id: t.ref?.id || null, at: [x, z] });
+        else if (t?.kind === 'player') opts.onSelect?.({ kind: 'player', at: [x, z] });
         if (!t && inBoard(x, z) && linkAt(x, z)) { sel = { kind: 'link', ref: linkAt(x, z) }; renderInspector(); dirty = true; return; }
         sel = t; renderInspector(); dirty = true;
         if (t) drag = { t, from: [x, z], to: null };
@@ -984,7 +990,17 @@
 
     setTool('select'); renderPalette();
     const api = {
-      load(s) { scn = s; L = layout(s); sel = null; renderInspector(); requestAnimationFrame(fit); dirty = true; return L; },
+      load(s) {
+        scn = s;
+        if (tiles.manifest) {
+          for (const cp of s?.customPacks || []) {
+            for (const [k, it] of Object.entries(cp?.items || {})) {
+              if (it?.preview) tiles.manifest.objects[k] = { url: it.preview, custom: true };
+            }
+          }
+        }
+        L = layout(s); sel = null; renderPalette(); renderInspector(); requestAnimationFrame(fit); dirty = true; return L;
+      },
       // the scenario changed elsewhere (forms, AI): redraw from it, keeping the view
       refresh(s) { scn = s; L = layout(s); if (sel) sel = null; renderInspector(); dirty = true; },
       fit, get layout() { return L; },

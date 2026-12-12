@@ -79,16 +79,22 @@ async function* sseChunks(stream) {
 // (OpenRouter's delta.reasoning), which can come seconds before any content.
 export async function collect(result, onToken = null, onReasoning = null, onToolCall = null) {
   if (!result?.[Symbol.asyncIterator]) {
-    const c = result?.choices?.[0];
-    return { text: c?.message?.content || '', finish_reason: c?.finish_reason, usage: result?.usage, tool_calls: c?.message?.tool_calls || [] };
+    const c = result?.choices?.[0], m = c?.message;
+    const reasoningKey = m?.reasoning_content != null ? 'reasoning_content' : m?.reasoning != null ? 'reasoning' : null;
+    const reasoning = reasoningKey ? String(m[reasoningKey] || '') : '';
+    return { text: m?.content || '', finish_reason: c?.finish_reason, usage: result?.usage, tool_calls: m?.tool_calls || [], ...(reasoning ? { reasoning, reasoningKey } : {}) };
   }
-  let text = '', finish_reason = null, usage = null, thought = 0, tail = '';
+  let text = '', finish_reason = null, usage = null, thought = 0, tail = '', reasoning = '', reasoningKey = null;
   const calls = [];
   for await (const chunk of result) {
     const c = chunk.choices?.[0];
-    const r = c?.delta?.reasoning ?? c?.delta?.reasoning_content;
-    // onReasoning(chars so far, the last ~600 chars of the thought text)
-    if (r) { thought += r.length; tail = (tail + r).slice(-600); onReasoning?.(thought, tail); }
+    const rc = c?.delta?.reasoning_content, rr = c?.delta?.reasoning;
+    const r = rc ?? rr;
+    // onReasoning(chars so far, the last ~600 chars of the thought text); keep full reasoning for KV-cache reuse
+    if (r) {
+      if (!reasoningKey) reasoningKey = rc != null ? 'reasoning_content' : 'reasoning';
+      reasoning += r; thought += r.length; tail = (tail + r).slice(-600); onReasoning?.(thought, tail);
+    }
     if (c?.delta?.content) { text += c.delta.content; onToken?.(text); }
     // a call streams in pieces by index: the id and name first, then the arguments
     for (const d of c?.delta?.tool_calls || []) {
@@ -102,7 +108,7 @@ export async function collect(result, onToken = null, onReasoning = null, onTool
     if (c?.finish_reason) finish_reason = c.finish_reason;
     if (chunk.usage) usage = chunk.usage;
   }
-  return { text, finish_reason, usage, tool_calls: calls.filter(Boolean) };
+  return { text, finish_reason, usage, tool_calls: calls.filter(Boolean), ...(reasoning ? { reasoning, reasoningKey } : {}) };
 }
 
 // An in-page engine behind the same interface. `engine.generate(messages,

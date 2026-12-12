@@ -86,7 +86,8 @@ async function load(model, cpu = false, mirror = null) {
     const buf = await fetchFile([...(mirror ? [mirror + 'paint/hf/' + path] : []), HF + path], onBytes, [HF + path, `${HF}${r}/resolve/main/${f}`]);
     say({ type: 'progress', note: 'preparing', got, total });
     // cpu: the processor (WASM), for a graphics card that has no room left beside the other models
-    s[k] = await ort.InferenceSession.create(buf, { executionProviders: [cpu ? 'wasm' : 'webgpu'], graphOptimizationLevel: 'all' });
+    const ep = cpu ? ['wasm'] : [{ name: 'webgpu', storageBufferCacheMode: 'lazyRelease' }];
+    s[k] = await ort.InferenceSession.create(buf, { executionProviders: ep, graphOptimizationLevel: 'all' });
   }
   S = s; which = model;
 }
@@ -161,17 +162,22 @@ async function paintSD({ id, prompt, negative, steps, guidance, seed }) {
   const nm = S.net.inputNames, find = re => nm.find(n => re.test(n));
   const nSample = find(/sample/) || nm[0], nTime = find(/time/) || nm[1], nHid = find(/hidden|encoder/) || nm[2];
   let tType = 'float32';
-  // both guidance passes in one batch of two: [cond, uncond]
-  const hs2 = new Float32Array(2 * 77 * D); hs2.set(ec, 0); hs2.set(eu, 77 * D);
-  const hsT = new ort.Tensor('float32', hs2, [2, 77, D]);
-  const run = async (inp, t) => {
-    const x2 = new Float32Array(2 * P); x2.set(inp, 0); x2.set(inp, P);
-    const tv = tType === 'int64' ? new ort.Tensor('int64', BigInt64Array.from([BigInt(t), BigInt(t)]), [2]) : new ort.Tensor('float32', Float32Array.from([t, t]), [2]);
+  // Run cond and uncond sequentially at batch=1 (halves peak UNet WebGPU VRAM so 512px tiny-sd fits comfortably on 6 GB cards)
+  const hsC = new ort.Tensor('float32', ec, [1, 77, D]);
+  const hsU = new ort.Tensor('float32', eu, [1, 77, D]);
+  const runOne = async (inp, t, hs) => {
+    const sampleT = new ort.Tensor('float32', inp, [1, C, G, G]);
+    const tv = tType === 'int64' ? new ort.Tensor('int64', BigInt64Array.from([BigInt(t)]), [1]) : new ort.Tensor('float32', Float32Array.from([t]), [1]);
     let out;
-    try { out = await S.net.run({ [nSample]: new ort.Tensor('float32', x2, [2, C, G, G]), [nTime]: tv, [nHid]: hsT }); }
-    catch (e) { if (tType === 'float32' && /expected: \(tensor\(int64\)\)/.test(e.message)) { tType = 'int64'; return run(inp, t); } throw e; }
-    const d = out[S.net.outputNames[0]].data; return [d.slice(0, P), d.slice(P, 2 * P)];
+    try { out = await S.net.run({ [nSample]: sampleT, [nTime]: tv, [nHid]: hs }); }
+    catch (e) { sampleT.dispose?.(); tv.dispose?.(); if (tType === 'float32' && /expected: \(tensor\(int64\)\)/.test(e.message)) { tType = 'int64'; return runOne(inp, t, hs); } throw e; }
+    sampleT.dispose?.(); tv.dispose?.();
+    const outT = out[S.net.outputNames[0]];
+    const res = new Float32Array(outT.data);
+    outT.dispose?.();
+    return res;
   };
+  const run = async (inp, t) => [await runOne(inp, t, hsC), await runOne(inp, t, hsU)];
   let old = null;
   for (let s = 0; s < steps; s++) {
     const sg = sig[s], sn = sig[s + 1], cin = 1 / Math.sqrt(sg * sg + 1);
@@ -191,10 +197,15 @@ async function paintSD({ id, prompt, negative, steps, guidance, seed }) {
     old = den;
     say({ type: 'step', id, done: s + 1, total: steps });
   }
+  hsC.dispose?.(); hsU.dispose?.();
   console.info('[paint] tiny-sd sampling done', ((performance.now() - T0) / 1000).toFixed(1), 's');
   // TAESD takes the UNet's latents as they are (no 1/0.18215); its output is [0, 1] or [-1, 1]
-  const out = await stage('vae', () => S.vae.run(feeds(S.vae, [new ort.Tensor('float32', x, [1, C, G, G])])));
-  const im = out[S.vae.outputNames[0]].data;
+  const latT = new ort.Tensor('float32', x, [1, C, G, G]);
+  const out = await stage('vae', () => S.vae.run(feeds(S.vae, [latT])));
+  latT.dispose?.();
+  const outVae = out[S.vae.outputNames[0]];
+  const im = new Float32Array(outVae.data);
+  outVae.dispose?.();
   let lo = Infinity; for (let i = 0; i < im.length; i += 97) lo = Math.min(lo, im[i]);
   for (let i = 0; i < im.length; i++) im[i] = Math.max(-1, Math.min(1, lo >= -0.05 ? im[i] * 2 - 1 : im[i]));
   return toPng(im, M.size);

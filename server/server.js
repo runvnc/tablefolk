@@ -30,6 +30,7 @@ import { config, ROOT, LITERT_URL, SPEECH_MODEL } from './config.js';
 import { handleWorld, handleGenerate, handleRevise, handleCritique, handleFinish, handleWorldgenMessages, handleWorldgenAgent, handleWorldgenStep, worldgenOptions } from './generate.js';
 import { guestMay } from './settings.js';
 import { setupAdmin, handleAdmin, savedWorld, isAdmin, ownerRequests, requestIps, overLimit } from './admin.js';
+import { handleSdServer } from './sd-server.js';
 
 const args = process.argv.slice(2);
 const port = +(args.find(a => /^\d+$/.test(a)) || config.port);
@@ -219,6 +220,7 @@ const server = Bun.serve({
       if (overLimit(req, 'transcribe', 60, 600e3)) return Response.json({ error: 'too many requests: wait a few minutes' }, { status: 429 });
       return transcribe(req);
     }
+    if (p.startsWith('/api/sd-server/')) return handleSdServer(req, url, srv);
     if (p === '/api/skills') return listSkills();
     if (p === '/api/roles') return listRoles();
     // the builder's old address: /world/... -> /builder/... (308 keeps the method)

@@ -53,8 +53,8 @@
   function add(pack, packUrl) {
     const id = String(pack.id || packUrl), added = [];
     for (const [type, it] of Object.entries(pack.items || {})) {
-      // The first pack to define a type keeps it (the core pack loads first).
-      if (items[type]) { if (items[type].pack !== id) console.warn(`[packs] ${id}: "${type}" already defined by ${items[type].pack}; skipped`); continue; }
+      // The first pack to define a type keeps it (the core pack loads first); same pack may update its own item.
+      if (items[type] && items[type].pack !== id) { console.warn(`[packs] ${id}: "${type}" already defined by ${items[type].pack}; skipped`); continue; }
       try { items[type] = cleanItem(type, it, packUrl, id); added.push(type); } catch (e) { console.warn(`[packs] ${id}: ${e.message}`); }
     }
     // bodies (bodies.js) and sounds (sfx.js) a pack.json brings (a package's go through packages.js)

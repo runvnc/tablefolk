@@ -87,7 +87,7 @@
   // outright (mixed content). Test overrides in the page's address:
   // ?hosted=1 (act as a public site), ?lna=prompt|granted|denied, ?safari=1.
   const T = new URLSearchParams(location.search);
-  const DOCKER = 'git clone https://github.com/runvnc/tablefolk.git && cd tablefolk && docker build -t tablefolk . && docker run --rm -p 127.0.0.1:8000:8000 tablefolk';
+  const DOCKER = 'docker run --rm -p 127.0.0.1:8000:8000 runvnc/tablefolk';
   function hostKind(host) {
     const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
     if (h === 'localhost' || h.endsWith('.localhost') || /^127\./.test(h) || h === '::1' || h === '0.0.0.0') return 'loopback';
@@ -146,14 +146,20 @@
   //   page cannot tell these apart) | 'timeout' | 'notopenai' (answered, no model list; tablefolk: it is Tablefolk) |
   //   'self' (this Tablefolk) | 'blocked' (the browser's permission or Safari: access) }
   // the usual ports first; when none of them has a model server, a wider second scan (EXTRA_PORTS)
-  const PORTS = [[8080, 'llama-server (or Basalt, Project Maya, an older Strata)'], [8791, 'Strata'], [8000, 'vLLM (or oMLX)'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
+  const PORTS = [[8080, 'Strata or llama-server'], [8791, 'Strata'], [8000, 'vLLM (or oMLX)'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
   const EXTRA_PORTS = [[10240, 'oMLX'], [5001, 'KoboldCpp'], [1337, 'Jan'], [39281, 'Jan'], [4891, 'GPT4All'], [52415, 'exo'], [8081, ''], [8082, ''], [8001, ''], [8002, ''], [8888, ''], [9000, ''], [3000, ''], [7860, ''], [8880, '']];
-  function kindOf(d, base) {
+  function kindOf(d, base, headers) {
     const list = d?.data || [], owners = list.map(m => String(m.owned_by || '')).join(' ');
-    if (/llamacpp/i.test(owners) || (Array.isArray(d?.models) && list.some(m => m.meta))) return 'llama-server';
-    if (/vllm/i.test(owners) || list.some(m => m.max_model_len)) return 'vLLM';
-    if (/organization_owner/.test(owners)) return 'LM Studio';
-    if (/\blibrary\b/.test(owners)) return 'Ollama';
+    const srv = headers ? [headers.get('server'), headers.get('x-powered-by')].filter(Boolean).join(' ') : '';
+    const sig = owners + ' ' + srv;
+    if (/strata/i.test(sig)) return 'Strata';
+    if (/llamacpp|llama\.cpp/i.test(sig) || (Array.isArray(d?.models) && list.some(m => m.meta))) return 'llama-server';
+    if (/vllm/i.test(sig)) return 'vLLM';
+    if (/omlx/i.test(sig)) return 'oMLX';
+    if (/lm.?studio/i.test(sig) || /organization_owner/.test(owners)) return 'LM Studio';
+    if (/ollama/i.test(sig) || /\blibrary\b/.test(owners)) return 'Ollama';
+    const rawHdr = headers ? (headers.get('server') || headers.get('x-powered-by') || '').trim() : '';
+    if (rawHdr) return rawHdr.slice(0, 48);
     let port = ''; try { port = +new URL(base).port; } catch {}
     const guess = [...PORTS, ...EXTRA_PORTS].find(p => p[0] === port && p[1]);
     return guess ? 'probably ' + guess[1] : 'OpenAI-compatible server';
@@ -170,7 +176,7 @@
       if (r.status === 401 || r.status === 403) return { base, status: 'key', http: r.status };
       const d = r.ok ? await r.json().catch(() => null) : null;
       if (!d || !Array.isArray(d.data)) return { base, status: 'notopenai', http: r.status, tablefolk: await isTablefolk(base) };
-      return { base, status: 'ok', kind: kindOf(d, base), models: d.data.map(m => m?.id).filter(Boolean) };
+      return { base, status: 'ok', kind: kindOf(d, base, r.headers), models: d.data.map(m => m?.id).filter(Boolean) };
     } catch (e) {
       if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return { base, status: 'timeout' };
       // a page that is not cross-origin isolated can tell "refused this site" from "nothing there":
@@ -332,18 +338,19 @@
       if (m) { info.context = m.context_length || m.top_provider?.context_length || null; info.maxOutput = m.top_provider?.max_completion_tokens || null; info.tools = (m.supported_parameters || []).includes('tools'); info.source = 'OpenRouter'; }
     } else if (/^https?:/.test(cfg.baseURL)) {
       const h = cfg.apiKey ? { Authorization: 'Bearer ' + cfg.apiKey } : {};
-      const p = await getJSON(cfg.baseURL.replace(/\/v1\/?$/, '') + '/props', h);
-      if (p) {
-        info.context = p.default_generation_settings?.n_ctx || p.n_ctx || null;
-        const caps = p.chat_template_caps;
-        info.tools = caps ? !!(caps.supports_tools ?? caps.supports_tool_calls) : typeof p.chat_template === 'string' ? /tool/.test(p.chat_template) : null;
-        info.source = 'the server (/props)';
-      }
-      if (!info.context) {
-        const d = await getJSON(cfg.baseURL + '/models', h), list = d?.data || [];
-        const m = list.find(x => x.id === cfg.model) || list[0];
-        const c = m && (m.context_length || m.max_model_len || m.max_context_length || m.meta?.n_ctx || m.meta?.n_ctx_train);
-        if (c) { info.context = +c; info.source = 'the server (/models)'; }
+      const d = await getJSON(cfg.baseURL + '/models', h), list = d?.data || [];
+      const m = list.find(x => x.id === cfg.model) || list[0];
+      const c = m && (m.context_length || m.max_model_len || m.max_context_length || m.meta?.n_ctx || m.meta?.n_ctx_train);
+      if (c) { info.context = +c; info.source = 'the server (/models)'; }
+      // /props is llama-server specific; only query it for llama-server so Strata/vLLM/Ollama don't log CORS errors
+      if (d && kindOf(d, cfg.baseURL) === 'llama-server') {
+        const p = await getJSON(cfg.baseURL.replace(/\/v1\/?$/, '') + '/props', h);
+        if (p) {
+          info.context = p.default_generation_settings?.n_ctx || p.n_ctx || info.context;
+          const caps = p.chat_template_caps;
+          info.tools = caps ? !!(caps.supports_tools ?? caps.supports_tool_calls) : typeof p.chat_template === 'string' ? /tool/.test(p.chat_template) : null;
+          info.source = 'the server (/props)';
+        }
       }
     }
     if (+cfg.context > 0) { info.context = +cfg.context; info.source = 'your setting'; }
@@ -366,8 +373,8 @@
       throw e;
     }
   }
-  async function runWith(body, label, emit) {
-    const cfg = get(), t0 = Date.now();
+  async function runWith(body, label, emit, opts = {}) {
+    const cfg = get(), t0 = Date.now(), think = opts.think !== false;
     try {
       if (cfg.provider === 'openrouter' && !cfg.apiKey) throw new Error('no OpenRouter key yet: sign in with OpenRouter or paste a key');
       if (cfg.provider === 'custom' && !/^https?:\/\//.test(cfg.baseURL)) throw new Error('no server address yet (e.g. http://localhost:8080/v1)');
@@ -377,12 +384,13 @@
         defaultHeaders: cfg.provider === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'Tablefolk' } : {} });
       const spec = await post('/api/worldgen/messages', body);
       const messages = spec.messages, info = await modelInfo(cfg);
+      const noThink = !think ? (cfg.provider === 'openrouter' ? { reasoning: { enabled: false } } : !/api\.openai\.com/i.test(cfg.baseURL || '') ? { chat_template_kwargs: { enable_thinking: false } } : {}) : {};
       for (let round = 0; round < 2; round++) {
         emit('progress', { stage: round ? 'repairing' : 'waiting', model: cfg.model });
         let last = 0, lastT = -1, chars = 0;
         let out;
         try {
-          out = await collect(await create(client, { model: cfg.model, messages, stream: true, temperature: spec.temperature ?? 0.7, max_tokens: outCap(info, messages) }, spec.maxTokens || 17000), text => {
+          out = await collect(await create(client, { model: cfg.model, messages, stream: true, temperature: spec.temperature ?? 0.7, max_tokens: outCap(info, messages), ...noThink }, spec.maxTokens || 17000), text => {
             chars = text.length;
             if (chars - last > 120) { last = chars; emit('progress', { stage: round ? 'repairing' : 'writing', chars, preview: text.slice(-160) }); }
           }, (thought, tail) => {
@@ -430,20 +438,20 @@
   // A model the provider says takes no tools, or one whose first step is refused for its tools,
   // falls back to the one-answer run above (the progress line says so).
   const toolsRefused = e => /tool|function/i.test(String(e)) && /400|404|422|support|not allowed|unrecogni|invalid/i.test(String(e));
-  async function agentFor(cfg) {
+  async function agentFor(cfg, opts = {}) {
     if (cfg.provider === 'openrouter' && !cfg.apiKey) throw new Error('no OpenRouter key yet: sign in with OpenRouter or paste a key');
     if (cfg.provider === 'custom' && !/^https?:\/\//.test(cfg.baseURL)) throw new Error('no server address yet (e.g. http://localhost:8080/v1)');
     if (!cfg.model) throw new Error('no model chosen');
     if (!window.tfWorldAgent) throw new Error('the agent script is not loaded');
     const info = await modelInfo(cfg);
-    return { info, backend: window.tfWorldAgent.openaiBackend(cfg, info) };
+    return { info, backend: window.tfWorldAgent.openaiBackend(cfg, info, { think: opts.think }) };
   }
-  // opts: {sections, shape} for a new world; {review} for a review round (app/builder.js)
+  // opts: {sections, shape, think} for a new world; {review, think} for a review round (app/builder.js)
   async function runAgent(prompt, mode, emit, scenario = null, request = null, opts = {}) {
-    const cfg = get();
-    let a; try { a = await agentFor(cfg); } catch (e) { return emit('failed', { error: e.message }); }
+    const cfg = get(), wantThink = opts.think !== false;
+    let a; try { a = await agentFor(cfg, { think: wantThink }); } catch (e) { return emit('failed', { error: e.message }); }
     // (a review round has no one-answer form: it fails with the reason instead)
-    const json = () => { if (opts.review) return emit('failed', { error: `${cfg.model} takes no tools here, so its agent cannot review the world` }); emit('progress', { stage: 'waiting', label: `${cfg.model} takes no tools here: writing the world as one answer instead`, model: cfg.model }); return scenario ? runWith({ scenario, request }, 'change: ' + request, emit) : runWith({ prompt, mode }, prompt, emit); };
+    const json = () => { if (opts.review) return emit('failed', { error: `${cfg.model} takes no tools here, so its agent cannot review the world` }); emit('progress', { stage: 'waiting', label: `${cfg.model} takes no tools here: writing the world as one answer instead`, model: cfg.model }); return scenario ? runWith({ scenario, request }, 'change: ' + request, emit, { think: wantThink }) : runWith({ prompt, mode }, prompt, emit, { think: wantThink }); };
     if (a.info.tools === false) return json();
     let fellBack = false;
     const watch = (ev, d) => {
@@ -451,13 +459,14 @@
       if (ev === 'failed') d = { ...d, error: explain({ message: d.error }, cfg) };
       emit(ev, d);
     };
-    if (scenario) await window.tfWorldAgent.change(scenario, request, watch, window.tfWorldAgent.session?.backend?.name === cfg.model ? null : a.backend, { review: opts.review });
+    const sameBackend = window.tfWorldAgent.session?.backend?.name === cfg.model && window.tfWorldAgent.session?.backend?.think === wantThink;
+    if (scenario) await window.tfWorldAgent.change(scenario, request, watch, sameBackend ? null : a.backend, { review: opts.review });
     else await window.tfWorldAgent.build(prompt, a.backend, watch, { sections: opts.sections, shape: opts.shape });
   }
   // opts.agent: agent mode (the builder's toggle); opts.sections/shape: a world in sections (agent mode);
-  // opts.review: a review round of "Look it over" (agent mode)
-  const run = (prompt, mode, emit, opts = {}) => opts.agent ? runAgent(prompt, mode, emit, null, null, opts) : runWith({ prompt, mode }, prompt, emit);
-  const revise = (scenario, request, emit, opts = {}) => opts.agent ? runAgent('', '', emit, scenario, request, opts) : runWith({ scenario, request }, 'change: ' + request, emit);
+  // opts.review: a review round of "Look it over" (agent mode); opts.think: false disables thinking
+  const run = (prompt, mode, emit, opts = {}) => opts.agent ? runAgent(prompt, mode, emit, null, null, opts) : runWith({ prompt, mode }, prompt, emit, opts);
+  const revise = (scenario, request, emit, opts = {}) => opts.agent ? runAgent('', '', emit, scenario, request, opts) : runWith({ scenario, request }, 'change: ' + request, emit, opts);
 
   window.tfOwnModel = { get, set, forgetKey, chooseModel, chosenModel, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL, LOCAL_URL,
     isHosted, hostKind, access, watchAccess, probe, listModels, detect, why, corsHelp };

@@ -31,7 +31,7 @@
 // map methods); the whole world is checked by "validate" and "finish" with the
 // server's own checkScenario / finishScenario (worldgen-core.js), so an agent's
 // world passes exactly what a one-answer world passes.
-import { checkScenario, finishScenario, encodeScenario, systemPrompt, MODELS, MINDLESS, ANIMALS, COMMANDS, PICKUPS } from './worldgen-core.js';
+import { checkScenario, finishScenario, encodeScenario, MODELS, MINDLESS, ANIMALS, COMMANDS, PICKUPS } from './worldgen-core.js';
 import '../app/procgen.js';
 import '../app/autonomy-profile.js';
 import '../app/plan-core.js';
@@ -41,7 +41,7 @@ const Procgen = globalThis.TablefolkProcgen, Plan = globalThis.TablefolkWorldPla
 // ---- the catalog (fast-skill.md and the map editor's palette, app/map-editor.js OBJECT_GROUPS) ----
 export const JOBS = ['farmer', 'baker', 'innkeeper', 'cook', 'smith', 'woodcutter', 'miner', 'hunter', 'fisher', 'herder', 'merchant', 'guard', 'healer', 'ratcatcher', 'scholar', 'child', 'labourer', 'idler'];
 const OBJECT_GROUPS = {
-  treasure: ['chest', 'iron_chest', 'coin_pile', 'key', 'potion', 'scroll', 'chalice', 'bag', 'note', 'gold_bars', 'crown', 'necklace', 'coin_pouch', 'crystals', 'book', 'open_book'],
+  treasure: ['chest', 'iron_chest', 'coin_pile', 'key', 'potion', 'scroll', 'chalice', 'bag', 'note', 'gold_bars', 'crown', 'necklace', 'coin_pouch', 'crystals', 'book', 'open_book', 'book_stack', 'book_row'],
   arms: ['sword', 'greatsword', 'dagger', 'spear', 'war_hammer', 'hunting_bow', 'shield', 'round_shield', 'leather_armor', 'plate_armor'],
   light: ['torch', 'candelabra', 'candles', 'lantern', 'lamp', 'campfire', 'floor_lamp', 'crystal_ball', 'scrying_pool', 'rune_circle'],
   furniture: ['picture', 'table', 'bench', 'stool', 'wooden_chair', 'bed', 'double_bed', 'bookcase', 'bookshelf', 'cabinet', 'nightstand', 'desk', 'lectern', 'armchair', 'sofa', 'coffee_table', 'plant', 'rug'],
@@ -80,41 +80,40 @@ const bodyOk = (s, m) => MODELS.has(m) || (Array.isArray(s.bodies) && s.bodies.m
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const anyObj = d => ({ type: 'object', description: d, additionalProperties: true });
 const fn = (name, description, parameters) => ({ type: 'function', function: { name, description, parameters } });
-// the section a map tool works on (worlds in sections): a subworld key, or "top" (the default)
-const SEC = { section: { type: 'string', description: 'worlds in sections: the section key ("top" or left out: the first, top map)' } };
+const SEC = { section: { type: 'string', description: 'Section key ("top" or omit for top map).' } };
 const withSec = p => ({ ...p, properties: { ...p.properties, ...SEC } });
 export const TOOLS = [
-  fn('get_scenario', 'Read the world as it is now. part: "summary" (default: counts, ids, places), "all" (the whole JSON; long object lists cut), or one of "meta", "map", "agents", "objects", "events", "goal", "threats", "sections", or a character id.',
+  fn('get_scenario', 'Read current world. part: "summary" (default), "all", "meta", "map", "agents", "objects", "events", "goal", "threats", "sections", a section key, or a character id.',
     withSec(obj({ part: { type: 'string' } }))),
-  fn('get_catalog', 'Look up what exists: "bodies" (people, monsters, animals), "objects" (types by group), "jobs", "places" (place kinds per map kind), "houses" (building style fields), "commands", "goals" (win/lose predicates), or "all".',
+  fn('get_catalog', 'Look up valid names: "bodies", "objects", "jobs", "places", "houses", "commands", "goals", or "all".',
     obj({ what: { type: 'string' } })),
-  fn('set_meta', 'Set top-level fields: title, subtitle, intro, lighting ("bright"|"night"), dark, talk, live, time, dayMinutes, monsters, temper, harsh, prices, food, autonomy ("rails"|"assisted"|"guided"|"free" or an object), allowed, player, goal ({text, win, lose, winText, loseText}), threats (a list), director, skills, menus, flags, facts, triggers, locked. A field set to null is removed.',
-    withSec(obj({ fields: anyObj('the fields to set, e.g. {"title": "Ashford Hollow", "dayMinutes": 12}') }, ['fields']))),
-  fn('set_map', 'Choose how the map is made (replaces the current map method). method "generate": kind village|dungeon|forest|farm|cave, buildings (village 3-14) or rooms (dungeon 3-16, cave), style, places (place kinds that must exist), houses, seed, size [cols, rows]. method "grid": rows of glyphs (one room or a few drawn rooms; a talk scene) with legend, or only size [cols, rows] for an empty walled room of plain floor to draw into with draw_map. method "map": layout lines with floor.',
+  fn('set_meta', 'Set top-level fields (null removes): title, subtitle, intro, lighting ("bright"|"night"), dark, talk, live, time, dayMinutes, monsters, temper, harsh, prices, food, autonomy, allowed, player, goal, threats, director, skills, menus, flags, facts, triggers, locked.',
+    withSec(obj({ fields: anyObj('Fields to set, e.g. {"title": "Ashford", "dayMinutes": 12}') }, ['fields']))),
+  fn('set_map', 'Set the map. method "generate": kind village|dungeon|forest|farm|cave|castle|crypt|mine|hamlet, buildings (3-14) or rooms (3-16), style, places, houses, seed, size [cols, rows] (15-63). method "grid": rows of glyphs (one room/talk scene) with legend, or size [cols, rows] (5-63) for an empty room to draw with draw_map. method "map": layout lines + floor.',
     obj({ method: { type: 'string', enum: ['generate', 'grid', 'map'] }, kind: { type: 'string' }, buildings: { type: 'integer' }, rooms: { type: 'integer' }, style: { type: 'string' }, places: { type: 'array', items: { type: 'string' } },
-      houses: anyObj('per place id or kind: {style, storeys, roof, pitch, jetty, chimney, porch, sign, dormers, seed}'), seed: { type: 'integer' }, size: { type: 'array', items: { type: 'integer' } },
-      grid: { type: 'array', items: { type: 'string' } }, legend: anyObj('extra glyphs: {"x": "chest on stone"}'), map: { type: 'array', items: { type: 'string' } }, floor: { type: 'string' }, ...SEC }, ['method'])),
-  fn('draw_map', 'Draw a block of glyphs onto the drawn ("grid") map: rows are pasted with their first character at column col, row row (0-based from the top-left, the northwest corner); a space leaves that square as it was. Use it to put up walls (#) and doors (+) for rooms, paint floors and place things piece by piece. The glyphs are those of "grid" (and its legend); digits 1-9 are the characters in order, Y the player.',
-    obj({ col: { type: 'integer' }, row: { type: 'integer' }, rows: { type: 'array', items: { type: 'string' } }, legend: anyObj('extra glyphs: {"x": "chest on stone"}'), ...SEC }, ['rows'])),
-  fn('place', 'Add, remove or style a place of a generated map. action "add" makes sure a place kind exists ("tavern", "house"); "remove" drops it from the places asked for; "style" sets how its building looks (villages and farms): building {style: plaster_timber|stone_timber|stone_cottage|plank_barn, storeys 1|2, roof shingle|tile|thatch, pitch 30-60, jetty, chimney left|right|false, porch, sign, dormers 0-3, seed}.',
-    withSec(obj({ action: { type: 'string', enum: ['add', 'remove', 'style'] }, place: { type: 'string' }, building: anyObj('style fields') }, ['action', 'place']))),
-  fn('character', 'Add, change or remove a character. add: fields with id (1-24 letters, digits, _ or -), model (a body), job, home, workplace, in (a place), style, personality (2-4 sentences: who, one want, one opinion of a neighbour), secret, agenda, relations, temper, hostile, hp, wield, inventory {gold, items}, allowed, ttsVoiceId, autonomy. update: id and only the fields to change (null removes one). remove: id.',
-    withSec(obj({ action: { type: 'string', enum: ['add', 'update', 'remove'] }, id: { type: 'string' }, fields: anyObj('the character\'s fields') }, ['action', 'id']))),
-  fn('object', 'Add, change or remove a thing on the map. add: fields {type, in (a place) or x and z, items, gold, text, ...}. update/remove: index (from get_scenario "objects"). Use get_catalog "objects" for the types.',
-    withSec(obj({ action: { type: 'string', enum: ['add', 'update', 'remove'] }, index: { type: 'integer' }, fields: anyObj('the object\'s fields') }, ['action']))),
-  fn('event', 'Things that happen next to a character now and then. add: event (a sentence, "{who} finds a note.", or an object {text, round, to, spawn, note}); remove: index; clear: all.',
-    withSec(obj({ action: { type: 'string', enum: ['add', 'remove', 'clear'] }, event: { description: 'a sentence or an object' }, index: { type: 'integer' } }, ['action']))),
-  fn('plan_sections', 'A world in several maps (sections): call this FIRST when the request has distinct areas (a village, the forest beyond it, a cave; dungeon levels) or asks for a big world. Lays out 2-5 sections and the ways between them; then build each section with the other tools and their "section" argument. sections: [{key, title, kind: village|forest|farm|cave|mine|dungeon|castle|crypt, about, light: bright|night, who: [{id, model, job, role, hostile}], links: [{to: a key, way: edge|stairs|cave|gate|door, name}]}], the first is the top map where the player starts; shape: levels (a surface and levels down by stairs) | region (a hub and the places around it by roads off its edges) | auto.',
-    obj({ shape: { type: 'string', enum: ['levels', 'region', 'auto'] }, title: { type: 'string' }, subtitle: { type: 'string' }, intro: { type: 'string' }, goal: anyObj('the world\'s goal {text, win, lose, winText}; ids from any section'),
-      sections: { type: 'array', items: anyObj('a section: {key, title, kind, about, light, who, links}') } }, ['sections'])),
-  fn('section', 'Worlds in several maps, one at a time (plan_sections lays out several at once). add: key, title, kind or generate ({kind, rooms...}), agents (as for character add) make a new section; link: a way from a section ("from", default the top) to another ({in: a place, or edge: north|south|east|west; to: the section key; kind: stairs_down|stairs_up|cave|gate|trapdoor|door; name}); the way back is made by the game; remove: key.',
-    obj({ action: { type: 'string', enum: ['add', 'link', 'remove'] }, key: { type: 'string' }, title: { type: 'string' }, kind: { type: 'string' }, generate: anyObj('the section\'s map'), agents: { type: 'array', items: anyObj('a character') }, from: { type: 'string' }, link: anyObj('the link') }, ['action'])),
-  fn('plan', 'Mark work or put up walls by RELATION, never by squares: code finds the squares on the map as it will be built (plan-core.js). plan: {"verb": "wall" | "fence", "around": "<place>", "gate": "north" | {"toward": "road" | "<place>"} | "none"} or {"verb": "fence", "between": ["<place>", "<place>"]}; {"verb": "dig" | "stockpile" | "farm" | "clear", "near": "<place>", "side": "north" | "northwest" | "any", "w": 4, "h": 3}; {"verb": "dig", "under": "<place>", "w": 2, "h": 2}; {"verb": "clear", "cluster": "trees", "near": "<place>"}; {"verb": "guard", "at": "<place>", "n": 2, "side": "east" | "around"}; {"verb": "patrol", "from": "<place>", "via": ["<place>"], "to": "<place>"}. as: "designation" (default: marked for the characters to do in play; a living world with a clock), "objects" (walls or fences placed now) or "preview" (only the squares). who: a group, job or character id for the work; priority 1-5.',
-    withSec(obj({ plan: anyObj('the plan by relation, e.g. {"verb": "wall", "around": "garden", "gate": {"toward": "road"}}'), as: { type: 'string', enum: ['designation', 'objects', 'preview'] }, who: { type: 'string' }, priority: { type: 'integer' } }, ['plan']))),
-  fn('validate', 'Check the whole world with the game\'s own checks (for a world in sections: every section, the ways between them, what the goal needs); returns the problems to fix (an empty list when it is fine). With section: that section only.', obj({ ...SEC })),
-  fn('preview', 'The map as it will be built: its size, every place with who and what is in it, and warnings. A world in sections: every section, its places and people, and the ways between them; with section: that section\'s map in full.', obj({ ...SEC })),
-  fn('undo', 'Take back the last change.', obj({})),
-  fn('finish', 'The world is done: runs the checks; if they pass the player sees it, else the problems come back to fix. summary: two or three sentences for the player on what you built or changed.',
+      houses: anyObj('Per place: {style, storeys, roof, pitch, jetty, chimney, porch, sign, dormers, seed}'), seed: { type: 'integer' }, size: { type: 'array', items: { type: 'integer' } },
+      grid: { type: 'array', items: { type: 'string' } }, legend: anyObj('Extra glyphs'), map: { type: 'array', items: { type: 'string' } }, floor: { type: 'string' }, ...SEC }, ['method'])),
+  fn('draw_map', 'Paste glyph rows onto a "grid" map at (col, row) (0-based from NW; space leaves cell unchanged). Glyphs: # wall, + door, . floor, 1-9 characters, Y player.',
+    obj({ col: { type: 'integer' }, row: { type: 'integer' }, rows: { type: 'array', items: { type: 'string' } }, legend: anyObj('Extra glyphs'), ...SEC }, ['rows'])),
+  fn('place', 'Add, remove, or style a place on a generated map. style (village/farm): building {style, storeys, roof, pitch, jetty, chimney, porch, sign, dormers, seed}.',
+    withSec(obj({ action: { type: 'string', enum: ['add', 'remove', 'style'] }, place: { type: 'string' }, building: anyObj('Style fields') }, ['action', 'place']))),
+  fn('character', 'Add, update (null removes field), or remove a character. fields: model, job, home, workplace, in, style, personality (2-4 sentences), secret, agenda, relations, temper, hostile, hp, wield, inventory {gold, items}, allowed, ttsVoiceId, autonomy.',
+    withSec(obj({ action: { type: 'string', enum: ['add', 'update', 'remove'] }, id: { type: 'string' }, fields: anyObj('Character fields') }, ['action', 'id']))),
+  fn('object', 'Add, update, or remove objects. add: fields {type, in (or x, z), items, gold, text, crop, stock, ...}. update: id (stable id from get_scenario "objects", never shifts) + fields. remove: id or ids (array of ids for batch removal).',
+    withSec(obj({ action: { type: 'string', enum: ['add', 'update', 'remove'] }, id: { type: 'string' }, ids: { type: 'array', items: { type: 'string' } }, index: { type: 'integer' }, fields: anyObj('Object fields') }, ['action']))),
+  fn('event', 'Add, remove, or clear periodic events. add: event (sentence with {who}, or {text, round, to, spawn, note}).',
+    withSec(obj({ action: { type: 'string', enum: ['add', 'remove', 'clear'] }, event: { description: 'Sentence or object' }, index: { type: 'integer' } }, ['action']))),
+  fn('plan_sections', 'Plan a multi-map world (2-5 sections); call FIRST when a world has distinct areas. First section is top map. sections: [{key, title, kind: village|forest|farm|cave|mine|dungeon|castle|crypt, about, light, who: [{id, model, job, role, hostile}], links: [{to, way: edge|stairs|cave|gate|door, name}]}].',
+    obj({ shape: { type: 'string', enum: ['levels', 'region', 'auto'] }, title: { type: 'string' }, subtitle: { type: 'string' }, intro: { type: 'string' }, goal: anyObj('World goal {text, win, lose, winText}'),
+      sections: { type: 'array', items: anyObj('Section spec') } }, ['sections'])),
+  fn('section', 'Add, link, or remove one section. add: key, title, kind or generate, agents. link: from (default top), link {in or edge, to, kind, name}. remove: key.',
+    obj({ action: { type: 'string', enum: ['add', 'link', 'remove'] }, key: { type: 'string' }, title: { type: 'string' }, kind: { type: 'string' }, generate: anyObj('Map spec'), agents: { type: 'array', items: anyObj('Character') }, from: { type: 'string' }, link: anyObj('Link spec') }, ['action'])),
+  fn('plan', 'Mark work or build walls/fences by relation (not coordinates). plan: {verb: "wall"|"fence", around, gate} | {verb: "fence", between: [p1, p2]} | {verb: "dig"|"stockpile"|"farm"|"clear", near, side, w, h} | {verb: "guard", at, n, side} | {verb: "patrol", from, via, to}. as: "designation" (default), "objects" (wall/fence now), or "preview".',
+    withSec(obj({ plan: anyObj('Relational plan'), as: { type: 'string', enum: ['designation', 'objects', 'preview'] }, who: { type: 'string' }, priority: { type: 'integer' } }, ['plan']))),
+  fn('validate', 'Check the world (or one section) for problems. Returns problems list (empty = valid).', obj({ ...SEC })),
+  fn('preview', 'Inspect the built map: size, places, characters, objects, warnings (or all sections).', obj({ ...SEC })),
+  fn('undo', 'Undo the last change.', obj({})),
+  fn('finish', 'Validate and publish the world. summary: 2-3 sentences on what you built or changed.',
     obj({ summary: { type: 'string' } }, ['summary'])),
 ];
 export const TOOL_NAMES = TOOLS.map(t => t.function.name);
@@ -170,6 +169,37 @@ function checkAgent(s, a, isNew) {
   if (a.inventory != null && (typeof a.inventory !== 'object' || Array.isArray(a.inventory))) out.push('inventory: {"gold": 5, "items": ["bread"]}');
   return out;
 }
+function ensureObjectIds(s) {
+  const list = s.objects;
+  if (!Array.isArray(list) || !list.length) return;
+  let maxN = 0;
+  for (const o of list) {
+    const m = typeof o?.id === 'string' && /^o(\d+)$/.exec(o.id);
+    if (m) maxN = Math.max(maxN, +m[1]);
+  }
+  for (const o of list) {
+    if (o && typeof o === 'object' && !o.id) o.id = 'o' + (++maxN);
+  }
+}
+function nextObjectId(list) {
+  let maxN = 0;
+  for (const o of list || []) {
+    const m = typeof o?.id === 'string' && /^o(\d+)$/.exec(o.id);
+    if (m) maxN = Math.max(maxN, +m[1]);
+  }
+  return 'o' + (maxN + 1);
+}
+function findObjectIndex(list, idOrIdx) {
+  if (idOrIdx == null || idOrIdx === '') return -1;
+  const s = String(idOrIdx).trim();
+  let i = list.findIndex(o => o && o.id === s);
+  if (i >= 0) return i;
+  if (/^\d+$/.test(s)) {
+    i = list.findIndex(o => o && o.id === 'o' + s);
+    if (i >= 0) return i;
+  }
+  return -1;
+}
 function checkObject(s, o) {
   const out = [];
   if (!o.type || !OBJECT_TYPES.has(o.type)) out.push(`no object type "${o.type}"${near(o.type, OBJECT_TYPES).length ? ' (close: ' + near(o.type, OBJECT_TYPES).join(', ') + ')' : ''}: see get_catalog "objects"`);
@@ -190,7 +220,7 @@ function checkHouse(b) {
 }
 function checkMeta(s, f) {
   const out = [];
-  for (const k of Object.keys(f)) if (!META.includes(k)) out.push(`"${k}" is not set here${['agents', 'objects', 'events', 'generate', 'grid', 'map', 'subworlds', 'links'].includes(k) ? ' (use its own tool)' : ''}`);
+  for (const k of Object.keys(f)) if (!META.includes(k)) out.push(`"${k}" is not set here${['agents', 'objects', 'events', 'generate', 'grid', 'map', 'size', 'subworlds', 'links'].includes(k) ? ' (use its own tool)' : ''}`);
   if (f.lighting != null && !['bright', 'night', 'dim'].includes(f.lighting)) out.push('lighting: "bright", "night" or "dim"');
   if (f.autonomy != null && !globalThis.tablefolkProfile.normalize(f.autonomy)) out.push('autonomy: "rails", "assisted", "guided", "free" or an object');
   for (const c of f.allowed || []) if (!COMMANDS.has(c)) out.push(`allowed: no command "${c}"`);
@@ -315,9 +345,9 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
       case 'get_scenario': {
         const part = String(args.part || 'summary');
         const cut = v => Array.isArray(v) && v.length > 150 ? [...v.slice(0, 150), `... ${v.length - 150} more`] : v;
-        const parts = { summary: () => summary(s), all: () => ({ ...s, objects: cut((s.objects || []).map((o, i) => ({ i, ...o }))) }),
+        const parts = { summary: () => summary(s), all: () => { ensureObjectIds(s); return { ...s, objects: cut((s.objects || []).map(o => ({ id: o.id, ...o }))) }; },
           meta: () => Object.fromEntries(META.filter(k => s[k] !== undefined).map(k => [k, s[k]])), map: () => ({ generate: s.generate, grid: s.grid, legend: s.legend, map: s.map, floor: s.floor, size: s.size }),
-          agents: () => s.agents || [], objects: () => cut((s.objects || []).map((o, i) => ({ i, ...o }))), events: () => (s.events || []).map((e, i) => ({ i, event: e })),
+          agents: () => s.agents || [], objects: () => { ensureObjectIds(s); return cut((s.objects || []).map(o => ({ id: o.id, ...o }))); }, events: () => (s.events || []).map((e, i) => ({ i, event: e })),
           goal: () => s.goal || null, threats: () => s.threats || [], sections: () => ({ links: s.links || [], subworlds: Object.fromEntries(Object.entries(s.subworlds || {}).map(([k, v]) => [k, { title: v.title, generate: v.generate, agents: (v.agents || []).map(a => a.id) }])) }) };
         if (parts[part]) return ok({ [part]: parts[part]() }, null, false);
         const a = (s.agents || []).find(x => x.id === part);
@@ -342,48 +372,97 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
         return ok({ set: Object.keys(f) }, 'set ' + Object.keys(f).map(k => k === 'title' ? `the title "${f.title}"` : k).join(', '));
       }
       case 'set_map': {
-        const m = args.method;
+        if (args.generate && typeof args.generate === 'object' && !Array.isArray(args.generate)) args = { ...args.generate, ...args };
+        const parseSize = v => {
+          if (v == null) return null;
+          if (typeof v === 'number' && Number.isFinite(v)) return [Math.round(v), Math.round(v)];
+          if (typeof v === 'string') {
+            const s0 = v.trim();
+            if (s0.startsWith('[') || s0.startsWith('{')) { try { return parseSize(JSON.parse(s0)); } catch {} }
+            const parts = s0.split(/[xX×,\s]+/).filter(Boolean).map(Number);
+            if (parts.length === 2 && parts.every(Number.isFinite)) return parts.map(Math.round);
+            if (parts.length === 1 && Number.isFinite(parts[0])) return [Math.round(parts[0]), Math.round(parts[0])];
+            return null;
+          }
+          if (Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(+n))) return v.map(n => Math.round(+n));
+          if (typeof v === 'object') {
+            const w = v.cols ?? v.width ?? v.w ?? v.x, h = v.rows ?? v.height ?? v.h ?? v.z ?? v.y;
+            if (Number.isFinite(+w) && Number.isFinite(+h)) return [Math.round(+w), Math.round(+h)];
+          }
+          return null;
+        };
+        const m = args.method || (args.grid != null ? 'grid' : args.map != null ? 'map' : (args.kind || args.type || args.buildings != null || args.rooms != null || args.places != null || args.houses != null || args.style != null) ? 'generate' : args.size != null ? (scenario.generate ? 'generate' : 'grid') : '');
         delete s.generate; delete s.grid; delete s.map;
         if (m === 'generate') {
-          const kind = String(args.kind || '').toLowerCase();
-          if (!PLACES[kind]) return no(`kind: one of ${Object.keys(PLACES).join(', ')}`);
-          const g = { kind };
+          let rawKind = String(args.kind || args.type || scenario.generate?.kind || '').toLowerCase().trim(), autoStyle = null;
+          if (!PLACES[rawKind] && Plan.GEN[rawKind]) { autoStyle = Plan.GEN[rawKind].style || null; rawKind = Plan.GEN[rawKind].kind; }
+          else if (rawKind === 'hamlet') { autoStyle = 'hamlet'; rawKind = 'village'; }
+          const kind = rawKind;
+          if (!PLACES[kind]) return no(`kind: one of ${Object.keys(PLACES).join(', ')} (or castle, crypt, mine, hamlet)`);
+          const g = { kind }, notes = [];
           // the same kind again without places: the places and building styles asked for so far stay
           const prev = kindOf(scenario) === kind ? scenario.generate : null, keep = prev && !args.places && (prev.places || prev.houses);
           if (keep) { if (prev.places) g.places = [...prev.places]; if (prev.houses && !args.houses) g.houses = clone(prev.houses); }
-          if (args.buildings != null) { if (!(args.buildings >= 3 && args.buildings <= 14)) return no('buildings: 3-14'); g.buildings = +args.buildings; }
-          if (args.rooms != null) { if (!(args.rooms >= 3 && args.rooms <= 16)) return no('rooms: 3-16'); g.rooms = +args.rooms; }
-          if (args.style) { if (!MAP_STYLES[kind].includes(args.style)) return no(`style for a ${kind}: ${MAP_STYLES[kind].join(', ') || 'none'}`); g.style = args.style; }
-          if (args.places) { const badP = args.places.filter(p => !PLACES[kind].includes(String(p).toLowerCase().replace(/\s+\d+$/, ''))); if (badP.length) return no(`places ${badP.join(', ')}: a ${kind} has ${PLACES[kind].join(', ')}`); g.places = args.places; }
+          const rawCount = kind === 'village' ? (args.buildings ?? args.rooms) : (args.rooms ?? args.buildings);
+          if (rawCount != null && Number.isFinite(+rawCount)) {
+            const max = kind === 'village' ? 14 : 16, clamped = Math.max(3, Math.min(max, Math.round(+rawCount)));
+            if (clamped !== Math.round(+rawCount)) notes.push(`${kind === 'village' ? 'buildings' : 'rooms'} clamped to ${clamped} (3-${max})`);
+            g[kind === 'village' ? 'buildings' : 'rooms'] = clamped;
+          }
+          const rawStyle = String(args.style ?? autoStyle ?? '').toLowerCase().trim();
+          if (rawStyle && !['none', 'default', 'normal', 'standard'].includes(rawStyle)) {
+            if (!MAP_STYLES[kind].includes(rawStyle)) return no(`style for a ${kind}: ${MAP_STYLES[kind].join(', ') || 'none'}`);
+            g.style = rawStyle;
+          }
+          if (args.places != null) {
+            let pls = args.places;
+            if (typeof pls === 'string') { try { pls = JSON.parse(pls); } catch { pls = pls.split(',').map(x => x.trim()).filter(Boolean); } }
+            if (!Array.isArray(pls)) return no('places: a list of place kinds');
+            const badP = pls.filter(p => !PLACES[kind].includes(String(p).toLowerCase().replace(/\s+\d+$/, '')));
+            if (badP.length) return no(`places ${badP.join(', ')}: a ${kind} has ${PLACES[kind].join(', ')}`);
+            g.places = pls;
+          }
           if (args.houses) { const hs = {}; for (const [k, b] of Object.entries(args.houses)) { const { out, h } = checkHouse(b); if (out.length) return no(`houses.${k}: ${out.join('; ')}`); hs[k] = h; } g.houses = hs; }
-          if (args.seed != null) g.seed = +args.seed;
-          if (Array.isArray(args.size) && args.size.length === 2) { if (!args.size.every(n => n >= 15 && n <= 63)) return no('size: [cols, rows], each 15-63'); g.size = args.size.map(Number); }
+          if (args.seed != null && Number.isFinite(+args.seed)) g.seed = +args.seed;
+          if (args.size != null) {
+            const sz = parseSize(args.size);
+            if (!sz) return no('size: [cols, rows], each 15-63');
+            const clamped = sz.map(n => Math.max(15, Math.min(63, n)));
+            if (clamped[0] !== sz[0] || clamped[1] !== sz[1]) notes.push(`size clamped to [${clamped[0]}, ${clamped[1]}] (15-63)`);
+            g.size = clamped;
+          }
           s.generate = g; delete s.size;
           if (s.legend && !args.legend) delete s.legend;
           const b = built(s); if (b?.error) return no('the map could not be made: ' + b.error);
-          return ok({ places: b.places.map(p => p.id), warnings: b.warnings, ...(keep ? { kept: 'the places and building styles asked for before (same kind of map)' } : {}), ...(kind === 'village' ? { note: 'a building nobody lives or works in, and with nothing put in it, stays a closed building: give places to characters (in, home, workplace) and things (in) to open them' } : {}) }, `made a ${kind} map${g.buildings ? ' with ' + g.buildings + ' buildings' : g.rooms ? ' with ' + g.rooms + ' rooms' : ''}: ${b.places.map(p => p.id).join(', ')}`);
+          return ok({ places: b.places.map(p => p.id), warnings: b.warnings, ...(notes.length ? { clamped: notes.join('; ') } : {}), ...(keep ? { kept: 'the places and building styles asked for before (same kind of map)' } : {}), ...(kind === 'village' ? { note: 'a building nobody lives or works in, and with nothing put in it, stays a closed building: give places to characters (in, home, workplace) and things (in) to open them' } : {}) }, `made a ${kind} map${g.buildings ? ' with ' + g.buildings + ' buildings' : g.rooms ? ' with ' + g.rooms + ' rooms' : ''}: ${b.places.map(p => p.id).join(', ')}`);
         }
         if (m === 'grid') {
-          let g = args.grid;
+          let g = args.grid, notes = [];
+          if (typeof g === 'string') g = g.replace(/\r/g, '').split('\n').filter(Boolean);
           // only a size: an empty room (a wall all round, plain floor, a door in the south wall) for draw_map
-          if ((!Array.isArray(g) || !g.length) && Array.isArray(args.size) && args.size.length === 2) {
-            const [W, H] = args.size.map(n => Math.round(+n));
-            if (!(W >= 5 && W <= 63 && H >= 5 && H <= 63)) return no('size: [cols, rows], each 5-63');
+          if ((!Array.isArray(g) || !g.length) && args.size != null) {
+            const sz = parseSize(args.size);
+            if (!sz) return no('size: [cols, rows], each 5-63');
+            const [W, H] = sz.map(n => Math.max(5, Math.min(63, n)));
+            if (W !== sz[0] || H !== sz[1]) notes.push(`size clamped to [${W}, ${H}] (5-63)`);
             g = Array.from({ length: H }, (_, z) => Array.from({ length: W }, (_, x) => x === 0 || z === 0 || x === W - 1 || z === H - 1 ? '#' : '.').join(''));
             const c = Math.floor(W / 2); g[H - 1] = g[H - 1].slice(0, c) + '+' + g[H - 1].slice(c + 1); g[H - 2] = g[H - 2].slice(0, c) + 'Y' + g[H - 2].slice(c + 1);
             if (args.floor) s.floor = args.floor;
           }
-          if (!Array.isArray(g) || g.length < 3) return no('grid: a list of rows (top = north), all the same length');
+          if (!Array.isArray(g) || g.length < 3) return no('grid: a list of rows (top = north), all the same length, or size [cols, rows]');
+          g = g.map(r => String(r).replace(/\r$/, ''));
           const w = [...g[0]].length; if (g.some(r => [...r].length !== w)) return no('grid: every row the same length');
           if (w > 63 || g.length > 63) return no('grid: at most 63 x 63');
           s.grid = g; if (args.legend) s.legend = args.legend;
           if (s.talk == null) s.talk = true;   // a drawn map is a talk scene (a living world needs "generate")
-          return ok({ size: [w, g.length], talk: true, ...(args.grid ? {} : { rows: g, note: 'an empty room with the player (Y) by the door (+): draw walls, doors, things and the characters (1-9) into it with draw_map' }) }, `drew a ${w} x ${g.length} room`);
+          return ok({ size: [w, g.length], talk: true, ...(notes.length ? { clamped: notes.join('; ') } : {}), ...(args.grid ? {} : { rows: g, note: 'an empty room with the player (Y) by the door (+): draw walls, doors, things and the characters (1-9) into it with draw_map' }) }, `drew a ${w} x ${g.length} room`);
         }
         if (m === 'map') {
-          if (!Array.isArray(args.map) || !args.map.length) return no('map: a list of layout lines ("place campfire at center")');
-          s.map = args.map; if (args.floor) s.floor = args.floor;
-          return ok({ lines: args.map.length }, `laid out the scene in ${args.map.length} lines`);
+          let lines = args.map;
+          if (typeof lines === 'string') lines = lines.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+          if (!Array.isArray(lines) || !lines.length) return no('map: a list of layout lines ("place campfire at center")');
+          s.map = lines; if (args.floor) s.floor = args.floor;
+          return ok({ lines: lines.length }, `laid out the scene in ${lines.length} lines`);
         }
         return no('method: generate, grid or map');
       }
@@ -441,19 +520,40 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
       }
       case 'object': {
         const list = s.objects ||= [], f = args.fields && typeof args.fields === 'object' ? args.fields : {};
+        ensureObjectIds(s);
         if (args.action === 'add') {
-          const o = { ...f }; const bad = checkObject(s, o); if (bad.length) return no(bad.join('; '));
-          list.push(o);
-          return ok({ index: list.length - 1 }, `added ${a_n(o.type)}${o.in ? ' in the ' + o.in : ''}`);
-        }
-        const i = +args.index;
-        if (!Number.isInteger(i) || !list[i]) return no(`index: 0-${list.length - 1} (get_scenario "objects")`);
-        if (args.action === 'update') {
-          const o = { ...list[i] }; for (const [k, v] of Object.entries(f)) { if (v === null) delete o[k]; else o[k] = v; }
+          const o = { ...f, id: (typeof f.id === 'string' && f.id.trim()) ? f.id.trim() : nextObjectId(list) };
           const bad = checkObject(s, o); if (bad.length) return no(bad.join('; '));
-          list[i] = o; return ok({ index: i }, `changed the ${words(o.type)} (${Object.keys(f).join(', ')})`);
+          list.push(o);
+          return ok({ id: o.id, index: list.length - 1 }, `added ${a_n(o.type)} (${o.id})${o.in ? ' in the ' + o.in : ''}`);
         }
-        if (args.action === 'remove') { const [o] = list.splice(i, 1); return ok({ index: i, note: 'later objects moved down one index' }, `removed the ${words(o.type)}`); }
+        if (args.action === 'remove' && Array.isArray(args.ids) && args.ids.length) {
+          const removed = [], missing = [];
+          for (const rawId of args.ids) {
+            const idx = findObjectIndex(list, rawId);
+            if (idx >= 0) { const [o] = list.splice(idx, 1); removed.push(`${o.id} (${words(o.type)})`); }
+            else missing.push(String(rawId));
+          }
+          if (!removed.length) return no(`no matching object ids: ${missing.join(', ')} (see get_scenario "objects")`);
+          return ok({ removed, ...(missing.length ? { missing } : {}) }, `removed ${removed.length} objects: ${removed.join(', ')}`);
+        }
+        let i = args.id != null ? findObjectIndex(list, args.id) : -1;
+        if (i < 0 && args.index != null) {
+          const idx = +args.index;
+          if (Number.isInteger(idx) && list[idx]) i = idx;
+        }
+        if (i < 0 || !list[i]) return no(`id/index not found (see get_scenario "objects"; current ids: ${list.slice(0, 20).map(o => o.id).join(', ') || 'none'})`);
+        if (args.action === 'update') {
+          const keepId = list[i].id;
+          const o = { ...list[i] }; for (const [k, v] of Object.entries(f)) { if (v === null) delete o[k]; else o[k] = v; }
+          if (!o.id) o.id = keepId;
+          const bad = checkObject(s, o); if (bad.length) return no(bad.join('; '));
+          list[i] = o; return ok({ id: o.id, index: i }, `changed ${o.id} (${words(o.type)}: ${Object.keys(f).join(', ')})`);
+        }
+        if (args.action === 'remove') {
+          const [o] = list.splice(i, 1);
+          return ok({ id: o.id }, `removed ${o.id} (${words(o.type)})`);
+        }
         return no('action: add, update or remove');
       }
       case 'event': {
@@ -598,23 +698,43 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
 }
 
 // ---- the agent's prompts ----
-export function agentSystem(skill, voices) {
-  const guide = systemPrompt(skill, voices)
-    .replace(/Answer with ONE JSON object and nothing else\s*\(no prose, no markdown fences\)\. Be quick: keep it compact\./, 'The guide below describes the scenario format; here you build it with tools, not as one JSON answer.');
-  return `You are the world builder of Tablefolk, a 3D tabletop game whose characters are played by AI models. You build and change a world (a scenario) by calling tools; the player sees the world when you call finish.
+// Compress verbose voice descriptions to "id (short cue)" so the prompt stays lean while keeping every voice id.
+function compactVoices(voices) {
+  const s = String(voices || '').trim();
+  if (!s || s.length <= 400) return s;
+  return s.split(/,\s*(?=(?:builtin|pack):)/).map(entry => {
+    const m = entry.match(/^((?:builtin|pack):[\w-]+)\s*\(([^)]*)\)/);
+    if (!m) return entry.slice(0, 48);
+    const parts = m[2].split(',').map(x => x.trim()).filter(Boolean);
+    const cue = parts.length <= 2 ? parts.join(', ') : parts.slice(1, 4).join(', ');
+    return `${m[1]} (${cue.slice(0, 36)})`;
+  }).join(', ');
+}
+export function agentSystem(_skill, voices) {
+  const v = compactVoices(voices);
+  return `You are the world builder of Tablefolk, a 3D tabletop game whose characters are played by AI models. Build and edit worlds by calling tools; the player sees the world when you call finish.
 
-How to work:
-- Start with set_map (the kind of map; a living world uses "generate"; ONE ROOM, or a few rooms drawn square by square, uses "grid": asked for as one room, or the whole story happens in one small indoor place such as a study, a shop or a cell. Give it the whole map as rows at once, or only a size for an empty walled room and then draw_map blocks into it: walls and doors for inner rooms, things, the characters' digits. A drawn map is a talk scene: no jobs, homes or threats), then set_meta (title, subtitle, intro, time, dayMinutes, threats, goal), then add the characters one by one with character, then things (object), events, and building styles (place style) where they help.
-- Use get_catalog when unsure of a body, job, object type, place or building field; use preview to see where everything lands; validate to see the problems.
-- A tool that fails tells you why: fix the arguments and call it again. Do not repeat a call that worked.
-- Keep each call small: one character, one object. Several calls in one turn are fine.
-- A world with several distinct areas (a village and the forest beyond it and a cave; the levels of a dungeon; "a big world", "a region") is built in SECTIONS: call plan_sections first (2-5 sections, the first is the top map where the player starts; who lives where; how they connect), then build each section in turn by passing "section" (its key; "top" for the first) to character, object, place, set_map, preview and validate. Ids are unique in the whole world; the world's goal, intro, time and threats are set on the top. The way back through each link is made by the game.
-- Make progress every turn: never repeat a call that worked, and do not set the map again once it is made. When unsure what is left, call validate and fix the first problem it lists.
-- When the world is complete and validate shows no problems, call finish with a short summary. For a later change, make only what was asked, then finish again.
+Workflow:
+1. Map first: call set_map once (or plan_sections first for 2-5 distinct areas, then pass "section" to other tools; "top" is the first map). Do not repeat a call that worked, and do not rebuild the map once made.
+2. Metadata: call set_meta (title, subtitle, intro, time, dayMinutes, threats, goal, etc.).
+3. Cast & details: add characters one by one with character (multiple calls in one turn are fine), then add objects (object), events (event), and building styles (place style) where helpful.
+4. Check & finish: call validate (and preview if needed), fix any listed problems, then call finish with a short summary. On follow-up changes, edit only what was asked, then finish.
+5. Call get_catalog ("bodies", "objects", "jobs", "places", "houses", "commands", "goals") whenever unsure of valid names. A failed tool tells you why—fix the arguments and retry.
 
-# The scenario guide (reference)
+Living worlds vs talk-only / one-room scenes:
+- Default to a LIVING WORLD unless asked for a talk-only scene (interview, trial, conversation, "no combat") or a single room (study, shop, cell, inn common room):
+  - Map: set_map method "generate" (village, dungeon, forest, farm, cave; styles: hamlet, castle, crypt, spooky, autumn, pine, mine).
+  - People (2-7, best 3-5 talking): each talking character gets a job, home, workplace (places that exist on the map), and a 2-4 sentence personality (who they are, one want, one opinion of a neighbour; name commands like give(item) when relevant).
+  - Pressure: threats on the clock (e.g. [{kind: "raid"|"rats"|"bandits", who: "wolf", count: 2, when: "night", every: 1}]), low chest stock (e.g. chest with [{name: "wheat", qty: 2}]), or a hostile monster.
+  - Goal: checkable win/lose in set_meta ({text, win, lose, winText}; e.g. survived_days, stock_at_least, threat_defeated, agent_defeated, player_has, agent_near, agents_alive). A player_has goal needs a character allowed "give"/"sell" or the item in a chest.
+- Talk-only / one-room scene: set_meta {"talk": true} and set_map method "grid" (rows of glyphs or size [cols, rows] then draw_map); no jobs or threats.
 
-${guide}`;
+Key rules:
+- Leave "live" and "autonomy" out unless the request specifically asks for them; set time "07:00" and dayMinutes 12 for living worlds.
+- Character ids: 1-24 of [A-Za-z0-9_-], unique across all sections. Mindless monsters (skeleton, wolf, spider, rat, zombie, etc.) fight by default and need no personality; animals never talk.
+- Locked doors: set_meta {"locked": [{"in": "treasure", "key": "silver key"}]}; the key must exist on a character, in a chest, or on the floor.
+- Useful objects: chest (gold, items), note (text, wall), picture (style: sign|painting|tapestry, title, prompt), tall_grass/mossy_rock (crop, stock).
+- Voices (ttsVoiceId; give different characters different matching voices): ${v}.`;
 }
 export const agentUser = (prompt, { sections = 0, shape = 'auto' } = {}) => `Build this world: ${String(prompt || '').trim()}\n\n${+sections > 1 ? `Build it in ${Math.min(5, +sections)} sections (${shape === 'levels' ? 'levels: a surface and levels down, joined by stairs' : shape === 'region' ? 'a region: a hub and the places around it, joined by roads off its edges' : 'the shape that fits'}): call plan_sections first.\n\n` : ''}The scenario is empty now. Call the tools to build it, then finish.`;
 // a review round of the builder's "Look it over and improve" in agent mode: the agent checks its
@@ -624,7 +744,9 @@ export const reviewUser = (round = 1, rounds = 1, history = []) => `Review round
 2. Look for: problems validate lists; empty or closed buildings nobody uses; characters without a reason to be where they are, or without a want and an opinion of a neighbour; a goal the player cannot reach or that nothing in the world points to; a pressure (threats, a monster, scarcity) that never reaches the people; for sections: a section nobody needs to visit, ways that lead nowhere useful.
 3. Fix what is wrong or weak with the tools: small, concrete changes; keep what works and do not rebuild the map.
 4. Call finish. Start its summary with "GOOD:" when nothing needed changing, else "CHANGED:" and what you changed.${(history || []).length ? '\n\nEarlier rounds: ' + history.slice(-4).map(h => String(h).slice(0, 300)).join(' | ') : ''}`;
-export const followUser = request => `Change the world: ${String(request || '').trim()}\n\nThe world may have been edited by hand since your last turn: read it with get_scenario if you need to. Make the change with the tools, then finish.`;
+export const followUser = (request, edited = false) => edited
+  ? `Change the world: ${String(request || '').trim()}\n\nThe world was edited by hand since your last turn: read it with get_scenario if you need to. Make any needed changes with the tools, then finish.`
+  : `${String(request || '').trim()}`;
 
 // POST /api/worldgen/agent and /api/worldgen/tool, for the Bun server and the Worker alike:
 //   agent {prompt, sections?, shape?} | {request} | {review: {round, rounds, history}}
@@ -633,7 +755,7 @@ export const followUser = request => `Change the world: ${String(request || '').
 export function agentRequest(b, { skill, voices }) {
   const prompt = String(b?.prompt || '').trim().slice(0, 4000), request = String(b?.request || '').trim().slice(0, 4000), rv = b?.review && typeof b.review === 'object' ? b.review : null;
   if (!prompt && !request && !rv) return { error: 'prompt, request or review required', status: 400 };
-  const user = prompt ? agentUser(prompt, { sections: +b.sections || 0, shape: String(b.shape || 'auto') }) : rv ? reviewUser(+rv.round || 1, +rv.rounds || 1, Array.isArray(rv.history) ? rv.history : []) : followUser(request);
+  const user = prompt ? agentUser(prompt, { sections: +b.sections || 0, shape: String(b.shape || 'auto') }) : rv ? reviewUser(+rv.round || 1, +rv.rounds || 1, Array.isArray(rv.history) ? rv.history : []) : followUser(request, !!b.edited);
   return { ...(prompt || b.system ? { system: agentSystem(skill, voices) } : {}), tools: TOOLS, user, maxSteps: 60 };
 }
 export function toolRequest(b, { packVoices }) {

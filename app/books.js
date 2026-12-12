@@ -81,21 +81,72 @@
     .replace(/\b(wo|ca|sha)n't\b/g, (_, x) => ({ wo: 'will', ca: 'can', sha: 'shall' }[x]) + ' not').replace(/n't\b/g, ' not').replace(/'(s|ll|re|ve|d|m)\b/g, '')
     .replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(w => w.replace(/'/g, '')).filter(w => w.length > 2 && !STOP.has(w)).map(stem);
 
-  // ---- cutting a text into passages (~110 words, whole sentences, one sentence of overlap) ----
-  function chunk(text, size = 110) {
+  // ---- LlamaIndex-style SentenceSplitter (~180 words, ~20% whole-sentence overlap, heading context) ----
+  const ABBREV = /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|vs|etc|eg|ie|e\.g|i\.e|Fig|Ch|Sec|Vol|No|Rev|Gen|Col|Capt|Lt|Sgt|Inc|Ltd|Co)\./gi;
+  function splitSentences(para) {
+    // Protect abbreviations, initials (e.g. "J. R."), and decimals (e.g. "3.14") from naive period splits
+    const safe = para
+      .replace(ABBREV, m => m.slice(0, -1) + '\u0000')
+      .replace(/\b([A-Z])\.(?=\s+[A-Z])/g, '$1\u0000')
+      .replace(/(\d)\.(\d)/g, '$1\u0000$2');
+    const raw = safe.match(/[^.!?\n]+(?:[.!?]+["')\]]*|$)/g) || [safe];
+    return raw.map(s => s.replace(/\u0000/g, '.').trim()).filter(Boolean);
+  }
+  function isHeading(p) {
+    if (!p || p.length > 90) return false;
+    if (/^#{1,4}\s+\S/.test(p)) return true;
+    if (/^(?:chapter|part|section|book|act|appendix)\s+[0-9ivxlcdm]+(?:\b|[:.\-—])/i.test(p)) return true;
+    if (!/[.!?;]$/.test(p) && p.split(/\s+/).length <= 8 && /^[A-Z0-9][A-Za-z0-9'":,\-— ]+$/.test(p) && p === p.toUpperCase() && /[A-Z]{3}/.test(p)) return true;
+    return false;
+  }
+  function chunk(text, size = 180, overlap = Math.round(size * 0.2)) {
     const clean = String(text || '').replace(/\r/g, '').replace(/-\n(?=[a-z])/g, '').replace(/[ \t]+/g, ' ');
     const paras = clean.split(/\n\s*\n+/).map(p => p.replace(/\n/g, ' ').trim()).filter(Boolean);
-    const sents = [];
-    for (const p of paras) { const ss = p.match(/[^.!?]+(?:[.!?]+["')\]]*|$)/g) || [p]; ss.forEach((s, j) => { s = s.trim(); if (s) sents.push({ s, start: j === 0 }); }); }
-    const out = []; let cur = [], n = 0;
-    const wc = s => s.split(/\s+/).length;
-    for (const { s } of sents) {
-      // a very long "sentence" (a table, a list without stops) is cut by words
-      if (wc(s) > size * 1.5) { if (cur.length) out.push(cur.join(' ')); cur = []; n = 0; const w = s.split(/\s+/); for (let i = 0; i < w.length; i += size) out.push(w.slice(i, i + size).join(' ')); continue; }
-      if (n + wc(s) > size && cur.length) { out.push(cur.join(' ')); const last = cur[cur.length - 1]; cur = wc(last) < size / 3 ? [last] : []; n = cur.length ? wc(last) : 0; }
-      cur.push(s); n += wc(s);
+    const out = [];
+    let cur = [], n = 0, heading = '';
+    const wc = s => s.split(/\s+/).filter(Boolean).length;
+    const emit = () => {
+      if (!cur.length) return;
+      let body = cur.join(' ');
+      if (heading && !body.toLowerCase().includes(heading.toLowerCase().slice(0, 24))) body = `[${heading}] ${body}`;
+      out.push(body);
+    };
+    const carryOverlap = () => {
+      const kept = []; let wn = 0;
+      for (let i = cur.length - 1; i >= 0; i--) {
+        const w = wc(cur[i]);
+        if (kept.length && wn + w > overlap) break;
+        if (w <= Math.max(overlap, Math.floor(size * 0.45))) { kept.unshift(cur[i]); wn += w; }
+        else break;
+      }
+      cur = kept; n = wn;
+    };
+    for (const p of paras) {
+      if (isHeading(p)) {
+        emit(); cur = []; n = 0;
+        heading = p.replace(/^#+\s*/, '').trim();
+        continue;
+      }
+      const sents = splitSentences(p);
+      // Prefer paragraph breaks when current chunk is already >= 75% full
+      if (cur.length && n >= size * 0.75) { emit(); carryOverlap(); }
+      for (const s of sents) {
+        const sw = wc(s);
+        if (sw > size * 1.4) {
+          emit(); cur = []; n = 0;
+          const words = s.split(/\s+/);
+          const step = Math.max(20, size - overlap);
+          for (let i = 0; i < words.length; i += step) {
+            const slice = words.slice(i, i + size).join(' ');
+            if (slice) out.push(heading ? `[${heading}] ${slice}` : slice);
+          }
+          continue;
+        }
+        if (n + sw > size && cur.length) { emit(); carryOverlap(); }
+        cur.push(s); n += sw;
+      }
     }
-    if (cur.length) out.push(cur.join(' '));
+    emit();
     return out.filter(c => c.replace(/\W/g, '').length > 20);
   }
 
@@ -121,9 +172,10 @@
   }
 
   // ---- vectors: int8, one scale per passage (re-normalised when read) ----
-  function encode(vecs) {
-    const out = new Int8Array(vecs.length * DIM);
-    vecs.forEach((v, i) => { let m = 1e-9; for (let k = 0; k < DIM; k++) m = Math.max(m, Math.abs(v[k])); for (let k = 0; k < DIM; k++) out[i * DIM + k] = Math.round(v[k] / m * 127); });
+  function encode(vecs, dim) {
+    const d = dim || vecs[0]?.length || DIM;
+    const out = new Int8Array(vecs.length * d);
+    vecs.forEach((v, i) => { let m = 1e-9; for (let k = 0; k < d; k++) m = Math.max(m, Math.abs(v[k])); for (let k = 0; k < d; k++) out[i * d + k] = Math.round(v[k] / m * 127); });
     let s = ''; const b = new Uint8Array(out.buffer); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
     return btoa(s);
   }
@@ -138,19 +190,20 @@
   // ---- the embedding model: the game's (embed.js), or a worker of our own in the builder ----
   const D = t => 'title: none | text: ' + t, Q = t => 'task: search result | query: ' + t;
   let own = null, ownSeq = 0; const ownWait = new Map();
+  const SUPPORTED_MODELS = { 'onnx-community/embeddinggemma-2-ONNX': 256, 'Xenova/bge-small-en-v1.5': 384 };
   function ownWorker(onProgress, device) {
     if (own) return own.ready;
-    const w = new Worker(new URL('/app/embed-worker.js?v=20261205a', location.href), { type: 'module' });
-    own = { w, ready: null, device };
+    const w = new Worker(new URL('/app/embed-worker.js?v=20261211p', location.href), { type: 'module' });
+    own = { w, ready: null, device, model: MODEL, dim: DIM, lastError: '' };
     own.ready = new Promise(res => {
       w.onmessage = e => {
         const d = e.data;
-        if (d.type === 'progress') { onProgress?.(d.total ? d.loaded / d.total : 0); return; }
-        if (d.type === 'ready') return res(true);
-        if (d.type === 'error') return res(false);
+        if (d.type === 'progress') { onProgress?.(d.total ? d.loaded / d.total : 0, d.file || '', d.loaded || 0, d.total || 0); return; }
+        if (d.type === 'ready') { if (own) { own.device = d.device || device; own.model = d.model || MODEL; own.dim = d.dim || DIM; } return res(true); }
+        if (d.type === 'error') { if (own) own.lastError = d.error || 'worker load error'; return res(false); }
         const p = ownWait.get(d.id); if (p) { ownWait.delete(d.id); d.error ? p.reject(new Error(d.error)) : p.resolve(d.vectors); }
       };
-      w.onerror = () => res(false);
+      w.onerror = ev => { if (own) own.lastError = ev?.message || 'worker error'; res(false); };
       w.postMessage({ type: 'load', device });
     });
     return own.ready;
@@ -180,19 +233,25 @@
     const out = []; let tries = 0, ok = game || await ownWorker(onModel);
     while (out.length < chunks.length) {
       let v = null, err = null;
-      if (ok) try { v = await rawVectors(chunks.slice(out.length, out.length + 16).map(D), game ? 0 : 90000); } catch (e) { err = e; }
-      if (v?.length) { out.push(...v); onProgress?.(out.length / chunks.length); continue; }
-      if (game || tries >= 2 || own?.device === 'wasm') throw new Error('the embedding model stopped' + (err ? ': ' + err.message : ''));
+      const isWasm = own?.device === 'wasm';
+      const batch = isWasm ? 2 : 16;
+      const timeout = game ? 0 : isWasm ? 180000 : 90000;
+      if (ok) try { v = await rawVectors(chunks.slice(out.length, out.length + batch).map(D), timeout); } catch (e) { err = e; }
+      if (v?.length) { out.push(...v); onProgress?.(out.length / chunks.length, out.length, chunks.length, own?.device || ''); continue; }
+      const why = err?.message || own?.lastError || '';
+      if (game || tries >= 2 || isWasm) throw new Error('the embedding model stopped' + (why ? ': ' + why : ''));
       tries++; dropOwn();
       console.warn('[books] indexing failed at passage', out.length, err?.message || '(the model did not load)');
       const freed = tries === 1 ? await window.tfWorldgen?.freeForBooks?.().catch(() => null) : null;
       if (freed) onNote?.(`the graphics card was full: unloaded ${freed} from the builder (it loads again for the next build); going on…`);
-      else onNote?.('the graphics card was full: going on with the processor (slower; a 314 MB file once)…');
+      else onNote?.('the graphics card was full: switching to EmbeddingGemma 2 (q4, ~175 MB) on CPU…');
       ok = await ownWorker(onModel, freed ? undefined : 'wasm');
     }
     // the builder's own worker is only for indexing: let it go a minute after the last book (it
     // holds the model and its graphics buffers, ~0.3-0.5 GB, otherwise for as long as the tab is open)
     if (!game) ownIdle = setTimeout(dropOwn, 60000);
+    out.model = game ? (window.tablefolkEmbed?.model || MODEL) : (own?.model || MODEL);
+    out.dim = game ? (window.tablefolkEmbed?.dim || DIM) : (own?.dim || DIM);
     return out;
   }
   let ownIdle = 0;
@@ -204,7 +263,11 @@
     for (const [id, b] of Object.entries(defs && typeof defs === 'object' ? defs : {})) {
       if (!b || !Array.isArray(b.chunks) || !b.title) continue;
       const bk = { ...b, id, chunks: b.chunks.map(String) };
-      try { if (b.vectors && (b.dim || DIM) === DIM && (!b.model || b.model === MODEL)) bk.vec = decode(b.vectors); if (bk.vec && bk.vec.length !== bk.chunks.length) bk.vec = null; } catch { bk.vec = null; }
+      try {
+        const expectedDim = SUPPORTED_MODELS[b.model || MODEL];
+        if (b.vectors && expectedDim && (b.dim || expectedDim) === expectedDim) bk.vec = decode(b.vectors, expectedDim);
+        if (bk.vec && bk.vec.length !== bk.chunks.length) bk.vec = null;
+      } catch { bk.vec = null; }
       books[id] = bk;
     }
     if (Object.keys(books).length && typeof state !== 'undefined') setTimeout(() => warm(gen, agents), 1000);
@@ -254,7 +317,7 @@
   // the model); the fusion's best 20 are re-ranked by the cross-encoder (ms-marco MiniLM,
   // embed-worker.js) at its logit + 0.5 x the cosine's z. "pass" says whether a passage is about
   // the question at all (the relevance test); the gate reads it on the best candidate only.
-  const POOL = 20;
+  const POOL = 30;
   const zOf = (a, minSd = 1e-6) => { const n = a.length || 1, mu = a.reduce((x, y) => x + y, 0) / n, sd = Math.sqrt(a.reduce((x, y) => x + (y - mu) ** 2, 0) / n); return sd < minSd ? a.map(() => 0) : a.map(x => (x - mu) / sd); };
   async function candidates(b, query, opts = {}) {
     const qt = [...new Set(terms(query))];
@@ -325,8 +388,12 @@
   function passagesFor() {
     const o = +new URLSearchParams(location.search).get('bookk');
     if (o >= 1) return { k: Math.min(30, Math.round(o)), why: '?bookk' };
-    const w = windowOf(), budget = .2 * Math.min(w.chars, C8) + .1 * Math.max(0, w.chars - C8);
-    return { k: Math.max(2, Math.min(20, Math.floor(budget / 520))), why: w.of };
+    const b = window.tablefolkBrainInfo?.() || {};
+    const w = windowOf();
+    // Strong / OpenAI-compatible models (e.g. Qwen 4 35B A3B, OpenRouter, Strata) and 16k+ windows default to 15 passages
+    if (b.engine === 'openai' || w.tokens >= 16384) return { k: 15, why: w.of };
+    const budget = .2 * Math.min(w.chars, C8) + .1 * Math.max(0, w.chars - C8);
+    return { k: Math.max(3, Math.min(15, Math.floor(budget / 520))), why: w.of };
   }
 
   // what was just said to it: the speech lines waiting for its turn
@@ -382,8 +449,8 @@
   }
   // the turn goes on without waiting longer: what was found so far stands
   function cutoff(g) { inflight.delete(g.id); }
-  // passages longer than this are cut at a sentence (small prompts)
-  const clip = (t, n = 700) => t.length <= n ? t : t.slice(0, n).replace(/[^.!?]*$/, '') || t.slice(0, n);
+  // passages longer than this are cut at a sentence
+  const clip = (t, n = 1250) => t.length <= n ? t : t.slice(0, n).replace(/[^.!?]*$/, '') || t.slice(0, n);
   // The passages, best-scored first (a small model reads the first lines best), grouped by book.
   // The turn's saved history keeps a short note instead (historyText; litert-worker.js, world-integration.js).
   const noted = new Map();   // agent id -> { lines, note } of its last look-up that went into a prompt
@@ -487,11 +554,52 @@
     img.onload = () => { const tall = img.height >= img.width, wantTall = H >= W; ctx.save(); if (tall !== wantTall && W !== H) { ctx.translate(W / 2, H / 2); ctx.rotate(-Math.PI / 2); ctx.drawImage(img, -H / 2, -W / 2, H, W); } else ctx.drawImage(img, 0, 0, W, H); ctx.restore(); done(); };
     img.src = src;
   }
+  // Place a real 3D book neatly on a bookcase/bookshelf shelf (spine facing out into the room).
+  function placeOnShelf(proxy, opts = {}) {
+    if (typeof state === 'undefined' || !Array.isArray(state.props)) return false;
+    const isShelf = m => { const t = meta(m)?.type; return t === 'bookcase' || t === 'bookshelf'; };
+    const shelves = state.props.filter(m => m && !m.isDisposed?.() && isShelf(m));
+    if (!shelves.length) return false;
+    const px = proxy.position.x, pz = proxy.position.z;
+    let target = null;
+    if (typeof opts.shelf === 'number' && shelves[opts.shelf]) target = shelves[opts.shelf];
+    else {
+      let bestD = Infinity;
+      for (const s of shelves) {
+        const d = Math.hypot(s.position.x - px, s.position.z - pz);
+        if (d < bestD) { bestD = d; target = s; }
+      }
+      if (!opts.on && bestD > 0.75) return false;
+    }
+    if (!target) return false;
+    const tType = meta(target)?.type || 'bookcase';
+    const shelfYs = tType === 'bookshelf' ? [0.805, 1.195, 0.415] : [1.275, 0.945, 0.615];
+    const slot = (target._shelfBookCount || 0);
+    target._shelfBookCount = slot + 1;
+    const sy = shelfYs[Math.floor(slot / 5) % shelfYs.length];
+    const sx = ((slot % 5) - 2) * 0.13;
+    const sz = tType === 'bookshelf' ? 0.04 : 0.01;
+    const ry = target.rotationQuaternion ? target.rotationQuaternion.toEulerAngles().y : (target.rotation?.y || 0);
+    const cos = Math.cos(ry), sin = Math.sin(ry);
+    const baseY = (state.terrainTopY ?? 0) + (typeof floorLiftAt === 'function' ? floorLiftAt(target.position.x, target.position.z) : 0);
+    const h = (ITEM_CATALOG?.book?.[1]?.h || 0.3);
+    proxy.position.set(target.position.x + sx * cos + sz * sin, baseY + sy + h / 2, target.position.z - sx * sin + sz * cos);
+    proxy.rotationQuaternion = null;
+    proxy.rotation.set(0, ry, 0);
+    // Keep it resting cleanly on the shelf until picked up
+    if (proxy.physicsBody?.setMotionType) {
+      try { proxy.physicsBody.setMotionType(BABYLON.PhysicsMotionType.STATIC); } catch {}
+    }
+    const mm = meta(proxy);
+    if (mm) mm.opts = { ...(mm.opts || {}), on: tType, ...(opts.shelf != null ? { shelf: opts.shelf } : {}) };
+    return true;
+  }
   function make(scene, x, z, opts = {}) {
     const b = books[opts.book] || byName(opts.name); if (!b || typeof makePropProxy !== 'function') return null;
     const base = ITEM_CATALOG?.book?.[1] || { w: .08, h: .3, d: .22 };
     const w = base.w * 1.4, h = base.h, d = base.d;
-    const proxy = makePropProxy(scene, 'book', { ...base, w, type: 'book', x, z, ry: opts.ry || 0, y: (state.terrainTopY ?? 0) + (typeof floorLiftAt === 'function' ? floorLiftAt(x, z) : 0) + h / 2 });
+    const onShelf = opts.on === 'bookcase' || opts.on === 'bookshelf';
+    const proxy = makePropProxy(scene, 'book', { ...base, w, type: 'book', x, z, ry: opts.ry || 0, static: onShelf, y: (state.terrainTopY ?? 0) + (typeof floorLiftAt === 'function' ? floorLiftAt(x, z) : 0) + h / 2 });
     const color = /^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : '#6b2d2d';
     const pages = BABYLON.MeshBuilder.CreateBox('book_pages', { width: w * .9, height: h * .96, depth: d * .97 }, scene);
     const pm = new BABYLON.StandardMaterial('book_pages_m', scene); pm.diffuseColor = new BABYLON.Color3(.93, .89, .78); pm.specularColor = new BABYLON.Color3(0, 0, 0); pages.material = pm; pages.parent = proxy; pages.position.z = -d * .015; pages.isPickable = false;
@@ -504,9 +612,11 @@
     back.parent = proxy; back.rotation.y = Math.PI / 2; back.position.x = -w / 2 - .001;
     const spine = face(scene, 'book_spine', w, h, (ctx, W, H, done) => picture(ctx, W, H, b.spine, done, () => titleArt(ctx, W, H, false)));
     spine.parent = proxy; spine.rotation.y = Math.PI; spine.position.z = d / 2 + .001;
-    const mm = meta(proxy); mm.opts = { ...(mm.opts || {}), book: b.id, name: b.title }; mm.ownsMaterial = true;
+    const mm = meta(proxy); mm.opts = { ...(mm.opts || {}), book: b.id, name: b.title, ...(onShelf ? { on: opts.on } : {}), ...(opts.shelf != null ? { shelf: opts.shelf } : {}) }; mm.ownsMaterial = true;
+    // Snap onto a bookcase now if already spawned, or on the next tick after all scenario objects spawn
+    if (!placeOnShelf(proxy, opts) && onShelf) setTimeout(() => { if (!proxy.isDisposed?.()) placeOnShelf(proxy, opts); }, 0);
     return proxy;
   }
 
-  window.tablefolkBooks = { load, all, byName, heldBy, cardLine, reads, prepare, cutoff, urgentLines, forHistory, historyNote, passagesFor, search, candidates, chunk, extract, encode, decode, embedDocs, image, make, terms, DIM, MODEL, get books() { return books; } };
+  window.tablefolkBooks = { load, all, byName, heldBy, cardLine, reads, prepare, cutoff, urgentLines, forHistory, historyNote, passagesFor, search, candidates, chunk, extract, encode, decode, embedDocs, unloadEmbedder: dropOwn, image, make, placeOnShelf, terms, DIM, MODEL, SUPPORTED_MODELS, get books() { return books; } };
 })();

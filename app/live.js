@@ -198,8 +198,19 @@
         }
         // engaged with the player (modes.js engaged, the one test every mover asks: the chat box on it, talked to,
         // given to, a menu, attacked, faced up close, in the last 25 s and near): it stays where it is, facing the
-        // player, until the exchange is over (no job step, routine, idle step or wander); danger still moves it
+        // player, until the exchange is over (no job step, routine, idle step or wander); danger still moves it.
+        // If its last turn performed a physical action (e.g. walk/take/open/put), allow chained follow-up turns
+        // so it can finish multi-step requests before settling back to wait for the player.
         if (why !== 'pending' && engagedNow) {
+          if (c._needsFollowUp && !c.turnMove) {
+            if (Date.now() < c._needsFollowUp) return Math.max(300, c._needsFollowUp - Date.now());
+            c._needsFollowUp = 0;
+            c._followUpTurn = true;
+            try { window.tablefolkModes?.engage?.(c.id, 'followup'); } catch {}
+            try { status(`${c.id} is continuing…`); await w.runAgentTurn(c); }
+            finally { c._followUpTurn = false; }
+            return 900;
+          }
           const p = me(), a = posOf(c), b = p && posOf(p);
           if (b && !c.turnMove && !c.pose && Math.hypot(b.x - a.x, b.z - a.z) > .3) try { setCharacterFacing(c, new BABYLON.Vector3(b.x - a.x, 0, b.z - a.z)); } catch {}
           if (c.anim === 'walk' && !c.turnMove) { c.anim = 'idle'; try { playRig(c, 'idle', true); } catch {} }

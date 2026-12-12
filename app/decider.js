@@ -25,9 +25,10 @@
 (function () {
   const KEY = 'tablefolk.decider', MARGIN = .5;
   const qs = new URLSearchParams(location.search);
-  const urlSetting = ['auto', 'on', 'off'].includes(qs.get('decider')) ? qs.get('decider') : null;
-  let setting = urlSetting || (() => { try { const v = localStorage.getItem(KEY); return ['auto', 'on', 'off'].includes(v) ? v : 'auto'; } catch { return 'auto'; } })();
-  let status = 'waiting', why = 'waits for the characters\' brain', lib = null, D = null, loading = null, cached = null, needGB = 2.6, stats = { n: 0, ms: 0 };
+  // Disabled by default (untested / high RAM); only enabled when explicitly requested via ?decider=on.
+  const urlSetting = qs.get('decider') === 'on' ? 'on' : 'off';
+  let setting = urlSetting;
+  let status = 'off', why = 'disabled', lib = null, D = null, loading = null, cached = null, needGB = 2.6, stats = { n: 0, ms: 0 };
   const note = t => { try { window.tablefolkDiag?.note?.('decider', t); } catch {} };
   const emit = () => { try { dispatchEvent(new CustomEvent('tablefolk-decider', { detail: { status, why } })); } catch {} };
   const say = (st, w) => { if (st === status && w === why) return; status = st; why = w; note(`${st}: ${w}`); emit(); };
@@ -107,6 +108,7 @@
   }
   // look again now and then until it is settled (the brain loads, the voice changes, the player turns it on)
   let tries = 0;
-  const timer = setInterval(() => { if (D || ++tries > 400) { clearInterval(timer); return; } if (!loading) consider().catch(e => console.warn('[decider]', e)); }, 3000);
+  // Only poll when explicitly enabled via ?decider=on
+  const timer = setting === 'on' ? setInterval(() => { if (D || ++tries > 400) { clearInterval(timer); return; } if (!loading) consider().catch(e => console.warn('[decider]', e)); }, 3000) : null;
   window.tablefolkDecision = { setting: () => setting, set, state: () => ({ status, why, ...room(), cached, needGB, questions: stats.n, ms: stats.n ? Math.round(stats.ms / stats.n) : null }), get ready() { return !!D; }, load: () => { if (setting === 'off') set('on'); return load(); }, decide, choose, yesno, diagRow, consider };
 })();

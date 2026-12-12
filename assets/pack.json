@@ -1825,6 +1825,40 @@
    ],
    "flammable": true
   },
+  "book_stack": {
+   "file": "models/props/env/book_stack.glb",
+   "w": 0.3,
+   "h": 0.18,
+   "d": 0.27,
+   "fit": "footprint",
+   "mass": 0.7,
+   "tags": [
+    "item",
+    "library"
+   ],
+   "aliases": [
+    "stack_of_books",
+    "books_stack"
+   ],
+   "flammable": true
+  },
+  "book_row": {
+   "file": "models/props/env/book_row.glb",
+   "w": 0.22,
+   "h": 0.26,
+   "d": 0.26,
+   "fit": "height",
+   "mass": 0.8,
+   "tags": [
+    "item",
+    "library"
+   ],
+   "aliases": [
+    "row_of_books",
+    "books_row"
+   ],
+   "flammable": true
+  },
   "open_book": {
    "file": "models/props/items/open_book.glb",
    "w": 0.4,

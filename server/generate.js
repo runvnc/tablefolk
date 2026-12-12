@@ -345,6 +345,8 @@ export async function handleWorldgenStep(req, url) {
   let b = {}; try { b = JSON.parse(text) || {}; } catch { return Response.json({ error: 'bad JSON' }, { status: 400 }); }
   const msgs = (Array.isArray(b.messages) ? b.messages : []).filter(m => m && ['user', 'assistant', 'tool'].includes(m.role)).map(m => ({
     role: m.role, content: String(m.content ?? ''),
+    ...(m.role === 'assistant' && typeof m.reasoning_content === 'string' ? { reasoning_content: m.reasoning_content } : {}),
+    ...(m.role === 'assistant' && typeof m.reasoning === 'string' ? { reasoning: m.reasoning } : {}),
     ...(m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length ? { tool_calls: m.tool_calls.map(c => ({ id: String(c.id || ''), type: 'function', function: { name: String(c.function?.name || ''), arguments: typeof c.function?.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function?.arguments || {}) } })) } : {}),
     ...(m.role === 'tool' ? { tool_call_id: String(m.tool_call_id || '') } : {}) }));
   if (!msgs.length || msgs[0].role !== 'user') return Response.json({ error: 'messages: the request first' }, { status: 400 });
@@ -359,7 +361,7 @@ export async function handleWorldgenStep(req, url) {
         let last = 0;
         const tick = d => { const now = Date.now(); if (now - last < 300) return; last = now; send('progress', d); };
         const out = await collect(await client.chat.completions.create(body), t => tick({ text: t.length }), (n, tail) => tick({ thought: n, tail: tail.slice(-200) }), calls => tick({ calls: calls.map(c => ({ name: c.function.name, chars: c.function.arguments.length })) }));
-        send('done', { text: out.text, tool_calls: out.tool_calls, usage: out.usage });
+        send('done', { text: out.text, tool_calls: out.tool_calls, usage: out.usage, ...(out.reasoning ? { reasoning: out.reasoning, reasoningKey: out.reasoningKey } : {}) });
       } catch (e) { send('failed', { error: String(e?.message || e).slice(0, 500), status: e?.status || null }); }
       ctl.close();
     },

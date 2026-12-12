@@ -399,18 +399,20 @@
     toastIfPlayer(g, what ? 'Inside: ' + what : 'It is empty');
     return act(g, `${g.id} opens the ${nice(o.type)}: ${what ? 'inside are ' + what : 'it is empty'} (take(item, ${o.type}) takes one, put(item, ${o.type}) stores one)`, 'open', 1300, false);
   }
-  // take(item, chest) / put(item, chest): "item, chest" or "item from/in chest"
+  // take(item, chest) / put(item, chest): "item, chest" or "item from/in/on chest"
   function parse(arg, dflt) {
     const s = String(arg || '').trim().replace(/^["']|["']$/g, '');
-    const m = s.match(/^(.*?)\s*(?:,|\bfrom\b|\binto\b|\bin\b|\bto\b)\s*(?:the\s+)?["']?([\w -]+?)["']?$/i);
+    const m = s.match(/^(.*?)\s*(?:,|\bfrom\b|\binto\b|\bin\b|\bonto\b|\bon\b|\bto\b)\s*(?:the\s+)?["']?([\w -]+?)["']?$/i);
     return m ? { item: m[1].trim().replace(/^["']|["']$/g, ''), where: m[2].trim() } : { item: s, where: dflt };
   }
-  // a chest, or any stockpile: a barrel, a crate, a food barrel (2026-11-20)
+  // a chest, stockpile (barrel, crate, food barrel), or bookcase/bookshelf
   const HOLDS = new Set(['chest', 'store', 'food']);
+  const isShelfType = t => t === 'bookcase' || t === 'bookshelf';
+  const canHold = t => HOLDS.has(kindOf(t)) || isShelfType(t);
   function chestFor(g, where) {
     let o = find(g, where || 'chest');
-    if (o && !HOLDS.has(kindOf(o.type))) o = null;
-    if (!o && !where) { const n = nearby(g, 6).find(t => HOLDS.has(t.k)); if (n) o = n; }
+    if (o && !canHold(o.type)) o = null;
+    if (!o && !where) { const n = nearby(g, 6).find(t => canHold(t.type)); if (n) o = n; }
     if (!o) return { err: `there is no ${where || 'chest'} in sight` };
     return { o };
   }
@@ -420,8 +422,30 @@
     if (kindOf(o.type) === 'food') return reach(g, o, () => work(g, o, 'food'));
     return reach(g, o, () => {
       const m = meshOf(o); face(g, o);
-      // a closed chest is opened on the way (one turn, not two)
-      if (!isOpen(m)) { if (meta(m).locked) return fail(g, `take failed: the ${nice(o.type)} is locked`, false); contents(m); setOpen(m, true); }
+      // a closed chest is opened on the way (one turn, not two); bookcases have no lid
+      if (!isShelfType(o.type) && !isOpen(m)) { if (meta(m).locked) return fail(g, `take failed: the ${nice(o.type)} is locked`, false); contents(m); setOpen(m, true); }
+      // On a bookcase/bookshelf, also check real 3D books sitting physically on its shelves
+      if (isShelfType(o.type) && !/^(all|everything|\d*\s*(?:gold|coins?))$/i.test(item)) {
+        const shelfBook = (state.props || []).find(pr => {
+          if (!pr || pr.isDisposed?.()) return false;
+          const pm = meta(pr); if (pm?.type !== 'book') return false;
+          const p = pr.getAbsolutePosition?.() || pr.position;
+          if (Math.hypot(p.x - o.x, p.z - o.z) > 0.9) return false;
+          const title = String(pm.bookTitle || pm.name || '').toLowerCase();
+          return !item || title.includes(item.toLowerCase()) || item.toLowerCase().includes(title);
+        });
+        if (shelfBook) {
+          const title = meta(shelfBook)?.bookTitle || item || 'book';
+          const mine = g === state.playerAvatar ? state.player : charInventory(g);
+          addItem(mine.items, title);
+          try { shelfBook.dispose(); } catch {}
+          state.props = (state.props || []).filter(x => x !== shelfBook);
+          if (g !== state.playerAvatar) setBrainConfig(g.id, { inventory: mine });
+          window.tablefolkSfx?.play('pickup', m.getAbsolutePosition?.() || m.position);
+          emitBadge(g, '+' + title); inventoryChanged();
+          return act(g, `${g.id} takes ${title} from the ${nice(o.type)}`, 'pickup', 1300, false);
+        }
+      }
       const c = contents(m), gm = item.match(/^(\d+)?\s*(?:gold|coins?|gold coins?)$/i), mine = g === state.playerAvatar ? state.player : charInventory(g);
       let got = '';
       if (/^(all|everything)$/i.test(item)) {
@@ -464,8 +488,8 @@
     });
     return reach(g, o, () => {
       const m = meshOf(o); face(g, o);
-      // a closed chest is opened on the way (one turn, not two)
-      if (!isOpen(m)) { if (meta(m).locked) return fail(g, `put failed: the ${nice(o.type)} is locked`, false); contents(m); setOpen(m, true); }
+      // a closed chest is opened on the way (one turn, not two); bookcases have no lid
+      if (!isShelfType(o.type) && !isOpen(m)) { if (meta(m).locked) return fail(g, `put failed: the ${nice(o.type)} is locked`, false); contents(m); setOpen(m, true); }
       const c = contents(m), mine = g === state.playerAvatar ? state.player : charInventory(g), gm = item.match(/^(\d+)?\s*(?:gold|coins?|gold coins?)$/i);
       let put = '';
       if (gm) {
@@ -478,12 +502,19 @@
         if (state.player.wielding && g === state.playerAvatar && state.player.wielding.toLowerCase() === it.name.toLowerCase()) window.tablefolkCombat?.wield(g, 'none');
         if (g !== state.playerAvatar && getBrainConfig(g.id).wielding?.toLowerCase?.() === it.name.toLowerCase()) setBrainConfig(g.id, { wielding: null });
         it.qty = (it.qty ?? 1) - 1; if (it.qty <= 0) mine.items.splice(mine.items.indexOf(it), 1);
-        addItem(c.items, it.name); put = it.name;
+        put = it.name;
+        // If placing a real scenario book onto a bookcase/bookshelf, spawn the 3D book directly onto its shelf!
+        const realBook = isShelfType(o.type) && window.tablefolkBooks?.byName?.(put);
+        if (realBook && window.tablefolkBooks?.make) {
+          window.tablefolkBooks.make(realBook, o.x, o.z, { on: true });
+        } else {
+          addItem(c.items, it.name);
+        }
       }
       if (g !== state.playerAvatar) setBrainConfig(g.id, { inventory: mine });
       window.tablefolkSfx?.play('pickup', m.getAbsolutePosition?.() || m.position);
       emitBadge(g, 'stores ' + put); inventoryChanged();
-      return act(g, `${g.id} puts ${put} in the ${nice(o.type)}`, 'open', 1300, false);
+      return act(g, `${g.id} puts ${put} ${isShelfType(o.type) ? 'on' : 'in'} the ${nice(o.type)}`, 'open', 1300, false);
     });
   }
 

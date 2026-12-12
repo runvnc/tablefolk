@@ -681,10 +681,23 @@ function buildAgentMessages(world, g, cfg) {
   // other characters' actions, notes) goes after the map and right before the
   // new speech, where it's read in context, instead of ahead of the map.
   const lastMsg = messages[messages.length - 1];
-  const since = (lastMsg && lastMsg.role === 'user' && hist.length && hist[hist.length - 1].role === 'user') ? messages.pop().content : '';
-  messages.push({ role: 'user', content: commandReminder + (since ? '\n\nSINCE YOUR LAST TURN:\n' + since : '') + chatSuffix });
+  const hadSince = !!(lastMsg && lastMsg.role === 'user' && hist.length && hist[hist.length - 1].role === 'user');
+  const since = hadSince ? messages.pop().content : '';
+  // Endpoint KV-cache optimization (Strata, llama-server, vLLM): when chatting in place,
+  // don't re-send the ~700-token ASCII map + state card every turn; only send the new speech/delta.
+  const isEndpoint = window.tablefolkBrainInfo?.()?.engine === 'openai';
+  const posKey = g?.root?.position ? `${Math.round(g.root.position.x)},${Math.round(g.root.position.z)}` : '';
+  const skipReminder = isEndpoint && !!chatSuffix && hist.length > 0 && g._lastStatePos === posKey && (g._lastStateTurns || 0) < 6;
+  const userContent = skipReminder
+    ? ((since ? 'SINCE YOUR LAST TURN:\n' + since + '\n\n' : '') + chatSuffix.trim())
+    : (commandReminder + (since ? '\n\nSINCE YOUR LAST TURN:\n' + since : '') + chatSuffix);
+  if (isEndpoint) {
+    if (skipReminder) g._lastStateTurns = (g._lastStateTurns || 0) + 1;
+    else { g._lastStatePos = posKey; g._lastStateTurns = 0; }
+  }
+  messages.push({ role: 'user', content: userContent });
   bookHistory(g, messages[messages.length - 1]);
-  return { messages, chatSuffix };
+  return { messages, chatSuffix, sentUser: userContent, hadSince };
 }
 // books.js: a message carrying a book's passages is kept in the LiteRT worker's history (what a rebuilt
 // conversation reads) as a short note instead (historyText, litert-worker.js runTurn). Only for that engine:
@@ -782,13 +795,42 @@ async function main() {
   // (from here until the brain is ready or not coming, the characters wait: live.js)
   window.TABLEFOLK_BRAIN_WAKING = true;
   const device = await manager.pickForDevice().catch(() => null);
+  // Helper: check if the player already configured an OpenAI-compatible server (e.g. Strata in /world or Settings)
+  function getSavedOpenAIEndpoint() {
+    try {
+      const ep = JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}') || {};
+      if (ep.baseURL) return ep;
+      const own = JSON.parse(localStorage.getItem('tablefolk_own_model') || '{}') || {};
+      if (own.baseURL) {
+        const synced = { baseURL: own.baseURL, apiKey: own.apiKey || '', model: own.model || '' };
+        localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify(synced));
+        try { setEndpointConfig(synced); } catch {}
+        return synced;
+      }
+    } catch {}
+    return null;
+  }
+  const lowOrZeroGpu = () => !!(window.TABLEFOLK_GFX?.cpu2d || window.TABLEFOLK_GFX?.ultralow);
+  const userChoseEndpoint = () => { try { return localStorage.getItem('tablefolk_model') === 'endpoint'; } catch { return false; } };
   // A world linked with its own "defaultModel" starts on that brain: known
   // here, so the usual model is not loaded first only to be thrown away.
   const startKey = manager.getModelKey();   // what this player uses when a world names none
   const linked = await linkedScenario(world).catch(() => null);
   // a scripted world ("brain": "none") starts with no model: no download question
   if (linked?.brain === 'none') linked.defaultModel = 'none';
-  if (linked?.defaultModel && !hasModelParam() && manager.getSupportedModels().some(m => m.key === linked.defaultModel)) manager.setModel(linked.defaultModel, false);
+  const savedEp = getSavedOpenAIEndpoint();
+  if ((lowOrZeroGpu() || userChoseEndpoint()) && savedEp && !hasModelParam()) {
+    // Low/zero-GPU mode or user explicitly chose an OpenAI-compatible server (e.g. Strata):
+    // never let a scenario's defaultModel (like /oracle's qwen1.5-0.5b) force an in-browser WebGPU model.
+    manager.setModel('endpoint', false);
+  } else if (lowOrZeroGpu() && !hasModelParam() && window.TABLEFOLK_GFX?.cpu2d) {
+    // Zero-GPU CPU mode with no external endpoint configured: avoid forcing a WebGPU browser model
+    if (linked?.defaultModel && linked.defaultModel !== 'none' && linked.defaultModel !== 'endpoint') linked.defaultModel = 'none';
+    const curEng = manager.getSupportedModels().find(m => m.key === manager.getModelKey())?.engine;
+    if (curEng && curEng !== 'openai' && curEng !== 'none') manager.setModel('none', false);
+  } else if (linked?.defaultModel && !hasModelParam() && manager.getSupportedModels().some(m => m.key === linked.defaultModel)) {
+    manager.setModel(linked.defaultModel, false);
+  }
   // why this brain (for Settings, "Running now", and the This device pane)
   {
     let saved = null; try { saved = localStorage.getItem('tablefolk_model'); } catch {}
@@ -801,7 +843,7 @@ async function main() {
   }
   // freeGB: graphics memory left beside the chat model (the Breeze voice wants about 4)
   // (a getter: the brain may change after this, a world's own model or the player's pick)
-  if (device) { Object.defineProperty(device, 'freeGB', { configurable: true, enumerable: true, get: () => { const m = manager.getSupportedModels().find(m => m.key === manager.getModelKey()); return (usableGB(device.hw) || 0) - (m?.memGB ?? m?.needGB ?? 3); } }); window.tablefolkDiag?.note('device', describeHardware(device.hw) + (device.hw?.memWhy ? ' (memory: ' + device.hw.memWhy + ')' : '') + '; ' + Math.round(device.freeGB * 10) / 10 + ' GB left beside the characters\' model' + (device.hw?.choiceWhy ? '; model choice: ' + device.hw.choiceWhy : '')); appendLog('device: ' + describeHardware(device.hw) + ' -> ' + device.key + ', ' + device.freeGB + ' GB free beside it'); window.tablefolkDevice = device; }
+  if (device) { Object.defineProperty(device, 'freeGB', { configurable: true, enumerable: true, get: () => { const m = manager.getSupportedModels().find(m => m.key === manager.getModelKey()); const modelUse = (m?.engine === 'openai' || m?.engine === 'none') ? 0 : (m?.memGB ?? m?.needGB ?? 3); const theoretical = Math.max(0, (usableGB(device.hw) || 0) - modelUse); const live = window.tablefolkLiveVRAM; return (live && live.freeGB != null && !live.capped) ? Math.min(theoretical, live.freeGB) : theoretical; } }); window.tablefolkDiag?.note('device', describeHardware(device.hw) + (device.hw?.memWhy ? ' (memory: ' + device.hw.memWhy + ')' : '') + '; ' + Math.round(device.freeGB * 10) / 10 + ' GB left beside the characters\' model' + (device.hw?.choiceWhy ? '; model choice: ' + device.hw.choiceWhy : '')); appendLog('device: ' + describeHardware(device.hw) + ' -> ' + device.key + ', ' + device.freeGB + ' GB free beside it'); window.tablefolkDevice = device; }
   // a brain that only just fits this card (tightGB, the 27B on 12 GB): Settings' picker, graphics (high -> medium on the
   // next load: graphics-settings.js reads tablefolkTightNow), the voice (no Breeze) and the game mode (adventure) follow it
   const tightOn = m => !!(m?.tightGB && usableGB(device?.hw) > 0 && usableGB(device.hw) < m.tightGB);
@@ -827,6 +869,14 @@ async function main() {
     let switchPersist = true;
     window.tablefolkUseModel = key => {
       if (hasModelParam() || window.TABLEFOLK_ART_MODE) return false;
+      // In low/zero-GPU mode or when user chose an OpenAI endpoint, don't let a scenario force an in-browser WebGPU model
+      if (lowOrZeroGpu() || userChoseEndpoint()) {
+        const targetEng = manager.getSupportedModels().find(m => m.key === key)?.engine;
+        if (targetEng && targetEng !== 'openai' && targetEng !== 'none') {
+          if (getSavedOpenAIEndpoint()) { key = 'endpoint'; }
+          else if (window.TABLEFOLK_GFX?.cpu2d) return false;
+        }
+      }
       const want = manager.getSupportedModels().some(m => m.key === key) ? key : usualModel();
       if (want === manager.getModelKey()) return false;
       if (![...modelSelect.options].some(o => o.value === want)) { const o = document.createElement('option'); o.value = want; o.textContent = manager.getSupportedModels().find(m => m.key === want).label; modelSelect.appendChild(o); }
@@ -905,6 +955,55 @@ async function main() {
       appendLog('endpoint model: ' + f.model.value);
     });
     el('llmModelRefresh')?.addEventListener('click', () => listModels(true));
+    el('llmDetectBtn')?.addEventListener('click', async () => {
+      const M = window.tfOwnModel, status = el('llmModelStatus'), b = el('llmDetectBtn');
+      if (!M?.detect) { if (status) status.textContent = 'detector script not loaded yet'; return; }
+      if (b) { b.disabled = true; b.textContent = 'Detecting…'; }
+      if (status) status.textContent = 'Scanning local ports (Strata, llama-server, Ollama, LM Studio, vLLM, oMLX)…';
+      try {
+        const out = await M.detect({
+          url: f.baseURL?.value.trim() || '',
+          key: f.apiKey?.value.trim() || '',
+          onAsk: () => { if (status) status.textContent = 'Allow local network access in the browser prompt…'; },
+        });
+        const results = Array.isArray(out?.results) ? out.results : [];
+        const ok = results.find(r => r.status === 'ok');
+        if (ok) {
+          if (f.baseURL) f.baseURL.value = ok.base;
+          const pickModel = (f.model?.value.trim() && ok.models?.includes(f.model.value.trim())) ? f.model.value.trim() : (ok.models?.[0] || '');
+          if (f.model && pickModel) f.model.value = pickModel;
+          setEndpointConfig({ baseURL: ok.base, apiKey: f.apiKey?.value.trim() || '', model: f.model?.value.trim() || '' });
+          M.set({ provider: 'custom', baseURL: ok.base, apiKey: f.apiKey?.value.trim() || '', model: f.model?.value.trim() || '', useForPlay: true });
+          if (modelSelect && modelSelect.value !== 'endpoint') { modelSelect.value = 'endpoint'; modelSelect.dispatchEvent(new Event('change')); }
+          listedFor = '';
+          await listModels(true);
+          if (status) status.textContent = `Found ${ok.kind || 'OpenAI-compatible server'} at ${ok.base}${pickModel ? ' (' + pickModel + ')' : ''}`;
+          appendLog(`detected ${ok.kind || 'server'} at ${ok.base}`);
+        } else {
+          const hit = results.find(r => r.status && r.status !== 'none');
+          if (status) status.textContent = hit && M.why ? M.why(hit) : 'No local AI server answered on standard ports (8080, 8791, 8000, 1234, 11434, …).';
+        }
+      } catch (e) {
+        if (status) status.textContent = 'Detect failed: ' + (e?.message || e);
+      } finally {
+        if (b) { b.disabled = false; b.textContent = 'Detect local server'; }
+      }
+    });
+    el('llmOpenRouterBtn')?.addEventListener('click', () => {
+      const M = window.tfOwnModel;
+      if (!M?.signInOpenRouter) return;
+      const savedOR = M.get('openrouter');
+      if (savedOR?.apiKey) {
+        if (f.baseURL) f.baseURL.value = 'https://openrouter.ai/api/v1';
+        if (f.apiKey) f.apiKey.value = savedOR.apiKey;
+        if (f.model && !f.model.value.trim()) f.model.value = savedOR.model || M.PLAY_MODEL || '';
+        setEndpointConfig({ baseURL: 'https://openrouter.ai/api/v1', apiKey: savedOR.apiKey, model: f.model?.value.trim() || '' });
+        if (modelSelect && modelSelect.value !== 'endpoint') { modelSelect.value = 'endpoint'; modelSelect.dispatchEvent(new Event('change')); }
+        listModels(true);
+      } else {
+        M.signInOpenRouter();
+      }
+    });
     f.baseURL?.addEventListener('change', () => listModels());
     f.apiKey?.addEventListener('change', () => listModels());
     el('llmEndpointBox')?.addEventListener('toggle', e => { if (e.target.open) listModels(); });
@@ -1165,19 +1264,19 @@ async function main() {
       const crowded = !fromPlayer && !!window.tablefolkMind && world.state?.mind !== false && (busyNear(g.id) || isTalkedOut(g.id)) && !(cfg.pendingChat || []).some(l => activeConvos().some(c => (c.a === g.id || c.b === g.id) && String(l).startsWith((c.a === g.id ? c.b : c.a) + ' says')));
       // (above rails, agency.js guided and free: it may speak on its own initiative; only the floor rule holds)
       const railsTalk = (window.tablefolkAgency?.domain?.(g, 'talk') || 'code') !== 'model';
-      const muted = crowded || (railsTalk && !told && !(cfg.quietTurns > 0) && !!window.tablefolkMind && world.state?.mind !== false && !window.tablefolkMind.speechCause?.(g));
+      const muted = !g._followUpTurn && (crowded || (railsTalk && !told && !(cfg.quietTurns > 0) && !!window.tablefolkMind && world.state?.mind !== false && !window.tablefolkMind.speechCause?.(g)));
       // Speaks only when spoken to (app.js onlySpokenTo): no model call; what merely happened is let go
       if (opt.prefetch && (chatTestMode || el('agentVision')?.checked || window.tablefolkSight?.pending?.(g)?.length || (world.onlySpokenTo?.(g, cfg) && !world.heardSpeech(cfg)))) return null;
-      if (!chatTestMode && world.onlySpokenTo?.(g, cfg) && !world.heardSpeech(cfg)) { if (cfg.pendingChat?.length) { cfg.pendingChat = []; world.setBrainConfig(g.id, cfg); } return false; }
-      const budgetQuiet = !spokenTo && cfg.quietTurns > 0, quiet = budgetQuiet || (muted && !chatTestMode);
+      if (!chatTestMode && !g._followUpTurn && world.onlySpokenTo?.(g, cfg) && !world.heardSpeech(cfg)) { if (cfg.pendingChat?.length) { cfg.pendingChat = []; world.setBrainConfig(g.id, cfg); } return false; }
+      const budgetQuiet = !spokenTo && !g._followUpTurn && cfg.quietTurns > 0, quiet = budgetQuiet || (muted && !chatTestMode);
       const simple = !chatTestMode && !!world.isSimpleBrain?.(g, cfg);
       if (opt.prefetch && simple && quiet) return null;
       // the model queue's order (modes-core.js createQueue): the player's conversation first, then an encounter's
-      const prio = opt.prefetch ? -1 : fromPlayer ? 2 : window.tablefolkModes?.inEncounter?.(g) ? 1 : 0;
+      const prio = opt.prefetch ? -1 : (fromPlayer || g._followUpTurn) ? 2 : window.tablefolkModes?.inEncounter?.(g) ? 1 : 0;
       // In simple mode whatever it writes is spoken, so a quiet turn costs no model time.
       if (simple && quiet) { if (budgetQuiet) cfg.quietTurns--; world.setBrainConfig(g.id, cfg); return false; }
-      let messages;
-     let chatSuffix = '';
+      let messages, built = null;
+      let chatSuffix = '';
       if (chatTestMode) {
         // Bare conversation mode: minimal system message, only user/assistant messages
         messages = [{ role: 'system', content: 'have a conversation. use the say command' }];
@@ -1207,7 +1306,7 @@ async function main() {
         await Promise.race([window.tablefolkBooks?.prepare?.(g, cfg), new Promise(r => setTimeout(r, 4000))]).catch(() => {});
         window.tablefolkBooks?.cutoff?.(g);
         const spoken = (cfg.pendingChat || []).map(String).filter(l => /^(.+?)\s+says:\s/.test(l));
-        const built = buildAgentMessages(world, g, cfg);
+        built = buildAgentMessages(world, g, cfg);
         // dev mode: what this prompt gives it as speech addressed to it (the Prompt panel shows it whole)
         if (window.TABLEFOLK_DEV && spoken.length) appendLog(`${g.id}'s prompt now has, as speech addressed to it: ${spoken.join(' | ')}`);
         messages = built.messages;
@@ -1215,7 +1314,9 @@ async function main() {
       }
       if (quiet) {
         const last = messages[messages.length - 1];
-        messages = messages.slice(0, -1).concat([{ ...last, content: String(last.content) + (budgetQuiet ? '\n\n(You have talked enough for now. Do not speak this turn: act, look around, or wait.)' : crowded ? '\n\n(Others are talking nearby, or you have just had your say: no need to talk now. Do something: one of "You could, right here", or a step toward your goal.)' : '\n\n(Nobody has spoken to you: no need to talk. Do something: one of "You could, right here", or a step toward your goal.)') }]);
+        const qContent = String(last.content) + (budgetQuiet ? '\n\n(You have talked enough for now. Do not speak this turn: act, look around, or wait.)' : crowded ? '\n\n(Others are talking nearby, or you have just had your say: no need to talk now. Do something: one of "You could, right here", or a step toward your goal.)' : '\n\n(Nobody has spoken to you: no need to talk. Do something: one of "You could, right here", or a step toward your goal.)');
+        messages = messages.slice(0, -1).concat([{ ...last, content: qContent }]);
+        if (built) built.sentUser = qContent;
       }
       // Show in prompt panel
       let displayText = `[AGENT: ${g.id}]
@@ -1235,7 +1336,10 @@ async function main() {
       const decideT0 = performance.now();
       // turn mode (modes.js): a turn started before the player ended theirs is used only when its prompt is still
       // the same now (nothing the player or the others did reached it); otherwise the model is asked again
-      const thinking = cfg.thinking === true || !!window.tablefolkMind?.thinkNow?.(g);
+      // On local/OpenAI endpoints (Strata, llama-server, vLLM), keep thinking strictly tied to cfg.thinking
+      // so chat_template_kwargs.enable_thinking never flips mid-conversation and invalidates the KV cache.
+      const isEndpoint = getActiveEngine(manager) === 'openai';
+      const thinking = cfg.thinking === true || (!isEndpoint && cfg.thinking !== false && !!window.tablefolkMind?.thinkNow?.(g));
       const allowedTurn = allowedCmds().filter(c => !quiet || (c !== 'say' && c !== 'whisper'));
       // (the "Stay yourself" line picks one of its traits at random each time: the traits are left out of the comparison)
       const traits = (String(cfg.personality || '').match(/[^.!?]+[.!?]+/g) || []).map(x => x.trim()).filter(x => x.length > 25);
@@ -1433,8 +1537,16 @@ async function main() {
       // a look() on a later line, too soon after the last one
       if (lookedLately) for (let i = planCmds.length - 1; i >= 0; i--) if (planCmds[i].kind === 'look' && planCmds.length > 1) planCmds.splice(i, 1);
       if (!planCmds.length && !simple) planCmds.push({ kind: 'emote', emote: 'ponders' });
-      // Persist chat messages to history so they're remembered in future turns
-      if (chatSuffix) {
+      // Persist chat messages to history so they're remembered in future turns.
+      // On OpenAI-compatible endpoints (Strata, llama-server, vLLM), persist the exact user message sent
+      // (after removing any trailing user entries folded into `since`) so the next turn's prefix is
+      // byte-for-byte identical and hits the server's KV cache (~98% reuse instead of full re-prefill).
+      if (isEndpoint && !chatTestMode && !simple && built?.sentUser) {
+        const ms = (cfg.messages || []).slice();
+        if (built.hadSince) while (ms.length && ms[ms.length - 1].role === 'user') ms.pop();
+        ms.push({ role: 'user', content: built.sentUser });
+        cfg.messages = ms;
+      } else if (chatSuffix) {
         // Only the speech itself goes into the history, never instructions.
         const chatLines = chatSuffix.trim().split('\n').filter(l => /^\[[^\]]+\]\s/.test(l) || /^- /.test(l)).map(l => l.replace(/^- /, '[happened] '));
         for (const cl of chatLines) {
@@ -1495,6 +1607,20 @@ async function main() {
       if (saidPlain && !simple) cfg.messages = cfg.messages.concat([{ role: 'user', content: 'SYSTEM: Your plain text was spoken for you. Write speech as say("...") and actions as commands.' }]);
       // Retain enough ordinary conversation for multi-turn instructions to remain salient.
       if (cfg.messages.length > 40) cfg.messages = cfg.messages.slice(-32);
+      // Chained multi-step follow-up while engaged with the player (live.js):
+      // If the player spoke to this character, reset its follow-up counter. If this turn executed a
+      // physical/non-speech action (walk, take, open, put, use, give, etc.) while engaged, allow up
+      // to 3 automatic follow-up turns so it can complete multi-step requests without waiting for the
+      // player to speak again; once it only speaks or idles, stop and wait for the player.
+      if (fromPlayer) g._followUps = 0;
+      const engagedNow = !!window.tablefolkModes?.engaged?.(g);
+      const didPhysical = planCmds.some(c => !['say', 'whisper', 'wait', 'idle', 'none', 'emote'].includes(c.kind));
+      if (engagedNow && didPhysical && (g._followUps || 0) < 3) {
+        g._followUps = (g._followUps || 0) + 1;
+        g._needsFollowUp = Date.now() + 900;
+      } else {
+        g._needsFollowUp = 0;
+      }
       freshen(world, g, cfg);
       world.setBrainConfig(g.id, cfg);
       // Tell every other character what this one did, once, in readable form

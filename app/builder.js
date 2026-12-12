@@ -60,7 +60,8 @@
   const MINDLESS = new Set(['skeleton', 'skeleton_classic', 'skeleton_warrior', 'skeleton_warrior_classic', 'skeleton_farmer', 'zombie', 'rat', 'spider', 'wolf', 'bat', 'slime', 'ghost', 'giant', 'demon', 'dragon', 'troll', 'wyrmling', 'imp', 'mushroom_warrior', 'bunny', 'snake', 'wasp', 'frog', 'minotaur', 'lizardman', 'werewolf', 'mummy', 'bear', 'gnoll', 'zombie_classic', 'kobold_classic', 'demon_classic', 'giant_classic', 'imp_classic', 'gargoyle', 'dark_knight']);
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let scn = null, meta = {}, voices = [], appLink = l => l, revise = {}, ed = null, tabNow = 'story';
+  let scn = null, meta = {}, voices = [], appLink = l => l, revise = {}, ed = null, tabNow = 'story', selectedAgent = 0, showAllAgents = false, asking = false, lastAgentReply = '', lastAgentStatus = '';
+  const rev = () => (typeof revise === 'function' ? revise() : revise) || {};
   const past = [];   // undo: earlier versions of scn
   const remember = () => { past.push(JSON.stringify(scn)); if (past.length > 20) past.shift(); };
   fetch('/api/voices').then(r => r.ok ? r.json() : null).then(d => { if (d?.voices) { voices = d.voices; if (scn) render(); } }).catch(() => {});
@@ -251,19 +252,27 @@
   const placeHint = () => (scn.places || []).map(p => p.id).slice(0, 4).join(', ') || (scn.generate ? 'house 2, smithy' : 'a thing\'s type');
   function agentBox(a, i) {
     const p = 'agents.' + i, hostile = a.hostile == null ? '' : String(!!a.hostile);
-    return `<fieldset class="agent"><legend>${esc(a.id || 'character ' + (i + 1))} <button type="button" class="ghost small" data-remove="${i}">remove</button></legend><div class="cols">
-      ${field('id', p + '.id')}${field('body', p + '.model', 'select', { options: modelOptions() })}${field('voice', p + '.ttsVoiceId', 'select', { options: voiceOptions() })}
-      <label><span>hostile</span><select data-path="${p}.hostile" data-type="bool3"><option value=""${hostile === '' ? ' selected' : ''}>auto${MINDLESS.has(a.model) ? ' (yes)' : ' (no)'}</option><option value="true"${hostile === 'true' ? ' selected' : ''}>yes: fights, no LLM</option><option value="false"${hostile === 'false' ? ' selected' : ''}>no: talks</option></select></label>
-      ${field('hit points', p + '.hp', 'num', { ph: 'default' })}${field('wields', p + '.wield')}
-      ${field('job (a living world runs it)', p + '.job', 'select', { options: jobOptions(a.job) })}${field('home (a place)', p + '.home', 'text', { ph: placeHint() })}${field('workplace (a place or a thing)', p + '.workplace', 'text', { ph: placeHint() })}${field('temper', p + '.temper', 'select', { options: [['', '(the world\'s)'], 'short', 'normal', 'long'] })}${autonomySelect(p + '.autonomy', a.autonomy)}
-      ${field('style (a few words)', p + '.style', 'text', { wide: true })}
-      ${field('personality / brief', p + '.personality', 'area', { wide: true, rows: 5 })}
-      ${field('allowed commands (comma)', p + '.allowed', 'list', { wide: true, ph: 'scenario default' })}
-      ${simpleSelect(p + '.simple', a.simple)}${spokenSelect(p + '.onlySpokenTo', a.onlySpokenTo)}
-      <label><span>reads its books (answers from the books it carries)</span><select data-path="${p}.readsBooks" data-type="bool3"><option value=""${a.readsBooks === false || a.readsBooks === 'false' ? '' : ' selected'}>yes (any book it carries, given or found)</option><option value="false"${a.readsBooks === false || a.readsBooks === 'false' ? ' selected' : ''}>no, never</option></select></label>
-      ${field('full system prompt (replaces the built one; {name} {style} {personality} {backstory} {commands})', p + '.systemPrompt', 'area', { wide: true, rows: 3 })}
-      ${field('gold', p + '.inventory.gold', 'num')}${field('items (comma)', p + '.inventory.items', 'list')}${scn.generate ? field('in (place)', p + '.in') : field('at [x, z]', p + '.at', 'json', { rows: 1 })}
-    </div></fieldset>`;
+    const hasAdv = !!(a.systemPrompt || a.allowed?.length || a.simple != null || a.onlySpokenTo != null || a.thinking || a.autonomy || a.readsBooks === false);
+    return `<fieldset class="agent" data-agent-idx="${i}" data-agent-id="${esc(a.id || '')}"><legend><span class="agtitle">${esc(a.id || 'character ' + (i + 1))}</span>${a.model ? `<span class="agmeta">${esc(a.model)}${a.job ? ' · ' + esc(a.job) : ''}</span>` : ''} <button type="button" class="ghost small" data-remove="${i}">remove</button></legend>
+      <div class="cols">
+        ${field('id', p + '.id')}${field('body', p + '.model', 'select', { options: modelOptions() })}${field('voice', p + '.ttsVoiceId', 'select', { options: voiceOptions() })}
+        <label><span>hostile</span><select data-path="${p}.hostile" data-type="bool3"><option value=""${hostile === '' ? ' selected' : ''}>auto${MINDLESS.has(a.model) ? ' (yes)' : ' (no)'}</option><option value="true"${hostile === 'true' ? ' selected' : ''}>yes: fights, no LLM</option><option value="false"${hostile === 'false' ? ' selected' : ''}>no: talks</option></select></label>
+        ${field('style (a few words)', p + '.style', 'text', { wide: true })}
+        ${field('personality / brief', p + '.personality', 'area', { wide: true, rows: 4 })}
+      </div>
+      <details class="subsec" open><summary>Role, Location &amp; Gear</summary><div class="cols">
+        ${field('job (living world)', p + '.job', 'select', { options: jobOptions(a.job) })}${field('home (place)', p + '.home', 'text', { ph: placeHint() })}${field('workplace', p + '.workplace', 'text', { ph: placeHint() })}${scn.generate ? field('in (place)', p + '.in') : field('at [x, z]', p + '.at', 'json', { rows: 1 })}
+        ${field('hit points', p + '.hp', 'num', { ph: 'default' })}${field('wields', p + '.wield')}${field('gold', p + '.inventory.gold', 'num')}${field('items (comma)', p + '.inventory.items', 'list')}
+      </div></details>
+      <details class="subsec"${hasAdv ? ' open' : ''}><summary>AI, Thinking &amp; Prompts</summary><div class="cols">
+        <label><span>thinking (reasons before acting)</span><select data-path="${p}.thinking" data-type="bool3"><option value=""${a.thinking ? '' : ' selected'}>off (faster)</option><option value="true"${a.thinking === true ? ' selected' : ''}>on (slower, smarter)</option></select></label>
+        ${autonomySelect(p + '.autonomy', a.autonomy)}${field('temper', p + '.temper', 'select', { options: [['', '(the world\'s)'], 'short', 'normal', 'long'] })}
+        ${simpleSelect(p + '.simple', a.simple)}${spokenSelect(p + '.onlySpokenTo', a.onlySpokenTo)}
+        <label><span>reads its books</span><select data-path="${p}.readsBooks" data-type="bool3"><option value=""${a.readsBooks === false || a.readsBooks === 'false' ? '' : ' selected'}>yes (any book it carries)</option><option value="false"${a.readsBooks === false || a.readsBooks === 'false' ? ' selected' : ''}>no, never</option></select></label>
+        ${field('allowed commands (comma)', p + '.allowed', 'list', { wide: true, ph: 'scenario default' })}
+        ${field('full system prompt (replaces built one; {name} {style} {personality} {backstory} {commands})', p + '.systemPrompt', 'area', { wide: true, rows: 3 })}
+      </div></details>
+    </fieldset>`;
   }
   function mapBox() {
     if (!scn.generate && !scn.grid?.length && (scn.objects?.length || 0) > 40) return `<p class="muted">Fixed layout: ${scn.objects.length} objects and ${scn.paint?.length || 0} floor tiles at exact positions (moved in the tabletop map). Move things there, or ask the AI for changes.${scn.places?.length ? ' Rooms: ' + esc(scn.places.map(p => p.id).join(', ')) + '.' : ''}</p>
@@ -280,36 +289,64 @@
     warnBooks();
     $('wsTitle').textContent = scn.title || 'Untitled world';
     $('wsSub').textContent = [scn.subtitle, meta.model ? 'built with ' + meta.model : ''].filter(Boolean).join(' · ');
-    const typed = $('aiReq')?.value || '', said = $('aiMsg')?.textContent || '', canAsk = revise.where !== undefined;
-    const tabs = [['story', 'Story'], ['player', 'Player'], ['characters', `Characters (${(scn.agents || []).length})`], ['layout', 'Layout'], ['books', `Books (${Object.keys(scn.books || {}).length})`], ['voices', `Voices (${(scn.voices || []).length})`], ['raw', 'JSON']];
-    box.innerHTML = `${canAsk ? `<fieldset class="ask"><legend>Ask the AI for changes</legend>
-        <textarea id="aiReq" rows="2" placeholder="e.g. make the goblin a nervous shopkeeper who sells potions; add a locked treasure room with a dragon"></textarea>
-        <div class="toolbar"><button type="button" class="go" data-act="ask">Ask</button><button type="button" data-act="undo" ${past.length ? '' : 'disabled'}>Undo${past.length ? ' (' + past.length + ')' : ''}</button><span id="aiMsg" class="muted"></span></div>
-        <div class="toolbar"><button type="button" data-act="${agent.running ? 'stopImprove' : 'improve'}" title="The AI looks at the whole map (as a picture, if the model can see, and as text), finds problems and things to improve, makes the changes, and looks again">${agent.running ? '■ Stop after this step' : '🔍 Look it over and improve'}</button><label class="muted" style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;margin:0">rounds <select id="aiRounds">${[1, 2, 3, 4, 5].map(n => `<option${n === agent.rounds ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="muted" style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;margin:0"><input type="checkbox" id="aiPaint" ${agent.paint ? 'checked' : ''} style="width:auto;margin:0"> then paint the pictures</label><label class="muted" style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;margin:0" title="Stays on until you untick it: every new world and every change you ask for is looked over and improved by itself"><input type="checkbox" id="aiAuto" ${agent.auto ? 'checked' : ''} style="width:auto;margin:0"> always, after every change</label></div>
-        ${agent.log.length ? `<ol class="agentlog">${agent.log.map(l => `<li class="${l.kind || ''}">${l.html}</li>`).join('')}</ol>` : ''}</fieldset>` : ''}
+    const typed = $('aiReq')?.value || '', said = $('aiMsg')?.textContent || '', canAsk = rev().where !== undefined;
+    const agents = scn.agents || [];
+    if (selectedAgent >= agents.length) selectedAgent = Math.max(0, agents.length - 1);
+    const packItemCount = (scn.customPacks || []).reduce((n, p) => n + Object.keys(p?.items || {}).length, 0) + (scn.packs || []).length;
+    const tabs = [
+      ['story', 'Story', null],
+      ['player', 'Player', null],
+      ['characters', 'Characters', agents.length],
+      ['layout', 'Layout', null],
+      ['books', 'Books', Object.keys(scn.books || {}).length],
+      ['voices', 'Voices', (scn.voices || []).length],
+      ['assets', 'Assets & Packs', packItemCount],
+      ['raw', 'JSON', null],
+    ];
+    const hasRules = !!((scn.threats || []).length || scn.goal?.win || scn.goal?.lose || scn.talk);
+    const hasAI = !!(scn.defaultModel || scn.autonomy || scn.simple != null || scn.onlySpokenTo != null || scn.director || scn.systemPrompt);
+    const charBar = agents.length ? `<div class="charbar">${agents.map((a, i) => `<button type="button" class="charpill${!showAllAgents && i === selectedAgent ? ' on' : ''}" data-pick-agent="${i}"><b>${esc(a.id || 'character ' + (i + 1))}</b><span>${esc(a.job || a.model || 'npc')}</span></button>`).join('')}<button type="button" class="charpill add" data-act="add">+ Add</button>${agents.length > 1 ? `<button type="button" class="charpill ghost" data-act="toggleAllAgents">${showAllAgents ? 'Focus one' : 'Show all (' + agents.length + ')'}</button>` : ''}</div>` : '';
+    const shownAgents = !agents.length ? '<p class="muted">No characters yet: click "+ Add a character" or drag people and monsters onto the map.</p><button type="button" data-act="add">+ Add a character</button>'
+      : showAllAgents ? agents.map(agentBox).join('') : agentBox(agents[selectedAgent], selectedAgent);
+    const inAgent = agentMode();
+    const renderHist = () => renderAgentHistoryHtml();
+    box.innerHTML = `${canAsk ? `<fieldset class="ask"><legend>${inAgent ? 'Agent' : 'Ask the AI for changes'}</legend>
+        <textarea id="aiReq" rows="2" placeholder="${inAgent ? 'Tell the agent what to change (Enter to run, Shift+Enter for new line)' : 'e.g. make the goblin a nervous shopkeeper who sells potions; add a locked treasure room with a dragon'}"></textarea>
+        <div class="toolbar"><button type="button" class="go" id="aiRun" data-act="ask"${asking ? ' disabled' : ''}>${inAgent ? 'Run' : 'Ask'}</button>${inAgent ? `<button type="button" id="aiStop" data-act="stopAsk"${asking ? '' : ' hidden'}>■ Stop</button>` : ''}<button type="button" data-act="undo" ${past.length ? '' : 'disabled'}>Undo${past.length ? ' (' + past.length + ')' : ''}</button><span id="aiMsg" class="muted" hidden></span></div>
+        <div id="aiReplyBox" style="margin-top:8px;padding:8px 11px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(217,174,111,.25);font-size:13px;line-height:1.45" ${!lastAgentReply && !lastAgentStatus ? 'hidden' : ''}>${lastAgentReply ? `<div style="color:#f0eadf;white-space:pre-wrap;margin-bottom:${lastAgentStatus ? '4px' : '0'}">${esc(lastAgentReply)}</div>` : ''}${lastAgentStatus ? `<div class="muted" style="font-size:12px">${esc(lastAgentStatus)}</div>` : ''}</div>
+        ${inAgent ? `<details class="agenthist" id="agentHistBox"${histCount() ? '' : ' hidden'}><summary id="agentHistSum">Agent chat history (${histCount()} message${histCount() === 1 ? '' : 's'})</summary><div class="ah-list" id="agentHistList">${renderHist()}</div></details>` : `<div class="toolbar"><button type="button" data-act="${agent.running ? 'stopImprove' : 'improve'}" title="The AI looks at the whole map (as a picture, if the model can see, and as text), finds problems and things to improve, makes the changes, and looks again">${agent.running ? '■ Stop after this step' : '🔍 Look it over and improve'}</button><label class="muted" style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;margin:0">rounds <select id="aiRounds">${[1, 2, 3, 4, 5].map(n => `<option${n === agent.rounds ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="muted" style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;margin:0"><input type="checkbox" id="aiPaint" ${agent.paint ? 'checked' : ''} style="width:auto;margin:0"> then paint the pictures</label><label class="muted" style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;margin:0" title="Stays on until you untick it: every new world and every change you ask for is looked over and improved by itself"><input type="checkbox" id="aiAuto" ${agent.auto ? 'checked' : ''} style="width:auto;margin:0"> always, after every change</label></div>`}
+        ${!inAgent && agent.log.length ? `<ol class="agentlog">${agent.log.map(l => `<li class="${l.kind || ''}">${l.html}</li>`).join('')}</ol>` : ''}</fieldset>` : ''}
       ${paintBar()}
-      <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${k === tabNow ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
-      <div data-panel="story" ${tabNow === 'story' ? '' : 'hidden'}><fieldset><legend>Story</legend><div class="cols">${field('title', 'title')}${field('subtitle', 'subtitle')}
-        ${field('lighting', 'lighting', 'select', { options: [['', '(default)'], 'bright', 'night', 'dim'] })}${field('walls', 'walls', 'select', { options: [['', '(default)'], 'stone', 'tabletop', 'block', 'modern'] })}
-        <label><span>dark (fog of war, torches)</span><select data-path="dark" data-type="bool3"><option value=""${scn.dark == null ? ' selected' : ''}>auto (dungeons: yes)</option><option value="true"${scn.dark === true ? ' selected' : ''}>yes</option><option value="false"${scn.dark === false ? ' selected' : ''}>no</option></select></label>
-        ${field('default brain (model this world starts on)', 'defaultModel', 'select', { options: brainOptions })}${simpleSelect('simple', scn.simple)}${spokenSelect('onlySpokenTo', scn.onlySpokenTo)}${directorSelect(scn.director)}
-        <label><span>show the intro card</span><select data-path="showIntro" data-type="bool3"><option value=""${scn.showIntro !== false ? ' selected' : ''}>yes</option><option value="false"${scn.showIntro === false ? ' selected' : ''}>no: straight into the world</option></select></label>
-        ${field('starting view', 'view', 'select', { options: [['', '(default: free camera)'], ['follow', 'follow camera'], ['first', 'first person']] })}
-        <label><span>characters (living: jobs, meals, sleep)</span><select data-path="live" data-type="bool3"><option value=""${!scn.live ? ' selected' : ''}>not living: they act after you do</option><option value="wait"${scn.live === 'wait' ? ' selected' : ''}>wait until you interact: nobody moves or thinks until you engage them</option><option value="true"${scn.live && scn.live !== 'wait' ? ' selected' : ''}>live on their own (jobs, meals, sleep)</option></select></label>
-        ${field('start time (HH:MM)', 'time', 'text', { ph: '08:00' })}${field('day length (real minutes; 0 stops the clock)', 'dayMinutes', 'num', { ph: '12' })}
-        ${field('temper (how fast insults anger them)', 'temper', 'select', { options: [['', '(normal)'], 'short', 'normal', 'long'] })}${field('monsters hunt', 'monsters', 'select', { options: [['', '(default: everyone in a living world)'], 'everyone', 'player'] })}
-        ${autonomyPick()}
-        ${field('how the game runs (mode)', 'mode', 'select', { options: [['', 'living (default): the world runs in real time'], ['adventure', 'adventure: the world runs by itself; whoever you talk to thinks for themselves'], ['turns', 'turn by turn: nothing moves until you end your turn']] })}
-        <label><span>talk-only scene (no jobs or threats added by the builder)</span><select data-path="talk" data-type="bool3"><option value=""${scn.talk ? '' : ' selected'}>no</option><option value="true"${scn.talk ? ' selected' : ''}>yes</option></select></label>
-        <div class="wide"><span class="muted">threats (on the clock: raid attacks people, rats eat the stores, bandits steal gold)</span>${(scn.threats || []).map((t, i) => `<div class="cols" style="align-items:end">${field('kind', `threats.${i}.kind`, 'select', { options: [...new Set(['raid', 'rats', 'bandits', t.kind].filter(Boolean))] })}${field('who (a body)', `threats.${i}.who`, 'text', { ph: 'wolf' })}${field('count', `threats.${i}.count`, 'num', { ph: '2' })}${field('when', `threats.${i}.when`, 'select', { options: [['', '(the kind\'s)'], 'night', 'day', 'any'] })}${field('every (days)', `threats.${i}.every`, 'num', { ph: '1' })}<button type="button" class="ghost small" data-act="removeThreat" data-i="${i}">remove</button></div>`).join('')}<button type="button" class="ghost small" data-act="addThreat">+ add a threat</button></div>
-        ${field('intro', 'intro', 'area', { wide: true })}${field('goal (what the player is told)', 'goal.text', 'area', { wide: true, rows: 2 })}
-        ${field('win / lose rules (JSON: {"win": ..., "lose": ...})', '__rules', 'json', { wide: true, rows: 3 })}
-        ${field('full system prompt for every character (replaces the built one; {name} {style} {personality} {backstory} {commands})', 'systemPrompt', 'area', { wide: true, rows: 3 })}</div></fieldset></div>
+      <div class="tabs" role="tablist">${tabs.map(([k, t, count]) => `<button type="button" role="tab" aria-selected="${k === tabNow}" data-tab="${k}" class="${k === tabNow ? 'on' : ''}"><span>${esc(t)}</span>${count != null ? `<span class="badge">${count}</span>` : ''}</button>`).join('')}</div>
+      <div data-panel="story" ${tabNow === 'story' ? '' : 'hidden'}><fieldset><legend>Story &amp; World</legend>
+        <div class="cols">${field('title', 'title')}${field('subtitle', 'subtitle')}${field('intro', 'intro', 'area', { wide: true })}${field('goal (what the player is told)', 'goal.text', 'area', { wide: true, rows: 2 })}</div>
+        <details class="subsec" open><summary>Atmosphere &amp; Clock</summary><div class="cols">
+          ${field('lighting', 'lighting', 'select', { options: [['', '(default)'], 'bright', 'night', 'dim'] })}${field('walls', 'walls', 'select', { options: [['', '(default)'], 'stone', 'tabletop', 'block', 'modern'] })}
+          <label><span>dark (fog of war, torches)</span><select data-path="dark" data-type="bool3"><option value=""${scn.dark == null ? ' selected' : ''}>auto (dungeons: yes)</option><option value="true"${scn.dark === true ? ' selected' : ''}>yes</option><option value="false"${scn.dark === false ? ' selected' : ''}>no</option></select></label>
+          ${field('starting view', 'view', 'select', { options: [['', '(default: free camera)'], ['follow', 'follow camera'], ['first', 'first person']] })}
+          <label><span>show the intro card</span><select data-path="showIntro" data-type="bool3"><option value=""${scn.showIntro !== false ? ' selected' : ''}>yes</option><option value="false"${scn.showIntro === false ? ' selected' : ''}>no: straight into the world</option></select></label>
+          <label><span>characters (living: jobs, meals, sleep)</span><select data-path="live" data-type="bool3"><option value=""${!scn.live ? ' selected' : ''}>not living: they act after you do</option><option value="wait"${scn.live === 'wait' ? ' selected' : ''}>wait until you interact: nobody moves or thinks until you engage them</option><option value="true"${scn.live && scn.live !== 'wait' ? ' selected' : ''}>live on their own (jobs, meals, sleep)</option></select></label>
+          ${field('start time (HH:MM)', 'time', 'text', { ph: '08:00' })}${field('day length (real minutes; 0 stops the clock)', 'dayMinutes', 'num', { ph: '12' })}
+          ${field('how the game runs (mode)', 'mode', 'select', { options: [['', 'living (default): the world runs in real time'], ['adventure', 'adventure: the world runs by itself; whoever you talk to thinks for themselves'], ['turns', 'turn by turn: nothing moves until you end your turn']] })}
+        </div></details>
+        <details class="subsec"${hasRules ? ' open' : ''}><summary>Threats &amp; Rules${(scn.threats || []).length ? ` (${scn.threats.length} threat${scn.threats.length === 1 ? '' : 's'})` : ''}</summary><div class="cols">
+          ${field('temper (how fast insults anger them)', 'temper', 'select', { options: [['', '(normal)'], 'short', 'normal', 'long'] })}${field('monsters hunt', 'monsters', 'select', { options: [['', '(default: everyone in a living world)'], 'everyone', 'player'] })}
+          <label><span>talk-only scene (no jobs or threats added)</span><select data-path="talk" data-type="bool3"><option value=""${scn.talk ? '' : ' selected'}>no</option><option value="true"${scn.talk ? ' selected' : ''}>yes</option></select></label>
+          <div class="wide"><span class="muted">threats (on the clock: raid attacks people, rats eat the stores, bandits steal gold)</span>${(scn.threats || []).map((t, i) => `<div class="cols" style="align-items:end;margin-top:6px">${field('kind', `threats.${i}.kind`, 'select', { options: [...new Set(['raid', 'rats', 'bandits', t.kind].filter(Boolean))] })}${field('who (a body)', `threats.${i}.who`, 'text', { ph: 'wolf' })}${field('count', `threats.${i}.count`, 'num', { ph: '2' })}${field('when', `threats.${i}.when`, 'select', { options: [['', '(the kind\'s)'], 'night', 'day', 'any'] })}${field('every (days)', `threats.${i}.every`, 'num', { ph: '1' })}<button type="button" class="ghost small" data-act="removeThreat" data-i="${i}">remove</button></div>`).join('')}<div style="margin-top:6px"><button type="button" class="ghost small" data-act="addThreat">+ add a threat</button></div></div>
+          ${field('win / lose rules (JSON: {"win": ..., "lose": ...})', '__rules', 'json', { wide: true, rows: 3 })}
+        </div></details>
+        <details class="subsec"${hasAI ? ' open' : ''}><summary>AI &amp; Autonomy</summary><div class="cols">
+          ${field('default brain (model this world starts on)', 'defaultModel', 'select', { options: brainOptions })}${simpleSelect('simple', scn.simple)}${spokenSelect('onlySpokenTo', scn.onlySpokenTo)}${directorSelect(scn.director)}
+          ${autonomyPick()}
+          ${field('full system prompt for every character (replaces built one; {name} {style} {personality} {backstory} {commands})', 'systemPrompt', 'area', { wide: true, rows: 3 })}
+        </div></details>
+      </fieldset></div>
       <div data-panel="player" ${tabNow === 'player' ? '' : 'hidden'}><fieldset><legend>Player</legend><div class="cols">${field('name', 'player.name')}${field('body', 'player.model', 'select', { options: modelOptions() })}${field('gold', 'player.gold', 'num')}${field('hit points', 'player.hp', 'num', { ph: '20' })}${field('items (comma)', 'player.items', 'list')}${field('wields', 'player.wield')}</div></fieldset></div>
-      <div data-panel="characters" ${tabNow === 'characters' ? '' : 'hidden'}><fieldset><legend>Characters</legend>${(scn.agents || []).map(agentBox).join('') || '<p class="muted">No characters yet: drag monsters and people onto the map.</p>'}<button type="button" data-act="add">+ add a character</button></fieldset></div>
+      <div data-panel="characters" ${tabNow === 'characters' ? '' : 'hidden'}><fieldset><legend>Characters</legend>${charBar}${shownAgents}</fieldset></div>
       <div data-panel="layout" ${tabNow === 'layout' ? '' : 'hidden'}><fieldset><legend>Map${scn.generate ? ' (generated ' + esc(scn.generate.kind || 'dungeon') + ')' : scn.grid?.length ? ' (drawn grid)' : scn.map?.length ? ' (layout lines)' : ' (fixed positions)'}</legend>${mapBox()}</fieldset></div>
       <div data-panel="books" ${tabNow === 'books' ? '' : 'hidden'}><fieldset><legend>Books</legend>${booksPanel()}</fieldset></div>
       <div data-panel="voices" ${tabNow === 'voices' ? '' : 'hidden'}><fieldset><legend>Voices</legend>${voicesPanel()}</fieldset></div>
+      <div data-panel="assets" ${tabNow === 'assets' ? '' : 'hidden'}><fieldset><legend>3D Assets &amp; Asset Packs</legend>${assetsPanel()}</fieldset></div>
       <div data-panel="raw" ${tabNow === 'raw' ? '' : 'hidden'}><fieldset><legend>Raw JSON</legend><textarea id="rawJson" class="mono" rows="22"></textarea><div class="toolbar"><button type="button" data-act="applyRaw">Apply JSON</button></div></fieldset></div>`;
     if (typed && $('aiReq')) $('aiReq').value = typed; if (said && $('aiMsg')) $('aiMsg').textContent = said;
     if ($('rawJson')) $('rawJson').value = JSON.stringify(scn, null, 2);
@@ -324,11 +361,25 @@
   const itemName = i => typeof i === 'string' ? i : i?.name;
   // a book's key in scn.books (the builder's book records carry no id of their own; books.js adds it in the game)
   const bookId = b => Object.keys(scn.books || {}).find(k => scn.books[k] === b) || b.id;
+  function bookcasesInWorld() {
+    const out = [];
+    (scn.objects || []).forEach((o, i) => {
+      if (o && (o.type === 'bookcase' || o.type === 'bookshelf')) {
+        const loc = o.in ? `in ${o.in}` : (Number.isFinite(+o.x) && Number.isFinite(+o.z)) ? `at [${Math.round(o.x)}, ${Math.round(o.z)}]` : `#${out.length + 1}`;
+        out.push({ idx: out.length, objIndex: i, o, label: `on ${o.type} ${out.length + 1} (${loc})` });
+      }
+    });
+    return out;
+  }
   function whereIs(b) {
     const t = b.title.toLowerCase(), has = items => (items || []).some(i => String(itemName(i)).toLowerCase() === t);
     if (has(scn.player?.items)) return 'player';
     const a = (scn.agents || []).find(a => has(a.inventory?.items)); if (a) return 'agent:' + a.id;
-    const o = (scn.objects || []).find(o => o.type === 'book' && o.book === bookId(b)); if (o) return 'floor';
+    const o = (scn.objects || []).find(o => o.type === 'book' && o.book === bookId(b));
+    if (o) {
+      if (o.on === 'bookcase' || o.on === 'bookshelf') return 'shelf:' + (o.shelf != null ? o.shelf : 'auto');
+      return 'floor';
+    }
     return '';
   }
   function takeAway(b) {
@@ -341,7 +392,21 @@
     takeAway(b);
     if (where === 'player') ((scn.player ||= { name: 'Traveller', gold: 0, items: [] }).items ||= []).push(b.title);
     else if (where.startsWith('agent:')) { const a = scn.agents.find(a => a.id === where.slice(6)); if (a) { ((a.inventory ||= {}).items ||= []).push(b.title); } }
-    else if (where === 'floor') {
+    else if (where.startsWith('shelf:')) {
+      const key = where.slice(6), shelves = bookcasesInWorld();
+      const hit = key === 'auto' ? null : shelves[+key];
+      const entry = { type: 'book', book: bookId(b), on: hit?.o?.type || 'bookcase' };
+      if (hit) {
+        entry.shelf = hit.idx;
+        if (hit.o.in) entry.in = hit.o.in;
+        else if (Number.isFinite(+hit.o.x) && Number.isFinite(+hit.o.z)) { entry.x = hit.o.x; entry.z = hit.o.z; }
+      } else {
+        entry.shelf = 'auto';
+        const p = (!secPath.length && ed?.playerAt?.()) || scn.player?.at || [0, 0];
+        entry.x = +p[0]; entry.z = +p[1];
+      }
+      (scn.objects ||= []).push(entry);
+    } else if (where === 'floor') {
       // on a free square beside where the player starts as the map draws it (a generated map places the
       // player itself: [0, 0] + 1 was often under a character, whose square a click selects instead)
       const p = (!secPath.length && ed?.playerAt?.()) || scn.player?.at || [0, 0], c = (!secPath.length && ed?.freeNear?.(p)) || [+p[0] + 1, +p[1]];
@@ -350,23 +415,28 @@
   }
   function booksPanel() {
     const bs = Object.entries(scn.books || {});
-    const whereOpts = [['', '(nowhere yet)'], ['player', "in the player's pack"], ...(scn.agents || []).map(a => ['agent:' + a.id, `carried by ${a.id}`]), ['floor', 'lying on the floor (next to the player\'s start)']];
+    const shelves = bookcasesInWorld();
+    const shelfOpts = shelves.length ? shelves.map(s => ['shelf:' + s.idx, s.label]) : [['shelf:auto', 'on a bookcase (nearest shelf)']];
+    const whereOpts = [['', '(nowhere yet)'], ['player', "in the player's pack"], ...(scn.agents || []).map(a => ['agent:' + a.id, `carried by ${a.id}`]), ...shelfOpts, ['floor', 'lying on the floor (next to the player\'s start)']];
     const img = (src, w, h, b) => src ? `<img src="${esc(src)}" alt="" style="width:${w}px;height:${h}px;object-fit:cover;border-radius:3px;border:1px solid var(--line)">` : `<span title="drawn from the title and colour" style="display:inline-block;flex:none;width:${w}px;height:${h}px;border-radius:3px;background:${esc(/^#[0-9a-f]{6}$/i.test(b?.color || '') ? b.color : '#6b2d2d')}"></span>`;
     return `<p class="muted">A book is a knowledge base: a PDF or a text file, cut into passages and indexed in this browser with the memory model (EmbeddingGemma). A character that carries it (put there below, or given it in play) looks up what is said to it and answers from the best passages. Books are items named by their title: they can be given, sold and put in chests. The book's text is stored in the world, so a big book makes a long link: share it as a file (download) for anything over a few pages.</p>
-      ${bs.map(([id, b]) => { const w = whereIs(b); return `<fieldset class="agent" data-book="${esc(id)}"><legend>${esc(b.title)} <button type="button" class="ghost small" data-bookact="remove">remove</button></legend><div class="cols">
+      ${bs.map(([id, b]) => { const w = whereIs(b); return `<fieldset class="agent" data-book="${esc(id)}"><legend>${esc(b.title)} <button type="button" class="ghost small" data-bookact="download" title="Save this book (with its index and cover) as a .book.json file to reuse in other worlds">download</button> <button type="button" class="ghost small" data-bookact="remove">remove</button></legend><div class="cols">
         <label><span>title (the item's name)</span><input data-bookfield="title" value="${esc(b.title)}"></label>
         <label><span>author</span><input data-bookfield="author" value="${esc(b.author || '')}"></label>
         <label class="wide"><span>what it is about (one line)</span><input data-bookfield="about" value="${esc(b.about || '')}"></label>
         <label><span>where it is</span><select data-bookfield="where">${whereOpts.map(([k, t]) => `<option value="${esc(k)}"${k === w ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         <label><span>colour (drawn cover and back)</span><input type="color" data-bookfield="color" value="${esc(/^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#6b2d2d')}"></label>
         <label><span>cover art ${b.cover ? '<button type="button" class="ghost small" data-bookact="nocover">clear</button>' : ''}</span><span style="display:flex;gap:8px;align-items:center">${img(b.cover, 52, 72, b)}<input type="file" accept="image/*" data-bookfile="cover"></span></label>
-        <label class="wide"><span>cover picture: what it shows (painted in this browser)</span><span style="display:flex;gap:8px;align-items:center"><input data-bookfield="coverPrompt" value="${esc(b.coverPrompt || '')}" placeholder="${esc([b.title, b.about].filter(Boolean).join(', '))}" style="flex:1"><button type="button" data-bookact="paintCover" ${window.tfPaint ? '' : 'disabled'}>🎨 paint the cover</button></span></label>
+        <label class="wide"><span>cover picture: what it shows</span><span style="display:flex;gap:8px;align-items:center"><input data-bookfield="coverPrompt" value="${esc(b.coverPrompt || '')}" placeholder="${esc([b.title, b.about].filter(Boolean).join(', '))}" style="flex:1"><button type="button" data-bookact="paintCover" ${window.tfPaint ? '' : 'disabled'}>🎨 paint the cover</button></span></label>
         <label><span>spine art ${b.spine ? '<button type="button" class="ghost small" data-bookact="nospine">clear</button>' : ''}</span><span style="display:flex;gap:8px;align-items:center">${img(b.spine, 14, 72, b)}<input type="file" accept="image/*" data-bookfile="spine"></span></label>
         <p class="muted" style="grid-column:1/-1;margin:0">${(b.chunks || []).length} passages${b.source ? ' from ' + esc(b.source) : ''}${b.emptyPages ? ` · <b style="color:var(--warn,#c80)">${b.emptyPages} of ${b.pages} pages had no text</b> (scanned pictures of pages: not in the book)` : ''} · ${(() => { const bad = indexProblem(b); return bad ? `<b style="color:var(--warn,#c80)">⚠ no valid index: ${esc(bad)}</b> (searched by keywords only until it is indexed: the button below, or the game does it when the model is ready)` : '✓ indexed by meaning'; })()} ${w ? '' : ' · <b style="color:var(--warn,#c80)">⚠ not placed: it is nowhere in the world (choose where it is above)</b>'} · ${Math.round(JSON.stringify(b).length / 1024)} KB <span data-bookmsg>${esc(bookMsg[id] || '')}</span></p>
         <label class="wide"><span>replace the text (PDF, .txt, .md)</span><input type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf" data-bookfile="text"></label>
         ${indexProblem(b) ? `<button type="button" data-bookact="index">${b.vectors ? 'index again' : 'index by meaning'}</button>` : ''}
       </div></fieldset>`; }).join('')}
-      <label class="wide"><span>+ add a book from a file (PDF, .txt, .md)</span><input type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf" data-bookfile="new"></label>`;
+      <div class="cols" style="margin-top:8px">
+        <label><span>+ add a book from a file (PDF, .txt, .md)</span><input type="file" accept=".pdf,.txt,.md,.markdown,text/plain,application/pdf" data-bookfile="new"></label>
+        <label><span>+ import a saved book (.book.json or world .json)</span><input type="file" accept=".json,application/json" data-bookfile="import"></label>
+      </div>`;
   }
   function slug(t) { let base = String(t).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'book', id = base; for (let n = 2; scn.books?.[id]; n++) id = base + '_' + n; return id; }
   function bookSay(id, t) { bookMsg[id] = t; const el = document.querySelector(`[data-book="${CSS.escape(id)}"] [data-bookmsg]`); if (el) el.textContent = t; else if (id === '_new') msg(t); }
@@ -374,8 +444,10 @@
   function indexProblem(b) {
     if (!(b.chunks || []).length) return 'the book has no text';
     if (!b.vectors) return 'not indexed yet';
-    if ((b.dim || B().DIM) !== B().DIM || (b.model && b.model !== B().MODEL)) return `made with another model (${b.model || '?'}, ${b.dim || '?'} dimensions)`;
-    try { const n = B().decode(b.vectors, b.dim || B().DIM).length; if (n !== b.chunks.length) return `it covers ${n} of ${b.chunks.length} passages`; } catch { return 'the index is damaged'; }
+    const supported = B().SUPPORTED_MODELS || { [B().MODEL]: B().DIM };
+    const wantDim = supported[b.model || B().MODEL];
+    if (!wantDim || (b.dim || wantDim) !== wantDim) return `made with another model (${b.model || '?'}, ${b.dim || '?'} dimensions)`;
+    try { const n = B().decode(b.vectors, b.dim || wantDim).length; if (n !== b.chunks.length) return `it covers ${n} of ${b.chunks.length} passages`; } catch { return 'the index is damaged'; }
     return '';
   }
   // a notice on the page (the builder has no toasts): bottom right, gone after a while; errors stay until clicked
@@ -401,10 +473,15 @@
     const b = scn.books[id], title = b?.title || id;
     try {
       bookSay(id, 'loading the memory model…');
-      const vecs = await B().embedDocs(b.chunks, f => bookSay(id, `indexing… ${Math.round(f * 100)}%`), f => bookSay(id, `downloading the memory model (175 MB, once)… ${Math.round(f * 100)}%`), t => notice(t, 'warn'));
+      const vecs = await B().embedDocs(
+        b.chunks,
+        (f, done, total, dev) => bookSay(id, `indexing passage ${done ?? Math.round(f * b.chunks.length)} of ${total ?? b.chunks.length} (${Math.round(f * 100)}%)${dev === 'wasm' ? ' · CPU' : ''}`),
+        (f, file, loaded, total) => bookSay(id, `loading memory model${total ? ` (${Math.round(loaded / 1e6)} / ${Math.round(total / 1e6)} MB, ${Math.round(f * 100)}%)` : ` ${Math.round(f * 100)}%`}…`),
+        t => notice(t, 'warn')
+      );
       if (scn.books[id] !== b) return;
       if (!Array.isArray(vecs) || vecs.length !== b.chunks.length) throw new Error(`the model gave ${vecs?.length ?? 0} of ${b.chunks.length} passages`);
-      b.vectors = B().encode(vecs); b.dim = B().DIM; b.model = B().MODEL;
+      b.dim = vecs.dim || B().DIM; b.model = vecs.model || B().MODEL; b.vectors = B().encode(vecs, b.dim);
       bookMsg[id] = ''; render();
       notice(`“${title}” indexed: ${b.chunks.length} passages, searchable by meaning.`, 'success');
     } catch (e) {
@@ -435,6 +512,7 @@
       const kind = el.dataset.bookfile;
       try {
         if (kind === 'new') await readText('_new', file);
+        else if (kind === 'import') await importBookFile(file);
         else if (kind === 'text') await readText(id, file);
         else { remember(); scn.books[id][kind] = await B().image(file, kind === 'cover' ? 256 : 64, 360); render(); mapSoon(); }
       } catch (err) { bookSay(id || '_new', 'failed: ' + err.message); }
@@ -453,10 +531,42 @@
     const id = bt.closest('[data-book]')?.dataset.book, b = scn.books?.[id]; if (!b) return;
     const act = bt.dataset.bookact;
     if (act === 'remove') { remember(); takeAway(b); delete scn.books[id]; if (!Object.keys(scn.books).length) delete scn.books; render(); mapSoon(); }
+    else if (act === 'download') {
+      const payload = { tablefolkBook: 1, ...b };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${slug(b.title || id)}.book.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      notice(`Downloaded “${b.title || id}” (${Math.round(blob.size / 1024)} KB) — import it into any world from the Books tab.`, 'success');
+    }
     else if (act === 'nocover' || act === 'nospine') { remember(); delete b[act.slice(2)]; render(); mapSoon(); }
     else if (act === 'index') indexBook(id);
     else if (act === 'paintCover') paintCover(id);
   }, true);
+  async function importBookFile(file) {
+    const raw = JSON.parse(await file.text());
+    const incoming = [];
+    if (raw && Array.isArray(raw.chunks) && raw.title) {
+      const { tablefolkBook, ...book } = raw;
+      incoming.push(book);
+    } else if (raw && raw.books && typeof raw.books === 'object') {
+      for (const b of Object.values(raw.books)) if (b && Array.isArray(b.chunks) && b.title) incoming.push(b);
+    }
+    if (!incoming.length) throw new Error('no Tablefolk book found in ' + file.name);
+    remember();
+    scn.books ||= {};
+    const added = [];
+    for (const book of incoming) {
+      const nid = slug(book.title);
+      scn.books[nid] = JSON.parse(JSON.stringify(book));
+      added.push(book.title);
+    }
+    tabNow = 'books';
+    render(); mapSoon();
+    notice(`Imported ${added.length === 1 ? `“${added[0]}”` : `${added.length} books (${added.join(', ')})`} — choose where to place ${added.length === 1 ? 'it' : 'them'} in the Books tab.`, 'success');
+  }
   // a cover painted from "coverPrompt" (or the title and what it is about)
   async function paintCover(id) {
     const b = scn.books?.[id]; if (!b || !window.tfPaint) return;
@@ -473,6 +583,367 @@
     if (id === 'aiRounds') agent.rounds = +e.target.value; if (id === 'aiPaint') agent.paint = e.target.checked; if (id === 'aiAuto') agent.auto = e.target.checked;
     saveAgent();
   });
+  // ---- 3D Assets & Asset Packs (builder-assets.js) ----
+  const A = () => window.tfAssets;
+  let apState = {
+    packId: '',
+    propId: '',
+    prompt: '',
+    pipeline: 'sculta', // 'sculta' | 'img3d' | 'blender'
+    conceptImg: '',
+    scultaCode: '',
+    blenderCode: '',
+    previewQuad: '',
+    previewIso: '',
+    glbDataUrl: '',
+    glbBytes: 0,
+    size: [1, 1, 1],
+    status: '',
+    busy: false,
+    lib: [],
+    libLoaded: false,
+  };
+  async function refreshPackLib() {
+    if (!A()?.library) return;
+    apState.lib = await A().library.list();
+    apState.libLoaded = true;
+    if (tabNow === 'assets') render();
+  }
+  function ensureCustomPack(preferredId) {
+    scn.customPacks ||= [];
+    let p = preferredId ? scn.customPacks.find(x => x.id === preferredId) : scn.customPacks[0];
+    if (!p) {
+      p = { id: 'custom_props', name: 'Custom Props', description: 'Generated and imported 3D props', version: '1.0.0', items: {} };
+      scn.customPacks.push(p);
+    }
+    apState.packId = p.id;
+    return p;
+  }
+  function lightPacks(s) {
+    if (!Array.isArray(s.customPacks) || !s.customPacks.length) return s;
+    return {
+      ...s,
+      customPacks: s.customPacks.map(p => ({
+        id: p.id, name: p.name, description: p.description,
+        items: Object.fromEntries(Object.entries(p.items || {}).map(([k, it]) => [k, { w: it.w, h: it.h, d: it.d, static: it.static, hasGlb: !!it.file }])),
+      })),
+    };
+  }
+  function heavyPacks(next, before) {
+    if (!Array.isArray(before.customPacks) || !before.customPacks.length) return next;
+    if (!Array.isArray(next.customPacks)) { next.customPacks = before.customPacks; return next; }
+    next.customPacks = before.customPacks;
+    return next;
+  }
+  function assetsPanel() {
+    if (!apState.libLoaded && A()?.library) refreshPackLib();
+    const cps = scn.customPacks || [];
+    const extPacks = scn.packs || [];
+    const img3d = A()?.getImg3dConfig?.() || { baseURL: 'http://127.0.0.1:8082', apiKey: '' };
+    const activePackId = apState.packId && cps.some(p => p.id === apState.packId) ? apState.packId : (cps[0]?.id || '');
+    const packOpts = cps.length
+      ? cps.map(p => `<option value="${esc(p.id)}"${p.id === activePackId ? ' selected' : ''}>${esc(p.name || p.id)} (${Object.keys(p.items || {}).length})</option>`).join('')
+      : '<option value="">Custom Props (created on save)</option>';
+    const kb = b => b ? (b / 1024).toFixed(1) + ' KB' : '';
+    const pipeBtn = (id, lbl) => `<button type="button" class="${apState.pipeline === id ? 'go' : ''}" data-apact="pipe" data-v="${id}">${lbl}</button>`;
+
+    const genHtml = `<details class="subsec" open><summary>3D Prop Studio (Sculta WASM · Image→3D · Blender)</summary><div style="padding:12px 14px;display:grid;gap:10px">
+      <div class="cols">
+        <label class="wide"><span>Describe the 3D prop</span><input id="apPrompt" value="${esc(apState.prompt)}" placeholder="e.g. ornate wooden wizard lectern with brass trim and slanted book rest"></label>
+        <label><span>Item ID (lowercase, _)</span><input id="apPropId" value="${esc(apState.propId)}" placeholder="auto from prompt"></label>
+        <label><span>Target Asset Pack</span><select id="apPackSel">${packOpts}</select></label>
+      </div>
+      <div class="toolbar" style="margin:0">
+        <button type="button" data-apact="paintConcept"${apState.busy ? ' disabled' : ''}>🎨 Paint concept image</button>
+        <button type="button" data-apact="uploadConcept"${apState.busy ? ' disabled' : ''}>Upload concept image</button>
+        ${apState.conceptImg ? `<button type="button" class="small" data-apact="clearConcept">Clear concept</button>` : ''}
+        <span class="muted" style="margin-left:auto">Pipeline:</span>
+        ${pipeBtn('sculta', 'Sculta (WASM, 0 GPU)')}
+        ${pipeBtn('img3d', 'Image→3D Server')}
+        ${pipeBtn('blender', 'Blender (bpy)')}
+      </div>
+      ${apState.conceptImg ? `<div style="display:flex;gap:12px;align-items:center"><img src="${apState.conceptImg}" alt="concept" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><span class="muted">Concept reference image ready — used by Sculta (if your LLM supports vision), Image→3D Server, or Blender script generation.</span></div>` : ''}
+      ${apState.pipeline === 'sculta' ? `
+        <div class="toolbar" style="margin:0">
+          <button type="button" class="go" data-apact="genSculta"${apState.busy ? ' disabled' : ''}>✨ Generate 3D prop with Sculta</button>
+          <button type="button" data-apact="evalSculta"${apState.busy ? ' disabled' : ''}>▶ Recompile code</button>
+          <span class="muted">Runs in-browser via <code>sculta.wasm</code> (~30 ms, 0 GPU, watertight PBR GLB + quad-view lint).</span>
+        </div>
+        <label><span>Sculta-Pipe code (editable)</span><textarea id="apScultaCode" class="mono" rows="7" placeholder="base = box(0.7, 0.7, 0.1) | bevel(&quot;top_rim&quot;, 0.02, 2) | align_z0(0) | mat(&quot;wood&quot;, color=(0.3,0.18,0.1), roughness=0.7)">${esc(apState.scultaCode)}</textarea></label>
+      ` : apState.pipeline === 'img3d' ? `
+        <div class="cols">
+          <label class="wide"><span>Image→3D Server URL (Hunyuan3D-2 / TRELLIS / local GPU API)</span><input id="apImg3dUrl" value="${esc(img3d.baseURL)}" placeholder="http://127.0.0.1:8082"></label>
+        </div>
+        <div class="toolbar" style="margin:0">
+          <button type="button" class="go" data-apact="genImg3d"${apState.busy ? ' disabled' : ''}>🧊 Generate GLB from concept image</button>
+          <span class="muted">Sends concept image to <code>POST &lt;url&gt;/generate</code> and imports the returned textured <code>.glb</code>.</span>
+        </div>
+      ` : `
+        <div class="toolbar" style="margin:0">
+          <button type="button" class="go" data-apact="genBlender"${apState.busy ? ' disabled' : ''}>✨ Generate Blender (bpy) script</button>
+          ${apState.blenderCode ? `<button type="button" data-apact="copyBlender">Copy script</button><button type="button" data-apact="dlBlender">Download .py</button>` : ''}
+          <button type="button" data-apact="importGlbToPack">Import exported .glb</button>
+        </div>
+        ${apState.blenderCode ? `<label><span>Blender Python script (run via <code>blender -b -P prop.py</code>)</span><textarea id="apBlenderCode" class="mono" rows="8">${esc(apState.blenderCode)}</textarea></label>` : '<p class="muted" style="margin:0">Generates a runnable Blender 4.x <code>bpy</code> script that exports <code>prop.glb</code>, which you can then drop straight into your Asset Pack.</p>'}
+      `}
+      ${apState.status ? `<div class="muted" id="apStatus" style="font-size:.86rem">${esc(apState.status)}</div>` : ''}
+      ${apState.glbDataUrl ? `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">
+        ${apState.previewQuad ? `<img src="${apState.previewQuad}" alt="3D preview" style="width:160px;height:160px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#eef2f7">` : ''}
+        <div style="flex:1;min-width:200px;display:grid;gap:6px">
+          <div><b>Ready:</b> <code>${esc(apState.propId || A()?.slugId?.(apState.prompt) || 'prop')}</code> · ${kb(apState.glbBytes)} · size ${apState.size.join(' × ')} m</div>
+          <div class="toolbar" style="margin:0">
+            <button type="button" class="go" data-apact="saveToPack">＋ Add to Asset Pack &amp; Map Palette</button>
+            <button type="button" data-apact="dlPreviewGlb">Download .glb</button>
+          </div>
+          <span class="muted">Once added, it appears under <b>Custom packs</b> in the Map Editor Objects palette and loads automatically in 3D when you click Play.</span>
+        </div>
+      </div>` : ''}
+    </div></details>`;
+
+    const worldPacksHtml = `<details class="subsec" open><summary>This World’s Asset Packs (${cps.length} custom · ${extPacks.length} external)</summary><div style="padding:12px 14px;display:grid;gap:12px">
+      <div class="toolbar" style="margin:0">
+        <button type="button" data-apact="newPack">＋ New Asset Pack</button>
+        <button type="button" data-apact="importPack">Import .pack.json</button>
+        <button type="button" data-apact="addExtPack">＋ Link external pack URL / npm: / gh:</button>
+      </div>
+      ${extPacks.length ? `<div style="display:grid;gap:4px">${extPacks.map((u, i) => `<div style="display:flex;gap:8px;align-items:center;font-size:.86rem"><code>${esc(u)}</code><button type="button" class="small" data-apact="rmExtPack" data-i="${i}">remove</button></div>`).join('')}</div>` : ''}
+      ${!cps.length ? '<p class="muted" style="margin:0">No custom asset packs in this world yet. Generate a prop above, import a <code>.pack.json</code>, or add one from My Saved Packs below.</p>' : cps.map((p, pi) => {
+        const entries = Object.entries(p.items || {});
+        return `<div style="border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--card);display:grid;gap:8px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <b>${esc(p.name || p.id)}</b> <code class="muted">${esc(p.id)}</code> <span class="muted">· ${entries.length} item${entries.length === 1 ? '' : 's'}</span>
+            <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="small" data-apact="importGlbInto" data-pi="${pi}">＋ Import .glb</button>
+              <button type="button" class="small" data-apact="saveLib" data-pi="${pi}" title="Save a copy to My Saved Packs in this browser so you can reuse it in other worlds">Save to library</button>
+              <button type="button" class="small" data-apact="exportPack" data-pi="${pi}">Export .pack.json</button>
+              <button type="button" class="small" data-apact="rmPack" data-pi="${pi}">Remove</button>
+            </div>
+          </div>
+          ${entries.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">${entries.map(([k, it]) => `
+            <div style="border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--bg);display:grid;gap:5px">
+              ${it.preview ? `<img src="${it.preview}" alt="${esc(k)}" style="width:100%;height:96px;object-fit:contain;border-radius:6px;background:#eef2f7">` : `<div style="height:96px;display:grid;place-items:center;border-radius:6px;background:var(--card);color:var(--muted);font-size:.8rem">.glb</div>`}
+              <div style="font-size:.82rem"><b>${esc(k)}</b><div class="muted">${it.w || 1}×${it.h || 1}×${it.d || 1}m</div></div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                ${it.sculta ? `<button type="button" class="small" data-apact="editSculta" data-pi="${pi}" data-k="${esc(k)}">Edit</button>` : ''}
+                <button type="button" class="small" data-apact="dlItemGlb" data-pi="${pi}" data-k="${esc(k)}">.glb</button>
+                <button type="button" class="small" data-apact="rmItem" data-pi="${pi}" data-k="${esc(k)}">×</button>
+              </div>
+            </div>`).join('')}</div>` : '<span class="muted">Empty pack — generate a prop above or click "+ Import .glb".</span>'}
+        </div>`;
+      }).join('')}
+    </div></details>`;
+
+    const libHtml = `<details class="subsec"${apState.lib.length ? ' open' : ''}><summary>My Saved Packs in This Browser (${apState.lib.length})</summary><div style="padding:12px 14px;display:grid;gap:8px">
+      ${!apState.lib.length ? '<p class="muted" style="margin:0">No saved packs yet. Click <b>Save to library</b> on any pack above to reuse its 3D assets across worlds.</p>' : apState.lib.map(p => `
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)">
+          <b>${esc(p.name || p.id)}</b> <code class="muted">${esc(p.id)}</code> <span class="muted">· ${Object.keys(p.items || {}).length} items</span>
+          <div style="margin-left:auto;display:flex;gap:6px">
+            <button type="button" class="small go" data-apact="useLib" data-id="${esc(p.id)}">Add to world</button>
+            <button type="button" class="small" data-apact="exportLib" data-id="${esc(p.id)}">Export</button>
+            <button type="button" class="small" data-apact="delLib" data-id="${esc(p.id)}">Delete</button>
+          </div>
+        </div>`).join('')}
+    </div></details>`;
+
+    return genHtml + worldPacksHtml + libHtml;
+  }
+
+  document.addEventListener('input', e => {
+    const id = e.target?.id;
+    if (id === 'apPrompt') apState.prompt = e.target.value;
+    else if (id === 'apPropId') apState.propId = e.target.value;
+    else if (id === 'apScultaCode') apState.scultaCode = e.target.value;
+    else if (id === 'apBlenderCode') apState.blenderCode = e.target.value;
+    else if (id === 'apPackSel') apState.packId = e.target.value;
+    else if (id === 'apImg3dUrl') A()?.setImg3dConfig?.({ baseURL: e.target.value });
+  });
+
+  document.addEventListener('click', async e => {
+    const b = e.target?.closest?.('[data-apact]');
+    if (!b || !scn || !A()) return;
+    const act = b.dataset.apact;
+    const syncFields = () => {
+      if ($('apPrompt')) apState.prompt = $('apPrompt').value;
+      if ($('apPropId')) apState.propId = $('apPropId').value;
+      if ($('apScultaCode')) apState.scultaCode = $('apScultaCode').value;
+      if ($('apPackSel')) apState.packId = $('apPackSel').value;
+    };
+    const pickFile = (accept, onFile) => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept;
+      inp.onchange = () => { if (inp.files?.[0]) onFile(inp.files[0]); }; inp.click();
+    };
+    const dlDataUrl = (url, filename) => { const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); };
+    if (act === 'pipe') { syncFields(); apState.pipeline = b.dataset.v; render(); }
+    else if (act === 'clearConcept') { apState.conceptImg = ''; render(); }
+    else if (act === 'uploadConcept') {
+      pickFile('image/*', f => { const r = new FileReader(); r.onload = () => { apState.conceptImg = String(r.result || ''); render(); }; r.readAsDataURL(f); });
+    }
+    else if (act === 'paintConcept') {
+      syncFields();
+      if (!apState.prompt.trim()) { apState.status = 'Describe the 3D prop first.'; render(); return; }
+      if (!window.tfPaint) { apState.status = 'Painter module not loaded.'; render(); return; }
+      apState.busy = true; apState.status = 'painting concept image…'; render();
+      try {
+        apState.conceptImg = await window.tfPaint.paint(apState.prompt.trim() + ', 3d game prop asset, studio lighting, clean white background, centered, full object', { kind: 'painting', onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+        apState.status = 'Concept image ready!';
+      } catch (err) { apState.status = 'Concept paint failed: ' + err.message; }
+      apState.busy = false; render();
+    }
+    else if (act === 'genSculta') {
+      syncFields();
+      apState.busy = true; apState.status = 'generating Sculta-Pipe 3D prop…'; render();
+      try {
+        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+        apState.scultaCode = res.code;
+        apState.glbDataUrl = res.glbDataUrl;
+        apState.glbBytes = res.glbBytes;
+        apState.previewQuad = res.quadDataUrl;
+        apState.previewIso = res.isoDataUrl;
+        apState.size = res.size;
+        if (!apState.propId.trim()) apState.propId = A().slugId(apState.prompt);
+        apState.status = `Compiled in ${res.ms} ms (${(res.glbBytes / 1024).toFixed(1)} KB GLB).`;
+      } catch (err) { apState.status = 'Sculta generation failed: ' + err.message; }
+      apState.busy = false; render();
+    }
+    else if (act === 'evalSculta') {
+      syncFields();
+      apState.busy = true; apState.status = 'compiling Sculta-Pipe…'; render();
+      try {
+        const res = await A().evalSculta(apState.scultaCode);
+        apState.glbDataUrl = res.glbDataUrl;
+        apState.glbBytes = res.glbBytes;
+        apState.previewQuad = res.quadDataUrl;
+        apState.previewIso = res.isoDataUrl;
+        apState.size = res.size;
+        if (!apState.propId.trim()) apState.propId = A().slugId(apState.prompt || 'custom_prop');
+        const warns = (res.lint?.issues || res.lint?.warnings || []).length;
+        apState.status = `Compiled in ${res.ms} ms (${(res.glbBytes / 1024).toFixed(1)} KB GLB${warns ? `, ${warns} lint note${warns === 1 ? '' : 's'}` : ''}).`;
+      } catch (err) { apState.status = 'Compile error: ' + err.message; }
+      apState.busy = false; render();
+    }
+    else if (act === 'genImg3d') {
+      syncFields();
+      const url = $('apImg3dUrl')?.value?.trim();
+      if (url) A().setImg3dConfig({ baseURL: url });
+      apState.busy = true; apState.status = 'generating 3D mesh from concept image…'; render();
+      try {
+        const res = await A().generateFromImage3D({ imageDataUrl: apState.conceptImg, baseURL: url, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+        apState.glbDataUrl = res.glbDataUrl;
+        apState.glbBytes = res.glbBytes;
+        apState.previewQuad = res.quadDataUrl;
+        apState.previewIso = res.isoDataUrl;
+        apState.size = res.size;
+        if (!apState.propId.trim()) apState.propId = A().slugId(apState.prompt || 'mesh_prop');
+        apState.status = `Generated ${(res.glbBytes / 1024).toFixed(1)} KB GLB from Image→3D server.`;
+      } catch (err) { apState.status = 'Image→3D failed: ' + err.message; }
+      apState.busy = false; render();
+    }
+    else if (act === 'genBlender') {
+      syncFields();
+      apState.busy = true; apState.status = 'generating Blender bpy script…'; render();
+      try {
+        apState.blenderCode = await A().generateBlenderScript({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+        apState.status = 'Blender script ready — run with `blender -b -P prop.py`, then import the exported .glb.';
+      } catch (err) { apState.status = 'Blender script failed: ' + err.message; }
+      apState.busy = false; render();
+    }
+    else if (act === 'copyBlender') { try { await navigator.clipboard.writeText(apState.blenderCode); apState.status = 'Copied Blender script to clipboard.'; render(); } catch {} }
+    else if (act === 'dlBlender') {
+      const blob = new Blob([apState.blenderCode], { type: 'text/x-python' });
+      const u = URL.createObjectURL(blob); dlDataUrl(u, (A().slugId(apState.propId || apState.prompt) || 'prop') + '.py'); setTimeout(() => URL.revokeObjectURL(u), 2000);
+    }
+    else if (act === 'dlPreviewGlb' && apState.glbDataUrl) { dlDataUrl(apState.glbDataUrl, (A().slugId(apState.propId || apState.prompt) || 'prop') + '.glb'); }
+    else if (act === 'saveToPack' && apState.glbDataUrl) {
+      syncFields();
+      remember();
+      const pack = ensureCustomPack(apState.packId);
+      const id = A().slugId(apState.propId || apState.prompt || 'prop');
+      const [w, h, d] = apState.size || [1, 1, 1];
+      pack.items[id] = {
+        file: apState.glbDataUrl,
+        w, h, d, static: true, fit: 'height',
+        preview: apState.previewIso || apState.previewQuad || apState.conceptImg || '',
+        ...(apState.pipeline === 'sculta' && apState.scultaCode ? { sculta: apState.scultaCode } : {}),
+      };
+      apState.status = `Added "${id}" to pack "${pack.name || pack.id}" — find it under Custom packs in the Map Editor!`;
+      render(); mapSoon();
+    }
+    else if (act === 'newPack') {
+      const name = prompt('Asset Pack name (e.g. Wizard Study Props):'); if (!name) return;
+      remember();
+      scn.customPacks ||= [];
+      const id = A().slugId(name);
+      if (scn.customPacks.some(p => p.id === id)) { notice('A pack with that id already exists.', 'warn'); return; }
+      scn.customPacks.push({ id, name: name.trim(), description: '', version: '1.0.0', items: {} });
+      apState.packId = id; render();
+    }
+    else if (act === 'addExtPack') {
+      const u = prompt('External pack URL, npm:pkg, or gh:user/repo:'); if (!u?.trim()) return;
+      remember(); (scn.packs ||= []).push(u.trim()); render();
+    }
+    else if (act === 'rmExtPack') {
+      remember(); scn.packs.splice(+b.dataset.i, 1); if (!scn.packs.length) delete scn.packs; render();
+    }
+    else if (act === 'importPack') {
+      pickFile('.json', async f => {
+        try {
+          const p = JSON.parse(await f.text());
+          if (!p || typeof p.items !== 'object') throw new Error('Invalid .pack.json (missing items)');
+          remember(); scn.customPacks ||= [];
+          const id = A().slugId(p.id || p.name || f.name.replace(/\.pack\.json$|\.json$/i, ''));
+          const idx = scn.customPacks.findIndex(x => x.id === id);
+          const rec = { id, name: p.name || id, description: p.description || '', version: p.version || '1.0.0', items: p.items };
+          if (idx >= 0) scn.customPacks[idx] = rec; else scn.customPacks.push(rec);
+          apState.packId = id;
+          notice(`Imported asset pack "${rec.name}" (${Object.keys(rec.items).length} items).`, 'success');
+          render(); mapSoon();
+        } catch (err) { notice('Pack import failed: ' + err.message, 'error'); }
+      });
+    }
+    else if (act === 'importGlbToPack' || act === 'importGlbInto') {
+      const targetIdx = act === 'importGlbInto' ? +b.dataset.pi : -1;
+      pickFile('.glb,.gltf', async f => {
+        try {
+          const imp = await A().importGlbFile(f);
+          remember();
+          const pack = targetIdx >= 0 ? scn.customPacks[targetIdx] : ensureCustomPack(apState.packId);
+          pack.items[imp.id] = { file: imp.glbDataUrl, w: 1, h: 1, d: 1, static: true, fit: 'height', preview: apState.conceptImg || '' };
+          notice(`Imported "${imp.id}" (${(imp.glbBytes / 1024).toFixed(1)} KB) into "${pack.name || pack.id}".`, 'success');
+          render(); mapSoon();
+        } catch (err) { notice('GLB import failed: ' + err.message, 'error'); }
+      });
+    }
+    else if (act === 'saveLib') {
+      const p = scn.customPacks?.[+b.dataset.pi]; if (!p) return;
+      await A().library.save(p);
+      notice(`Saved "${p.name || p.id}" to My Saved Packs in this browser.`, 'success');
+      await refreshPackLib();
+    }
+    else if (act === 'exportPack') { const p = scn.customPacks?.[+b.dataset.pi]; if (p) A().exportPack(p); }
+    else if (act === 'rmPack') { remember(); scn.customPacks.splice(+b.dataset.pi, 1); if (!scn.customPacks.length) delete scn.customPacks; render(); mapSoon(); }
+    else if (act === 'rmItem') { const p = scn.customPacks?.[+b.dataset.pi]; if (!p) return; remember(); delete p.items[b.dataset.k]; render(); mapSoon(); }
+    else if (act === 'dlItemGlb') { const it = scn.customPacks?.[+b.dataset.pi]?.items?.[b.dataset.k]; if (it?.file) dlDataUrl(it.file, b.dataset.k + '.glb'); }
+    else if (act === 'editSculta') {
+      const p = scn.customPacks?.[+b.dataset.pi], it = p?.items?.[b.dataset.k]; if (!it) return;
+      apState.packId = p.id; apState.propId = b.dataset.k; apState.pipeline = 'sculta'; apState.scultaCode = it.sculta || '';
+      apState.glbDataUrl = it.file || ''; apState.previewIso = it.preview || ''; apState.previewQuad = it.preview || '';
+      apState.size = [it.w || 1, it.h || 1, it.d || 1]; apState.status = `Loaded "${b.dataset.k}" into Sculta editor.`;
+      render();
+    }
+    else if (act === 'useLib') {
+      const p = apState.lib.find(x => x.id === b.dataset.id); if (!p) return;
+      remember(); scn.customPacks ||= [];
+      const copy = JSON.parse(JSON.stringify(p)); delete copy.savedAt;
+      const idx = scn.customPacks.findIndex(x => x.id === copy.id);
+      if (idx >= 0) scn.customPacks[idx] = copy; else scn.customPacks.push(copy);
+      apState.packId = copy.id;
+      notice(`Added pack "${copy.name || copy.id}" to this world.`, 'success');
+      render(); mapSoon();
+    }
+    else if (act === 'exportLib') { const p = apState.lib.find(x => x.id === b.dataset.id); if (p) A().exportPack(p); }
+    else if (act === 'delLib') { await A().library.remove(b.dataset.id); await refreshPackLib(); }
+  });
+
   // The AI that changes the world sees each book as a short summary (title,
   // author, what it is about), not its text; its answer gets the text back.
   function lightBooks(s) {
@@ -491,19 +962,62 @@
 
   // ---- a world as a file (app/world-file.js): a picture with the world inside, a .zip, a .json ----
   const WF = () => window.tablefolkWorldFile;
-  function openWorld(s) {
+  function openWorld(s, fromLabel = 'a file') {
     if (scn) remember();
     // the page's own way of asking for changes (worldgen-core.js reviseWith), so Ask works on it too
-    let rv = revise; try { rv = reviseWith(); } catch {}
-    window.tfBuilder.show({ scenario: s, model: 'a file', ms: 0 }, { appLink, revise: rv, opened: true });
-    msg('opened ' + (s.title || 'the world') + ' from a file');
+    let rv = revise; try { if (typeof reviseWith === 'function') rv = reviseWith; } catch {}
+    window.tfBuilder.show({ scenario: s, model: fromLabel, ms: 0 }, { appLink, revise: rv, opened: true });
+    msg('opened ' + (s.title || 'the world') + ' from ' + fromLabel);
   }
+  async function openBuiltin(slugOrFile) {
+    if (!slugOrFile) return;
+    let file = slugOrFile.endsWith('.json') ? slugOrFile : '';
+    if (!file) {
+      try {
+        const list = await (await fetch('/scenarios/showcase.json')).json();
+        const norm = s => String(s || '').toLowerCase().replace(/^the-/, '').replace(/\.json$/, '');
+        const hit = list.find(x => norm(x.file) === norm(slugOrFile) || norm(x.slug) === norm(slugOrFile) || norm(x.title) === norm(slugOrFile));
+        file = hit?.file || (slugOrFile + '.json');
+      } catch { file = slugOrFile + '.json'; }
+    }
+    const r = await fetch('/scenarios/' + file);
+    if (!r.ok) throw new Error('Could not load /scenarios/' + file + ' (' + r.status + ')');
+    const data = await r.json();
+    openWorld(data, file);
+  }
+  (async () => {
+    const sel = $('openBuiltinWorld');
+    try {
+      const list = await (await fetch('/scenarios/showcase.json')).json();
+      if (sel && Array.isArray(list)) {
+        for (const item of list) {
+          if (!item?.file) continue;
+          const opt = document.createElement('option');
+          opt.value = item.file;
+          opt.textContent = (item.title || item.file) + (item.slug ? ` (/${item.slug})` : '');
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', async () => {
+          if (!sel.value) return;
+          try { await openBuiltin(sel.value); } catch (err) { alert(err.message); }
+          sel.value = '';
+        });
+      }
+      const openParam = new URLSearchParams(location.search).get('open');
+      if (openParam) await openBuiltin(openParam);
+    } catch {}
+  })();
   document.addEventListener('click', async e => {
-    if (e.target.id !== 'openWorldFile') return; e.preventDefault();
+    if (!e.target.closest?.('#openWorldFile')) return; e.preventDefault();
     try { openWorld(await WF().pick()); } catch (err) { alert(err.message); }
   });
-  window.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file') && !e.target.closest?.('input[type=file]')) e.preventDefault(); });
+  let dragDepth = 0;
+  const setDrag = on => { const el = $('openWorldFile'); if (el) el.classList.toggle('dragover', !!on); };
+  window.addEventListener('dragenter', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { dragDepth++; setDrag(true); } });
+  window.addEventListener('dragleave', () => { if (dragDepth > 0 && --dragDepth === 0) setDrag(false); });
+  window.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file') && !e.target.closest?.('input[type=file]')) { e.preventDefault(); setDrag(true); } });
   window.addEventListener('drop', async e => {
+    dragDepth = 0; setDrag(false);
     const f = e.dataTransfer?.files?.[0]; if (!f || e.target.closest?.('input[type=file]') || !WF()?.isWorldFile(f)) return;
     e.preventDefault();
     try { openWorld(await WF().read(f)); } catch (err) { msg('could not open ' + f.name + ': ' + err.message); if (!scn) alert('could not open ' + f.name + ': ' + err.message); }
@@ -575,8 +1089,24 @@
     if (ed || !window.tfMapEditor || !$('mapEditor')) return ed;
     ed = window.tfMapEditor.mount($('mapEditor'), {
       onChange(s) { putSection(secPath, s); formsSoon(); },
-      // a book clicked on the map: its card on the Books tab
+      // a book, character, or the player clicked on the map: jump to that tab and card
       onSelect(info) {
+        if (info?.kind === 'agent') {
+          const agents = scn?.agents || [];
+          const idx = info.id ? agents.findIndex(a => a && a.id === info.id) : -1;
+          if (idx >= 0) selectedAgent = idx;
+          showAllAgents = false;
+          tabNow = 'characters'; render();
+          const card = document.querySelector(`#editor [data-agent-idx="${selectedAgent}"]`);
+          if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); card.style.outline = '2px solid var(--accent)'; setTimeout(() => { card.style.outline = ''; }, 1400); }
+          return;
+        }
+        if (info?.kind === 'player') {
+          tabNow = 'player'; render();
+          const panel = document.querySelector('#editor [data-panel="player"]');
+          if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
         if (info?.kind !== 'book') return;
         const books = scn?.books || cur()?.books || {};
         tabNow = 'books'; render();
@@ -649,13 +1179,20 @@
 
   document.addEventListener('input', e => { if (e.target.closest?.('#editor')) onInput(e); });
   document.addEventListener('change', e => { if (e.target.closest?.('#editor') && e.target.tagName === 'SELECT') onInput(e); });
+  document.addEventListener('keydown', e => {
+    if (e.target?.id === 'aiReq' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && agentMode()) {
+      e.preventDefault(); ask();
+    }
+  });
   document.addEventListener('toggle', e => { if (e.target.tagName === 'DETAILS' && e.target.open && $('rawJson')) $('rawJson').value = JSON.stringify(scn, null, 2); }, true);
   document.addEventListener('click', async e => {
     const b = e.target.closest?.('#editor button, #workspace .acts button, #tableView button'); if (!b) return;
     if (b.dataset.act === 'closeTable') { $('tableView').hidden = true; $('tableView').querySelector('iframe').src = 'about:blank'; return; }
     if (b.dataset.tab) { tabNow = b.dataset.tab; render(); return; }
+    if (b.dataset.pickAgent != null) { selectedAgent = +b.dataset.pickAgent; showAllAgents = false; render(); return; }
     const act = b.dataset.act;
-    if (b.dataset.remove != null) { remember(); scn.agents.splice(+b.dataset.remove, 1); render(); mapSoon(); return; }
+    if (act === 'toggleAllAgents') { showAllAgents = !showAllAgents; render(); return; }
+    if (b.dataset.remove != null) { remember(); scn.agents.splice(+b.dataset.remove, 1); selectedAgent = Math.min(selectedAgent, Math.max(0, (scn.agents || []).length - 1)); render(); mapSoon(); return; }
     if (act === 'play' || act === 'dev') {
       // this tab's own copy of a model (window.tfWorldgen.held, worldgen-browser.js): the game's tab
       // loads another, and both may not fit: ask to unload it first (asked before the await: the
@@ -676,9 +1213,10 @@
     else if (act === 'openFile') { try { openWorld(await WF().pick()); } catch (err) { msg(err.message); } }
     else if (act === 'addThreat') { remember(); (scn.threats ||= []).push({ kind: 'raid', who: 'wolf', count: 2, when: 'night', every: 1 }); render(); mapSoon(); }
     else if (act === 'removeThreat') { remember(); scn.threats.splice(+b.dataset.i, 1); if (!scn.threats.length) delete scn.threats; render(); mapSoon(); }
-    else if (act === 'add') { (scn.agents ||= []).push({ id: 'npc' + (scn.agents.length + 1), model: 'villager', style: 'villager', personality: '' }); render(); mapSoon(); }
+    else if (act === 'add') { (scn.agents ||= []).push({ id: 'npc' + (scn.agents.length + 1), model: 'villager', style: 'villager', personality: '' }); selectedAgent = scn.agents.length - 1; showAllAgents = false; render(); mapSoon(); }
     else if (act === 'applyRaw') { try { const v = JSON.parse($('rawJson').value); remember(); scn = v; render(); loadMap(); msg('applied'); } catch (err) { msg('bad JSON: ' + err.message); } }
     else if (act === 'ask') ask();
+    else if (act === 'stopAsk') { window.tfWorldAgent?.stop(); b.disabled = true; b.textContent = 'Stopping…'; }
     else if (act === 'improve') { agent.rounds = +($('aiRounds')?.value || 3); agent.paint = !!$('aiPaint')?.checked; saveAgent(); improve(); }
     else if (act === 'stopImprove') { agent.stop = true; b.disabled = true; b.textContent = 'stopping after this step…'; }
     else if (act === 'paintAll') paintPending();
@@ -706,23 +1244,45 @@
   function sectionOut(s) { const { subworlds, ...rest } = s; return rest; }
   // agent mode (app/worldgen-agent.js): a model in this browser or the server's ({where: 'agent'}),
   // or the visitor's own ({where: 'own', agent: true}); its tools reach every section
-  const agentMode = () => revise.where === 'agent' || (revise.where === 'own' && !!revise.agent);
+  const agentMode = () => { const r = rev(); return r.where === 'agent' || (r.where === 'own' && !!r.agent); };
   // opts.review {round, rounds, history}: a review round in agent mode (the agent previews,
   // validates and fixes; req is not used)
   async function reviseAI(req, say, opts = {}) {
+    const rv = rev();
     const whole = agentMode(), path = secPath.slice(), base = whole ? scn : cur(), top = whole || !path.length;
     const send = !whole && multi() ? sectionOut(base) : base;
     if (!whole) req = worldContext() + req;
-    const { light, heavy } = lightImages(top ? lightVoices(lightBooks(send)) : send);
-    let done = null;
-    const onEv = (res, rej) => (ev, d) => { if (ev === 'progress') say(progressText(d)); else if (ev === 'done') res(d); else if (ev === 'failed') rej(new Error(d.error)); };
+    const { light, heavy } = lightImages(top ? lightPacks(lightVoices(lightBooks(send))) : send);
+    let done = null, remembered = false;
+    const onEv = (res, rej) => (ev, d) => {
+      if (ev === 'progress') {
+        if (d?.round && d?.scenario) {
+          if (!remembered) { remember(); remembered = true; }
+          let live = heavy(d.scenario);
+          if (top) live = heavyPacks(heavyVoices(heavyBooks(live, scn), scn), scn);
+          if (whole) { scn = live; if (!sectionAt(path)) secPath = []; }
+          else { if (base.subworlds && live && typeof live === 'object') live.subworlds = base.subworlds; putSection(path, live); secPath = path; }
+          loadMap();
+          if ($('wsTitle') && scn?.title) $('wsTitle').textContent = scn.title;
+          if ($('wsSub')) $('wsSub').textContent = `updating live (step ${d.step || '?'})…`;
+          refreshAgentHistory();
+        } else if (d?.hist) {
+          refreshAgentHistory();
+        } else {
+          if (d?.reply) setAgentStatus(undefined, d.reply);
+          say(progressText(d));
+        }
+      }
+      else if (ev === 'done') res(d);
+      else if (ev === 'failed') rej(new Error(d.error));
+    };
     // agent mode with a model in this browser or the server's: the same session goes on (app/worldgen-agent.js)
-    if (revise.where === 'agent' && window.tfWorldAgent) done = await new Promise((res, rej) => window.tfWorldAgent.change(light, req, onEv(res, rej), null, opts));
+    if (rv.where === 'agent' && window.tfWorldAgent) done = await new Promise((res, rej) => window.tfWorldAgent.change(light, req, onEv(res, rej), null, opts));
     // the visitor's own key or server: this page calls it (app/worldgen-own.js); agent mode keeps its session
-    else if (revise.where === 'own' && window.tfOwnModel) {
-      done = await new Promise((res, rej) => window.tfOwnModel.revise(light, req, onEv(res, rej), { agent: !!revise.agent, review: opts.review }));
+    else if (rv.where === 'own' && window.tfOwnModel) {
+      done = await new Promise((res, rej) => window.tfOwnModel.revise(light, req, onEv(res, rej), { agent: !!rv.agent, think: rv.think !== false, review: opts.review }));
     } else {
-      const q = new URLSearchParams(); if (revise.where) q.set('where', revise.where); if (revise.model) q.set('model', revise.model);
+      const q = new URLSearchParams(); if (rv.where) q.set('where', rv.where); if (rv.model) q.set('model', rv.model);
       const r = await fetch('/api/revise?' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario: light, request: req }) });
       if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -739,27 +1299,79 @@
       }
       if (!done) throw new Error('no answer');
     }
-    remember();
+    if (!remembered) remember();
     let next = heavy(done.scenario);
-    if (top) next = heavyVoices(heavyBooks(next, scn), scn);
+    if (top) next = heavyPacks(heavyVoices(heavyBooks(next, scn), scn), scn);
     // the agent's answer is the whole world (its sections too): the section shown stays when it is still there
     if (whole) { scn = next; if (!sectionAt(path)) secPath = []; render(); loadMap(); return done; }
     if (base.subworlds && next && typeof next === 'object') next.subworlds = base.subworlds;   // the other sections are not the AI's to rewrite
     putSection(path, next); secPath = path; render(); loadMap();
     return done;
   }
-  let asking = false;
+  function histMessages() { return (window.tfWorldAgent?.session?.messages || []).filter(m => m.role !== 'system'); }
+  function histCount() { return histMessages().length; }
+  function renderAgentHistoryHtml() {
+    return histMessages().map(m => {
+      // a picture the agent asked for (view_map) shows as a thumbnail that grows when clicked
+      if (m.role === 'user' && Array.isArray(m.content)) return `<div class="ah-msg ah-user"><b>Map picture</b><div>${m.content.map(p => p?.type === 'image_url' ? `<img class="agentshot" title="the map the agent looked at (click to enlarge)" alt="map" src="${esc(p.image_url?.url || '')}">` : esc(String(p?.text || ''))).join(' ')}</div></div>`;
+      if (m.role === 'user') return `<div class="ah-msg ah-user"><b>You</b><div>${esc(String(m.content || ''))}</div></div>`;
+      if (m.role === 'tool') return `<div class="ah-msg ah-tool"><b>Tool result</b><pre>${esc(String(m.content || '').slice(0, 600))}${String(m.content || '').length > 600 ? '…' : ''}</pre></div>`;
+      const thought = m.reasoning_content || m.reasoning || '';
+      const calls = (m.tool_calls || []).map(tc => `${tc.function?.name || '?'}(${String(tc.function?.arguments || '').slice(0, 260)})`).join('\n');
+      return `<div class="ah-msg ah-asst"><b>Agent</b>${thought ? `<details class="ah-think"><summary>Thinking (${thought.length.toLocaleString()} chars)</summary><pre>${esc(thought)}</pre></details>` : ''}${m.content ? `<div>${esc(String(m.content))}</div>` : ''}${calls ? `<pre class="ah-calls">${esc(calls)}</pre>` : ''}</div>`;
+    }).join('');
+  }
+  function refreshAgentHistory() {
+    const box = $('agentHistBox'), sum = $('agentHistSum'), list = $('agentHistList');
+    if (!box || !sum || !list) return;
+    const n = histCount();
+    box.hidden = !n;
+    sum.textContent = `Agent chat history (${n} message${n === 1 ? '' : 's'})`;
+    list.innerHTML = renderAgentHistoryHtml();
+  }
+  function setAgentStatus(statusText, replyText) {
+    if (statusText !== undefined) lastAgentStatus = statusText;
+    if (replyText !== undefined) lastAgentReply = replyText;
+    const m = $('aiMsg'), r = $('aiReplyBox');
+    if (m) m.textContent = lastAgentStatus;
+    if (r) {
+      r.hidden = !lastAgentReply && !lastAgentStatus;
+      r.innerHTML = (lastAgentReply ? `<div style="color:#f0eadf;white-space:pre-wrap;margin-bottom:${lastAgentStatus ? '4px' : '0'}">${esc(lastAgentReply)}</div>` : '')
+        + (lastAgentStatus ? `<div class="muted" style="font-size:12px">${esc(lastAgentStatus)}</div>` : '');
+    }
+  }
   async function ask() {
-    const req = $('aiReq')?.value.trim(); if (!req || asking || agent.running) return;
-    const say = t => { const m = $('aiMsg'); if (m) m.textContent = t; };
-    asking = true; say('asking…');
+    const box = $('aiReq');
+    const req = box?.value.trim(); if (!req || asking || agent.running) return;
+    const prevPlaceholder = box?.placeholder || '';
+    const say = t => setAgentStatus(t);
+    asking = true;
+    if (box) { box.value = ''; box.disabled = true; box.placeholder = 'Agent is working on your request…'; }
+    setAgentStatus(`running “${req.length > 70 ? req.slice(0, 70) + '…' : req}”…`, '');
+    if ($('aiRun')) $('aiRun').disabled = true;
+    if ($('aiStop')) { $('aiStop').hidden = false; $('aiStop').disabled = false; $('aiStop').textContent = '■ Stop'; }
+    let failed = false;
     try {
       const done = await reviseAI(req, say);
-      $('aiReq').value = ''; say(`changed in ${Math.round(done.ms / 1000)} s${done.agent ? ` (${done.steps} agent steps${done.cost ? ', $' + done.cost.toFixed(4) : ''})${done.summary ? ': ' + done.summary : ''}` : ''}${done.warnings?.length ? ' · notes: ' + done.warnings.join('; ') : ''}`);
+      const reply = (done.reply || '').trim();
+      const summary = done.summary && (!reply || !reply.includes(done.summary.slice(0, 30))) ? done.summary : '';
+      const status = `done in ${Math.round(done.ms / 1000)} s${done.agent ? ` (${done.steps} agent step${done.steps === 1 ? '' : 's'}${done.cost ? ', $' + done.cost.toFixed(4) : ''})${summary ? ': ' + summary : ''}` : ''}${done.warnings?.length ? ' · notes: ' + done.warnings.join('; ') : ''}`;
+      setAgentStatus(status, reply);
       if (pendingPictures().length) render();
-    } catch (e) { say('failed: ' + e.message); return; }
-    finally { asking = false; }
-    if (agent.auto) improve();
+    } catch (e) { failed = true; setAgentStatus('failed: ' + e.message, ''); return; }
+    finally {
+      asking = false;
+      const curBox = $('aiReq');
+      if (curBox) {
+        curBox.disabled = false;
+        curBox.placeholder = prevPlaceholder;
+        if (failed && !curBox.value) curBox.value = req;
+        curBox.focus();
+      }
+      if ($('aiRun')) $('aiRun').disabled = false;
+      if ($('aiStop')) $('aiStop').hidden = true;
+    }
+    if (!agentMode() && agent.auto) improve();
   }
 
   // ---- look it over and improve: the agent ----
@@ -786,18 +1398,19 @@
     await mapLaidOut();
     const shot = await ed?.snapshot?.(), mapText = ed?.describe?.() || '';
     const send = multi() ? sectionOut(cur()) : cur();
-    const { light } = lightImages(secPath.length ? send : lightVoices(lightBooks(send)));
+    const { light } = lightImages(secPath.length ? send : lightPacks(lightVoices(lightBooks(send))));
     // a world in sections: the reviewer is told which section this is (as the first "earlier round" line)
     const ctx = worldContext().replace(/\n+/g, ' ').trim();
     const body = { scenario: light, mapText, round, rounds, history: ctx ? [ctx + ' Review only this section.', ...history] : history };
-    if (revise.where === 'own' && window.tfOwnModel) {
+    const rv = rev();
+    if (rv.where === 'own' && window.tfOwnModel) {
       const r = await window.tfOwnModel.critique(body, shot?.url, say);
       let c; try { c = window.tfOwnModel.parseJSON(r.text); } catch (e) { throw new Error('the review was not JSON: ' + e.message); }
       const request = String(c.request || '').trim();
       const verdict = /good/i.test(String(c.verdict || '')) || !request ? 'good' : 'improve';
       return { verdict, problems: [].concat(c.problems || []).map(String), ideas: [].concat(c.ideas || []).map(String), request: verdict === 'good' ? '' : request, sawImage: r.sawImage, shot };
     }
-    const q = new URLSearchParams(); if (revise.where) q.set('where', revise.where); if (revise.model) q.set('model', revise.model);
+    const q = new URLSearchParams(); if (rv.where) q.set('where', rv.where); if (rv.model) q.set('model', rv.model);
     const r = await fetch('/api/critique?' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, image: shot?.url }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
@@ -836,7 +1449,7 @@
     return { good: same || /^\W*good\b/i.test(summary), summary: summary.replace(/^\W*(good|changed)\s*[:.-]?\s*/i, ''), done, same };
   }
   async function improve(rounds = agent.rounds) {
-    if (agent.running || asking || revise.where === undefined) return;
+    if (agent.running || asking || rev().where === undefined) return;
     agent.running = true; agent.stop = false; agent.log = []; render();
     const say = t => { const m = $('aiMsg'); if (m) m.textContent = t; };
     const history = [];
@@ -927,11 +1540,26 @@
 
   window.tfBuilder = {
     show(result, opts = {}) {
-      scn = JSON.parse(JSON.stringify(result.scenario)); meta = result; secPath = []; if (opts.appLink) appLink = opts.appLink; if (opts.revise) revise = opts.revise; render(); loadMap(); $('workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scn = JSON.parse(JSON.stringify(result.scenario)); meta = result; secPath = []; if (opts.appLink) appLink = opts.appLink; if (opts.revise) revise = opts.revise; render(); loadMap(); if (!opts.noScroll) $('workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       // the form's "look it over" (?improve=N): the agent starts on the new world
       // (or "always, after every change" is on)
-      if (opts.improve > 0 && revise.where !== undefined) { agent.rounds = Math.min(5, +opts.improve); setTimeout(() => improve(agent.rounds), 600); }
-      else if (agent.auto && revise.where !== undefined && !opts.opened) setTimeout(() => improve(), 600);
+      if (opts.improve > 0 && rev().where !== undefined) { agent.rounds = Math.min(5, +opts.improve); setTimeout(() => improve(agent.rounds), 600); }
+      else if (agent.auto && rev().where !== undefined && !opts.opened) setTimeout(() => improve(), 600);
+    },
+    previewRound(scenario, step) {
+      if (!scenario || typeof scenario !== 'object') return;
+      const hasMap = !!(scenario.generate || (Array.isArray(scenario.map) && scenario.map.length));
+      if (!hasMap) return;
+      if (!scn) {
+        let rv = revise; try { if (typeof reviseWith === 'function') rv = reviseWith; } catch {}
+        this.show({ scenario, model: `agent step ${step || 1}…`, ms: 0 }, { appLink, revise: rv, opened: true, noScroll: true });
+      } else {
+        scn = JSON.parse(JSON.stringify(scenario));
+        if (!sectionAt(secPath)) secPath = [];
+        loadMap();
+        if ($('wsTitle') && scn.title) $('wsTitle').textContent = scn.title;
+        if ($('wsSub')) $('wsSub').textContent = `building live · step ${step || '?'}…`;
+      }
     },
     improve, paintPending, pendingPictures, get agent() { return agent; }, get editor() { return ed; },
     get scenario() { return scn; },

@@ -41,20 +41,25 @@ Settings, the admin page and local models: the scenario skill's
 
 ### Run it on your computer with Docker
 
-One container, no other setup:
+One command, no setup:
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 runvnc/tablefolk     # then open http://localhost:8000/
+```
+
+Or build from source:
 
 ```bash
 git clone --depth 1 https://github.com/runvnc/tablefolk.git
 cd tablefolk
-docker build -t tablefolk .
-docker run --rm -p 127.0.0.1:8000:8000 tablefolk     # then open http://localhost:8000/
+docker build -t runvnc/tablefolk .
+docker run --rm -p 127.0.0.1:8000:8000 runvnc/tablefolk
 ```
 
 Keys for the server's own models are optional: add `--env-file .env` or
 `-e OPENROUTER_API_KEY=...` to `docker run`. A page served from your own
 computer can reach a model server on it (the world builder's "Local
 server") in any browser, Safari included.
-<!-- a published image (docker run ... ghcr.io/...) can be added here later -->
 
 
 ## Devices
