@@ -77,7 +77,12 @@ in the code.
 - A cloned `DynamicTexture` never became ready (roofs didn't draw): share one.
 - Figures faced backwards (`importedRoot.rotation` reset); Meshy models need
   no turn (an added `ry: Math.PI` made them attack facing away). Check facing
-  by rendering an idle model toward the camera.
+  by rendering an idle model toward the camera, or better, two frames of a
+  walk from the side: it moves one way across the picture, and the head must
+  lead. Bone positions mislead: the dire wolf's `Head` node sat at local -z
+  (forward) while the drawn wolf faced +z, and it ran backwards (2026-12-12).
+  Of the animal pack, the wolf (= `dire_wolf.glb`) and the pig needed
+  `ry: Math.PI`; the rest lead with the head.
 - The Quaternius wolf's skinning is broken in Babylon (stretched legs): a big
   grey rat stands in.
 - Bloom washes out emissive or white things (notes, the torch flame).

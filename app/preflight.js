@@ -52,7 +52,7 @@
     ['perf-monitor.js?v=20261018a'],
     ['graphics-settings.js?v=20261127c'],
     ['terrain-hd.js?v=20261019c'],
-    ['app.js?v=20261212a'],
+    ['app.js?v=20261212b'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261212a'],

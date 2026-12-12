@@ -28,6 +28,7 @@
                  "death": "Death", "eat": "Eating", "howl": "Idle_2" },
       "emotes": ["howl"],
       "gait": { "walk": 0.8, "run": 2.4 },
+      "ry": 3.14159,
       "natural": { "dmg": 3, "name": "great fangs" }, "hp": 8
     }
   },
