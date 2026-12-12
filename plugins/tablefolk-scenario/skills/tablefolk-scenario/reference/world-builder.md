@@ -101,10 +101,10 @@ double-height.
   (5000) on this computer, and the address typed, and fills in the first it
   finds; the models of the server set are read from its `/v1/models` and
   offered in the model field ("n models on this server"; a model you picked
-  for an address stays picked). With OpenRouter, the **OpenRouter models**
-  dropdown beside the model field lists the suggested models, then every
-  model OpenRouter offers (read from its public model list); the field
-  still takes any model name. It says what went wrong: nothing answered,
+  for an address stays picked). With OpenRouter, the **Model**
+  is a dropdown: the suggested models, then every model OpenRouter offers,
+  newest first (read from its public model list), and **another model…**
+  to type any model id. It says what went wrong: nothing answered,
   the browser blocks the site, or the server answered but does not allow
   requests from this site (CORS: llama-server allows them by default; a
   cross-origin isolated page cannot always tell this from "nothing
