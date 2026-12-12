@@ -30,6 +30,16 @@ in the code.
 - Notes have one paper shape at three sizes; every other object keeps one
   size (the maintainer rejected shrinking carried things).
 
+- **Package commands with `allowed(g)`** (2026-12-12): such a test is
+  asked only for characters; the player was refused unless the command says
+  `allowPlayer: true` (skills.js). `api.combat.attack(g, target)` takes the
+  target's id, not the character ("no [object Object] to attack").
+- **`walk(thing)` needs the thing in sight**: from indoors `walk(well)`
+  fails ("can't see map label"); code that sends someone somewhere walks to
+  a square (`walk("x,z")`), as homestead.js does for water.
+- **Gather `verb` wants `{t}`**: `"picks berries from"` printed "picks berries
+  from (+1 berries)"; the verb is the whole phrase, `{t}` the thing.
+
 - **No avatar: `state.playerAvatar` is `null`** (2026-11-27, the God game). It
   was `undefined` in a world that never spawned one, so `x === state.playerAvatar`
   held for any missing `x` (`g._heard?.who`) and `say()` threw inside a turn; the

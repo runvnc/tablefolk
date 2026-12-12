@@ -83,7 +83,8 @@ Every section is optional; paths are relative to the file.
     barrels, fields and snares are the same table). A scenario object's own
     `"stock": n` sets the count.
   - `gather`: `{"gives": "apple", "time": 3, "anim": "pickup", "verb":
-    "picks an apple from"}`: how gathering from it looks.
+    "picks an apple from the {t}"}`: how gathering from it looks (`{t}` the
+    thing, `{a}` the item; without `{t}` the line ends "picks an apple from").
   - `station`: a kind of use (`anvil`, `cauldron`, `chop`, or a kind from
     `uses`): characters use it like that thing.
   - `use` data (`text`, `anim`, `give`, `gold`, `state`) works for
@@ -137,7 +138,10 @@ back, a `picker` job and a `crows` threat (used by `scenarios/hearthvale.json`);
 `README.md` walks through it); `packages/hearth-spirit/` is the God-play
 example (`scenarios/hearth-spirit.json`); `packages/god/` is a whole God game
 (`scenarios/god-village.json`, [god.md](god.md)); `packages/keeper/` a whole
-Dungeon Keeper game (`scenarios/keeper-lair.json`, [keeper.md](keeper.md)).
+Dungeon Keeper game (`scenarios/keeper-lair.json`, [keeper.md](keeper.md));
+`packages/homestead/` is living off the land for living worlds: thirst and
+water, foraging, planting, game for hunters, crafting and brewing
+(`scenarios/thornfield.json`, [homestead.md](homestead.md)).
 
 A scenario's packages last only while it plays: when another scenario
 starts, what they brought (items, bodies, sounds, jobs, uses, threat kinds,

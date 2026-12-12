@@ -186,9 +186,10 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
   - **The map from above** (`app/sight.js`, classic script after senses.js):
     `mapPicture(g, {radius = 8, size = 640})` renders one frame with the
     main camera made orthographic and straight down (from the south, a
-    hair off vertical: screen up is north), `scene.clipPlane` at 0.92 of the
-    wall height (roofs and canopies off; the first render with the plane
-    compiles shader variants, ~0.5 s, later ones ~50 ms), fog of war,
+    hair off vertical: screen up is north), meshes wholly above 0.92 of the
+    wall height disabled for the frame (roofs, upper storeys, high canopies;
+    not `scene.clipPlane`: its shader variants compiled for every material
+    on the first map, 7 s in a village; now ~0.25 s, later ~50 ms), fog of war,
     cutaway and selection rings lifted as in `senses.snapshot`, then
     draws walls and doors from `getObjects()` (cut walls show only thin
     edges), place names, what `senses.things` says it can see, YOU and the

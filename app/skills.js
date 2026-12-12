@@ -131,7 +131,8 @@
   function pkgAllowed(g, name) {
     const c = PKG[name]; if (!c || !g) return false;
     // a command with its own test (agency.js do and plan: characters above rails only)
-    if (typeof c.allowed === 'function') { try { return !isPlayer(g) && !!c.allowed(g); } catch { return false; } }
+    // (allowPlayer: true lets the player use it too: /craft bow)
+    if (typeof c.allowed === 'function') { if (isPlayer(g)) return !!c.allowPlayer; try { return !!c.allowed(g); } catch { return false; } }
     if (isPlayer(g)) return true;
     const listed = () => commandsFor(g).has(name) || [].concat(window.tablefolkJobs?.jobOf?.(g)?.commands || []).map(c => window.tablefolkRoles?.cmdName?.(c) ?? c).includes(name);
     if (c.allowedBy === 'listed') return listed();

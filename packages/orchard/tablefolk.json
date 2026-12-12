@@ -12,7 +12,7 @@
       "w": 0.9, "h": 3.0, "d": 0.9, "fit": "height", "static": true, "flammable": true,
       "tags": ["nature", "orchard"], "aliases": ["apple_trees", "fruit_tree"],
       "stock": { "item": "apple", "count": 6, "regrow": 2 },
-      "gather": { "gives": "apple", "time": 3, "anim": "pickup", "verb": "picks an apple from" }
+      "gather": { "gives": "apple", "time": 3, "anim": "pickup", "verb": "picks an apple from the {t}" }
     }
   },
   "jobs": {

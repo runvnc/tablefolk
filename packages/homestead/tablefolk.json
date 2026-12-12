@@ -1,0 +1,132 @@
+{
+  "id": "homestead",
+  "name": "Homestead",
+  "version": "1.0.0",
+  "description": "Living off the land: thirst and water to drink (wells, springs, streams, waterskins), berries, herbs and mushrooms to forage, crops anyone can plant from what they harvest, game animals that wander in for hunters (meat and hides), crafting (waterskins, snares, campfires, bows, bandages) and brewing (healing potions, tonics, stew). Jobs for a forager, a herbalist and a hunter who stalks the game.",
+  "author": "Tablefolk",
+  "license": "CC0-1.0",
+  "keywords": ["tablefolk-package", "survival", "farming", "foraging", "hunting", "crafting", "potions"],
+  "items": {
+    "berry_bush": {
+      "file": "../../assets/models/props/env-nature/red_bush.gltf",
+      "w": 1.0, "h": 1.1, "d": 1.0, "fit": "height", "static": true, "flammable": true,
+      "tags": ["nature", "forage"], "aliases": ["berry_bushes", "bramble", "berries_bush"],
+      "stock": { "item": "berries", "count": 4, "regrow": 4 },
+      "gather": { "gives": "berries", "time": 2, "anim": "pickup", "verb": "picks berries from the {t}" }
+    },
+    "herb_patch": {
+      "file": "../../assets/models/props/env-nature/fern.gltf",
+      "w": 0.97, "h": 0.6, "d": 0.97, "fit": "height", "static": true, "flammable": true,
+      "tags": ["nature", "forage"], "aliases": ["herbs", "herb_bed", "healing_herbs"],
+      "stock": { "item": "healing herb", "count": 3, "regrow": 6 },
+      "gather": { "gives": "healing herb", "time": 3, "anim": "pickup", "verb": "cuts herbs from the {t}" }
+    },
+    "mushroom_patch": {
+      "file": "../../assets/models/props/nature/mushroom_cluster.glb",
+      "w": 0.6, "h": 0.4, "d": 0.6, "fit": "footprint", "static": true, "flammable": true,
+      "tags": ["nature", "forest", "forage"], "aliases": ["mushrooms", "toadstool_patch"],
+      "stock": { "item": "mushroom", "count": 3, "regrow": 8 },
+      "gather": { "gives": "mushroom", "time": 2, "anim": "pickup", "verb": "picks mushrooms from the {t}" }
+    },
+    "spring": {
+      "file": "../../assets/models/props/env/well_classic.glb",
+      "w": 1.4, "h": 1.2, "d": 1.4, "fit": "footprint", "static": true, "material": "stone", "flammable": false,
+      "tags": ["water"], "aliases": ["water_spring", "fountain_spring"],
+      "use": { "text": "{{player}} drinks from the spring. The water is cold and clear.", "what": "drink" }
+    }
+  },
+  "jobs": {
+    "forager": {
+      "name": "Forager",
+      "match": "\\b(forager|gatherer|berry picker|mushroom picker)\\b",
+      "hours": [7, 17],
+      "gold": 4,
+      "workplace": ["berry_bush", "herb_patch", "mushroom_patch"],
+      "prices": { "berries": 1, "mushroom": 1, "healing herb": 2 },
+      "commands": ["plant"],
+      "steps": [
+        { "gather": "berry_bush", "n": 2, "doing": "picking berries" },
+        { "gather": "herb_patch", "doing": "cutting herbs" },
+        { "gather": "mushroom_patch", "doing": "looking for mushrooms" },
+        { "store": "all", "keep": 1 },
+        { "sell": ["berries", "mushroom", "healing herb"] }
+      ],
+      "fallback": [{ "gather": true }, { "idle": "wander" }]
+    },
+    "herbalist": {
+      "name": "Herbalist",
+      "match": "\\b(herbalist|apothecary|wise woman|wise man|hedge witch|potion ?maker)\\b",
+      "hours": [8, 18],
+      "gold": 8,
+      "workplace": ["cauldron"],
+      "prices": { "healing potion": 8, "tonic": 5, "healing herb": 2 },
+      "commands": ["brew", "craft", "plant"],
+      "steps": [
+        { "gather": "herb_patch", "n": 2, "doing": "gathering herbs" },
+        { "make": "healing potion", "at": "cauldron", "needs": { "healing herb": 2 }, "gives": 1, "verb": "brews", "time": 6 },
+        { "gather": "berry_bush", "n": 2, "when": "not me has berries", "doing": "picking berries for a tonic" },
+        { "make": "tonic", "at": "cauldron", "needs": { "berries": 2, "healing herb": 1 }, "gives": 1, "verb": "brews", "time": 5, "optional": true },
+        { "store": "made", "keep": 1 },
+        { "sell": ["healing potion", "tonic"] }
+      ],
+      "fallback": [{ "gather": "herb_patch" }, { "idle": "pace" }]
+    },
+    "hunter": {
+      "name": "Hunter",
+      "match": "\\b(hunter|huntress|ranger|trapper|poacher|stalker)\\b",
+      "hours": [6, 16],
+      "gold": 6,
+      "fights": true,
+      "workplace": ["hunt"],
+      "prices": { "meat": 3, "hide": 3 },
+      "commands": ["craft"],
+      "steps": [
+        { "hunt_game": true },
+        { "gather": "hunt", "doing": "checking the snares" },
+        { "store": "meat", "keep": 1 },
+        { "store": "hide", "keep": 1 },
+        { "sell": ["meat", "hide"], "when": "me has meat" }
+      ],
+      "fallback": [{ "gather": "hunt" }, { "idle": "wander" }]
+    }
+  },
+  "skills": {
+    "homestead": {
+      "name": "Homestead",
+      "version": "1.0.0",
+      "description": "Thirst on the state card (given to every character with a mind in a world that loads the package).",
+      "card": ["thirst"]
+    }
+  },
+  "homestead": {
+    "water": ["well", "well_classic", "spring", "fountain", "scrying_pool"],
+    "game": {
+      "deer": { "meat": 2, "hide": 1, "hp": 4 },
+      "stag": { "meat": 3, "hide": 1, "hp": 6 },
+      "fox": { "meat": 1, "hide": 1, "hp": 3 }
+    },
+    "recipes": {
+      "waterskin": { "needs": { "hide": 1 }, "verb": "stitches a waterskin from a hide" },
+      "bandage": { "needs": { "healing herb": 1 }, "gives": 2, "verb": "binds herbs into bandages" },
+      "torch": { "needs": { "firewood": 1 }, "verb": "makes a torch" },
+      "hunting bow": { "needs": { "firewood": 2, "hide": 1 }, "at": ["workbench", "anvil"], "verb": "shapes a hunting bow" },
+      "snare": { "needs": { "firewood": 1, "hide": 1 }, "place": "bear_trap", "verb": "sets a snare" },
+      "campfire": { "needs": { "firewood": 3, "stone": 1 }, "place": "campfire", "verb": "builds a campfire" }
+    },
+    "brews": {
+      "healing potion": { "needs": { "healing herb": 2 }, "verb": "brews a healing potion" },
+      "tonic": { "needs": { "berries": 2, "healing herb": 1 }, "verb": "brews a tonic" },
+      "stew": { "needs": { "mushroom": 2 }, "gives": 2, "verb": "cooks a mushroom stew" }
+    },
+    "brewAt": ["cauldron", "campfire", "fire_pit"],
+    "plants": {
+      "wheat": { "place": "tall_grass", "crop": "wheat" },
+      "carrot": { "place": "tall_grass", "crop": "carrot" },
+      "pumpkin": { "place": "pumpkin" },
+      "berries": { "place": "berry_bush" },
+      "healing herb": { "place": "herb_patch" },
+      "mushroom": { "place": "mushroom_patch" }
+    }
+  },
+  "modules": ["homestead.js"]
+}

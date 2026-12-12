@@ -118,6 +118,13 @@
       // a command line as that character, as if it chose it (results, clips, memories): await api.runAs('bram', 'walk(anvil)')
       runAs: (id, line) => T()?.runAs?.(typeof id === 'string' ? id : id?.id, line, 'package'),
       spawn: (id, model, x, z, cfg = {}) => spawnCharacterAt(id, model, x, z, cfg),
+      // a character taken off the map (one a module spawned: game that wandered off, a visitor gone)
+      despawn: who => { const c = typeof who === 'string' ? state.characters.find(x => x.id === who) : who; if (!c) return false; try { disposeCharacter(c); } catch (e) { console.warn('[package] despawn', e); } state.characters = state.characters.filter(x => x !== c); try { state.brainConfigs.delete(c.id); refreshAgentSelect(); } catch {} return true; },
+      // a thing put on the map (a built-in object type, a pack's or a package's item), saved with the world:
+      // its mesh, or null. opts as a scenario object's (stock, crop, items, name...)
+      place: (type, x, z, opts = {}) => { try { const m = makeObject(String(type), Math.round(x), Math.round(z), opts || {}); try { updatePerceptionUI(); saveWorldState(); } catch {} return m || null; } catch (e) { console.warn('[package] place', e); return null; } },
+      // the floor at a square: its material ('grass', 'dirt', 'water', 'sea', 'stone'...), or null for the world's base floor
+      floorAt: (x, z) => { try { return paintAt(Math.round(x), Math.round(z))?.mat || null; } catch { return null; } },
       things: type => T().getObjects().filter(o => !type || o.type === type),
       people: () => T().getAgents().filter(c => !c.defeated),
       player: () => T().getPlayerAvatar?.() || null,

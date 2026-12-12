@@ -80,7 +80,15 @@
     cam.orthoTop = R; cam.orthoBottom = -R; cam.orthoLeft = -R * asp; cam.orthoRight = R * asp;
     cam.setTarget(new BABYLON.Vector3(cx, y0, cz)); cam.setPosition(new BABYLON.Vector3(cx, y0 + eyeH, cz + .02));
     cam.minZ = .5; cam.maxZ = eyeH + 20;
-    sc.clipPlane = new BABYLON.Plane(0, 1, 0, -top);   // y > top is cut away
+    // what stands wholly above the wall tops (roofs, upper storeys, high canopies) is hidden for the
+    // frame: a floor plan. (scene.clipPlane did it cleaner, but its shader variants compiled for every
+    // material on the first map: a 7 s freeze in a village.)
+    const lifted = [];
+    for (const m of sc.meshes) {
+      if (!m.isEnabled() || !m.isVisible || !m.getBoundingInfo) continue;
+      const bb = m.getBoundingInfo().boundingBox;
+      if (bb.minimumWorld.y >= top - .05 && Math.abs(bb.centerWorld.x - cx) < R + 6 && Math.abs(bb.centerWorld.z - cz) < R + 6) { m.setEnabled(false); lifted.push(m); }
+    }
     let full, proj;
     try {
       eng.beginFrame(); sc.render(); eng.endFrame();
@@ -89,6 +97,7 @@
       proj = (x, z, y = y0) => { const v = BABYLON.Vector3.Project(new BABYLON.Vector3(x, y, z), BABYLON.Matrix.Identity(), tm, vp); return [v.x, v.y]; };
     } finally {
       sc.clipPlane = clip;
+      for (const m of lifted) m.setEnabled(true);
       cam.mode = save.mode; cam.orthoLeft = save.ol; cam.orthoRight = save.or; cam.orthoTop = save.ot; cam.orthoBottom = save.ob;
       cam.lowerRadiusLimit = save.lr; cam.upperRadiusLimit = save.ur; cam.lowerBetaLimit = save.lb; cam.upperBetaLimit = save.ub; cam.lowerAlphaLimit = save.la; cam.upperAlphaLimit = save.ua;
       cam.setTarget(save.t); cam.alpha = save.a; cam.beta = save.b; cam.radius = save.r; cam.fov = save.fov; cam.minZ = save.minZ; cam.maxZ = save.maxZ;
@@ -137,15 +146,18 @@
     const S = window.tablefolkSenses;
     const seen = (S?.things?.(g, radius * 1.42) || []).filter(t => Math.abs(t.x - cx) <= radius && Math.abs(t.z - cz) <= radius);
     const legend = [], kinds = new Map(), boxes = [];
+    // a label beside its mark: above, below, right or left, whichever is clear (else above, overlapping:
+    // a label far from its mark misleads more than one on top of another)
     const label = (text, x, y, { bg = 'rgba(20,20,20,.78)', fg = '#fff', bold = false, below = false } = {}) => {
       c2.font = `${bold ? 'bold ' : ''}${Math.max(10, Math.round(cell * .36))}px sans-serif`;
       const w = c2.measureText(text).width + 6, h = Math.max(13, cell * .46);
-      let ly = below ? y + cell * .62 + h / 2 : y - cell * .55 - h / 2;
-      // step clear of a label already there
-      for (let n = 0; n < 4 && boxes.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - ly) < h); n++) ly -= h;
-      boxes.push({ x, y: ly, w });
-      c2.fillStyle = bg; c2.fillRect(x - w / 2, ly - h / 2, w, h);
-      c2.fillStyle = fg; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(text, x, ly + 1);
+      const spots = [[x, y - cell * .55 - h / 2], [x, y + cell * .55 + h / 2], [x + cell * .45 + w / 2, y], [x - cell * .45 - w / 2, y]];
+      if (below) spots.unshift(spots.splice(1, 1)[0]);
+      const clear = ([lx, ly]) => lx - w / 2 >= 0 && lx + w / 2 <= size && ly - h / 2 >= 0 && ly + h / 2 <= size && !boxes.some(b => Math.abs(b.x - lx) < (b.w + w) / 2 && Math.abs(b.y - ly) < (b.h || h));
+      const [lx, ly] = spots.find(clear) || spots[0];
+      boxes.push({ x: lx, y: ly, w, h });
+      c2.fillStyle = bg; c2.fillRect(lx - w / 2, ly - h / 2, w, h);
+      c2.fillStyle = fg; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(text, lx, ly + 1);
     };
     // places (rooms, buildings) by name, faint, at their centres
     for (const pl of state.places || []) {
@@ -169,7 +181,8 @@
     c2.fillStyle = '#ff2fd0'; c2.beginPath(); c2.moveTo(fx, fy); c2.lineTo(fx - Math.cos(ang - .5) * cell * .3, fy - Math.sin(ang - .5) * cell * .3); c2.lineTo(fx - Math.cos(ang + .5) * cell * .3, fy - Math.sin(ang + .5) * cell * .3); c2.fill();
     label('YOU (' + g.id + ')', ux, uy, { bg: 'rgba(150,10,120,.9)', bold: true, below: true });
     for (const t of seen) {
-      if (t.id === 'wall' || t.id === 'door' && !t.state) continue;
+      // (walls and doors are drawn above; fences show in the picture and would crowd out what matters)
+      if (t.id === 'wall' || (t.id === 'door' && !t.state) || /fence|hedge|railing/.test(t.id)) continue;
       const [x, y] = at(t.rawX ?? t.x, t.rawZ ?? t.z);
       if (t.kind === 'thing') {
         const n = kinds.get(t.id) || 0; kinds.set(t.id, n + 1);

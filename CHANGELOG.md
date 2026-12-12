@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Homestead package (`packages/homestead`, `scenarios/thornfield.json`, the scenario skill's `homestead.md`): thirst on the clock with water (wells, springs, ponds, streams) and `drink_water()`, a waterskin; berry bushes, herb patches and mushrooms to forage; `plant(crop)` grows what was harvested; deer, stags and foxes wander in for hunters and give meat and hides; `craft(thing)` and `brew(thing)` (waterskin, bandage, torch, bow, snare, campfire; healing potion, tonic, stew); forager, herbalist and hunter jobs.
+- Packages: `api.place`, `api.floorAt`, `api.despawn`; a command with its own `allowed(g)` test can let the player use it too (`allowPlayer: true`).
+- Map picture (`map()`): the parts above the wall tops are hidden mesh by mesh instead of with a clip plane (the plane's shader variants froze a village for 7 s on the first map), labels go beside their mark wherever there is room, fences are not labelled.
+- Orchard: the apple tree's gather line read "picks an apple from" (no `{t}`); the packages chapter's example had the same.
 - Sight: the page finds out by itself whether the characters' endpoint model takes images (`app/model-sight.js`: llama.cpp `/props`, the model list, the name; `localStorage.tablefolk_sight` on/off overrides; Settings → "Running now" says). A brain that sees gets the picture from `look()` (and its own glances) on its next turn, beside its prompt, instead of a caption from a separate call. New `map()` for brains that see (`app/sight.js`): the land around the character from straight above, cut at wall height like a floor plan, north up, coordinates on the edges, walls, doors, places, people and things labelled, YOU with the way it faces.
 - Builder, agent mode: a model that takes images gets the tool `view_map` (the map editor's picture of the world as it is, with the text grid); review rounds ask it to look; the agent history shows the pictures.
 - Builder, map editor: undo recorded nothing (the picture `snapshot()` declared later in the same scope replaced the undo one); fixed (`pushUndo`).
