@@ -27,6 +27,7 @@
       "clips": { "idle": "Idle", "walk": "Walk", "run": "Gallop", "attack": "Attack", "hit": "Idle_HitReact_Left",
                  "death": "Death", "eat": "Eating", "howl": "Idle_2" },
       "emotes": ["howl"],
+      "gait": { "walk": 0.8, "run": 2.4 },
       "natural": { "dmg": 3, "name": "great fangs" }, "hp": 8
     }
   },

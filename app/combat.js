@@ -10,7 +10,7 @@
  * to miss. At 0 a character is defeated: it falls, stops acting, and drops
  * what it wielded. The struck character hears about it at once (and answers,
  * when the brains are loaded). The player fights from the chat box:
- * "/attack gob1", "/wield sword", or F for the nearest foe in reach.
+ * "/attack gob1", "/wield sword", or F (or a click: app.js clickAttack) for the nearest foe in reach.
  *
  * Every blow that lands plays the Hit clip and reactions.js's flinch, red
  * flash and cry (a louder one at 0).

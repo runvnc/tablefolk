@@ -1172,7 +1172,13 @@ ablations, each against a fresh baseline). Babylon draws everything in one
   1e12). Right-drag pans and keeps the target's height. The scenario's
   `"view"` (`overview` | `follow` | `first`, `?view=` / `&view=` win) is
   applied after the avatar spawns (`setCameraView`; subworlds keep the view
-  you had). In first person a click never walks.
+  you had). In first person a click never walks. With an avatar a plain click
+  attacks (`clickAttack`: a foe clicked, else the nearest in reach, else a
+  swing at the air), unless it is on a thing (`tablefolkPlay.clickedThing`)
+  or a character who is no foe; Ctrl/⌘-click walks (a plain click in turn
+  mode). A body's `gait` (cells/s of its walk and run clips) drives
+  `gaitSync` in `animate`: the run clip for a move too fast for the walk,
+  `speedRatio` following the eased move.
 - Tabletop (`app/tabletop.js`): an orthographic FreeCamera with rotation (π/2,
   π, 0), so screen right is -x and screen down is +z;
   `toPx(v,x,z) = [(hw-(x-cx))/(2hw)*cw, (hh+(z-cz))/(2hh)*ch]`. PNGs come from

@@ -225,6 +225,10 @@ clip names; a missing one falls back as for the built-in bodies), `emotes`
 default for monsters), `natural` (its attack), `hp`, `gender` and `voice`
 (a voice id for speaking bodies), `footprint` ([w, d] cells it blocks, for
 big bodies), `lift` (hover height), `ry` (a model made facing another way),
+`gait` (`{ "walk": 0.8, "run": 2.4 }`: how many cells a second its walk and
+run clips cover at normal speed; with it a move too fast for the walk plays
+the run clip and the legs keep pace with the ground, so the body does not
+skate; measure it from a planted foot, or try values until the feet stick),
 `tile` (accepted; the world builder's map editor still draws a lettered
 token). A model with a `mouth_open` morph target talks with it. A scenario
 using one lists its id in `"bodies": ["dire_wolf"]`: the world builder and

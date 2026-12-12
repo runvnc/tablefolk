@@ -56,13 +56,14 @@ approve the download on a user's behalf.
 | key | does |
 |---|---|
 | W A S D / arrows | walk, relative to the camera: up is away from you on screen, two keys together go diagonally, the avatar turns to face where it goes and slides along walls (in first person: W/S walk where you look, A/D turn); hold Shift to run; a gamepad's left stick walks too (pressed in, or the right trigger, runs). In turn-by-turn play and the tabletop view the keys step a square at a time. The arrows also walk while the chat box is empty, so you can say something and walk on while the answer comes |
-| click the ground | walk there (not in first person: there only the keys walk) |
+| click | attack, like F: a foe you click, or the nearest one in reach (a swing at the air, turned towards the click, with nobody there); in first person too. A click on a thing or on a character who is not a foe does what it did (below) |
+| Ctrl-click the ground (⌘ on a Mac) | walk there (not in first person: there only the keys walk). In turn-by-turn play a plain click walks, square by square |
 | click a thing | what E does on it: pick up a book or an item, open a chest, sit, lie down, read a note; out of reach the avatar walks there first and then uses it (in first person it says "too far"). Clicking a character still selects it; a drag never counts as a click |
 | mouse wheel | zoom towards what the pointer is over, close enough to read a face, in every camera (the follow camera keeps following you while zoomed; in first person it narrows the view towards what the pointer is on: point and scroll, no dragging) |
 | drag | turn the free camera about what the pointer is over when you start dragging: that point first slides to the middle of the screen, then the view turns about it (right-drag slides the camera); in the follow camera, turn the view around you (it keeps that angle while it follows you); in first person, look around |
 | right-drag in first person | orbit like the free camera: the view leaves your eyes and turns about what the pointer is over (it slides to the middle of the screen first; the wheel moves in and out from it, and your body shows). Walking, turning, a look-drag or Esc bring the view back to your eyes, looking where you looked before |
 | E | use what is in front of you: open a chest (take everything; E on an open, empty one closes it), sit on a seat, lie on a bed, hammer at an anvil, chop a tree, pick up, read a note, search a body, open a locked door with its key, talk; an animal's menu (milk, shear, pet, feed...) |
-| F | attack the nearest foe |
+| F | attack the nearest foe (a click does too) |
 | C | camera: the free camera, the follow camera and first person in turn (in first person your hands show the weapon and torch) |
 | V | first person and back (C reaches it too) |
 | H | window view: the webcam follows your head and the screen becomes a window onto the board: move your head and the board slides behind the frame; lean in to bring it closer (or, with the Graphics pane's "leaning in", to see more as through a real window) (face tracking in the browser; a small preview shows while it runs; hold still for half a second at the start) |

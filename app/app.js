@@ -5173,7 +5173,7 @@ const FIGURES={
   adventurer_classic:{file:'adventurer',h:1.3}, adventurer_woman_classic:{file:'adventurer_woman',h:1.24}, villager_classic:{file:'villager',h:1.22}, witch_classic:{file:'witch',h:1.3},
   skeleton:{dir:'meshy',h:1.3,v:'20261101a'}, skeleton_classic:{file:'skeleton',h:1.25,v:'20261022b'}, skeleton_warrior:{dir:'meshy',h:1.38,v:'20261101a'}, skeleton_warrior_classic:{file:'skeleton_warrior',h:1.26}, zombie:{dir:'meshy',h:1.34,v:'20261115a'}, zombie_classic:{file:'zombie',h:1.28}, goblin:{dir:'meshy',h:.95,v:'20261101a'}, goblin_classic:{file:'goblin',h:.9}, kobold:{dir:'meshy',h:.92,v:'20261115a'}, kobold_classic:{file:'goblin',h:.78,tint:[1.25,.62,.42]},
   troll:{dir:'meshy',h:2.15,v:'20261101a'}, skeleton_farmer:{dir:'meshy',h:1.32,v:'20261101a'}, orc:{dir:'meshy',file:'orc_warrior',h:1.5,v:'20261101a'}, orc_classic:{file:'orc',h:1.45},
-  demon:{dir:'meshy',h:1.85,v:'20261115a'}, demon_classic:{file:'demon',h:1.55}, giant:{dir:'meshy',h:2.2,v:'20261115a'}, giant_classic:{file:'giant',h:2.1}, rat:{h:.32}, spider:{h:.5}, wolf:{dir:'animals',h:.78,v:'20261114b'}, bear:{dir:'animals',h:1.15,v:'20261121a'}, red_dragon:{dir:'animals',h:3.65,v:'20261119a'},   // Quaternius Animated Animal Pack (2026-11-13); the old wolf file's skinning was broken in Babylon
+  demon:{dir:'meshy',h:1.85,v:'20261115a'}, demon_classic:{file:'demon',h:1.55}, giant:{dir:'meshy',h:2.2,v:'20261115a'}, giant_classic:{file:'giant',h:2.1}, rat:{h:.32}, spider:{h:.5}, wolf:{dir:'animals',h:.78,v:'20261114b',gait:{walk:.66,run:2}}, bear:{dir:'animals',h:1.15,v:'20261121a'}, red_dragon:{dir:'animals',h:3.65,v:'20261119a'},   // Quaternius Animated Animal Pack (2026-11-13); the old wolf file's skinning was broken in Babylon
   // animals (Quaternius Animated Animal and Farm Animal packs, CC0): not hostile, no brain unless "talks": true (play.js ANIMALS)
   cow:{dir:'animals',h:1.3,v:'20261114b'}, bull:{dir:'animals',h:1.35,v:'20261122a'}, horse:{dir:'animals',h:1.6,v:'20261122a',big:false}, white_horse:{dir:'animals',h:1.6,v:'20261122a',big:false}, donkey:{dir:'animals',h:1.15,v:'20261122a'}, deer:{dir:'animals',h:1.25,v:'20261114b'}, stag:{dir:'animals',h:1.55,v:'20261122a',big:false}, fox:{dir:'animals',h:0.5,v:'20261114a'}, dog:{dir:'animals',h:0.6,v:'20261122a'}, husky:{dir:'animals',h:0.65,v:'20261122a'}, alpaca:{dir:'animals',h:1.5,v:'20261114a'}, pig:{dir:'animals',h:0.65,v:'20261122a'}, sheep:{dir:'animals',h:0.75,v:'20261114a'},
   // more monsters (Quaternius Ultimate Monsters and Animated Enemies, CC0)
@@ -5620,6 +5620,39 @@ function walkClip(g,v){
     if(!g.keyWalking || g.anim!=='walk' || g.rigMode!==mode){ g.keyWalking=true; g.anim='walk'; playRig(g,mode,true); }
     const ag=g.activeRigAnim; if(ag) ag.speedRatio=mode==='run'?clamp(v/WALK.run,.8,1.3):clamp(v/2.6,.6,1.4);
   } else if(g.keyWalking){ g.keyWalking=false; if(g.anim==='walk'){ g.anim='idle'; playRig(g,'idle',true); } }
+}
+// A click with an avatar (pointerup): an attack, like F, at a foe clicked or
+// the nearest one in reach (a swing at the air with nobody there, facing the
+// click). Not when the click is for something else: a thing with a use, a
+// character who is not a foe (selected as before). -> true when it attacked.
+function clickAttack(av,pick,owner){
+  const C=window.tablefolkCombat, P=window.tablefolkPlay; if(!C || av.defeated || av.falling) return false;
+  const who=owner && state.characters.find(c=>c.id===owner);
+  if(who && !who.defeated && !(P?.isHostile?.(who) || who._threat || P?.hostileTarget?.(who))) return false;
+  if(!who && P?.clickedThing?.(pick)) return false;
+  if(state.npcBusy){ window.tablefolkToast?.('wait: the others are taking their turn'); return true; }
+  if(!who && pick.pickedPoint && !state.firstPerson){ const d=new BABYLON.Vector3(pick.pickedPoint.x-av.root.position.x,0,pick.pickedPoint.z-av.root.position.z); if(d.lengthSquared()>.04) try{ setCharacterFacing(av,d.normalize()); }catch{} }
+  const near=who && Math.hypot(who.root.position.x-av.root.position.x,who.root.position.z-av.root.position.z)<=(C.REACH??1.6);
+  C.attack(av,near?who.id:'');
+  return true;
+}
+// A walk's clip at the walk's pace (2026-12-12), for bodies that say how fast
+// their clips cover ground ("gait": {"walk": .8, "run": 2.4}, cells/s at normal
+// speed; bodies.js, FIGURES): the run clip when the move is too fast for the
+// walk (the dire wolf gallops), played as fast as the ground goes by, easing
+// with the move. Without it a wolf's legs stepped at a quarter of its speed:
+// it skated, and looked to walk backwards. turnMove only (paths, steps).
+function gaitSync(g,u){
+  const tm=g.turnMove, G=FIGURES[g.charModel]?.gait;
+  if(!G || !g.rigged || tm.held || (g.anim!=='walk' && g.rigMode!=='walk' && g.rigMode!=='run')) return;
+  if(tm.gait==null){
+    const dist=tm.total ?? BABYLON.Vector3.Distance(tm.start,tm.end);
+    tm.v=dist/Math.max(.05,tm.dur);   // cells per world second (the clips run on world time too)
+    const run=G.run && g.rigAnims?.Running_A && g.rigAnims.Running_A!==g.rigAnims.Walking_A;
+    tm.gait=run && tm.v>G.walk*1.6 ? 'run' : 'walk'; tm.nat=G[tm.gait]||G.walk;
+  }
+  if(g.rigMode!==tm.gait && (g.rigMode==='walk'||g.rigMode==='run')) playRig(g,tm.gait,true);
+  const ag=g.activeRigAnim; if(ag && g.rigMode===tm.gait) ag.speedRatio=clamp(tm.v/tm.nat*Math.max(.45,6*u*(1-u)),.4,2.2);
 }
 function fpWalk(g,dt){
   const sign=(fpHeld.has('fwd')?1:0)-(fpHeld.has('back')?1:0);
@@ -6352,6 +6385,7 @@ function updateCompassHUD(){
 }
 function animate(rdt,mdt=rdt){ updateFirstPersonView(mdt); if(state.playerAvatar) tpWalk(state.playerAvatar,mdt); followAvatarCamera(rdt); autoChatTarget(); const ws=worldSpeed(), dt=rdt*ws; if(state.scene && state.scene.animationTimeScale!==ws) state.scene.animationTimeScale=ws; updateHandovers(dt); for(const g of (state.playerAvatar?state.characters.concat(state.playerAvatar):state.characters)){ if(g.falling){ g.t+=dt; updateFall(g,dt); continue; } if(g.turnMove){ g.turnMove.t+=mdt*ws/g.turnMove.dur; const u=clamp(g.turnMove.t,0,1); const k=u*u*(3-2*u); let p;
       if(g.turnMove.path){ const pp=pathPoint(g.turnMove,k); p=pp.p; if(pp.dir.lengthSquared()>1e-6) setCharacterFacing(g,legFacing(pp.dir)); } else p=BABYLON.Vector3.Lerp(g.turnMove.start,g.turnMove.end,k);
+      gaitSync(g,u);
       // Walked off the island: fall instead of hovering over the sea.
       // Off the board where there is no water (land, rock, a street): the walk stops at the edge.
       if(!hasGroundAt(p.x,p.z) && window.tablefolkTerrain && !window.tablefolkTerrain.waterAt(p.x,p.z)){ const q=g.root.position; delete g.turnMove; setCharacterLogicalPosition(g,new BABYLON.Vector3(Math.round(q.x),0,Math.round(q.z))); playRig(g,'idle',true); continue; }
@@ -6766,15 +6800,19 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
             Promise.resolve(spawnAt(state.spawnMode.type,tx,tz)).catch(err=>console.error('spawn failed',err));
             return;
           }
+          // With an avatar (2026-12-12): a click attacks, like F; Ctrl-click (⌘ on a Mac)
+          // walks there. A thing still gets what E does on it (play.js clickUse), a
+          // character that is not a foe is still selected, Alt-click recentres the camera.
+          const av=state.playerAvatar, owner=pick.pickedMesh?.metadata?.ownerId, walkClick=e.ctrlKey||e.metaKey||window.tablefolkModes?.mode?.()==='turns';   // turn mode: a click walks, square by square
+          if(av && !walkClick && !e.altKey && !state.spawnMode.enabled && clickAttack(av,pick,owner)) return;
           // A thing (a book or an item, a chest, a bed or a seat): what E does
           // on it, walking there first when out of reach (play.js clickUse).
           if(!e.altKey && window.tablefolkPlay?.clickUse?.(pick)) return;
           // First person walks with the keys only; a click never sends you off.
           if(state.firstPerson) return;
-          // With an avatar, clicking the ground walks it there (clicks on
-          // characters still select them; Alt-click recentres the camera).
-          const av=state.playerAvatar, owner=pick.pickedMesh?.metadata?.ownerId;
-          if(av && !e.altKey && !owner && !av.turnMove && !av.falling){
+          // Ctrl-click on the ground walks the avatar there (clicks on
+          // characters still select them).
+          if(av && walkClick && !e.altKey && !owner && !av.turnMove && !av.falling){
             if(state.npcBusy || av.defeated) return;
             // past the board's edge (the road running off it): to the rim square on the way
             const bx=WORLD.halfW-1, bz=WORLD.halfH-1;
@@ -6788,7 +6826,8 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
       }
     }
   });
-  canvas.addEventListener('contextmenu',e=>{ e.preventDefault(); const pick=scene.pick(scene.pointerX,scene.pointerY); if(pick?.hit && pick.pickedPoint){ const tx=Math.round(pick.pickedPoint.x), tz=Math.round(pick.pickedPoint.z); let info=`tile (${tx},${tz})`; const m=pick.pickedMesh; const mm=meta(m); if(mm?.type && mm.type!=='tile') info+=` - ${mm.type} (${mm.state||'intact'})`; const owner=m?.metadata?.ownerId; if(owner){ const g=state.characters.find(x=>x.id===owner); if(g) info+=` - ${g.id} (${g.anim||'idle'})`; } log(info); } });
+  canvas.addEventListener('contextmenu',e=>{ e.preventDefault(); if(e.ctrlKey && e.button===0) return;   // a Mac's Ctrl-click is a walk, not the right button
+  const pick=scene.pick(scene.pointerX,scene.pointerY); if(pick?.hit && pick.pickedPoint){ const tx=Math.round(pick.pickedPoint.x), tz=Math.round(pick.pickedPoint.z); let info=`tile (${tx},${tz})`; const m=pick.pickedMesh; const mm=meta(m); if(mm?.type && mm.type!=='tile') info+=` - ${mm.type} (${mm.state||'intact'})`; const owner=m?.metadata?.ownerId; if(owner){ const g=state.characters.find(x=>x.id===owner); if(g) info+=` - ${g.id} (${g.anim||'idle'})`; } log(info); } });
   canvas.addEventListener('pointermove',e=>{ if((e.buttons&2) && !state.firstPerson){ e.preventDefault(); const dx=e.movementX*0.02, dy=e.movementY*0.02; const right=camera.getDirection(BABYLON.Vector3.Right()); const up=camera.getDirection(BABYLON.Vector3.Up()); const newTarget=camera.target.add(right.scale(dx)).subtract(up.scale(dy)); newTarget.y=camera.target.y; camera.target.copyFrom(newTarget); state.zoomFocus=camera.target.clone(); } });
   // The light (sky.js, 2026-11-20): one directional sun/moon with a shadow
   // map fitted around the camera's target, a hemispheric sky fill, the time

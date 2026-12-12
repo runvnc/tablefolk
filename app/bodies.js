@@ -8,7 +8,8 @@
  *                "hit": "Idle_HitReact_Left", "death": "Death", "howl": "Idle_2" },
  *     "emotes": ["howl"], "kind": "monster", "mindless": true,
  *     "natural": { "dmg": 2, "name": "fangs" }, "hp": 8, "gender": "m",
- *     "voice": "builtin:jean", "footprint": [1, 2], "lift": 0, "tile": "tiles/dire_wolf.png" } }
+ *     "voice": "builtin:jean", "footprint": [1, 2], "lift": 0, "tile": "tiles/dire_wolf.png",
+ *     "gait": { "walk": 0.8, "run": 2.4 } } }   (gait: cells/s its walk and run clips cover; app.js gaitSync)
  * Each becomes an entry of app.js FIGURES for as long as the scenario that
  * loaded it plays (a package's are forgotten by packages.js reset; a pack's
  * stay, like its items), so "model": "dire_wolf" works for agents, the
@@ -45,6 +46,7 @@
     const h = Number.isFinite(+def.h) && +def.h > 0 ? Math.min(6, +def.h) : 1.3;
     const F = { url: new URL(def.model, baseUrl).href, h, v: def.version || '1', pkg: from || 'pack',
       lift: +def.lift || 0, ry: +def.ry || 0,
+      ...(def.gait && +def.gait.walk > 0 ? { gait: { walk: +def.gait.walk, ...(+def.gait.run > 0 ? { run: +def.gait.run } : {}) } } : {}),
       clips: def.clips && typeof def.clips === 'object' ? Object.fromEntries(Object.entries(def.clips).filter(([k, v]) => /^[a-z][a-z0-9_]*$/i.test(k) && typeof v === 'string')) : {},
       emotes: Array.isArray(def.emotes) ? def.emotes.map(e => String(e).toLowerCase()).filter(e => /^[a-z][a-z0-9_]*$/.test(e)) : [],
       kind: ['person', 'monster', 'animal'].includes(def.kind) ? def.kind : 'person',

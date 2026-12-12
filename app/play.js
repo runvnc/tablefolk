@@ -605,5 +605,5 @@
     }, 700);
   });
 
-  window.tablefolkPlay = { clickUse, thingKind, hostileTarget, isAnimal, ANIMALS, giveTo, remember, renderMessages, hurtFlash, use, acted, openChest, pickUp, takeGold, drink, drop, render, isHostile, talksToo, fighterTurn, preyFor, get busy() { return busy; } };
+  window.tablefolkPlay = { clickUse, clickedThing, thingKind, hostileTarget, isAnimal, ANIMALS, giveTo, remember, renderMessages, hurtFlash, use, acted, openChest, pickUp, takeGold, drink, drop, render, isHostile, talksToo, fighterTurn, preyFor, get busy() { return busy; } };
 })();

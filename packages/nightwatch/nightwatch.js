@@ -174,11 +174,12 @@ export default function nightwatch(api) {
         ctx.group.circled = (ctx.group.circled || 0) + 1;
         const k = ctx.group.ids.indexOf(c.id);
         c._nwAngle = (c._nwAngle ?? k * 2.1) + .45;
+        // a howl only standing still (played mid-walk it froze the legs while the wolf slid on)
+        if (!c.turnMove && Math.random() < .15) { api.playClip(c, 'howl'); api.sound('howl', c); return true; }
         if (!c.turnMove) {
           const x = b.x + Math.cos(c._nwAngle) * CIRCLE, z = b.z + Math.sin(c._nwAngle) * CIRCLE, cell = api.freeCell(x, z, 2);
           if (cell) ctx.walkTo(cell.x, cell.z);
         }
-        if (Math.random() < .15) { api.playClip(c, 'howl'); api.sound('howl', c); }
         return true;
       },
     },

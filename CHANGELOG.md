@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- **A click attacks, Ctrl-click walks.** With an avatar, a click attacks like F (the foe clicked, or the nearest in reach), in first person too; Ctrl-click (⌘ on a Mac) walks somewhere. Things and friendly characters still answer a click as before; turn-by-turn play still walks on a plain click.
+- **Wolves no longer skate or seem to walk backwards.** Their legs stepped at a quarter of the speed they moved (the moonwalk look). A body's `gait` says how fast its clips cover ground: the dire wolf (Night Watch) and the wolf gallop when a move is too fast for a walk, and the clip keeps pace with the move. The Night Watch's wolves howl only standing still (the howl froze their legs mid-walk).
 - Fixed: the world builder page (/builder, /world) stopped with "Illegal return statement" in `app/builder.js`: two lines of the sight change had landed after the end of the file.
 - Themed scrollbars everywhere: the app (mint; amber on the welcome screen), the home page, the world builder and admin pages, and the documentation (thin, in each page's own colours; `::-webkit-scrollbar` in Chrome and Safari, `scrollbar-color` in Firefox).
 - Worlds to try (the app's welcome screen and the home page, `scenarios/showcase.json`) start with the package games: Thornfield (homestead), The Keeper's Lair, The Night Watch, God of Ashford and Hearth Spirit.

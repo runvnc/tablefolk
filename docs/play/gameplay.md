@@ -24,7 +24,8 @@ and they remember, and so does everyone they gossip with.
   goods really change hands.
 - **Use the world**: E opens chests and doors, sits, reads, chops wood,
   hammers at an anvil, milks a cow, throws a stick for the dog.
-- **Fight**: F attacks the nearest foe; `/attack name` picks one; weapons
+- **Fight**: a click or F attacks (a foe you click, or the nearest);
+  Ctrl-click (⌘-click) walks somewhere; `/attack name` picks one; weapons
   are wielded from the Adventurer pane (`/wield sword`). Characters fight
   back, run home, hide or call the guard, each by its own temper.
 - **Chat commands**: anything a character can do, you can do with a `/`:

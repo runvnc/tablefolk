@@ -46,7 +46,7 @@ each model, voice and graphics level was chosen.
   something up; click a thing to do the same.
 - **Your things**: **Tab** opens the Adventurer pane: health, gold, the goal,
   your items (give, drink, read, wield, drop).
-- **Fight**: **F** attacks the nearest foe; `/attack grub` in the chat names one.
+- **Fight**: a **click** or **F** attacks the nearest foe (or the one you click); **Ctrl-click** walks there; `/attack grub` in the chat names one.
 
 All the keys, the cameras, the panes and the settings: [Playing: the app,
 controls, brains and voices](/guide/reference/playing).
