@@ -938,3 +938,5 @@
     encode,
   };
 })();
+      // a picture the agent asked for (view_map) shows as a thumbnail that grows when clicked
+      if (m.role === 'user' && Array.isArray(m.content)) return `<div class="ah-msg ah-user"><b>Map picture</b><div>${m.content.map(p => p?.type === 'image_url' ? `<img class="agentshot" title="the map the agent looked at (click to enlarge)" alt="map" src="${esc(p.image_url?.url || '')}">` : esc(String(p?.text || ''))).join(' ')}</div></div>`;

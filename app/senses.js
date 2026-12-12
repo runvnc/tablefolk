@@ -280,5 +280,5 @@
     }
   }
 
-  window.tablefolkSenses = { hereLine, snapshot, aroundLines, placeLine, placeTarget, placeAt, look, compass, relative };
+  window.tablefolkSenses = { hereLine, snapshot, aroundLines, placeLine, placeTarget, placeAt, placeName, things, look, compass, relative };
 })();

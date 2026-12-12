@@ -278,7 +278,14 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   a goal nothing points to, a pressure that never reaches anyone, a section
   nobody needs, fixes what it finds with its tools and finishes with
   "GOOD:" (the rounds stop) or "CHANGED:" and what it changed; the log
-  shows the summary and the changes. Otherwise: Each round the map editor draws the whole map
+  shows the summary and the changes. A model that takes images (the same
+  check as the characters' brains: the server's `/props`, its model list,
+  the name) also gets the tool **view_map**, during any build or change: the
+  map editor's picture of the world as it is now (a section's with
+  `section`) with the text grid; the picture goes to the model after that
+  step's tool results, only the newest one stays in the conversation, and
+  each review round asks it to look. The agent history shows the pictures it
+  looked at. Otherwise: Each round the map editor draws the whole map
   at once (2D tiles, coordinates along the edges) and writes it out as text
   (a glyph map, the rooms, who and what stands where); the model reviews it
   with the scenario (the picture goes along to models that can see; others

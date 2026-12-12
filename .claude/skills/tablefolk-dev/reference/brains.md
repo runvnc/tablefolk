@@ -165,6 +165,43 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
   Brain options > vision, each turn's newest message carries the character's
   view as an `image_url`. `window.tablefolkLLM` exposes the active brain as
   an OpenAI-style client.
+  - **Sight without the checkbox (2026-12-12)**: `app/model-sight.js`
+    (`modelSees({baseURL, apiKey, model})`, ES module, no game globals)
+    decides whether the endpoint's model takes images: llama.cpp `/props`
+    `modalities.vision`, then `/models` (OpenRouter's public list for an
+    openrouter.ai base: `architecture.input_modalities`; LM Studio/Ollama
+    `capabilities`, `type: "vlm"`), then `nameSees(model)`; with this
+    server's proxy and no model named, the model from `/api/status`. Cached
+    per base and model (memory, and localStorage `tablefolk_model_sight` for
+    a day); `localStorage.tablefolk_sight` = on/off overrides. In
+    world-integration.js, `tablefolkVision.available()` (any sight),
+    `.direct()` (the brain takes the picture itself), `.describe(g, img,
+    prompt)` (a picture in words, for captioning brains), `.show()` (the
+    sight card). `lookFor` with a direct brain queues the eye view
+    (`tablefolkSight.queue`) instead of asking for a caption; the turn
+    builder calls `tablefolkSight.attach(g, messages)` after the vision
+    block (and an early, prefetched turn is skipped while a picture waits,
+    so the picture goes on the real turn). mind.js glances queue the same
+    way, so a seeing endpoint brain looks with no extra model call.
+  - **The map from above** (`app/sight.js`, classic script after senses.js):
+    `mapPicture(g, {radius = 8, size = 640})` renders one frame with the
+    main camera made orthographic and straight down (from the south, a
+    hair off vertical: screen up is north), `scene.clipPlane` at 0.92 of the
+    wall height (roofs and canopies off; the first render with the plane
+    compiles shader variants, ~0.5 s, later ones ~50 ms), fog of war,
+    cutaway and selection rings lifted as in `senses.snapshot`, then
+    draws walls and doors from `getObjects()` (cut walls show only thin
+    edges), place names, what `senses.things` says it can see, YOU and the
+    compass in 2D, placed with `Vector3.Project` and the frame's own
+    transform, so labels line up whatever the camera did. `map()` is a
+    command registered through `tablefolkSkills.addCommand(..., 'core')`
+    with `allowed(g)` = a seeing brain (package resets remove only what a
+    package added, so it stays). Test: `tools/browser-test/sight-test.mjs`.
+  - **Next for sight in the browser**: the Bonsai engine is the `qwen35-vision`
+    module loaded with `mmproj: null`; Qwen 3.5 is multimodal, so a
+    projector GGUF for Bonsai 2.5 27B would give the strongest in-browser
+    brain direct sight (not tried: a download, and the kernels' vision path
+    is untested here).
   - **For players: Settings > "Characters' brain online"** (`online-brain.js`,
     2026-11-12): "sign in with OpenRouter" (OAuth PKCE through
     `worldgen-own.js`, the world builder's own sign-in: OpenRouter returns

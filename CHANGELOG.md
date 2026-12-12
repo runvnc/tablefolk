@@ -4,6 +4,12 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-12
+
+- Sight: the page finds out by itself whether the characters' endpoint model takes images (`app/model-sight.js`: llama.cpp `/props`, the model list, the name; `localStorage.tablefolk_sight` on/off overrides; Settings → "Running now" says). A brain that sees gets the picture from `look()` (and its own glances) on its next turn, beside its prompt, instead of a caption from a separate call. New `map()` for brains that see (`app/sight.js`): the land around the character from straight above, cut at wall height like a floor plan, north up, coordinates on the edges, walls, doors, places, people and things labelled, YOU with the way it faces.
+- Builder, agent mode: a model that takes images gets the tool `view_map` (the map editor's picture of the world as it is, with the text grid); review rounds ask it to look; the agent history shows the pictures.
+- Builder, map editor: undo recorded nothing (the picture `snapshot()` declared later in the same scope replaced the undo one); fixed (`pushUndo`).
+
 ## 2026-12-07
 
 - Builder, Detect: when a server refuses the page (or nothing could be read), an info card shows how to allow it, one opening section per server: Strata (cors_origins in strata-<model>.json, with the install folder per OS), llama-server, Ollama (OLLAMA_ORIGINS on Linux, Mac, Windows), LM Studio, vLLM, Jan, text-generation-webui, KoboldCpp. The card is highlighted (accent border and tint).

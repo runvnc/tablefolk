@@ -21,6 +21,7 @@ trading, `emote` for flavour.
 | `walk(dest)` | to `"x,z"`, a direction (`north`, `southwest`...), a person, a thing or a place (`walk(bram)`, `walk(chest)`, `walk(tavern)`); stops beside things and people |
 | `face(n)` | turn without moving (n/s/e/w) |
 | `look()` | describe everyone and everything in sight (with a seeing brain: a picture from its own eyes, below) |
+| `map()` | only for a brain that sees: a map of the land around it from above, labelled (below) |
 | `touch(target)`, `push()`, `pull()` | handle things |
 | `carry(thing)`, `drop()`, `throw()` | pick up (walks over when it is a few steps away; a note is read), put down, throw |
 | `dig(direction)` | through a wall, else a hole in the floor |
@@ -130,11 +131,31 @@ a ring in, and the player finds it there. The player does the same with E.
   walls and keeps at most three of each kind (four doors), sixteen in all,
   nearest first. It is written as "Around you" by direction with steps
   (`app/senses.js`), not as a map to count.
-- **Sight**: with a brain that can see (the "Gemma 4 E2B with sight" model
-  in the browser, or an endpoint model that takes images with Brain options
-  > vision), `look` sends a picture from the character's own eyes, described
-  in its own voice and shown to the player. `look` is not on offer for three
-  turns after one.
+- **Sight**: with a brain that can see, `look` takes a picture from the
+  character's own eyes, shown to the player too. Which brains see:
+  - an endpoint model that takes images. The page finds out by itself: a
+    llama.cpp server's `/props` (`modalities.vision`), the server's model list
+    (OpenRouter says each model's input kinds; LM Studio and Ollama say
+    `vision`), else the model's name (`-vl`, Gemma 3/4 12B and up, GPT-4o/5,
+    Claude, Gemini, Pixtral...). Settings → "Running now" says what it found.
+    The picture goes on the character's next turn, beside its prompt, so the
+    model looks with everything it knows in mind. Brain options > vision
+    sends its view every turn instead (slower, more expensive).
+  - Gemma 4 E2B, E4B or 12B with sight in the browser: the picture is put in
+    a sentence or two in the character's own voice, and the words go to it.
+
+  `map()` (only offered to a brain that sees) is a map of the land around it,
+  17 by 17 squares, from straight above: cut at wall height like a floor plan
+  (roofs and treetops off, every room open), north up, a grid with the
+  world's coordinates on the edges, walls and doors drawn solid, places by
+  name, and the people and things it can see labelled by the names commands
+  use; the character is a pink ring marked YOU with an arrow the way it
+  faces. Gemma 4 26B read a smithy's map right (the anvil north, the door
+  west at its exact square, the square to the north-west). Text-only brains
+  don't get `map()`: an ASCII map doesn't help small models; they keep the
+  "Around you" lines. `look` is not on offer for three turns after one.
+  To force sight on or off for a model the page guesses wrong about:
+  `localStorage.tablefolk_sight = "on"` (or `"off"`).
 - Characters talk like people: one or two short sentences; over-long speech
   is cut at a sentence; a repeat of one of its last 8 lines is not spoken,
   and a line that echoes what someone just said is dropped (the character is
@@ -351,9 +372,9 @@ You like: barnaby (gave you ale). You dislike: grub (attacked you).
   (a give or a sale), it remembers the commands that got it there; the next
   similar request puts "Last time this worked: use(chest) -> take(old map,
   chest) -> give(old map)" on its card. Kept between visits too.
-- **What it saw**: with a brain that sees (Gemma 4 E2B, E4B or 12B with
-  sight, or an online model with vision on), what it saw when it looked
-  stays in its memory. Characters with E4B-class or bigger brains also look
+- **What it saw**: with a brain that sees through captions (Gemma 4 E2B,
+  E4B or 12B with sight), what it saw when it looked stays in its memory; a
+  model that takes the picture itself sees it on its next turn. Characters with E4B-class or bigger brains also look
   on their own when someone new comes into view, or every 12 of their
   turns (`"glances": false` turns that off).
 - **Danger and reflexes**: a monster close by puts a DANGER line on the

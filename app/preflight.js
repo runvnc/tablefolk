@@ -69,7 +69,8 @@
     ['head-window.js?v=20261101f'],
     ['locks.js?v=20261024a'],
     ['fp-hands.js?v=20261206a'],
-    ['senses.js?v=20261206a'],
+    ['senses.js?v=20261212a'],
+    ['sight.js?v=20261212b'],
     ['packages.js?v=20261127b'],
     ['embed.js?v=20261205a'],
     ['books.js?v=20261206b'],
@@ -111,7 +112,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261206a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261206a', 'module'],
+    ['llm_js/world-integration.js?v=20261212c', 'module'],
   ];
 
   function browserSummary() {

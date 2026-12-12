@@ -27,6 +27,8 @@
  *                                        POST /api/worldgen/step (the server's system message and tools)
  *     localBackend(spec)                 a backend over an in-browser engine (worldgen-browser.js)
  *     parseToolCalls(text, format), renderMessages(messages, tools, format), inklingPrompt(messages, tools), compact(...)
+ *     viewMap(scenario, section)         the board as { url (JPEG data URL), text } (builder page only): the
+ *                                        view_map tool, offered when the model takes images (app/model-sight.js)
  *   }
  *
  * A backend: { name, kind: 'openai' | 'local', context (tokens), step(messages, tools, onStream)
@@ -207,16 +209,19 @@
   // ---- the window: old turns summarised when it fills ----
   // Keeps the system message and the first request, a summary of what was done (the log),
   // and the newest turns that fit in maxChars (never starting on a result without its call).
+  // a message's size in characters; a picture (view_map) counts as about a thousand tokens, not its data URL
+  const partsLen = c => Array.isArray(c) ? c.reduce((n, p) => n + (p?.type === 'image_url' ? 4000 : String(p?.text || '').length), 0) : String(c || '').length;
+  const msgLen = m => Array.isArray(m.content) ? JSON.stringify({ ...m, content: '' }).length + partsLen(m.content) : JSON.stringify(m).length;
   function compact(messages, log, maxChars) {
     const head = messages.slice(0, 2), rest = messages.slice(2), keep = [];
     let size = 0;
-    for (let i = rest.length - 1; i >= 0; i--) { const n = JSON.stringify(rest[i]).length; if (size + n > maxChars && keep.length) break; size += n; keep.unshift(rest[i]); }
+    for (let i = rest.length - 1; i >= 0; i--) { const n = msgLen(rest[i]); if (size + n > maxChars && keep.length) break; size += n; keep.unshift(rest[i]); }
     while (keep.length && keep[0].role === 'tool') keep.shift();
     if (keep.length === rest.length) return messages;
     const note = { role: 'user', content: 'Earlier steps, summarised (the details are in the world: read it with get_scenario):\n- ' + log.slice(-80).join('\n- ') };
     return [...head, note, ...keep];
   }
-  const chars = messages => messages.reduce((n, m) => n + String(m.content || '').length + JSON.stringify(m.tool_calls || '').length, 0);
+  const chars = messages => messages.reduce((n, m) => n + partsLen(m.content) + JSON.stringify(m.tool_calls || '').length, 0);
 
   // ---- backends ----
   // an OpenAI-compatible endpoint with "tools" (the visitor's key or server)
@@ -224,7 +229,7 @@
     let client = null, lib = null;
     const OPENROUTER = /openrouter\.ai/.test(cfg.baseURL);
     return {
-      name: cfg.model, kind: 'openai', context: info.context || 32768,
+      name: cfg.model, kind: 'openai', context: info.context || 32768, cfg,
       async step(messages, tools, onStream, signal) {
         lib ||= await import('/libs/brain/engines/openai.js');
         client ||= new lib.OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey, timeout: 600000, defaultHeaders: OPENROUTER ? { 'HTTP-Referer': location.origin, 'X-Title': 'Tablefolk' } : {} });
@@ -307,7 +312,50 @@
   const say = (emit, label, extra = {}) => emit('progress', { stage: 'agent', label, ...extra, preview: session.log.slice(-6).join('\n') });
 
   // ---- going round in circles: what the world is now, and what is left ----
-  const READ_ONLY = new Set(['get_scenario', 'get_catalog', 'validate', 'preview']);
+  const READ_ONLY = new Set(['get_scenario', 'get_catalog', 'validate', 'preview', 'view_map']);
+
+  // ---- view_map: the board as a picture, for a model that takes images ----
+  // The builder's map editor (map-editor.js snapshot, describe) draws the world the agent has
+  // now in a hidden copy: tiles from above, coordinates on the edges. The picture goes to the
+  // model as a user message after the step's tool results (a tool message carries text only
+  // with most providers); only the newest picture is kept in the history.
+  const VIEW_TOOL = { type: 'function', function: { name: 'view_map',
+    description: 'See the map as a picture from above, with a text grid: floors, walls, buildings, every character and thing where it stands, coordinates on the edges. Use it to check the layout the way a player will see it (rooms that make sense, people where they belong, nothing piled up, blocked or standing in water) and after big changes.',
+    parameters: { type: 'object', properties: { section: { type: 'string', description: 'for a world in sections: a section key ("top" or empty for the first map)' } } } } };
+  let viewer = null;
+  async function viewMap(scenario, section) {
+    if (!W?.tfMapEditor || typeof document === 'undefined') return { error: 'no map viewer on this page: use preview' };
+    let s = scenario;
+    const key = String(section || '').trim();
+    if (key && key !== 'top') {
+      const subs = scenario.subworlds || {}, sub = subs[key] || Object.values(subs).find(v => v.title === key);
+      if (!sub) return { error: `no section "${key}" (sections: ${Object.keys(subs).join(', ') || 'none'})` };
+      s = sub;
+    }
+    if (Array.isArray(s.map) && !s.generate && !s.grid && !(s.objects || []).some(o => Number.isFinite(+o?.x))) return { error: 'this map is "map" lines, laid out only when the game starts: use preview' };
+    if (!viewer) {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:700px;visibility:hidden;pointer-events:none';
+      document.body.appendChild(host); viewer = W.tfMapEditor.mount(host, {});
+    }
+    viewer.load(JSON.parse(JSON.stringify(s)));
+    const shot = await viewer.snapshot({ maxSide: 1024 });
+    return { url: shot?.url || null, text: viewer.describe() };
+  }
+  async function backendSees(B) {
+    if (B?.kind !== 'openai' || !B.cfg || !W?.tfMapEditor) return false;
+    try { const m = await import('/app/model-sight.js?v=20261212c'); return !!(await m.modelSees(B.cfg)).sees; } catch { return false; }
+  }
+  // pictures out of the history (only the newest is kept; a model that cannot see gets none)
+  function dropPictures(messages) {
+    for (const m of messages) if (Array.isArray(m.content) && m.content.some(p => p?.type === 'image_url'))
+      m.content = m.content.filter(p => p?.type !== 'image_url').map(p => p?.type === 'text' ? p.text : '').join(' ') + ' (the picture is no longer shown)';
+  }
+  async function enableSight(S) {
+    S.sees = await backendSees(S.backend);
+    if (S.sees && !S.tools.some(t => (t.function || t).name === 'view_map')) S.tools = S.tools.concat([VIEW_TOOL]);
+    if (!S.sees) { S.tools = S.tools.filter(t => (t.function || t).name !== 'view_map'); dropPictures(S.messages); }
+  }
   const sigOf = c => c.name + ' ' + JSON.stringify(c.args || {});
   const hasMap = s => !!(s?.generate || (Array.isArray(s?.grid) && s.grid.length) || (Array.isArray(s?.map) && s.map.length));
   function worldNow(s) {
@@ -376,12 +424,19 @@
         continue;
       }
       nudges = 0;
-      const v0 = S.version;
+      const v0 = S.version, pictures = [];
       for (const c of r.calls) {
         let d;
         const sig = sigOf(c);
         if (c.bad) d = { result: { error: c.bad }, log: `${c.name}: ${c.bad}` };
-        else if (c.name === 'undo') {
+        else if (c.name === 'view_map') {
+          const v = await viewMap(S.scenario, c.args?.section).catch(e => ({ error: 'the map could not be drawn: ' + e.message }));
+          if (v.error) d = { result: { error: v.error }, log: 'view_map: ' + v.error };
+          else {
+            d = { result: { ok: true, note: v.url && S.sees ? 'the picture follows in the next message' : 'no picture: the grid below', map: v.text }, log: 'looked at the map' + (c.args?.section ? ' of ' + c.args.section : '') };
+            if (v.url && S.sees) pictures.push({ url: v.url, section: c.args?.section || '' });
+          }
+        } else if (c.name === 'undo') {
           const prev = S.history.pop();
           if (prev) { S.scenario = JSON.parse(prev); S.version++; d = { result: { ok: true }, log: 'took back the last change' }; } else d = { result: { error: 'nothing to take back' }, log: 'undo: nothing to take back' };
         } else if (!READ_ONLY.has(c.name) && c.name !== 'finish' && S.lastChange?.sig === sig && S.lastChange.version === S.version) {
@@ -401,6 +456,13 @@
         if (d.done) return done(emit, d.done, t0);
       }
       S.idle = S.version > v0 ? 0 : S.idle + 1;
+      // the pictures view_map drew, after all the step's tool results
+      if (pictures.length) {
+        dropPictures(S.messages);
+        const p = pictures[pictures.length - 1];
+        S.messages.push({ role: 'user', content: [{ type: 'text', text: `The map${p.section ? ' of section ' + p.section : ''} from above, as view_map drew it (north up; the numbers on the edges are x along the top, z down the side):` }, { type: 'image_url', image_url: { url: p.url } }] });
+        emit('progress', { stage: 'agent', step: S.steps, hist: true, picture: p.url });
+      }
       const stuck = watch(S);
       if (stuck) {
         S.stuck++; S.calls = []; S.idle = 0;
@@ -442,6 +504,7 @@
     try {
       const d = await start({ prompt, ...(+opts.sections > 1 ? { sections: +opts.sections, shape: opts.shape || 'auto' } : {}) });
       session = fresh(backend, d, {}, prompt);
+      await enableSight(session);
       say(emit, `agent mode: ${backend.name} builds the world with tools${+opts.sections > 1 ? ` in ${opts.sections} sections` : ''}`);
       await loop(emit, t0);
     } catch (e) { emit('failed', { error: String(e?.message || e) }); }
@@ -460,6 +523,8 @@
         session.scenario = scenario; session.fresh = false;
       }
       session.log.push(opts.review ? `review round ${opts.review.round} of ${opts.review.rounds}` : 'the player asked: ' + String(request).slice(0, 160));
+      await enableSight(session);
+      if (session.sees && opts.review) { const u = session.messages[session.messages.length - 1]; if (u?.role === 'user' && typeof u.content === 'string') u.content += '\n\nYou can see pictures: call view_map (for each section too) to look at the world as a player will.'; }
       session.steps = 0; session.cost = 0; session.tokens = 0; session.version = 1;   // the step cap and the budget are per request; the world exists
       session.lastChange = null;
       await loop(emit, t0);
@@ -467,7 +532,7 @@
   }
   function stop() { stopping = true; try { aborter?.abort(); } catch {} }
 
-  const api = { build, change, stop, canAgent, toolsRefused, openaiBackend, serverBackend, localBackend, readAnswer, parseToolCalls, renderMessages, inklingPrompt, compact, watch, recovery, nextStep, worldNow, AGENT_MODELS, get session() { return session; }, reset() { session = null; } };
+  const api = { build, change, stop, canAgent, viewMap, VIEW_TOOL, toolsRefused, openaiBackend, serverBackend, localBackend, readAnswer, parseToolCalls, renderMessages, inklingPrompt, compact, watch, recovery, nextStep, worldNow, AGENT_MODELS, get session() { return session; }, reset() { session = null; } };
   globalThis.TablefolkWorldAgent = api;
   if (W) W.tfWorldAgent = api;
 })();

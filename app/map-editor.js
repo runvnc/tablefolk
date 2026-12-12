@@ -331,9 +331,9 @@
     const wallBeside = (x, z) => [['north', 0, -1], ['south', 0, 1], ['east', -1, 0], ['west', 1, 0]].find(([, dx, dz]) => L.cells.get((x + dx) + ',' + (z + dz))?.type === 'wall')?.[0] || null;
 
     // ---- edits ----
-    function snapshot() { undo.push(JSON.stringify(scn)); if (undo.length > 80) undo.shift(); redo.length = 0; }
+    function pushUndo() { undo.push(JSON.stringify(scn)); if (undo.length > 80) undo.shift(); redo.length = 0; }
     function commit() { writeBack(scn, L); dirty = true; opts.onChange?.(scn); renderInspector(); }
-    function edit(fn) { snapshot(); fn(); commit(); }
+    function edit(fn) { pushUndo(); fn(); commit(); }
     function restore(json) { scn = JSON.parse(json); L = layout(scn); sel = null; dirty = true; opts.onChange?.(scn); renderInspector(); }
     function uniqueId(base) { const ids = new Set(L.agents.map(a => a.id)); let i = 1, id = base; while (ids.has(id)) id = base + (++i); return id; }
     function place(kind, name, x, z) {
@@ -495,7 +495,7 @@
       }
       if (el.dataset.lk && sel?.kind === 'link') {
         const l = sel.ref, k = el.dataset.lk, raw = el.value.trim();
-        if (typing !== el) { snapshot(); typing = el; }
+        if (typing !== el) { pushUndo(); typing = el; }
         if (k === 'toText') { if (raw) l.to = raw; }
         else if (k === 'arrive') { const m = raw.match(/^(-?\d+)\s*,\s*(-?\d+)$/); if (m) l.arrive = [+m[1], +m[2]]; else if (raw) l.arrive = raw; else delete l.arrive; }
         else if (raw) l[k] = raw; else if (k !== 'to' && k !== 'edge' && k !== 'kind') delete l[k];
@@ -510,7 +510,7 @@
       if (k === 'hostile') v = raw === '' ? undefined : raw === 'true';
       if (/items$/.test(k)) v = raw.split(',').map(s => s.trim()).filter(Boolean);
       // one undo step per field while typing
-      if (typing !== el) { snapshot(); typing = el; }
+      if (typing !== el) { pushUndo(); typing = el; }
       if (k === 'locked') { if (raw.trim()) sel.ref.locked = raw.trim(); else delete sel.ref.locked; }
       else if (k === 'id') { const id = raw.trim().replace(/\s+/g, '_'); if (id && !L.agents.some(a => a !== sel.ref && a.id === id)) sel.ref.id = id; }
       else if (k === 'style' && sel.ref.type === 'picture') {
@@ -870,7 +870,7 @@
         status(c.type === 'door' ? (c.locked ? 'locked: needs the ' + c.locked + ' (set the key on the right)' : 'a door; click again to lock it') : '');
         return;
       }
-      snapshot();
+      pushUndo();
       stroke = { done: new Set(), erase: toolName === 'wall' && L.cells.get(x + ',' + z)?.type === 'wall' };
       paintStroke(x, z);
     });

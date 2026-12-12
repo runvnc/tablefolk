@@ -6,6 +6,7 @@ import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached,
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261030g';
 import { hasBonsai2Cached, clearBonsai2Cache } from '../../libs/brain/engines/bonsai2.js';
 import { hasLfm3Cached } from './lfm3-engine.js?v=20261030d';
+import { modelSees } from '../model-sight.js?v=20261212c';
 import { describeHardware, usableGB, setCardMemory } from '../../libs/device/index.js';
 import { clearModelCache as clearWllamaCache, hasModelCached as hasWllamaCached } from './model-loader-wllama.js?v=20261127a';
 import { clearModelCache as clearWllama3Cache, hasModelCached as hasWllama3Cached } from '../../libs/brain/engines/wllama.js';
@@ -1166,7 +1167,7 @@ async function main() {
       const railsTalk = (window.tablefolkAgency?.domain?.(g, 'talk') || 'code') !== 'model';
       const muted = crowded || (railsTalk && !told && !(cfg.quietTurns > 0) && !!window.tablefolkMind && world.state?.mind !== false && !window.tablefolkMind.speechCause?.(g));
       // Speaks only when spoken to (app.js onlySpokenTo): no model call; what merely happened is let go
-      if (opt.prefetch && (chatTestMode || el('agentVision')?.checked || (world.onlySpokenTo?.(g, cfg) && !world.heardSpeech(cfg)))) return null;
+      if (opt.prefetch && (chatTestMode || el('agentVision')?.checked || window.tablefolkSight?.pending?.(g)?.length || (world.onlySpokenTo?.(g, cfg) && !world.heardSpeech(cfg)))) return null;
       if (!chatTestMode && world.onlySpokenTo?.(g, cfg) && !world.heardSpeech(cfg)) { if (cfg.pendingChat?.length) { cfg.pendingChat = []; world.setBrainConfig(g.id, cfg); } return false; }
       const budgetQuiet = !spokenTo && cfg.quietTurns > 0, quiet = budgetQuiet || (muted && !chatTestMode);
       const simple = !chatTestMode && !!world.isSimpleBrain?.(g, cfg);
@@ -1257,6 +1258,8 @@ async function main() {
           sendMessages[sendMessages.length - 1] = { ...last, content: [{ type: 'text', text: String(last.content) + '\n\n(The image is your own view: what you see in front of you right now.)' }, { type: 'image_url', image_url: { url: img } }] };
         }
       }
+      // pictures it asked for (look(), map(): app/sight.js) go on this turn, for a brain that takes images
+      if (window.tablefolkVision?.direct?.() && window.tablefolkSight?.pending?.(g)?.length) sendMessages = window.tablefolkSight.attach(g, sendMessages);
       // (thinking, above: always when the character is set to; otherwise a big brain
       // (mind.js tier "ambitious") thinks only when it matters (danger, an
       // offer, a fresh request): Bonsai 2 27B won 12/12 hard tasks thinking,
@@ -1773,13 +1776,53 @@ async function main() {
   // takes images). Its answer, in the character's voice, is told to it on
   // its next turn, and shown to the player with the picture.
   const VISION_PROMPT = 'This picture is what is in front of you right now, through your own eyes. In one or two short sentences, in your own voice, say what you see: the people and things that stand out, and anything odd. Only what is in the picture.';
+  // Whether the endpoint's model takes images (app/model-sight.js: the server's /props, the
+  // /models list, the name; Settings can force it): asked once per endpoint and model, answered later.
+  const sightOf = { key: '', sees: false, how: '' };
+  function endpointSees() {
+    const ep = getEndpointConfig(), key = ep.baseURL + '|' + ep.model;
+    if (sightOf.key !== key) {
+      sightOf.key = key; sightOf.sees = false; sightOf.how = 'asking';
+      modelSees(ep).then(r => { if (sightOf.key === key) { sightOf.sees = r.sees; sightOf.how = r.how; console.info('[sight]', ep.model || ep.baseURL, r.sees ? 'takes pictures' : 'is text only', '(' + r.how + ')'); try { window.tablefolkDiag?.note?.('sight', r.sees ? `the characters' model (${ep.model || 'the endpoint'}) takes pictures (${r.how}): look() shows it what they see, map() a map from above` : `the characters' model (${ep.model || 'the endpoint'}) is text only (${r.how}): look() is told in words`); } catch {} } }).catch(() => {});
+    }
+    return sightOf.sees;
+  }
+  const VISION_DIRECT_NOTE = '(This picture is your own view: what is in front of you right now, through your own eyes. Look at it before you act.)';
   window.tablefolkVision = {
     available() {
       const eng = getActiveEngine(manager);
-      return manager.isLoaded() && ((eng === 'litert-lm' && litertClient.canSee()) || (eng === 'openai' && !!el('agentVision')?.checked));
+      return manager.isLoaded() && ((eng === 'litert-lm' && litertClient.canSee()) || (eng === 'openai' && (!!el('agentVision')?.checked || endpointSees())));
+    },
+    // the brain itself takes the picture on its next turn (not words about it)
+    direct() { return manager.isLoaded() && getActiveEngine(manager) === 'openai' && (!!el('agentVision')?.checked || endpointSees()); },
+    get how() { return getActiveEngine(manager) === 'litert-lm' ? (litertClient.canSee() ? 'captions' : '') : (el('agentVision')?.checked ? 'the vision setting' : sightOf.how); },
+    show(id, img, text) { showSight(id, img, text); },
+    // a picture put in words by the brain (a map for a captioning brain)
+    async describe(g, img, prompt) {
+      const cfg = world.getBrainConfig(g.id);
+      const system = `You are ${g.id}${cfg.style ? ', ' + cfg.style : ''}. ${String(cfg.personality || '').slice(0, 300)}`;
+      let text = '';
+      if (getActiveEngine(manager) === 'litert-lm') text = await litertClient.see(await (await fetch(img)).blob(), prompt, system);
+      else {
+        const ep = getEndpointConfig();
+        const r = await fetch(ep.baseURL + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(ep.apiKey ? { Authorization: 'Bearer ' + ep.apiKey } : {}) },
+          body: JSON.stringify({ model: ep.model || undefined, max_tokens: 200, temperature: .5, messages: [{ role: 'system', content: system }, { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: img } }] }] }) });
+        text = (await r.json())?.choices?.[0]?.message?.content || '';
+      }
+      text = String(text).replace(/\s+/g, ' ').replace(/^["\u201c]+|["\u201d]+$/g, '').trim();
+      return ((text.match(/[^.!?]+[.!?]+["')\]]*/g) || [text]).slice(0, 2).join(' ').trim().slice(0, 320));
     },
     async lookFor(g) {
       const img = await window.tablefolkSenses?.snapshot(g); if (!img) return null;
+      // a brain that takes pictures looks itself, on its next turn, with its whole situation in mind
+      // (unless the vision setting already sends its view every turn)
+      if (this.direct() && !el('agentVision')?.checked && window.tablefolkSight) {
+        window.tablefolkSight.queue(g, { url: img, note: VISION_DIRECT_NOTE });
+        appendLog(`${g.id} looks around`);
+        showSight(g.id, img, 'looks around');
+        return 'queued';
+      }
+      if (this.direct() && el('agentVision')?.checked) return null;
       const cfg = world.getBrainConfig(g.id);
       const system = `You are ${g.id}${cfg.style ? ', ' + cfg.style : ''}. ${String(cfg.personality || '').slice(0, 300)}`;
       let text = '';

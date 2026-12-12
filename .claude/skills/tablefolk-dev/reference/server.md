@@ -155,7 +155,13 @@ is the scenario skill's `server.md`; this is how it works inside.
   (`systemPrompt`) behind a short "how to work" with its one-JSON-answer
   line replaced (`agentSystem`). The loop (`loop()`): each step one model
   call; each call's result goes back as a `tool` message (errors included);
-  `undo` is the page's own history; at most 60 steps and 2M tokens a request
+  `undo` is the page's own history, and so is `view_map` (2026-12-12: added
+  to the server's tools by the page, `enableSight`, when `backendSees`: an
+  `openai` backend whose `cfg` passes `model-sight.js`, on a page with
+  `tfMapEditor`; a hidden map editor draws `snapshot()` + `describe()`;
+  the picture goes in one user message after all of the step's tool
+  messages, `dropPictures` keeps only the newest, and `compact`/`chars`
+  count a picture as 4000 characters); at most 60 steps and 2M tokens a request
   (`?agentTokens=`); at 60% of the window the oldest turns are replaced by
   the step log (`compact`); stop, the step cap or a model that stops calling
   tools ends in a `finish` attempt. Backends: `openaiBackend` (OpenAI
