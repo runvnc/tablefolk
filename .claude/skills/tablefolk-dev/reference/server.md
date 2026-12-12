@@ -321,6 +321,24 @@ is the scenario skill's `server.md`; this is how it works inside.
   hangs a picture without `wall` on a wall beside it; `procgen.js` puts
   pictures with `in` on a free square against a wall. Test:
   `tools/browser-test/agent-builder-test.mjs` (snapshot, text, paint bar).
+  The Pictures panel's model is `#paintPick` (a select; the value is kept
+  in the hidden `#paintModel` that `paintSave` reads): `tfPaint.listModels`
+  fills it, once per provider and address (`paintModelsSeen`): OpenRouter's
+  public `/api/v1/models` filtered on `architecture.output_modalities`
+  containing `image`, newest first; a server's from `probeA1111` /
+  `probeOpenAI`.
+- **Edit a world** (`#openBar`, above the prompt): `GET /api/worlds`
+  (`server/worlds.js` listWorlds: file, title, packages, its showcase
+  place, test) lists `scenarios/`; the Bun server reads the folder each
+  time, the Worker serves the list `cloud/build.mjs` bakes into
+  `cloud/data.js` (`worlds`). `builder.js` fillWorldSelect groups it (last
+  edited, worlds to try, every other, tests) and falls back to
+  `showcase.json`. The world being edited is kept in IndexedDB
+  (`tablefolk-builder`, store `kv`, key `last`: `{ json, title, at, from }`;
+  pictures make worlds too big for localStorage) every 3 s when it changed,
+  and on `pagehide` / hidden; the page calls `tfBuilder.restoreLast()` when
+  it has no prompt, saved world or `?open=`. A dragged file sets
+  `html.tf-dragging`, which shows `.dropveil` over the page.
 
 **Keep `fast-skill.md` in step with the scenario skill**: a new field,
 object or command the generator should use goes in both (the skill in full,

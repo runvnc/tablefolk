@@ -11,6 +11,7 @@
 //                       builder page, or with --world-loading / WORLD_VIEW=loading
 //                       a plain loading screen; ?view= overrides per link);
 //                       /world and /world/... (the old address) redirect there
+//   /api/worlds         the worlds in scenarios/ (title, packages; the builder's "Edit a world"; worlds.js)
 //   /api/generate       the generator itself (JSON or a server-sent-event stream)
 //   /api/revise         POST {scenario, request}: the generator changes a scenario
 //   /api/critique       POST {scenario, mapText, image}: one review round of the builder's agent
@@ -31,6 +32,7 @@ import { handleWorld, handleGenerate, handleRevise, handleCritique, handleFinish
 import { guestMay } from './settings.js';
 import { setupAdmin, handleAdmin, savedWorld, isAdmin, ownerRequests, requestIps, overLimit } from './admin.js';
 import { handleSdServer } from './sd-server.js';
+import { listWorlds } from './worlds.js';
 
 const args = process.argv.slice(2);
 const port = +(args.find(a => /^\d+$/.test(a)) || config.port);
@@ -208,6 +210,7 @@ const server = Bun.serve({
     if (p.startsWith('/api/llm/v1/')) return proxy(req, url, '/api/llm/v1', config.characters, ip, 'cloud', local);
     if (p.startsWith('/api/local/v1/')) return proxy(req, url, '/api/local/v1', { baseURL: LITERT_URL, model: 'gemma4-e4b,gpu' }, ip, 'local', local);
     if (p === '/api/generate') return handleGenerate(req, url);
+    if (p === '/api/worlds') return Response.json(listWorlds(join(ROOT, 'scenarios')), { headers: { 'Cache-Control': 'no-store' } });
     if (p === '/api/worldgen/options') return Response.json(await worldgenOptions(req), { headers: { 'Cache-Control': 'no-store' } });
     if (p === '/api/revise') return handleRevise(req, url);
     if (p === '/api/critique') return handleCritique(req, url);

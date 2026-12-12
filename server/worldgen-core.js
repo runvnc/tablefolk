@@ -312,6 +312,13 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
   const view = words && (qs.get('view') || defaultView) === 'loading' ? 'loading' : 'builder';
   const builderBody = `<header class="top"><a class="brand" href="/builder/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22l12 7 12-7-12-7z" fill="var(--accent)" opacity=".35"/><path d="M4 16l12 7 12-7-12-7z" fill="var(--accent)" opacity=".6"/><path d="M4 10l12 7 12-7L16 3z" fill="var(--accent)"/></svg><b>Tablefolk</b><span>world builder</span></a>
 <nav><a class="navpill" href="/app/?play=1">Play the world</a>${admin ? '<a href="/admin">Admin</a>' : ''}</nav></header>
+${view === 'builder' ? `<section class="openbar" id="openBar" aria-label="edit a world">
+  <span class="openbar-t"><b>Edit a world</b><span class="muted" id="openBarNote">a world of the game's, or one from a file</span></span>
+  <select id="openBuiltinWorld" aria-label="a world to edit"><option value="">Choose a world…</option></select>
+  <button type="button" id="openWorldFile" class="openfile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6zm2 6v6m0-6l-2.5 2.5M12 10l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Open a file…</button>
+  <span class="muted openbar-drop">or drop a Tablefolk picture (.png), .zip or .json anywhere on the page</span>
+</section>
+<div class="dropveil" aria-hidden="true"><div><b>Drop to open this world</b><span>a Tablefolk picture (.png), .zip or .json</span></div></div>` : ''}
 <section class="create${words || saved ? ' compact' : ''}">
 <h1>${words || saved ? 'Build another world' : 'Describe a world, and it is built for you'}</h1>
 <form id="f" autocomplete="off">
@@ -390,7 +397,7 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
         <label class="field grow"><span class="lbl">Key (optional — reuses OpenRouter sign-in)</span><input type="password" id="paintKeyOR" placeholder="sk-or-…" autocomplete="off" spellcheck="false"></label>
       </div>
       <div id="paintModelRow" class="ownrow" hidden>
-        <label class="field grow"><span class="lbl">Model (optional for Forge / sd-server)</span><input id="paintModel" list="paintModels" spellcheck="false" placeholder=""><datalist id="paintModels"></datalist></label>
+        <label class="field grow"><span class="lbl">Model</span><select id="paintPick"></select><input type="hidden" id="paintModel"></label>
         <label class="field" id="paintStepsBox" hidden><span class="lbl">Steps</span><input type="number" id="paintSteps" min="1" max="80" placeholder="20" style="width:84px"></label>
       </div>
       <div id="paintSdHelper" class="ownrow" style="padding-top:6px;border-top:1px solid var(--line)">
@@ -403,7 +410,6 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
       </div>
     </div>
   </details>` : ''}
-  ${view === 'builder' ? '<button type="button" id="openWorldFile" class="dropcard"><span class="dropicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6zm2 6v6m0-6l-2.5 2.5M12 10l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="droptxt"><b>Open an existing world file</b><span class="muted">Drop a Tablefolk picture (.png), .zip, or .json anywhere on this page, or click to browse</span></span><span class="dropbtn">Browse…</span></button><div class="ownrow" style="margin-top:8px"><label for="openBuiltinWorld" class="muted" style="white-space:nowrap">Or open a built-in world</label><select id="openBuiltinWorld" style="flex:1;min-width:180px"><option value="">Choose a built-in world…</option></select></div>' : ''}
 </form></section>
 <div class="card progress" id="card" ${words ? '' : 'hidden'}><div class="row1"><span class="spin" id="spin"></span><button type="button" id="stopBuild" hidden title="Stop building this world">■ Stop</button><span id="stage">${saved ? 'saved world' + (saved.prompt ? ': “' + esc(saved.prompt) + '”' : '') : 'starting…'}</span><span id="clock"></span></div><div id="problems"></div><div id="preview"></div><div id="result"></div></div>
 <div id="workspace" hidden>
@@ -447,7 +453,13 @@ button.primary{display:inline-flex;align-items:center;justify-content:center;gap
 .ownsum-r{font-size:.82rem;font-weight:600;color:var(--accent);flex:none}.ownsum-r::before{content:'Configure ▸'}.own[open] .ownsum-r::before{content:'Hide ▾'}
 .ownbody{padding:12px 14px;display:grid;gap:10px}
 .ownrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.ownrow[hidden]{display:none}.own .grow{flex:1;min-width:200px}.own input:not([type=checkbox]){padding:.45rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}.own .wide{margin:0;flex-basis:100%}.own .check{display:flex;gap:6px;align-items:center;font-size:.88rem}button.small2{padding:.45rem .9rem;font-size:.9rem}button.plain{border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:600}button.plain:disabled{opacity:.6;cursor:progress}.own .ownhead{margin:0;font-size:.9rem}.seg button small{font-weight:400}
-.dropcard{margin-top:12px;width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;border:1.5px dashed color-mix(in srgb,var(--accent) 38%,var(--line));background:color-mix(in srgb,var(--accent) 4%,var(--bg));color:var(--fg);cursor:pointer;text-align:left;transition:border-color .15s,background .15s}.dropcard:hover,.dropcard.dragover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--bg))}.dropicon{width:34px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);display:grid;place-items:center;flex:none}.dropicon svg{width:19px;height:19px}.droptxt{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}.droptxt b{font-size:.92rem}.droptxt .muted{font-size:.82rem}.dropbtn{padding:.34rem .78rem;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:.84rem;color:var(--fg);flex:none}.dropcard:hover .dropbtn,.dropcard.dragover .dropbtn{border-color:var(--accent);color:var(--accent)}.create.compact .dropcard{margin-top:8px;padding:8px 12px}.create.compact .dropicon{width:28px;height:28px}
+.openbar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:8px 0 12px;padding:12px 16px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--card))}
+.openbar-t{display:flex;flex-direction:column;gap:1px;min-width:150px}.openbar-t b{font-size:1rem}.openbar-t .muted{font-size:.8rem}
+.openbar select{flex:1;min-width:220px;max-width:460px;padding:.5rem .65rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.openfile{display:inline-flex;align-items:center;gap:7px;padding:.5rem .95rem;border-radius:10px;border:0;background:var(--accent);color:var(--bg);font-weight:700;cursor:pointer}.openfile svg{width:18px;height:18px}.openfile:hover{background:var(--accent2)}
+.openbar-drop{font-size:.8rem;flex-basis:100%}
+.dropveil{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(3px);pointer-events:none}.dropveil>div{display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 48px;border:3px dashed var(--accent);border-radius:22px;background:var(--card);box-shadow:var(--shadow)}.dropveil b{font-size:1.3rem}.dropveil span{color:var(--muted)}
+html.tf-dragging .dropveil{display:grid}
 .own .access{margin:0;padding:.55rem .75rem;border-radius:10px;font-size:.88rem;border:1px solid var(--line);background:var(--card)}.own .access.warn{border-color:var(--bad);color:var(--fg)}.own .access.warn::before{content:'⚠ ';color:var(--bad)}.own .access code{display:block;margin-top:6px;padding:.4rem .5rem;border-radius:7px;background:var(--bg);white-space:pre-wrap;word-break:break-all;user-select:all}
 .corsHelp{margin-top:.7rem;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card));border-radius:9px;padding:.6rem .8rem;color:var(--fg,inherit);box-shadow:0 1px 4px #0002}.corsHelp>b:first-child{color:var(--accent);font-size:.98rem}.corsHelp>b:first-child::before{content:"\\2139\\FE0F  "}.corsHelp details[open]>summary{color:var(--accent)}.corsHelp details{margin:.35rem 0}.corsHelp summary{cursor:pointer;font-weight:600}.corsHelp summary .muted{font-weight:400}.corsHelp ol{margin:.3rem 0 .2rem;padding-left:1.3rem}.corsHelp li{margin:.25rem 0}.corsHelp pre{margin:.3rem 0;padding:.35rem .5rem;background:var(--bg,#0001);border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:.82em}#ownFound ul{margin:.3rem 0 0;padding-left:1.2rem}#ownFound li{margin:.15rem 0}#ownFound button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:.05rem .5rem;cursor:pointer;font-size:.8rem;margin-left:6px}.own .ok{color:var(--ok)}.own .badtxt{color:var(--bad)}.own code{font-size:.85em}.muted{color:var(--muted);font-size:.86rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:18px}
@@ -515,7 +527,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 @media (max-width:700px){main{padding:0 12px 40px}.prompt{flex-direction:column}.create{padding:16px}.acts{margin-left:0}}
 </style></head><body><main>
 ${view === 'loading' ? loadingBody : builderBody}
-</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261212b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212c"></script><script src="/app/builder-assets.js?v=20261212a"></script><script src="/app/builder.js?v=20261212d"></script><script src="/app/worldgen-own.js?v=20261212a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212c"></script><script>
+</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261212b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212d"></script><script src="/app/builder-assets.js?v=20261212a"></script><script src="/app/builder.js?v=20261212e"></script><script src="/app/worldgen-own.js?v=20261212a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212c"></script><script>
 const qs=new URLSearchParams(${JSON.stringify(qs.toString())}), f=document.getElementById('f'), view=${JSON.stringify(view)};
 const SAVED=${JSON.stringify(saved).replace(/</g, '\\u003c')};
 const $=id=>document.getElementById(id);
@@ -715,10 +727,9 @@ if(f){
         const sharedKey=window.tfOwnModel?.get?.('openrouter')?.apiKey||'';
         $('paintORSigned').textContent=c.apiKey?'Using image key':sharedKey?'Using your OpenRouter sign-in key':'No OpenRouter key yet — sign in under Local server / OpenRouter above or paste a key.';
         $('paintKeyOR').value=c.apiKey;
-        $('paintModels').innerHTML=(P.OPENROUTER_MODELS||[]).map(m=>'<option value="'+escH(m)+'">').join('');
       }
       $('paintModel').value=c.model;
-      $('paintModel').placeholder=c.provider==='openrouter'?'google/gemini-2.5-flash-image-preview':c.provider==='a1111'?'(current checkpoint)':'(server default or e.g. flux)';
+      if(c.provider!=='browser') paintPickFill(c);
       $('paintSteps').value=c.steps||'';
       paintSummary();
     };
@@ -731,10 +742,29 @@ if(f){
       P.setConfig(patch); paintSummary();
     };
     const usePaintServer=r=>{ P.setConfig({provider:r.provider,baseURL:r.baseURL,model:r.models?.[0]||''});
-      if(r.models?.length) $('paintModels').innerHTML=r.models.map(m=>'<option value="'+escH(m)+'">').join('');
+      if(r.models) paintModelsSeen[r.provider+' '+r.baseURL]=r.models;
       paintShow(); };
+    // The image model is a dropdown (2026-12-12; it was a text field whose suggestions filtered
+    // themselves away): the server's models (or OpenRouter's that make images, newest first),
+    // its default where it has one, and "another model…" to type a name
+    const paintModelsSeen={};
+    const paintPickFill=async c=>{ const key=c.provider+' '+(c.baseURL||''), pick=$('paintPick');
+      const draw=()=>{ if(P.getConfig().provider!==c.provider) return;
+        const cur=$('paintModel').value.trim(), ms=paintModelsSeen[key]||(c.provider==='openrouter'?P.OPENROUTER_MODELS||[]:[]);
+        const dflt=c.provider==='a1111'?'(the checkpoint loaded now)':c.provider==='openai'?'(the server\u2019s default)':'';
+        let h=(dflt?'<option value="">'+dflt+'</option>':'')+ms.map(m=>'<option value="'+escH(m)+'">'+escH(m)+'</option>').join('');
+        if(cur && !ms.includes(cur)) h='<option value="'+escH(cur)+'">'+escH(cur)+'</option>'+h;
+        if(paintModelsSeen[key]===undefined && c.provider!=='openrouter') h+='<option value="" disabled>'+(c.baseURL?'reading the server\u2019s models…':'set the server address (or Detect) to list its models')+'</option>';
+        pick.innerHTML=h+'<option value="__other">another model…</option>';
+        pick.value=cur||(dflt?'':ms[0]||''); if(!dflt && !cur && ms[0]){ $('paintModel').value=ms[0]; paintSave(); } };
+      draw();
+      if(paintModelsSeen[key]===undefined && (c.provider==='openrouter'||c.baseURL)){ paintModelsSeen[key]=null;
+        try{ paintModelsSeen[key]=await P.listModels(c.provider,c.baseURL,c.apiKey); }catch{ paintModelsSeen[key]=[]; } draw(); } };
+    $('paintPick').onchange=()=>{ let v=$('paintPick').value;
+      if(v==='__other'){ v=(prompt('Model name, as the server or OpenRouter names it:',$('paintModel').value)||'').trim(); if(!v){ paintShow(); return; } }
+      $('paintModel').value=v; paintSave(); paintShow(); };
     $('paintProv').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; P.setConfig({provider:b.dataset.p}); paintShow(); };
-    for(const id of ['paintURL','paintKey','paintKeyOR','paintModel','paintSteps']) $(id).onchange=paintSave;
+    for(const id of ['paintURL','paintKey','paintKeyOR','paintModel','paintSteps']) $(id).onchange=()=>{ paintSave(); if(id==='paintURL'||id==='paintKey') paintShow(); };   // a new address: its models
     $('paintDetect').onclick=async()=>{ const btn=$('paintDetect'), box=$('paintFound');
       btn.disabled=true; btn.textContent='Detecting…'; box.hidden=false; box.textContent='Looking for local image servers (7860, 7861, 3000, 8080, 8081)…';
       try{
@@ -844,6 +874,8 @@ const words=${JSON.stringify(words)};
 const appLink=l=>{const a=new URLSearchParams(); a.set('play','1'); if(qs.has('art')) a.set('art','1'); if(qs.get('brain')) a.set('model',qs.get('brain')); if(qs.get('llm')) a.set('llm',qs.get('llm')); const s=a.toString(); return s? l.replace('/app/#','/app/?'+s+'#') : l;};
 const reviseWith=()=>{ let mem={}; try{ mem=JSON.parse(localStorage.getItem('tablefolk.worldgen')||'{}')||{}; }catch{} const w=f?.dataset.where||qs.get('where')||(qs.get('how')==='browser'?'browser':mem.where||'own'), ag=f?(!f.agent.disabled&&f.agent.checked):qs.get('agent')==='1', th=f?!!f.think.checked:(qs.has('think')?qs.get('think')!=='0':mem.think!==false); if(w==='browser') return ag&&window.tfWorldAgent?.session?{where:'agent'}:{}; if(w==='own') return {where:'own',agent:ag,think:th}; return {where:w,model:(f?$('model')?.value:qs.get('model'))||mem.model||''}; };
 if(SAVED && window.tfBuilder) window.tfBuilder.show(SAVED,{appLink,revise:reviseWith});
+// nothing asked for: the world last edited in this browser comes back (builder.js keeps it)
+else if(!words && !qs.get('open') && window.tfBuilder?.restoreLast) window.tfBuilder.restoreLast({appLink,revise:reviseWith});
 if(words){
   const q=new URLSearchParams(qs); q.set('prompt',words); q.set('stream','1'); q.delete('view');
   const t0=Date.now();

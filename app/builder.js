@@ -5,6 +5,10 @@
  *
  *   window.tfBuilder.show({ scenario, model?, ms? }, { appLink, revise })
  *     revise: { where, model } for POST /api/revise (where the world was built)
+ *   window.tfBuilder.restoreLast({ appLink, revise })   the world last edited in this
+ *     browser, again (kept in IndexedDB 'tablefolk-builder' a few seconds after each change)
+ *   "Edit a world" (worldgen-core.js #openBar): every world in scenarios/ (/api/worlds,
+ *     grouped: last edited, worlds to try, every other, tests), a file, or a drop anywhere
  *
  * Ask the AI for changes: a request goes to POST /api/revise with the
  * scenario (server/generate.js), the reply replaces it; undo steps back.
@@ -971,38 +975,82 @@
   }
   async function openBuiltin(slugOrFile) {
     if (!slugOrFile) return;
+    if (slugOrFile === '__last') { const l = await lastWorld.get(); if (l) restore(l); return; }
     let file = slugOrFile.endsWith('.json') ? slugOrFile : '';
     if (!file) {
-      try {
-        const list = await (await fetch('/scenarios/showcase.json')).json();
-        const norm = s => String(s || '').toLowerCase().replace(/^the-/, '').replace(/\.json$/, '');
-        const hit = list.find(x => norm(x.file) === norm(slugOrFile) || norm(x.slug) === norm(slugOrFile) || norm(x.title) === norm(slugOrFile));
-        file = hit?.file || (slugOrFile + '.json');
-      } catch { file = slugOrFile + '.json'; }
+      const norm = s => String(s || '').toLowerCase().replace(/^the-/, '').replace(/\.json$/, '');
+      const list = await worldList();
+      const hit = list.find(x => norm(x.file) === norm(slugOrFile) || norm(x.title) === norm(slugOrFile));
+      file = hit?.file || (slugOrFile + '.json');
     }
     const r = await fetch('/scenarios/' + file);
     if (!r.ok) throw new Error('Could not load /scenarios/' + file + ' (' + r.status + ')');
     const data = await r.json();
     openWorld(data, file);
   }
+  // Every world in scenarios/ (/api/worlds: server/worlds.js), or the showcase where that is missing
+  let worldsP = null;
+  function worldList() {
+    return worldsP ||= fetch('/api/worlds').then(r => r.ok ? r.json() : Promise.reject()).catch(() =>
+      fetch('/scenarios/showcase.json').then(r => r.json()).then(l => l.map((w, i) => ({ file: w.file, title: w.title, showcase: i }))).catch(() => []));
+  }
+  // "Edit a world": the one edited last (this browser), the worlds to try (package games first), every other one
+  async function fillWorldSelect() {
+    const sel = $('openBuiltinWorld'); if (!sel) return;
+    const [list, last] = await Promise.all([worldList(), lastWorld.get()]);
+    const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const opt = w => `<option value="${e(w.file)}">${e(w.title)}${w.packages?.length ? ' · ' + e(w.packages.join(', ')) : ''}</option>`;
+    const shown = list.filter(w => w.showcase != null).sort((a, b) => a.showcase - b.showcase);
+    const rest = list.filter(w => w.showcase == null && !w.test).sort((a, b) => a.title.localeCompare(b.title));
+    const tests = list.filter(w => w.showcase == null && w.test);
+    sel.innerHTML = '<option value="">Choose a world…</option>'
+      + (last ? `<optgroup label="Last edited in this browser"><option value="__last">${e(last.title || 'untitled world')} · ${e(ago(last.at))}</option></optgroup>` : '')
+      + (shown.length ? '<optgroup label="Worlds to try">' + shown.map(opt).join('') + '</optgroup>' : '')
+      + (rest.length ? '<optgroup label="Every other world">' + rest.map(opt).join('') + '</optgroup>' : '')
+      + (tests.length ? '<optgroup label="Tests and demos">' + tests.map(opt).join('') + '</optgroup>' : '');
+  }
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(); };
+
+  // ---- the world being edited, kept in this browser (IndexedDB: pictures make worlds too big for localStorage) ----
+  // Saved a few seconds after each change and when the page is left; the page opens it
+  // again when it is loaded with nothing else to show (worldgen-core.js: restoreLast).
+  const lastWorld = (() => {
+    const db = () => new Promise((res, rej) => { const q = indexedDB.open('tablefolk-builder', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { d.close(); res(r?.result); }; t.onerror = () => { d.close(); rej(t.error); }; }); };
+    return {
+      get: () => tx('readonly', st => st.get('last')).then(v => v && typeof v.json === 'string' ? { ...v, scenario: JSON.parse(v.json) } : null).catch(() => null),
+      put: v => tx('readwrite', st => st.put(v, 'last')).catch(e => console.warn('[builder] could not keep the world', e)),
+    };
+  })();
+  let keptJson = '';
+  function keepWorld() {
+    if (!scn) return;
+    let json; try { json = JSON.stringify(scn); } catch { return; }
+    if (json === keptJson) return;
+    keptJson = json; lastWorld.put({ json, title: scn.title || '', at: Date.now(), from: String(meta?.model || '') });
+  }
+  setInterval(keepWorld, 3000);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepWorld(); });
+  addEventListener('pagehide', keepWorld);
+  function restore(l, o = {}) {
+    keptJson = l.json;
+    let rv = o.revise || revise; try { if (!o.revise && typeof reviseWith === 'function') rv = reviseWith; } catch {}
+    window.tfBuilder.show({ scenario: l.scenario, model: 'this browser', ms: 0 }, { appLink: o.appLink || appLink, revise: rv, opened: true, noScroll: true });
+    msg('reopened ' + (l.title || 'the world') + ', last edited ' + ago(l.at));
+    const n = $('openBarNote'); if (n) n.textContent = 'reopened “' + (l.title || 'your world') + '” (last edited ' + ago(l.at) + '): pick another, or describe a new one below';
+  }
+  async function restoreLast(o) { if (scn) return false; const l = await lastWorld.get(); if (!l || scn) return false; restore(l, o); return true; }
+
   (async () => {
     const sel = $('openBuiltinWorld');
     try {
-      const list = await (await fetch('/scenarios/showcase.json')).json();
-      if (sel && Array.isArray(list)) {
-        for (const item of list) {
-          if (!item?.file) continue;
-          const opt = document.createElement('option');
-          opt.value = item.file;
-          opt.textContent = (item.title || item.file) + (item.slug ? ` (/${item.slug})` : '');
-          sel.appendChild(opt);
-        }
-        sel.addEventListener('change', async () => {
-          if (!sel.value) return;
-          try { await openBuiltin(sel.value); } catch (err) { alert(err.message); }
-          sel.value = '';
-        });
-      }
+      await fillWorldSelect();
+      sel?.addEventListener('change', async () => {
+        if (!sel.value) return;
+        try { await openBuiltin(sel.value); } catch (err) { alert(err.message); }
+        sel.value = '';
+        fillWorldSelect();
+      });
       const openParam = new URLSearchParams(location.search).get('open');
       if (openParam) await openBuiltin(openParam);
     } catch {}
@@ -1012,7 +1060,8 @@
     try { openWorld(await WF().pick()); } catch (err) { alert(err.message); }
   });
   let dragDepth = 0;
-  const setDrag = on => { const el = $('openWorldFile'); if (el) el.classList.toggle('dragover', !!on); };
+  // dragging a file over the page: a veil over all of it says where it goes (worldgen-core.js .dropveil)
+  const setDrag = on => { document.documentElement.classList.toggle('tf-dragging', !!on); };
   window.addEventListener('dragenter', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { dragDepth++; setDrag(true); } });
   window.addEventListener('dragleave', () => { if (dragDepth > 0 && --dragDepth === 0) setDrag(false); });
   window.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file') && !e.target.closest?.('input[type=file]')) { e.preventDefault(); setDrag(true); } });
@@ -1563,6 +1612,7 @@
     },
     improve, paintPending, pendingPictures, get agent() { return agent; }, get editor() { return ed; },
     get scenario() { return scn; },
+    restoreLast,
     encode,
   };
 })();

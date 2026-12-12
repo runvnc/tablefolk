@@ -7,6 +7,7 @@
 // (server/worldgen-core.js). Requests reach it only when no file matches.
 //
 //   /builder, /builder/<prompt> the builder page (worldPage); /world/... redirects there
+//   /api/worlds                 the worlds in scenarios/ (the builder's "Edit a world" list; server/worlds.js)
 //   /api/worldgen/options       in this browser, your own key
 //   /api/worldgen/messages      POST: the generator's messages for your own model
 //   /api/finish                 POST: checks a world (nothing is saved)
@@ -78,6 +79,7 @@ export default {
     if (url.hostname === 'www.tablefolk.world') return Response.redirect('https://tablefolk.world' + p + url.search, 301);
     if (p === '/world' || p.startsWith('/world/')) return new Response(null, { status: 308, headers: { Location: '/builder' + p.slice(6) + url.search } });
     if (p === '/builder' || p.startsWith('/builder/')) return new Response(worldPage(url, { admin: false, defaultView: 'builder' }), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...ISOLATE } });
+    if (p === '/api/worlds') return json(DATA.worlds || []);
     if (p === '/api/worldgen/options') return json(options());
     if (p === '/api/worldgen/messages') return req.method === 'POST' ? messages(req) : json({ error: 'POST {prompt, mode} or {scenario, request}' }, 405);
     if (p === '/api/finish') return req.method === 'POST' ? finish(req) : json({ error: 'POST {scenario}' }, 405);

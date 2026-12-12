@@ -227,6 +227,30 @@ the temper, who monsters hunt, talk-only, and the threats (kind, body,
 count, when, every); the **Characters** tab each one's job (a list of the
 jobs), home, workplace and temper.
 
+## Editing a world you already have
+
+The **Edit a world** bar at the top of the page opens a world into the
+workspace below:
+
+- **Choose a world…**: every world that comes with the game, grouped: the
+  world you edited last in this browser, the worlds to try (the package
+  games first: Thornfield, The Keeper's Lair, The Night Watch, God of
+  Ashford, Hearth Spirit…), every other world, then tests and demos. A
+  package world shows the packages it uses. `/builder/?open=keeper-lair`
+  opens one from a link.
+- **Open a file…**: a Tablefolk picture (.png), .zip or .json; or drop one
+  anywhere on the page (the whole page shows where it goes).
+- **The world you were editing comes back**: the builder keeps it in this
+  browser (a few seconds after each change, and when you leave the page),
+  and opening `/builder/` with nothing else asked for reopens it. It is kept
+  in this browser only; save a file (**.zip**, **.json**, **Share as a
+  picture**) to keep it anywhere else.
+
+The **Pictures** panel's model is a dropdown too: OpenRouter's models that
+make images (newest first), or the models your image server lists (Forge /
+A1111 checkpoints, an OpenAI-style `/v1/models`), with **another model…** to
+type a name.
+
 ## The workspace
 
 When a world is ready the builder stays on the page (`app/builder.js`):

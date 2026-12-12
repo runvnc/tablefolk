@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- **World builder: Edit a world.** A bar at the top of the page picks any world that comes with the game (the package games first, then every other world, tests last; `GET /api/worlds`, `server/worlds.js`) or opens a file; a file dragged anywhere on the page shows where it goes. The world you were editing is kept in this browser (IndexedDB) and comes back when you open the builder again. The Pictures panel's model is a dropdown: OpenRouter's image models newest first, or the image server's own, with "another model…".
 - **Wolves (and pigs) run head first.** The wolf model (the Night Watch's dire wolf too) and the pig faced backwards: they walked tail first, which once they galloped looked like running backwards. Both turned round (`ry`); the other animals were checked walking past and lead with the head.
 - World builder, your own OpenRouter key: the model is a dropdown (the suggested ones, then all of OpenRouter's, newest first; "another model…" to type one) in place of the text field. The model field's suggestion list filtered by the name already in it, so it showed one model or none.
 - **A click attacks, Ctrl-click walks.** With an avatar, a click attacks like F (the foe clicked, or the nearest in reach), in first person too; Ctrl-click (⌘ on a Mac) walks somewhere. Things and friendly characters still answer a click as before; turn-by-turn play still walks on a plain click.

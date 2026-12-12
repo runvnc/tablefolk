@@ -74,6 +74,7 @@ const data = {
   packVoices: packVoices(),
   voices: { voices: voices(), ttsEngine: config.ttsEngine },
   scenarios: readdirSync(join(ROOT, 'scenarios')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)),
+  worlds: (await import('../server/worlds.js')).listWorlds(join(ROOT, 'scenarios')),   // the builder's "Edit a world" list (/api/worlds)
   skills: list('skills', 'skill.json'),
   roles: list('roles', 'role.json'),
   built: new Date().toISOString(),

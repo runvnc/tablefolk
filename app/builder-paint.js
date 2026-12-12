@@ -344,6 +344,18 @@
       return { provider: 'openai', baseURL: clean, label, models };
     } catch { return null; }
   }
+  // The models for the builder's Pictures dropdown: one server's (a1111 /sdapi/v1/sd-models,
+  // OpenAI-style /v1/models), or OpenRouter's that make images, newest first (its public /models)
+  async function listModels(provider, baseURL = '', apiKey = '') {
+    if (provider === 'openrouter') {
+      const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(15000) });
+      const j = await r.json();
+      return (j.data || []).filter(m => m.id && (m.architecture?.output_modalities || []).includes('image'))
+        .sort((a, b) => (b.created || 0) - (a.created || 0)).map(m => m.id);
+    }
+    const r = provider === 'a1111' ? await probeA1111(baseURL, apiKey) : provider === 'openai' ? await probeOpenAI(baseURL, apiKey, true) : null;
+    return r?.models || [];
+  }
   async function detect({ url = '', apiKey = '' } = {}) {
     const probes = [];
     const seen = new Set();
@@ -413,5 +425,5 @@
   }
   const fromFile = (file, { kind = 'painting' } = {}) => toJpeg(file, SIZE[kind] || SIZE.painting);
 
-  window.tfPaint = { paint, fromFile, agreed, unload, SIZE, getConfig, setConfig, detect, OPENROUTER_MODELS, SD_SERVER_CMD, SD_SERVER_NATIVE_CMD };
+  window.tfPaint = { paint, fromFile, agreed, unload, SIZE, getConfig, setConfig, detect, listModels, OPENROUTER_MODELS, SD_SERVER_CMD, SD_SERVER_NATIVE_CMD };
 })();
