@@ -35,10 +35,24 @@ export const SIZES = {
 // model, so the 9B and 27B take their base models' projectors: Qwen3.5-9B's and Qwen3.8-27B's
 // (unsloth's F16 files, Apache-2.0, pinned; the engine wants F16 or F32 for its vector tensors,
 // so not BF16). The engine checks the projector's width against the model when it loads.
+// Mirrored on R2 2026-12-12 (tools/r2-copy/bonsai-sight.json, SHA-256 checked): used where the
+// mirror is allowed and answers, as for the model; else Hugging Face.
 const MMPROJ = {
-  '9B': { url: 'https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf', gb: 0.86 },
-  '27B': { url: 'https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-F16.gguf', gb: 0.86 },
+  '9B': { path: 'unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf', gb: 0.86 },
+  '27B': { path: 'unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-F16.gguf', gb: 0.86 },
 };
+const MMPROJ_MIRROR = 'https://geebr-models.mindroot.io/bonsai/hf/';
+async function projectorUrl(size) {
+  const p = MMPROJ[size]; if (!p) return null;
+  if (mirrorAllowed()) {
+    try {
+      const r = await fetch(MMPROJ_MIRROR + p.path, { cache: 'no-store', headers: { Range: 'bytes=0-0' } });
+      await r.body?.cancel();
+      if (r.ok) return MMPROJ_MIRROR + p.path;
+    } catch {}
+  }
+  return 'https://huggingface.co/' + p.path;
+}
 export const sightGB = (size = '27B') => MMPROJ[size]?.gb || 0;
 // the player's choice: ?bonsaisight=1 (or 0), else localStorage tablefolk_bonsai_sight ('1' on)
 export function bonsaiSightWanted() {
@@ -138,7 +152,7 @@ export async function loadBonsai2(onStatus = () => {}, { context = CONTEXT, size
   // a download names its source and speed (@tablefolk/models); its summary goes to "This device"
   const srcUrl = source === S.mirror ? S.mirror : 'https://huggingface.co/' + S.repo;
   let dl = null;
-  const proj = sight ? MMPROJ[size]?.url || null : null;
+  const proj = sight ? await projectorUrl(size) : null;
   const load = mmproj => E.Qwen3_5ForConditionalGeneration.from_pretrained(source, {
     file: S.file, mmproj, maxLength: context, ...(S.revision && source === S.repo ? { revision: S.revision } : {}),
     onProgress: e => {

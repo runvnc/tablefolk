@@ -190,7 +190,7 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     stock Qwen3.5 (its BF16 file is exactly Qwen3.5-2B's size; the Hadamard
     rotation lives inside the language model), so the 9B takes unsloth's
     Qwen3.5-9B `mmproj-F16.gguf` and the 27B Qwen3.8-27B's (pinned
-    revisions, Hugging Face; not mirrored on R2 yet). F16, not BF16: the
+    revisions; mirrored on R2 2026-12-12 under `bonsai/hf/` (`tools/r2-copy/bonsai-sight.json`), used where `mirrorAllowed()` and the mirror answers, else Hugging Face). F16, not BF16: the
     engine wants F16/F32 vector tensors. The engine's header check
     (`Qwen3_5ForConditionalGeneration.checkAvailability(repo, {file,
     mmproj})`) says ok for both pairs and refuses a wrong one ("projects to
@@ -226,7 +226,7 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     package added, so it stays). Test: `tools/browser-test/sight-test.mjs`.
   - **Next for sight in the browser**: run Bonsai 2.5 27B with its projector
     on a 16 GB card (rented) through `bonsai-sight-test.mjs 27B` and the map
-    questions; mirror both projectors on R2 if it stays.
+    questions.
   - **For players: Settings > "Characters' brain online"** (`online-brain.js`,
     2026-11-12): "sign in with OpenRouter" (OAuth PKCE through
     `worldgen-own.js`, the world builder's own sign-in: OpenRouter returns

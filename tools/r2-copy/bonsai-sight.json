@@ -1,0 +1,4 @@
+[
+  { "repo": "unsloth/Qwen3.5-9B-GGUF", "rev": "3885219b6810b007914f3a7950a8d1b469d598a5", "dest": "bonsai/hf/", "include": "^mmproj-F16\\.gguf$" },
+  { "repo": "unsloth/Qwen3.8-27B-GGUF", "rev": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "dest": "bonsai/hf/", "include": "^mmproj-F16\\.gguf$" }
+]

@@ -20,3 +20,4 @@ A list (`paint.json`) names repos pinned to a commit, a destination prefix and
 `include` / `exclude` regexes; files land at
 `<dest><repo>/resolve/<rev>/<path>`, Hugging Face's own layout. Uploads cost the
 owner money: ask first. 2026-11-15: the painting models, 1.65 GB in 137 s.
+2026-12-12: the Bonsai sight projectors (`bonsai-sight.json`), 1.85 GB in 38 s.
