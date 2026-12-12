@@ -37,29 +37,30 @@
     ['ui-polish.js?v=20261107a'],
     ['tabs.js?v=20261206a'],
     ['library.js?v=20261018a'],
-    ['packs.js?v=20261120c'],
+    ['packs.js?v=20261212a'],
     ['https://cdn.babylonjs.com/babylon.js'],
     ['https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js'],
     ['https://cdn.babylonjs.com/havok/HavokPhysics_umd.js'],
-    ['loading.js?v=20261122g'],
+    ['loading.js?v=20261210b'],
     ['world-file.js?v=20261206a'],
     ['tts/voice-sample.js?v=20261115b'],
     ['tts/pocket-tts-manager.js?v=20261206a'],
     ['tts/tts-ui.js?v=20261122a'],
     ['load-status.js?v=20261202a'],
     ['look.js?v=20261120a'],
-    ['sky.js?v=20261206a'],
+    ['sky.js?v=20261210a'],
     ['perf-monitor.js?v=20261018a'],
-    ['graphics-settings.js?v=20261127c'],
+    ['graphics-settings.js?v=20261210d'],
     ['terrain-hd.js?v=20261019c'],
+    ['cpu2d.js?v=20261210c'],
     ['app.js?v=20261212b'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261212a'],
     ['spells.js?v=20261127a'],
     ['reactions.js?v=20261115b'],
-    ['terrain.js?v=20261206a'],
-    ['surroundings.js?v=20261122b'],
+    ['terrain.js?v=20261210a'],
+    ['surroundings.js?v=20261210a'],
     ['buildings.js?v=20261206a'],
     ['walls.js?v=20261206a'],
     ['darkness.js?v=20261122a'],
@@ -72,16 +73,16 @@
     ['senses.js?v=20261212a'],
     ['sight.js?v=20261212c'],
     ['packages.js?v=20261212a'],
-    ['embed.js?v=20261205a'],
-    ['books.js?v=20261206b'],
+    ['embed.js?v=20261211p'],
+    ['books.js?v=20261211p'],
     ['book-reader.js?v=20261206b'],
     ['debug-panel.js?v=20261206c'],
     ['mind.js?v=20261206a'],
-    ['uses.js?v=20261122a'],
+    ['uses.js?v=20261211s'],
     ['roles.js?v=20261120c'],
     ['play.js?v=20261212a'],
     ['animals.js?v=20261114c'],
-    ['live.js?v=20261206a'],
+    ['live.js?v=20261212a'],
     ['director.js?v=20261127a'],
     ['clock.js?v=20261127a'],
     ['jobs.js?v=20261128b'],
@@ -90,23 +91,23 @@
     ['autonomy-profile.js?v=20261127c'],
     ['agency.js?v=20261127e'],
     ['modes-core.js?v=20261203a'],
-    ['modes.js?v=20261204a'],
+    ['modes.js?v=20261212a'],
     ['plan-core.js?v=20261127f'],
     ['orders-core.js?v=20261127c'],
     ['weather.js?v=20261127b'],
     ['powers.js?v=20261203a'],
     ['designate.js?v=20261203a'],
     ['orders.js?v=20261203a'],
-    ['decider.js?v=20261127c'],
+    ['decider.js?v=20261210d'],
     ['speech-input.js?v=20261204b'],
-    ['worldgen-own.js?v=20261207a'],
+    ['worldgen-own.js?v=20261211d'],
     ['online-brain.js?v=20261206a'],
     ['menus.js?v=20261203a', 'module'],
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261212a'],
     ['trade.js?v=20261024c'],
     ['procgen.js?v=20261128b'],
-    ['scenario.js?v=20261206b'],
+    ['scenario.js?v=20261212a'],
     ['sections.js?v=20261121c'],
     ['registry.js?v=20261120b'],
     ['tabletop.js?v=20261127d'],
@@ -174,8 +175,15 @@
   }
 
   async function start() {
-    const devWebGL = new URLSearchParams(location.search).has('webgl');
-    if (!devWebGL && (!('gpu' in navigator) || !navigator.gpu)) {
+    const q = new URLSearchParams(location.search);
+    const gfxQ = q.get('gfx');
+    let savedCpu2D = false, savedUltra = false;
+    try {
+      savedCpu2D = sessionStorage.getItem('tablefolk_cpu2d') === '1' || JSON.parse(localStorage.getItem('tablefolkGfxSettings') || '{}').quality === 'cpu2d';
+      savedUltra = sessionStorage.getItem('tablefolk_ultralow_fallback') === '1';
+    } catch {}
+    const skipGpuCheck = q.has('webgl') || gfxQ === '2d' || gfxQ === 'cpu2d' || gfxQ === 'ultralow' || savedCpu2D || savedUltra;
+    if (!skipGpuCheck && (!('gpu' in navigator) || !navigator.gpu)) {
       showCompatibility(
         'WebGPU is not available in this browser.',
         'The WebGPU browser API was not found. No model or world files were loaded.'
@@ -184,7 +192,7 @@
     }
 
     let adapter;
-    if (!devWebGL) {
+    if (!skipGpuCheck) {
       try {
         adapter = await navigator.gpu.requestAdapter();
       } catch (error) {

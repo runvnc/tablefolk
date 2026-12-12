@@ -385,7 +385,7 @@
       <p class="pane-note">Everything below defaults to the original look. Turning things down trades a little visual fidelity for smoother frames - worth trying if the world feels heavy or you notice audio glitching while things render.</p>
       <div class="section-subtitle">Quality</div>
       <div class="custom-grid">
-        <label>Scene <select id="gfxQuality"><option value="light">light (default)</option><option value="medium">medium (detailed models, lighter)</option><option value="high">high (full detail)</option></select></label>
+        <label>Scene <select id="gfxQuality"><option value="cpu2d">2D Tiles (0 GPU / 0 VRAM)</option><option value="ultralow">Retro 3D (WebGL2, low VRAM)</option><option value="light">light (default)</option><option value="medium">medium (detailed models, lighter)</option><option value="high">high (full detail)</option></select></label>
       </div>
       <small class="pane-note">Light (the default) has no post effects and a smaller sun shadow map, lighter ground textures and no ground cover, leaving the graphics card to the characters and their voices. Medium adds grass and flowers, roughness and occlusion on the ground and bloom; high adds ambient occlusion and 2k ground textures. Changing this reloads the page.</small>
       <div class="section-subtitle">While a character is thinking</div>
@@ -430,6 +430,10 @@
       <div class="section-subtitle">Brain options</div>
       <details id="llmEndpointBox" class="llm-endpoint">
         <summary>Your own AI server or OpenRouter key (the "endpoint" brain)</summary>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+          <button id="llmDetectBtn" type="button" title="Scan localhost ports for Strata, llama-server, Ollama, LM Studio, vLLM, or oMLX">Detect local server</button>
+          <button id="llmOpenRouterBtn" type="button" title="Sign in with OpenRouter OAuth2 PKCE (your own key/credits)">Sign in with OpenRouter</button>
+        </div>
         <label>Preset <select id="llmPreset"><option value="">(choose one to fill the fields)</option>
           <option value="/api/llm/v1|">This server's default</option>
           <option value="https://openrouter.ai/api/v1|google/gemma-4-26b-a4b-it">Gemma 4 26B: OpenRouter with your own key</option>
@@ -500,7 +504,7 @@
   </div>
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
-  <script src="diagnostics.js?v=20261204b"></script>
+  <script src="diagnostics.js?v=20261211a"></script>
   <script src="preflight.js?v=20261212e"></script>
 </body>
 </html>

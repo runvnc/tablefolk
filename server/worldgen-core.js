@@ -311,7 +311,7 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
   const qs = new URLSearchParams(url.search);
   const view = words && (qs.get('view') || defaultView) === 'loading' ? 'loading' : 'builder';
   const builderBody = `<header class="top"><a class="brand" href="/builder/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22l12 7 12-7-12-7z" fill="var(--accent)" opacity=".35"/><path d="M4 16l12 7 12-7-12-7z" fill="var(--accent)" opacity=".6"/><path d="M4 10l12 7 12-7L16 3z" fill="var(--accent)"/></svg><b>Tablefolk</b><span>world builder</span></a>
-<nav><a href="/app/?play=1">play the world</a>${admin ? '<a href="/admin">admin</a>' : ''}</nav></header>
+<nav><a class="navpill" href="/app/?play=1">Play the world</a>${admin ? '<a href="/admin">Admin</a>' : ''}</nav></header>
 <section class="create${words || saved ? ' compact' : ''}">
 <h1>${words || saved ? 'Build another world' : 'Describe a world, and it is built for you'}</h1>
 <form id="f" autocomplete="off">
@@ -320,21 +320,27 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
   <div class="opts">
     <div class="field"><span class="lbl">Where the model runs</span><div class="seg" id="where" role="radiogroup" aria-label="where the model runs"><span class="muted">loading…</span></div></div>
     <label class="field"><span class="lbl">Model</span><select name="model" id="model"></select></label>
-    <label class="field" id="styleBox" hidden><span class="lbl">How</span><select name="style"><option value="steps">step by step</option><option value="one">whole world at once</option></select></label>
-    <label class="field" id="sizeBox"><span class="lbl">Size</span><select name="size"><option value="">normal</option><option value="large">large</option><option value="huge">huge</option></select></label>
-    <label class="field" id="sectionsBox" title="A bigger world in several maps joined by links: dungeon levels by stairs, or a village with the forest and the cave next to it; each part is built as its own map and they are joined for you"><span class="lbl">World</span><select name="sections"><option value="">one map</option><option value="2">in 2 sections</option><option value="3">in 3 sections</option><option value="4">in 4 sections</option><option value="5">in 5 sections</option></select></label>
-    <label class="field" id="shapeBox" hidden><span class="lbl">Shape</span><select name="shape"><option value="auto">let the builder decide</option><option value="levels">levels (joined by stairs)</option><option value="region">a region (a hub and the land around it)</option></select></label>
-    <label class="field" id="thinkBox" hidden><span class="lbl">Think first</span><input type="checkbox" name="think"></label>
-    <label class="field" id="improveBox" title="After the world is built, the AI looks at the whole map, finds problems and things to improve, and changes it; then the pictures it asked for are painted in this browser"><span class="lbl">Look it over</span><select name="improve"><option value="">no</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option></select></label>
-    <label class="field" id="agentBox" title="The model builds the world with tools, step by step, checks its own work, and stays ready for more changes"><span class="lbl">Agent mode</span><input type="checkbox" name="agent"></label>
-    <label class="field" id="modeBox"><span class="lbl">Map</span><select name="mode"><option value="auto">any kind</option><option value="generate">generated rooms</option><option value="grid">drawn grid</option><option value="map">layout lines</option></select></label>
+    <div class="toggles">
+      <label class="pill" id="agentBox" title="The model builds the world with tools, step by step, checks its own work, and stays ready for more changes"><input type="checkbox" name="agent"><span>Agent mode</span></label>
+      <label class="pill" id="thinkBox" title="Let reasoning models think before answering (uncheck for faster replies)"><input type="checkbox" name="think"><span>Thinking</span></label>
+    </div>
   </div>
-  <p class="note" id="whereNote"></p>
-  <p class="note" id="agentNote"></p>
-  <p class="note" id="secNote" hidden>With a local server or OpenRouter, worlds in sections are built in agent mode: with agent mode off this builds one map.</p>
-  ${view === 'builder' ? '<p class="note">Or <a href="#" id="openWorldFile">open a world file</a> (a picture, .zip or .json shared from Tablefolk), or drop one on this page.</p>' : ''}
-  <p id="byoNote" hidden>This site does not pay for the AI that writes worlds: use a model that runs in your browser (free, once downloaded), or a local server (any OpenAI-compatible server, on this computer or elsewhere), or your own <a href="https://openrouter.ai" target="_blank" rel="noopener">OpenRouter</a> key.</p>
-  <div id="ownBox" class="own" hidden>
+  <details class="moreopts" id="moreOpts">
+    <summary><span class="more-l"><b>World options</b> <span class="muted" id="moreSummary">· normal · one map</span></span><span class="more-r"></span></summary>
+    <div class="opts moregrid">
+      <label class="field" id="sizeBox"><span class="lbl">Size</span><select name="size"><option value="">normal</option><option value="large">large</option><option value="huge">huge</option></select></label>
+      <label class="field" id="sectionsBox" title="A bigger world in several maps joined by links: dungeon levels by stairs, or a village with the forest and the cave next to it; each part is built as its own map and they are joined for you"><span class="lbl">World</span><select name="sections"><option value="">one map</option><option value="2">in 2 sections</option><option value="3">in 3 sections</option><option value="4">in 4 sections</option><option value="5">in 5 sections</option></select></label>
+      <label class="field" id="shapeBox" hidden><span class="lbl">Shape</span><select name="shape"><option value="auto">let the builder decide</option><option value="levels">levels (joined by stairs)</option><option value="region">a region (a hub and the land around it)</option></select></label>
+      <label class="field" id="improveBox" title="After the world is built, the AI looks at the whole map, finds problems and things to improve, and changes it; then the pictures it asked for are painted in this browser"><span class="lbl">Look it over</span><select name="improve"><option value="">no</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option></select></label>
+      <label class="field" id="modeBox"><span class="lbl">Map</span><select name="mode"><option value="auto">any kind</option><option value="generate">generated rooms</option><option value="grid">drawn grid</option><option value="map">layout lines</option></select></label>
+      <label class="field" id="styleBox" hidden><span class="lbl">How</span><select name="style"><option value="steps">step by step</option><option value="one">whole world at once</option></select></label>
+    </div>
+  </details>
+  <div class="hintbar"><span id="whereNote"></span><span id="agentNote"></span><span id="secNote" hidden>With a local server or OpenRouter, worlds in sections are built in agent mode.</span></div>
+  <details id="ownBox" class="own" hidden>
+    <summary id="ownSummary"><span class="ownsum-l"><span class="owndot" id="ownDot"></span><b id="ownSumTitle">Local server</b><span class="muted" id="ownSumDetail"></span></span><span class="ownsum-r"></span></summary>
+    <div class="ownbody">
+    <p id="byoNote" class="muted wide" hidden>This site does not pay for the AI that writes worlds: use a model in your browser (free, once downloaded), a local server, or your own <a href="https://openrouter.ai" target="_blank" rel="noopener">OpenRouter</a> key.</p>
     <div class="seg" id="ownProv" role="radiogroup" aria-label="whose model"><button type="button" role="radio" data-p="custom">Local server</button><button type="button" role="radio" data-p="openrouter">OpenRouter</button><button type="button" role="radio" data-p="tablefolk" disabled title="A model on the server this page comes from: not available yet">This Tablefolk server <small>(not available yet)</small></button></div>
     <div id="ownOR" class="ownrow">
       <span id="ownSigned" class="muted"></span>
@@ -346,10 +352,10 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
       <p class="wide ownhead"><b>OpenAI-compatible server (local or remote)</b></p>
       <label class="field grow"><span class="lbl">Server address</span><input id="ownURL" placeholder="http://localhost:8080/v1" spellcheck="false"></label>
       <label class="field"><span class="lbl">Key (if it needs one)</span><input type="password" id="ownKeyC" autocomplete="off" spellcheck="false"></label>
-      <button type="button" class="small2 plain" id="ownDetect" title="Look for model servers on this computer: llama-server (8080), vLLM (8000), LM Studio (1234), Ollama (11434), text-generation-webui (5000)">Detect</button>
+      <button type="button" class="small2 plain" id="ownDetect" title="Look for model servers on this computer: llama-server (8080), Strata (8791), vLLM (8000), LM Studio (1234), Ollama (11434), text-generation-webui (5000)">Detect</button>
       <p class="wide access" id="ownAccess" hidden></p>
       <div class="wide muted" id="ownFound" hidden></div>
-      <p class="muted wide">The address of a server that speaks the OpenAI API (it ends in <code>/v1</code>): llama-server, vLLM, LM Studio, Ollama and others. It must allow requests from this site (CORS).</p>
+      <p class="muted wide">The address of a server that speaks the OpenAI API (it ends in <code>/v1</code>): llama-server, Strata, vLLM, LM Studio, Ollama and others. It must allow requests from this site (CORS).</p>
     </div>
     <div class="ownrow">
       <label class="field grow"><span class="lbl">Model</span><input id="ownModel" list="ownModels" spellcheck="false" placeholder="deepseek/deepseek-v4.1-flash-1017"><datalist id="ownModels"></datalist></label>
@@ -358,7 +364,46 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
       <label class="check"><input type="checkbox" id="ownPlay"> also for the characters when I play</label>
     </div>
     <p class="muted wide">Kept in this browser only, and sent only to the provider you chose: never to this site's server.</p>
-  </div>
+    </div>
+  </details>
+  ${view === 'builder' ? `<details id="paintBox" class="own">
+    <summary><span class="ownsum-l"><span class="owndot" id="paintDot"></span><b id="paintSumTitle">Pictures</b><span class="muted" id="paintSumDetail">· In-browser (tiny-sd)</span></span><span class="ownsum-r"></span></summary>
+    <div class="ownbody">
+      <div class="seg" id="paintProv" role="radiogroup" aria-label="image generator">
+        <button type="button" role="radio" data-p="browser">In-browser (tiny-sd)</button>
+        <button type="button" role="radio" data-p="openai">OpenAI API (/v1/images)</button>
+        <button type="button" role="radio" data-p="a1111">Forge / A1111 (/sdapi)</button>
+        <button type="button" role="radio" data-p="openrouter">OpenRouter</button>
+      </div>
+      <div id="paintBrowser" class="ownrow">
+        <p class="muted wide">Painted locally in this browser with <code>tiny-sd</code> (~0.9 GB one-time download). Nothing is sent anywhere.</p>
+      </div>
+      <div id="paintEndpoint" class="ownrow" hidden>
+        <label class="field grow"><span class="lbl">Image server address</span><input id="paintURL" placeholder="http://localhost:8080/v1" spellcheck="false"></label>
+        <label class="field"><span class="lbl">Key (optional)</span><input type="password" id="paintKey" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="small2 plain" id="paintDetect" title="Look for Forge / Automatic1111 (7860, 7861), Draw Things (3000), or sd-server / LocalAI (8080, 8081)">Detect</button>
+        <div class="wide muted" id="paintFound" hidden></div>
+        <p class="muted wide" id="paintEndpointNote"></p>
+      </div>
+      <div id="paintOR" class="ownrow" hidden>
+        <span id="paintORSigned" class="muted"></span>
+        <label class="field grow"><span class="lbl">Key (optional — reuses OpenRouter sign-in)</span><input type="password" id="paintKeyOR" placeholder="sk-or-…" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div id="paintModelRow" class="ownrow" hidden>
+        <label class="field grow"><span class="lbl">Model (optional for Forge / sd-server)</span><input id="paintModel" list="paintModels" spellcheck="false" placeholder=""><datalist id="paintModels"></datalist></label>
+        <label class="field" id="paintStepsBox" hidden><span class="lbl">Steps</span><input type="number" id="paintSteps" min="1" max="80" placeholder="20" style="width:84px"></label>
+      </div>
+      <div id="paintSdHelper" class="ownrow" style="padding-top:6px;border-top:1px solid var(--line)">
+        <span class="muted" style="flex:1;min-width:220px"><b>Quick local setup:</b> <code>sd-server</code> + Ternary Bonsai Image 4B (4-step FLUX.2 Klein, ~1.3 GB DiT)</span>
+        <button type="button" class="small2 plain" id="paintCopySd" title="Copy a one-line docker run command to download Ternary Bonsai Image 4B and start sd-server on port 8081 (CUDA)">Copy Docker command</button>
+        <button type="button" class="small2 plain" id="paintCopySdNative" title="Copy a one-line macOS/Linux command for native sd-server (Metal / CUDA / Vulkan) that downloads Ternary Bonsai Image 4B into ~/.cache/tablefolk-sd and starts on port 8081">Copy Native (Mac/Linux)</button>
+        <button type="button" class="small2 primary" id="paintStartSd" hidden title="Launch sd-server via Docker on this computer">Start sd-server</button>
+        <button type="button" class="small2 plain" id="paintStopSd" hidden title="Stop the local sd-server Docker container">Stop</button>
+        <p class="muted wide" id="paintSdStatus" hidden></p>
+      </div>
+    </div>
+  </details>` : ''}
+  ${view === 'builder' ? '<button type="button" id="openWorldFile" class="dropcard"><span class="dropicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6zm2 6v6m0-6l-2.5 2.5M12 10l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="droptxt"><b>Open an existing world file</b><span class="muted">Drop a Tablefolk picture (.png), .zip, or .json anywhere on this page, or click to browse</span></span><span class="dropbtn">Browse…</span></button><div class="ownrow" style="margin-top:8px"><label for="openBuiltinWorld" class="muted" style="white-space:nowrap">Or open a built-in world</label><select id="openBuiltinWorld" style="flex:1;min-width:180px"><option value="">Choose a built-in world…</option></select></div>' : ''}
 </form></section>
 <div class="card progress" id="card" ${words ? '' : 'hidden'}><div class="row1"><span class="spin" id="spin"></span><button type="button" id="stopBuild" hidden title="Stop building this world">■ Stop</button><span id="stage">${saved ? 'saved world' + (saved.prompt ? ': “' + esc(saved.prompt) + '”' : '') : 'starting…'}</span><span id="clock"></span></div><div id="problems"></div><div id="preview"></div><div id="result"></div></div>
 <div id="workspace" hidden>
@@ -379,20 +424,30 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
 *{box-sizing:border-box}@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 45%,transparent) transparent}}::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:9px}::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--accent) 70%,transparent)}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:min(1500px,100%);margin:0 auto;padding:0 20px 60px}
 a{color:var(--accent)}button,input,select,textarea{font:inherit;color:inherit}
-.top{display:flex;align-items:center;gap:16px;padding:14px 0}.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--fg);font-size:1.05rem}.brand svg{width:28px;height:28px}.brand span{color:var(--muted)}
-.top nav{margin-left:auto;display:flex;gap:16px}.top nav a{text-decoration:none;font-weight:600;font-size:.9rem}.top nav a:hover{text-decoration:underline}
-.create{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:var(--shadow);margin:8px 0 18px}
-.create h1{font-size:1.5rem;margin:0 0 14px;letter-spacing:-.01em}.create.compact{padding:14px 18px}.create.compact h1{font-size:1rem;color:var(--muted);margin:0 0 8px}
-.prompt{display:flex;gap:10px;align-items:stretch}.prompt textarea{flex:1;resize:vertical;min-height:52px;padding:.7rem .9rem;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:1.02rem;line-height:1.4}
-.prompt textarea:focus,select:focus,.seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:1px}
-button.primary{display:inline-flex;align-items:center;gap:7px;background:var(--accent);color:var(--bg);border:0;border-radius:12px;padding:.55rem 1.2rem;font-weight:700;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.15)}button.primary:hover{background:var(--accent2)}button.primary svg{width:18px;height:18px;fill:currentColor}
-.opts{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;align-items:flex-end}.field{display:flex;flex-direction:column;gap:4px;min-width:0}.lbl{font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.field select{padding:.45rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);max-width:340px}
+.top{display:flex;align-items:center;gap:16px;padding:14px 0 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);margin-bottom:12px}.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--fg);font-size:1.06rem;letter-spacing:-.01em}.brand svg{width:28px;height:28px}.brand span{color:var(--muted);font-weight:400}
+.top nav{margin-left:auto;display:flex;gap:12px;align-items:center}.top nav a{text-decoration:none;font-weight:600;font-size:.88rem}.top nav a:hover{text-decoration:underline}.top nav a.navpill{padding:.38rem .85rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg);transition:border-color .15s,background .15s}.top nav a.navpill:hover{text-decoration:none;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+.create{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px 20px;box-shadow:var(--shadow);margin:8px 0 18px}
+.create h1{font-size:1.45rem;margin:0 0 14px;letter-spacing:-.02em;font-weight:750}.create.compact{padding:14px 18px}.create.compact h1{font-size:1rem;color:var(--muted);margin:0 0 8px}
+.prompt{display:flex;gap:10px;align-items:stretch}.prompt textarea{flex:1;resize:vertical;min-height:56px;padding:.75rem .95rem;border-radius:13px;border:1px solid var(--line);background:var(--bg);font-size:1.02rem;line-height:1.45;transition:border-color .15s,box-shadow .15s}
+.prompt textarea:focus,select:focus,.seg button:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+button.primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--accent);color:var(--bg);border:0;border-radius:13px;padding:.6rem 1.35rem;font-weight:700;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.15);transition:background .15s,transform .08s}button.primary:hover{background:var(--accent2)}button.primary:active{transform:translateY(1px)}button.primary svg{width:18px;height:18px;fill:currentColor}
+.opts{display:flex;gap:12px 14px;flex-wrap:wrap;margin-top:12px;align-items:flex-end}.field{display:flex;flex-direction:column;gap:4px;min-width:0}.lbl{font-size:.72rem;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.field select{padding:.45rem .65rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);max-width:340px;cursor:pointer}
 .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px;flex-wrap:wrap}
-.seg button{border:0;background:none;padding:.38rem .8rem;border-radius:8px;cursor:pointer;font-weight:600;font-size:.88rem;color:var(--muted)}.seg button[aria-checked=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.14)}.seg button:disabled{opacity:.45;cursor:not-allowed}
-.note{margin:8px 0 0;color:var(--muted);font-size:.85rem;min-height:1.3em}
-.field[hidden]{display:none}#byoNote{margin:10px 0 0;font-size:.88rem}
-.own{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:10px}.own[hidden]{display:none}.ownrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.ownrow[hidden]{display:none}.own .grow{flex:1;min-width:200px}.own input:not([type=checkbox]){padding:.45rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}.own .wide{margin:0;flex-basis:100%}.own .check{display:flex;gap:6px;align-items:center;font-size:.88rem}button.small2{padding:.45rem .9rem;font-size:.9rem}button.plain{border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:600}button.plain:disabled{opacity:.6;cursor:progress}.own .ownhead{margin:0;font-size:.9rem}.seg button small{font-weight:400}
+.seg button{border:0;background:none;padding:.38rem .82rem;border-radius:8px;cursor:pointer;font-weight:600;font-size:.87rem;color:var(--muted);transition:background .15s,color .15s}.seg button[aria-checked=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.14)}.seg button:disabled{opacity:.45;cursor:not-allowed}
+.toggles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:.42rem .8rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:.86rem;font-weight:600;color:var(--muted);user-select:none;transition:border-color .15s,background .15s,color .15s}.pill:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pill:has(input:checked){border-color:color-mix(in srgb,var(--accent) 60%,var(--line));background:color-mix(in srgb,var(--accent) 11%,var(--bg));color:var(--fg)}.pill:has(input:disabled){opacity:.48;cursor:not-allowed}.pill input{margin:0;accent-color:var(--accent);cursor:pointer}.pill[hidden]{display:none}
+.moreopts{margin-top:10px;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:11px;background:color-mix(in srgb,var(--bg) 65%,var(--card))}.moreopts>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;font-size:.86rem;user-select:none}.moreopts>summary::-webkit-details-marker{display:none}.moreopts>summary:hover{background:color-mix(in srgb,var(--accent) 5%,transparent);border-radius:10px}.moreopts[open]>summary{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}.more-r{font-size:.8rem;font-weight:600;color:var(--accent)}.more-r::before{content:'Adjust ▸'}.moreopts[open] .more-r::before{content:'Hide ▾'}.moregrid{margin:0;padding:10px 12px 12px}
+.hintbar{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.82rem;color:var(--muted)}.hintbar:empty{display:none}.hintbar span:empty{display:none}.hintbar span[hidden]{display:none}
+.note{margin:6px 0 0;color:var(--muted);font-size:.84rem}.note:empty{display:none}
+.field[hidden]{display:none}#byoNote{margin:8px 0 0;font-size:.84rem;color:var(--muted)}
+.own{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}.own[hidden]{display:none}
+.own>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;user-select:none}.own>summary::-webkit-details-marker{display:none}.own>summary:hover{background:color-mix(in srgb,var(--accent) 6%,var(--bg))}.own[open]>summary{border-bottom:1px solid var(--line)}
+.ownsum-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.ownsum-l b{font-size:.9rem}.owndot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}.owndot.ok{background:var(--ok)}.owndot.warn{background:var(--bad)}
+.ownsum-r{font-size:.82rem;font-weight:600;color:var(--accent);flex:none}.ownsum-r::before{content:'Configure ▸'}.own[open] .ownsum-r::before{content:'Hide ▾'}
+.ownbody{padding:12px 14px;display:grid;gap:10px}
+.ownrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.ownrow[hidden]{display:none}.own .grow{flex:1;min-width:200px}.own input:not([type=checkbox]){padding:.45rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}.own .wide{margin:0;flex-basis:100%}.own .check{display:flex;gap:6px;align-items:center;font-size:.88rem}button.small2{padding:.45rem .9rem;font-size:.9rem}button.plain{border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:600}button.plain:disabled{opacity:.6;cursor:progress}.own .ownhead{margin:0;font-size:.9rem}.seg button small{font-weight:400}
+.dropcard{margin-top:12px;width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;border:1.5px dashed color-mix(in srgb,var(--accent) 38%,var(--line));background:color-mix(in srgb,var(--accent) 4%,var(--bg));color:var(--fg);cursor:pointer;text-align:left;transition:border-color .15s,background .15s}.dropcard:hover,.dropcard.dragover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--bg))}.dropicon{width:34px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);display:grid;place-items:center;flex:none}.dropicon svg{width:19px;height:19px}.droptxt{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}.droptxt b{font-size:.92rem}.droptxt .muted{font-size:.82rem}.dropbtn{padding:.34rem .78rem;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:.84rem;color:var(--fg);flex:none}.dropcard:hover .dropbtn,.dropcard.dragover .dropbtn{border-color:var(--accent);color:var(--accent)}.create.compact .dropcard{margin-top:8px;padding:8px 12px}.create.compact .dropicon{width:28px;height:28px}
 .own .access{margin:0;padding:.55rem .75rem;border-radius:10px;font-size:.88rem;border:1px solid var(--line);background:var(--card)}.own .access.warn{border-color:var(--bad);color:var(--fg)}.own .access.warn::before{content:'⚠ ';color:var(--bad)}.own .access code{display:block;margin-top:6px;padding:.4rem .5rem;border-radius:7px;background:var(--bg);white-space:pre-wrap;word-break:break-all;user-select:all}
 .corsHelp{margin-top:.7rem;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card));border-radius:9px;padding:.6rem .8rem;color:var(--fg,inherit);box-shadow:0 1px 4px #0002}.corsHelp>b:first-child{color:var(--accent);font-size:.98rem}.corsHelp>b:first-child::before{content:"\\2139\\FE0F  "}.corsHelp details[open]>summary{color:var(--accent)}.corsHelp details{margin:.35rem 0}.corsHelp summary{cursor:pointer;font-weight:600}.corsHelp summary .muted{font-weight:400}.corsHelp ol{margin:.3rem 0 .2rem;padding-left:1.3rem}.corsHelp li{margin:.25rem 0}.corsHelp pre{margin:.3rem 0;padding:.35rem .5rem;background:var(--bg,#0001);border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:.82em}#ownFound ul{margin:.3rem 0 0;padding-left:1.2rem}#ownFound li{margin:.15rem 0}#ownFound button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:.05rem .5rem;cursor:pointer;font-size:.8rem;margin-left:6px}.own .ok{color:var(--ok)}.own .badtxt{color:var(--bad)}.own code{font-size:.85em}.muted{color:var(--muted);font-size:.86rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:18px}
@@ -404,11 +459,32 @@ button.primary{display:inline-flex;align-items:center;gap:7px;background:var(--a
 #problems{color:var(--bad);font-size:.88rem}#preview.thought{font-style:italic;font-family:inherit;word-break:normal}#result:empty{display:none}
 .wshead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:6px 0 12px}.wshead h2{margin:0;font-size:1.45rem;letter-spacing:-.01em}.wshead p{margin:2px 0 0}
 .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.acts button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:.45rem .85rem;cursor:pointer;font-weight:600;font-size:.88rem}.acts button:hover{border-color:var(--accent)}.acts button.primary{border:0;background:var(--accent);color:var(--bg)}.acts button.primary:hover{background:var(--accent2)}.acts svg{width:15px;height:15px;fill:currentColor}
-#editor{margin-top:18px;display:grid;gap:14px}#editor .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}#editor .tabs button{border:0;background:none;padding:.5rem .9rem;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}#editor .tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
-#editor fieldset{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px 16px;margin:0;box-shadow:var(--shadow)}
-#editor legend{font-weight:700;padding:0 6px}#editor .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
-#editor label{display:flex;flex-direction:column;font-size:.78rem;color:var(--muted);gap:3px}#editor label.wide{grid-column:1/-1}
-#editor input,#editor select,#editor textarea{font-size:.92rem;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:.4rem .55rem;width:100%}
+#editor{margin-top:18px;display:grid;gap:14px}
+#editor .tabs{display:flex;gap:5px;flex-wrap:wrap;padding:5px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+#editor .tabs button{border:0;background:none;padding:.46rem .9rem;border-radius:10px;font-weight:600;font-size:.89rem;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,color .15s}
+#editor .tabs button:hover{color:var(--fg);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+#editor .tabs button.on{color:var(--bg);background:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.16)}
+#editor .tabs .badge{font-size:.74rem;font-weight:700;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--fg) 10%,transparent);color:inherit}
+#editor .tabs button.on .badge{background:rgba(255,255,255,.22)}
+#editor fieldset{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px 18px;margin:0;box-shadow:var(--shadow)}
+#editor legend{font-weight:750;font-size:.98rem;padding:0 8px;display:inline-flex;align-items:center;gap:8px}#editor .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px 14px}
+#editor label{display:flex;flex-direction:column;font-size:.76rem;font-weight:600;color:var(--muted);gap:4px}#editor label.wide{grid-column:1/-1}
+#editor input,#editor select,#editor textarea{font-size:.92rem;font-weight:400;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.44rem .6rem;width:100%;transition:border-color .15s,box-shadow .15s}
+#editor input:focus,#editor select:focus,#editor textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+#editor .subsec{margin-top:14px;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:12px;background:color-mix(in srgb,var(--bg) 55%,var(--card));overflow:hidden}
+#editor .subsec>summary{list-style:none;cursor:pointer;padding:9px 13px;font-weight:650;font-size:.87rem;color:var(--fg);display:flex;align-items:center;justify-content:space-between;user-select:none}
+#editor .subsec>summary::-webkit-details-marker{display:none}
+#editor .subsec>summary::after{content:'▸';color:var(--muted);font-size:.82rem}#editor .subsec[open]>summary::after{content:'▾'}
+#editor .subsec[open]>summary{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 5%,transparent)}
+#editor .subsec>.cols{padding:12px 13px 14px}
+#editor .charbar{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 14px;align-items:center}
+#editor .charpill{display:inline-flex;align-items:center;gap:6px;padding:.4rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer;font-size:.86rem;transition:border-color .15s,background .15s}
+#editor .charpill span{color:var(--muted);font-size:.78rem;font-weight:500}
+#editor .charpill:hover{border-color:var(--accent)}
+#editor .charpill.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card));box-shadow:0 1px 3px rgba(0,0,0,.08)}
+#editor .charpill.add{border-style:dashed;color:var(--accent);font-weight:650}
+#editor .charpill.ghost{margin-left:auto;color:var(--muted);font-weight:600}
+#editor .agtitle{font-size:1.02rem}#editor .agmeta{font-size:.78rem;font-weight:600;color:var(--muted);padding:2px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
 #editor .autopick{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0;border:0;padding:0}#editor .autopick>span{font-size:.78rem;color:var(--muted)}#editor .autopick label{display:grid;grid-template-columns:18px 1fr;gap:0 8px;padding:6px 9px;border-radius:9px;border:1px solid var(--line);cursor:pointer}#editor .autopick label.on{border-color:var(--accent)}#editor .autopick input{width:auto;margin:3px 0 0}#editor .autopick b{color:var(--fg);font-size:.9rem;font-weight:600}#editor .autopick label small{grid-column:2}
 #editor textarea{resize:vertical}.mono{font:12.5px/1.35 ui-monospace,monospace!important;white-space:pre}.bad{border-color:var(--bad)!important}
 #editor fieldset.agent{background:var(--bg);box-shadow:none;margin-bottom:10px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:.4rem 0}
@@ -416,6 +492,16 @@ button.primary{display:inline-flex;align-items:center;gap:7px;background:var(--a
 button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 #editor details summary{cursor:pointer;color:var(--muted);font-weight:600}#editor details textarea{width:100%;margin-top:6px}
 #editor fieldset.ask{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}#editor fieldset.ask textarea{width:100%}
+#editor #aiStop{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
+#editor .agenthist{margin-top:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);overflow:hidden}
+#editor .agenthist>summary{list-style:none;cursor:pointer;padding:8px 12px;font-size:.84rem;font-weight:650;color:var(--accent);display:flex;align-items:center;justify-content:space-between;user-select:none}
+#editor .agenthist>summary::-webkit-details-marker{display:none}#editor .agenthist>summary::after{content:'▸'}#editor .agenthist[open]>summary::after{content:'▾'}#editor .agenthist[open]>summary{border-bottom:1px solid var(--line)}
+#editor .ah-list{max-height:360px;overflow-y:auto;padding:10px 12px;display:grid;gap:8px;font-size:.84rem}
+#editor .ah-msg{padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
+#editor .ah-msg>b{display:block;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:3px}
+#editor .ah-msg pre{margin:4px 0 0;padding:6px 8px;border-radius:7px;background:var(--bg);font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto}
+#editor .ah-user{border-left:3px solid var(--accent)}#editor .ah-tool{opacity:.85}
+#editor .ah-think{margin:4px 0}#editor .ah-think>summary{font-size:.8rem;color:var(--muted);font-style:italic;cursor:pointer}#editor .ah-think pre{font-family:inherit;font-style:italic;color:var(--muted)}
 #editor .agentlog{margin:.5rem 0 0;padding-left:1.4rem;font-size:.86rem;line-height:1.4}#editor .agentlog li{margin:.35rem 0}#editor .agentlog li.done{color:var(--muted)}#editor .agentlog li.bad{color:#b5442e}#editor .agentlog li.warn b{color:#b5442e}
 #editor .agentshot{float:right;width:96px;margin:0 0 .3rem .6rem;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}#editor .agentshot.big{float:none;display:block;width:100%;max-width:900px;margin:.4rem 0;cursor:zoom-out}#editor .agentlog li::after{content:'';display:block;clear:both}
 #editor .paintbar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:.5rem .8rem;margin:0 0 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
@@ -429,7 +515,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 @media (max-width:700px){main{padding:0 12px 40px}.prompt{flex-direction:column}.create{padding:16px}.acts{margin-left:0}}
 </style></head><body><main>
 ${view === 'loading' ? loadingBody : builderBody}
-</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261212a"></script><script src="/app/books.js?v=20261206b"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261205a"></script><script src="/app/builder.js?v=20261212d"></script><script src="/app/worldgen-own.js?v=20261207a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212c"></script><script>
+</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261212b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212c"></script><script src="/app/builder-assets.js?v=20261212a"></script><script src="/app/builder.js?v=20261212d"></script><script src="/app/worldgen-own.js?v=20261212a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212c"></script><script>
 const qs=new URLSearchParams(${JSON.stringify(qs.toString())}), f=document.getElementById('f'), view=${JSON.stringify(view)};
 const SAVED=${JSON.stringify(saved).replace(/</g, '\\u003c')};
 const $=id=>document.getElementById(id);
@@ -440,9 +526,12 @@ if(f){
   const want={ where: qs.get('where')||(qs.get('how')==='browser'?'browser':null)||remembered.where, model: qs.get('model')||remembered.model };
   f.mode.value=qs.get('mode')||'auto';
   f.sections.value=qs.get('sections')||remembered.sections||''; f.shape.value=qs.get('shape')||remembered.shape||'auto';
-  const secShow=()=>{ $('shapeBox').hidden=!f.sections.value; $('secNote').hidden=!(f.dataset.where==='own'&&f.sections.value&&!(f.agent.checked&&!f.agent.disabled)); };
-  f.sections.onchange=secShow; secShow();
-  f.style.value=qs.has('oneanswer')?'one':(remembered.style||'steps'); f.think.checked=qs.has('think')||!!remembered.think; f.size.value=qs.get('size')||remembered.size||''; f.improve.value=qs.get('improve')||remembered.improve||'';
+  const moreSummary=()=>{ const parts=[f.size.value||'normal', f.sections.value?f.sections.value+' sections':'one map']; if(f.improve.value) parts.push('review ×'+f.improve.value); if(f.mode.value&&f.mode.value!=='auto'&&!$('modeBox').hidden) parts.push(f.mode.value); $('moreSummary').textContent='· '+parts.join(' · '); };
+  const secShow=()=>{ $('shapeBox').hidden=!f.sections.value; $('secNote').hidden=!(f.dataset.where==='own'&&f.sections.value&&!(f.agent.checked&&!f.agent.disabled)); moreSummary(); };
+  for(const el of [f.size,f.sections,f.shape,f.improve,f.mode,f.style]) el.addEventListener('change',secShow);
+  f.style.value=qs.has('oneanswer')?'one':(remembered.style||'steps');
+  f.think.checked=qs.has('think')?qs.get('think')!=='0':(remembered.think!=null?!!remembered.think:want.where!=='browser');
+  f.size.value=qs.get('size')||remembered.size||''; f.improve.value=qs.get('improve')||remembered.improve||''; secShow();
   const setWhere=id=>{
     const w=OPTS.where.find(x=>x.id===id)||OPTS.where[0]; if(!w) return;
     for(const b of $('where').querySelectorAll('button')) b.setAttribute('aria-checked',String(b.dataset.w===w.id));
@@ -455,8 +544,9 @@ if(f){
     // the review rounds revise with the same model: in the browser only in agent mode (agentShow)
     $('improveBox').hidden=w.id==='browser';
     // in this browser: step by step (small models) or the whole world in one answer
-    // (the larger ones), and reasoning before each answer (slower, better)
-    $('styleBox').hidden=$('thinkBox').hidden=w.id!=='browser';
+    // (the larger ones); thinking toggle is available everywhere
+    $('styleBox').hidden=w.id!=='browser';
+    $('thinkBox').hidden=false;
     // worlds in sections: on this server, in the browser, and with your own key in agent mode
     secShow();
     // your own key: its own panel (the model is typed there)
@@ -478,12 +568,20 @@ if(f){
     else if(A&&(w==='cloud'||w==='server')){ const m=(OPTS?.where.find(x=>x.id===w)?.models||[]).find(x=>x.id===$('model').value)||null; can=A.canAgent(w,m); }
     const pref=agentPrefs()[agentKey()];
     cb.disabled=!can.ok; cb.checked=can.ok&&(pref??can.dflt??true); $('agentBox').title=can.ok?'The model builds the world with tools, step by step, checks its own work, and stays ready for more changes':'Not available: '+can.why;
-    $('agentNote').textContent=can.ok?(cb.checked?'Agent mode: the model builds the world step by step with tools (the map, each character, things), checks its own work, and you can keep asking it for changes.':'Agent mode off: the model writes the whole world as one answer.'):'Agent mode is not available for this model: '+can.why+'.';
-    if(w==='browser'){ $('styleBox').hidden=$('thinkBox').hidden=cb.checked; $('improveBox').hidden=!(cb.checked&&can.ok); }
+    $('agentNote').textContent=can.ok?(cb.checked?'Agent mode: builds step by step with tools.':'Agent mode off: one-shot JSON.'):'Agent mode unavailable: '+can.why+'.';
+    if(w==='browser'){ $('styleBox').hidden=cb.checked; $('thinkBox').hidden=cb.checked; $('improveBox').hidden=true; }
+    else { $('thinkBox').hidden=false; $('improveBox').hidden=cb.checked; }
     secShow(); };
   f.agent.onchange=()=>{ const p=agentPrefs(); p[agentKey()]=f.agent.checked; try{ localStorage.setItem(AG,JSON.stringify(p)); }catch{} agentShow(); };
+  f.think.onchange=()=>{ try{ const m=JSON.parse(localStorage.getItem('tablefolk.worldgen')||'{}')||{}; m.think=f.think.checked; localStorage.setItem('tablefolk.worldgen',JSON.stringify(m)); }catch{} };
   // ---- your own key (app/worldgen-own.js keeps it in this browser) ----
   const own=()=>window.tfOwnModel;
+  let ownInited=false;
+  const ownSummaryUpdate=(state)=>{ const c=own().get(), ready=c.provider==='openrouter'?(!!c.apiKey&&!!c.model):(/^https?:[/][/]/.test(c.baseURL)&&!!c.model);
+    $('ownSumTitle').textContent=c.provider==='openrouter'?'OpenRouter':'Local server';
+    const parts=c.provider==='openrouter'?[c.apiKey?'key …'+c.apiKey.slice(-4):'no key yet',c.model||'no model']:[shortURL(c.baseURL)||'no address',c.model||'no model'];
+    $('ownSumDetail').textContent='· '+parts.join(' · ');
+    $('ownDot').className='owndot '+(state==='warn'?'warn':ready?'ok':'warn'); };
   // OpenRouter's model is a dropdown (2026-12-12), in place of the text field: the
   // field's suggestions (a datalist) filtered by the name in it and showed one model
   // or none. The suggested ones first, then every model OpenRouter lists, newest
@@ -511,19 +609,23 @@ if(f){
     $('ownPickBox').querySelector('.lbl').textContent=c.provider==='openrouter'?'Model':'On this server';
     $('ownModel').closest('.field').style.display=c.provider==='openrouter'?'none':'';   // OpenRouter: the dropdown is the model field
     if(c.provider==='openrouter') orPick(w);
+    const ready=c.provider==='openrouter'?(!!c.apiKey&&!!c.model):(/^https?:[/][/]/.test(c.baseURL)&&!!c.model);
+    if(!ownInited){ ownInited=true; $('ownBox').open=!ready && !words && !SAVED; }
+    ownSummaryUpdate();
     // a local server: what stands between this page and it (checked each time it is shown, and live), and its models
     if(c.provider==='custom'){ ownAccessShow(c.baseURL); ownList('load'); } else ownAccessShow(''); };
   const escH=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
   const shortURL=u=>String(u).replace(/^https?:[/][/]/,'').replace(/[/]v1$/,'');
   // a public site reaching this device: the browser's permission, Safari (worldgen-own.js access)
   const ownAccessShow=url=>own().watchAccess(url,a=>{ const el=$('ownAccess');
-    if(own().get().provider!=='custom'||a.level==='ok'){ el.hidden=true; return; }
+    if(own().get().provider!=='custom'||a.level==='ok'){ el.hidden=true; ownSummaryUpdate(); return; }
     el.hidden=false; el.className='wide access'+(a.level==='prompt'?'':' warn');
-    el.innerHTML=escH(a.text)+(a.level==='prompt'?' Detect makes it ask.':'')+(a.cmd?'<code>'+escH(a.cmd)+'</code>':''); });
+    el.innerHTML=escH(a.text)+(a.level==='prompt'?' Detect makes it ask.':'')+(a.cmd?'<code>'+escH(a.cmd)+'</code>':'');
+    if(!words&&!SAVED) $('ownBox').open=true; ownSummaryUpdate('warn'); });
   // the server's models (GET <address>/models) into the model field; the model picked for this address stays
   let listSeq=0;
   const ownModelsFrom=(r,url)=>{ const note=$('ownModelNote'), pick=$('ownPick'); note.hidden=false;
-    if(r.status!=='ok'){ $('ownPickBox').hidden=true; $('ownModels').innerHTML=''; note.innerHTML='<span class="badtxt">Could not read the server’s models: '+escH(own().why(r))+'.</span> You can still type the model’s name.'; return; }
+    if(r.status!=='ok'){ $('ownPickBox').hidden=true; $('ownModels').innerHTML=''; note.innerHTML='<span class="badtxt">Could not read the server’s models: '+escH(own().why(r))+'.</span> You can still type the model’s name.'; if(!words&&!SAVED) $('ownBox').open=true; ownSummaryUpdate('warn'); return; }
     const ms=r.models, typed=$('ownModel').value.trim(), chosen=own().chosenModel(url);
     $('ownModels').innerHTML=ms.map(m=>'<option value="'+escH(m)+'">').join('');
     pick.innerHTML=ms.map(m=>'<option value="'+escH(m)+'">'+escH(m)+'</option>').join(''); $('ownPickBox').hidden=!ms.length;
@@ -565,10 +667,11 @@ if(f){
   $('ownFound').onclick=e=>{ const b=e.target.closest('button[data-use]'); if(!b) return; const r=found[+b.dataset.use]; if(!r) return; useServer(r);
     for(const x of $('ownFound').querySelectorAll('button[data-use]')) x.disabled=x===b; };
   $('ownPick').onchange=()=>{ if($('ownPick').value==='__other'){ const m=(prompt('Model id, as OpenRouter names it (e.g. vendor/model-name):',$('ownModel').value)||'').trim(); if(m) $('ownModel').value=m; ownSave(); ownShow(); return; }
-    $('ownModel').value=$('ownPick').value; if(own().get().provider==='custom') own().chooseModel(own().get().baseURL,$('ownPick').value); ownSave(); agentShow(); };
+    $('ownModel').value=$('ownPick').value; if(own().get().provider==='custom') own().chooseModel(own().get().baseURL,$('ownPick').value); ownSave(); ownSummaryUpdate(); agentShow(); };
   const ownSave=()=>{ const c=own().get(), p=$('ownProv').querySelector('[aria-checked=true]')?.dataset.p||c.provider;
     const key=p==='openrouter'?($('ownKeyOR').value.trim()||(c.provider==='openrouter'?c.apiKey:'')):$('ownKeyC').value.trim();
-    return own().set({provider:p,baseURL:p==='custom'?$('ownURL').value.trim().replace(/[/]+$/,''):'',apiKey:key,model:$('ownModel').value.trim(),useForPlay:$('ownPlay').checked}); };
+    const savedCfg=own().set({provider:p,baseURL:p==='custom'?$('ownURL').value.trim().replace(/[/]+$/,''):'',apiKey:key,model:$('ownModel').value.trim(),useForPlay:$('ownPlay').checked});
+    ownSummaryUpdate(); return savedCfg; };
   // (each provider keeps its own key and model: worldgen-own.js set)
   $('ownProv').onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled||b.dataset.p==='tablefolk') return; own().set({provider:b.dataset.p}); ownShow(); agentShow(); };
   $('ownSignIn').onclick=()=>{ ownSave(); own().signIn(); };
@@ -581,6 +684,135 @@ if(f){
     agentShow(); };
   // back from OpenRouter's sign-in with ?code=: trade it for a key, then the panel shows it
   const signedIn=window.tfOwnModel?.finishSignIn().then(ok=>{ if(ok){ want.where='own'; $('whereNote').textContent='Signed in with OpenRouter: your key is kept in this browser.'; } }).catch(e=>{ want.where='own'; setTimeout(()=>{ $('whereNote').textContent=e.message; },50); });
+  // ---- Pictures / Image generator config (builder-paint.js) ----
+  if($('paintBox')&&window.tfPaint){
+    const P=window.tfPaint;
+    let paintFoundList=[];
+    const paintSummary=()=>{ const c=P.getConfig(), dot=$('paintDot'), det=$('paintSumDetail');
+      const labels={browser:'In-browser (tiny-sd)',openai:'OpenAI API',a1111:'Forge / A1111',openrouter:'OpenRouter'};
+      const extra=c.provider==='browser'?'':c.provider==='openrouter'?(c.model?' · '+c.model.split('/').pop():''):(c.baseURL?' · '+shortURL(c.baseURL):'')+(c.model?' · '+c.model:'');
+      det.textContent='· '+labels[c.provider]+extra;
+      const orKey=c.apiKey||window.tfOwnModel?.get?.('openrouter')?.apiKey;
+      const ready=c.provider==='browser'||(c.provider==='openrouter'?!!orKey:!!c.baseURL);
+      dot.className='owndot '+(ready?'ok':'warn');
+    };
+    const paintShow=()=>{ const c=P.getConfig();
+      for(const b of $('paintProv').querySelectorAll('button')) b.setAttribute('aria-checked',b.dataset.p===c.provider?'true':'false');
+      $('paintBrowser').hidden=c.provider!=='browser';
+      $('paintEndpoint').hidden=!(c.provider==='openai'||c.provider==='a1111');
+      $('paintOR').hidden=c.provider!=='openrouter';
+      $('paintModelRow').hidden=c.provider==='browser';
+      $('paintStepsBox').hidden=c.provider!=='a1111';
+      if(c.provider==='openai'||c.provider==='a1111'){
+        $('paintURL').value=c.baseURL;
+        $('paintURL').placeholder=c.provider==='a1111'?'http://localhost:7860':'http://localhost:8080/v1';
+        $('paintKey').value=c.apiKey;
+        $('paintEndpointNote').innerHTML=c.provider==='a1111'
+          ?'Automatic1111, Forge, reForge, or Draw Things (macOS) exposing <code>/sdapi/v1/txt2img</code>. Start with <code>--api --cors-allow-origins=*</code>.'
+          :'Any server exposing <code>POST /v1/images/generations</code> (<code>sd-server</code> / stable-diffusion.cpp, LocalAI, LiteLLM, OpenAI, etc.). Must allow CORS from this site.';
+      }
+      if(c.provider==='openrouter'){
+        const sharedKey=window.tfOwnModel?.get?.('openrouter')?.apiKey||'';
+        $('paintORSigned').textContent=c.apiKey?'Using image key':sharedKey?'Using your OpenRouter sign-in key':'No OpenRouter key yet — sign in under Local server / OpenRouter above or paste a key.';
+        $('paintKeyOR').value=c.apiKey;
+        $('paintModels').innerHTML=(P.OPENROUTER_MODELS||[]).map(m=>'<option value="'+escH(m)+'">').join('');
+      }
+      $('paintModel').value=c.model;
+      $('paintModel').placeholder=c.provider==='openrouter'?'google/gemini-2.5-flash-image-preview':c.provider==='a1111'?'(current checkpoint)':'(server default or e.g. flux)';
+      $('paintSteps').value=c.steps||'';
+      paintSummary();
+    };
+    const paintSave=()=>{ const p=$('paintProv').querySelector('[aria-checked=true]')?.dataset.p||'browser';
+      const patch={provider:p};
+      if(p==='openai'||p==='a1111'){ patch.baseURL=$('paintURL').value.trim(); patch.apiKey=$('paintKey').value.trim(); }
+      if(p==='openrouter') patch.apiKey=$('paintKeyOR').value.trim();
+      if(p!=='browser') patch.model=$('paintModel').value.trim();
+      if(p==='a1111') patch.steps=$('paintSteps').value?+$('paintSteps').value:null;
+      P.setConfig(patch); paintSummary();
+    };
+    const usePaintServer=r=>{ P.setConfig({provider:r.provider,baseURL:r.baseURL,model:r.models?.[0]||''});
+      if(r.models?.length) $('paintModels').innerHTML=r.models.map(m=>'<option value="'+escH(m)+'">').join('');
+      paintShow(); };
+    $('paintProv').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; P.setConfig({provider:b.dataset.p}); paintShow(); };
+    for(const id of ['paintURL','paintKey','paintKeyOR','paintModel','paintSteps']) $(id).onchange=paintSave;
+    $('paintDetect').onclick=async()=>{ const btn=$('paintDetect'), box=$('paintFound');
+      btn.disabled=true; btn.textContent='Detecting…'; box.hidden=false; box.textContent='Looking for local image servers (7860, 7861, 3000, 8080, 8081)…';
+      try{
+        const d=await P.detect({url:$('paintURL').value.trim(),apiKey:$('paintKey').value.trim()});
+        paintFoundList=d.results||[];
+        if(paintFoundList.length){
+          box.innerHTML='<b>Found:</b><ul>'+paintFoundList.map((r,i)=>'<li><span class="ok">✓</span> '+escH(r.label)+' at <code>'+escH(r.baseURL)+'</code>'+(r.models.length?' ('+r.models.length+' model'+(r.models.length===1?'':'s')+')':'')+(i?' <button type="button" data-puse="'+i+'">use this one</button>':' (in use)')+'</li>').join('')+'</ul>';
+          usePaintServer(paintFoundList[0]);
+        }else{
+          box.innerHTML='<b>No local image server found.</b> Make sure Forge / A1111 (<code>--api --cors-allow-origins=*</code>), Draw Things HTTP server, or <code>sd-server</code> is running, or type its URL above.';
+        }
+      }catch(e){ box.textContent='Detect failed: '+e.message; }
+      btn.disabled=false; btn.textContent='Detect';
+    };
+    $('paintFound').onclick=e=>{ const b=e.target.closest('button[data-puse]'); if(!b) return; const r=paintFoundList[+b.dataset.puse]; if(!r) return; usePaintServer(r); };
+    // Copy one-line commands for sd-server + Ternary Bonsai Image 4B (Docker or Native Mac/Linux)
+    const copySdCmd=async(btn,cmd,doneHtml)=>{
+      const orig=btn.textContent, st=$('paintSdStatus'); st.hidden=false;
+      try{ await navigator.clipboard.writeText(cmd); btn.textContent='Copied!'; setTimeout(()=>{ btn.textContent=orig; },2000); st.innerHTML=doneHtml; }
+      catch{ st.innerHTML='Copy manually:<pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0">'+escH(cmd)+'</pre>'; }
+    };
+    $('paintCopySd').onclick=()=>copySdCmd($('paintCopySd'),P.SD_SERVER_CMD||'',
+      'Copied! Paste into a terminal to start <code>sd-server</code> on <code>http://127.0.0.1:8081/v1</code> (first run downloads ~4 GB of Bonsai Image 4B + VAE + Qwen3-4B into Docker volume <code>tablefolk-sd-models</code>), then click <b>Detect</b>.');
+    $('paintCopySdNative').onclick=()=>copySdCmd($('paintCopySdNative'),P.SD_SERVER_NATIVE_CMD||'',
+      'Copied! Paste into a terminal on macOS (Metal) or Linux (CUDA/Vulkan). Needs <a href="https://github.com/leejet/stable-diffusion.cpp/releases" target="_blank" rel="noopener"><code>sd-server</code></a> on your PATH; caches Bonsai Image 4B in <code>~/.cache/tablefolk-sd</code> and serves on <code>http://127.0.0.1:8081/v1</code>, then click <b>Detect</b>.');
+    // When running locally on localhost / 127.0.0.1, probe the local Bun backend for Docker sd-server control
+    const isLocalHost=/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$/i.test(location.hostname);
+    let sdPoll=0;
+    const renderSdStatus=(s,autoSelect=false)=>{
+      const st=$('paintSdStatus'), startBtn=$('paintStartSd'), stopBtn=$('paintStopSd');
+      if(!s||!s.available){ startBtn.hidden=true; stopBtn.hidden=true; return; }
+      startBtn.hidden=!!s.running;
+      stopBtn.hidden=!s.running;
+      if(s.running&&s.ready&&s.baseURL){
+        clearInterval(sdPoll); sdPoll=0;
+        st.hidden=false;
+        st.innerHTML='<span class="ok">✓ sd-server is running and ready</span> on <code>'+escH(s.baseURL)+'</code>'+(s.gpu?' (GPU)':' (CPU)')+'.';
+        if(autoSelect){ P.setConfig({provider:'openai',baseURL:s.baseURL}); paintShow(); }
+      }else if(s.running){
+        st.hidden=false;
+        st.innerHTML='sd-server is starting on port <code>'+escH(s.port||8081)+'</code>… '+(s.tail?'<span class="muted">'+escH(s.tail)+'</span>':'(first run downloads models)');
+      }
+    };
+    const pollSd=(autoSelect=false)=>{
+      clearInterval(sdPoll);
+      sdPoll=setInterval(async()=>{
+        try{ const r=await fetch('/api/sd-server/status'); if(!r.ok){ clearInterval(sdPoll); return; }
+          const s=await r.json(); renderSdStatus(s,autoSelect); if(!s.running) clearInterval(sdPoll);
+        }catch{ clearInterval(sdPoll); }
+      },2500);
+    };
+    if(isLocalHost){
+      fetch('/api/sd-server/status').then(r=>r.ok?r.json():null).then(s=>{ if(s&&s.available){ renderSdStatus(s,false); if(s.running&&!s.ready) pollSd(false); } }).catch(()=>{});
+      $('paintStartSd').onclick=async()=>{
+        const b=$('paintStartSd'), st=$('paintSdStatus');
+        b.disabled=true; b.textContent='Starting…'; st.hidden=false; st.textContent='Launching sd-server Docker container…';
+        try{
+          const r=await fetch('/api/sd-server/start',{method:'POST'});
+          const d=await r.json();
+          if(!r.ok||!d.ok){ st.innerHTML='<span class="badtxt">Could not start sd-server: '+escH(d.error||'unknown error')+'</span>'; }
+          else{
+            renderSdStatus({available:true,...d},true);
+            if(!d.ready) pollSd(true);
+          }
+        }catch(e){ st.innerHTML='<span class="badtxt">Failed to reach local backend: '+escH(e.message)+'</span>'; }
+        b.disabled=false; b.textContent='Start sd-server';
+      };
+      $('paintStopSd').onclick=async()=>{
+        clearInterval(sdPoll); sdPoll=0;
+        const b=$('paintStopSd'), st=$('paintSdStatus'); b.disabled=true;
+        try{ await fetch('/api/sd-server/stop',{method:'POST'}); $('paintStartSd').hidden=false; b.hidden=true; st.hidden=false; st.textContent='sd-server stopped.'; }
+        catch(e){ st.textContent='Stop failed: '+e.message; }
+        b.disabled=false;
+      };
+    }
+    paintShow();
+    Promise.resolve(signedIn).then(()=>paintShow());
+  }
   Promise.resolve(signedIn).then(()=>fetch('/api/worldgen/options')).then(r=>r.json()).then(o=>{ OPTS=o;
     $('byoNote').hidden=!(o.byo&&!o.admin);
     if(!o.where.length){ $('where').innerHTML='<span class="muted">No model is open to visitors right now.</span>'; f.querySelector('button.primary').disabled=true; return; }
@@ -593,7 +825,7 @@ if(f){
   f.p.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey||!e.shiftKey)){ e.preventDefault(); f.requestSubmit(); } });
   f.onsubmit=e=>{e.preventDefault(); const p=f.p.value.trim().replace(/\\s+/g,'+'); if(!p) return;
     const where=f.dataset.where||'cloud';
-    if(where==='own'){ const c=ownSave(); const miss=c.provider==='openrouter'&&!c.apiKey?'Sign in with OpenRouter or paste a key first.':c.provider==='custom'&&!/^https?:[/][/]/.test(c.baseURL)?'Type your server’s address first (e.g. http://localhost:8080/v1).':!c.model?'Choose a model first.':''; if(miss){ $('whereNote').textContent=miss; return; } }
+    if(where==='own'){ const c=ownSave(); const miss=c.provider==='openrouter'&&!c.apiKey?'Sign in with OpenRouter or paste a key first.':c.provider==='custom'&&!/^https?:[/][/]/.test(c.baseURL)?'Type your server’s address first (e.g. http://localhost:8080/v1).':!c.model?'Choose a model first.':''; if(miss){ $('ownBox').open=true; $('whereNote').textContent=miss; return; } }
     const model=where==='own'?own().get().model:$('model').value;
     try{ localStorage.setItem('tablefolk.worldgen',JSON.stringify({where,model,style:f.style.value,think:f.think.checked,size:f.size.value,improve:f.improve.value,sections:f.sections.value,shape:f.shape.value})); }catch{}
     const q=new URLSearchParams(); for(const k of ['art','brain','llm','view','go']) if(qs.has(k)) q.set(k,qs.get(k));
@@ -605,12 +837,13 @@ if(f){
     // review rounds: in the browser only in agent mode (the agent reviews its own world)
     if(f.improve.value&&(where!=='browser'||q.get('agent')==='1')) q.set('improve',f.improve.value);
     if(where==='browser'&&q.get('agent')!=='1'){ if(f.style.value==='one') q.set('oneanswer','1'); if(f.think.checked) q.set('think','1'); }
+    else if(where==='own'){ q.set('think',f.think.checked?'1':'0'); }
     location.href='/builder/'+encodeURIComponent(p).replace(/%2B/g,'+')+'?'+q;}; }
 const words=${JSON.stringify(words)};
 // App options pass through: ?art=1 (no model), ?brain=<model key> (the app's ?model=), ?llm=<endpoint URL>.
 const appLink=l=>{const a=new URLSearchParams(); a.set('play','1'); if(qs.has('art')) a.set('art','1'); if(qs.get('brain')) a.set('model',qs.get('brain')); if(qs.get('llm')) a.set('llm',qs.get('llm')); const s=a.toString(); return s? l.replace('/app/#','/app/?'+s+'#') : l;};
-const reviseWith=()=>{ const w=qs.get('where')||(qs.get('how')==='browser'?'browser':'cloud'); return w==='browser'?{}:w==='own'?{where:'own'}:{where:w,model:qs.get('model')||''}; };
-if(SAVED && window.tfBuilder) window.tfBuilder.show(SAVED,{appLink,revise:reviseWith()});
+const reviseWith=()=>{ let mem={}; try{ mem=JSON.parse(localStorage.getItem('tablefolk.worldgen')||'{}')||{}; }catch{} const w=f?.dataset.where||qs.get('where')||(qs.get('how')==='browser'?'browser':mem.where||'own'), ag=f?(!f.agent.disabled&&f.agent.checked):qs.get('agent')==='1', th=f?!!f.think.checked:(qs.has('think')?qs.get('think')!=='0':mem.think!==false); if(w==='browser') return ag&&window.tfWorldAgent?.session?{where:'agent'}:{}; if(w==='own') return {where:'own',agent:ag,think:th}; return {where:w,model:(f?$('model')?.value:qs.get('model'))||mem.model||''}; };
+if(SAVED && window.tfBuilder) window.tfBuilder.show(SAVED,{appLink,revise:reviseWith});
 if(words){
   const q=new URLSearchParams(qs); q.set('prompt',words); q.set('stream','1'); q.delete('view');
   const t0=Date.now();
@@ -641,6 +874,8 @@ if(words){
   const stageText={waiting:'waiting for the model',thinking:'thinking',writing:'writing',repairing:'fixing problems',problems:'fixing problems'};
   // the same events from the server's stream or from the browser's own run
   const onProgress=d=>{
+    if(d?.hist) return;
+    if(d?.round && d?.scenario){ if(view==='builder') window.tfBuilder?.previewRound?.(d.scenario, d.step); return; }
     // about 4 characters a token
     const tok=n=>' · ~'+Math.round(n/4).toLocaleString()+' tokens';
     $('stage').textContent=(stageText[d.stage]||d.stage)+'…'+(d.model?' ('+d.model+')':'')+(d.chars?tok(d.chars):d.thought?tok(d.thought)+' of thought':'');
@@ -660,7 +895,7 @@ if(words){
     if(view==='loading'){ $('fill').style.transition='width .25s linear'; $('fill').style.width='100%'; $('chore').textContent=(d.scenario.title||'Your world')+' is ready'; setTimeout(()=>location.href=appLink(d.link),500); return; }
     // the builder stays: everything generated is below, to change and play
     $('stage').textContent='Built in '+(d.ms/1000).toFixed(1)+'s with '+d.model; $('preview').textContent='';
-    window.tfBuilder?.show(d,{appLink,revise:d.agent?(qs.get('where')==='own'?{where:'own',agent:true}:{where:'agent'}):reviseWith(),improve:+qs.get('improve')||0});
+    window.tfBuilder?.show(d,{appLink,revise:d.agent?(qs.get('where')==='own'?reviseWith:{where:'agent'}):reviseWith,improve:+qs.get('improve')||0});
     if(d.ended) $('stage').textContent+=' · the agent '+d.ended+(d.summary&&/completed/.test(d.summary)?' (code completed the rest)':'');
     if(qs.has('go')) setTimeout(()=>location.href=appLink(d.link),700);};
   const fail=msg=>{ ended=true; clearInterval(clock); $('spin')?.classList.add('fail'); $('stage').textContent=msg; if($('stopBuild')) $('stopBuild').hidden=true;
@@ -676,8 +911,8 @@ if(words){
     load('/app/procgen.js?v=20261128b').then(()=>load('/app/worldgen-browser.js?v=20261212a')).then(()=>(agentRun?(cb=>window.tfWorldgen.runAgent(words,cb,{sections:nSec,shape:qs.get('shape')||'auto'})):qs.has('oneanswer')?(cb=>window.tfWorldgen.runOne(words,qs.get('mode')||'auto',cb)):(cb=>window.tfWorldgen.run(words,cb,nSec>1?{sections:nSec,shape:qs.get('shape')||'auto'}:undefined)))((ev,d)=>{ if(ev==='progress') onProgress(d); else if(ev==='done') onDone(d); else if(ev==='failed') fail('failed: '+d.error); })).catch(e=>fail('failed: '+e.message));
   } else if(qs.get('where')==='own'){
     // the visitor's own key or server, called from this page (app/worldgen-own.js)
-    (window.tfOwnModel?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='/app/worldgen-own.js?v=20261207a'; s.onload=res; s.onerror=()=>rej(new Error('could not load the page script')); document.head.appendChild(s); }))
-      .then(()=>window.tfOwnModel.run(words,qs.get('mode')||'auto',(ev,d)=>{ if(ev==='progress') onProgress(d); else if(ev==='done') onDone(d); else if(ev==='failed') fail('failed: '+d.error); },{agent:agentRun,sections:nSec,shape:qs.get('shape')||'auto'})).catch(e=>fail('failed: '+e.message));
+    (window.tfOwnModel?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='/app/worldgen-own.js?v=20261211d'; s.onload=res; s.onerror=()=>rej(new Error('could not load the page script')); document.head.appendChild(s); }))
+      .then(()=>window.tfOwnModel.run(words,qs.get('mode')||'auto',(ev,d)=>{ if(ev==='progress') onProgress(d); else if(ev==='done') onDone(d); else if(ev==='failed') fail('failed: '+d.error); },{agent:agentRun,think:qs.get('think')!=='0',sections:nSec,shape:qs.get('shape')||'auto'})).catch(e=>fail('failed: '+e.message));
   } else {
   // the server's own model writes the world as one answer (or a world in sections)
   const runJSON=()=>{

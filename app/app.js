@@ -66,20 +66,267 @@ const TABLEFOLK_FORCE_NO_RENDER = new URLSearchParams(location.search).has('nore
 // ?fps=N caps the frame rate for this page (headless tests that render the
 // scene but should leave the GPU to the model).
 const TABLEFOLK_FPS_CAP = Math.max(0, +new URLSearchParams(location.search).get('fps') || 0);
-// Dev escape hatch: ?webgl=1 forces the WebGL2 engine. Needed because headless
-// swiftshader advertises WebGPU but then loses the device, which makes the real
-// app impossible to screenshot for art review. Not a supported user path.
-async function createEngine(){
-  if(window.TABLEFOLK_FORCE_WEBGL || new URLSearchParams(location.search).has('webgl')){
-    console.warn('createEngine: ?webgl=1 - using WebGL2 fallback (dev only)');
-    return new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true},true);
+// Compact top-of-screen graphics badge (visible even if the 3D canvas is black/white) with 1-click Ultra-Low WebGL2 switch.
+let _gfxBadgeState = { label: 'Starting…', isUltra: false, errText: '' };
+function setGfxBadge(label, isUltra, errText = ''){
+  const isCpu2D = !!window.TABLEFOLK_GFX?.cpu2d;
+  const isRetro = !isCpu2D && (isUltra || !!window.TABLEFOLK_GFX?.ultralow);
+  const activeKey = isCpu2D ? 'cpu2d' : isRetro ? 'retro3d' : 'webgpu';
+  _gfxBadgeState = { label, isUltra, errText };
+  let b=document.getElementById('tfGfxBadge');
+  if(!b){
+    b=document.createElement('div'); b.id='tfGfxBadge';
+    b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99990;background:rgba(25,22,18,.88);color:#ede6d9;border:1px solid rgba(217,174,111,.42);border-radius:999px;padding:3px 9px;display:inline-flex;gap:6px;align-items:center;font:12px/1.2 system-ui,sans-serif;backdrop-filter:blur(4px);pointer-events:auto';
+    document.body.appendChild(b);
   }
-  if(!navigator.gpu) throw new Error('WebGPU unavailable in this browser');
-  // Light quality renders one pixel per screen point on high-DPI screens (2x
-  // the pixels there cost 4x the fill and render-target memory).
-  // (the compressed texture formats the card has: the kit's KTX2 textures transcode to them; Babylon asks for none by default)
-  const engine = new BABYLON.WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:!window.TABLEFOLK_GFX?.lite,deviceDescriptor:{requiredFeatures:['texture-compression-bc','texture-compression-etc2','texture-compression-astc']}});
-  await engine.initAsync(); return engine;
+  const baseBtn='border-radius:999px;padding:2px 8px;font:600 11px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap;border:1px solid transparent';
+  const activeBtn=`${baseBtn};background:#d9ae6f;color:#191612;border-color:#d9ae6f;cursor:default`;
+  const idleBtn=`${baseBtn};background:rgba(255,255,255,.06);color:#d6cdbe;border-color:rgba(255,255,255,.16)`;
+  const seg=[
+    ['webgpu','WebGPU'],
+    ['retro3d','Retro 3D'],
+    ['cpu2d','2D Tiles'],
+  ].map(([k,t])=>`<button type="button" data-act="${k}" aria-pressed="${k===activeKey}" style="${k===activeKey?activeBtn:idleBtn}">${t}</button>`).join('');
+  b.innerHTML=`<span style="display:inline-flex;gap:3px;align-items:center">${seg}</span><span id="tfGfxDiag" style="opacity:.72;font-size:11px;white-space:nowrap">${errText?`<b style="color:#e08a66">${String(errText).slice(0,70)}</b>`:''}</span>`;
+  b.querySelector('[data-act="cpu2d"]')?.addEventListener('click',()=>{
+    if(activeKey==='cpu2d') return;
+    try{
+      sessionStorage.setItem('tablefolk_cpu2d','1'); sessionStorage.removeItem('tablefolk_ultralow_fallback');
+      const g=JSON.parse(localStorage.getItem('tablefolkGfxSettings')||'{}'); g.quality='cpu2d'; g.lite=true; localStorage.setItem('tablefolkGfxSettings',JSON.stringify(g));
+      const u=new URL(location.href); u.searchParams.set('gfx','2d'); location.href=u.href;
+    }catch{ location.reload(); }
+  });
+  b.querySelector('[data-act="retro3d"]')?.addEventListener('click',()=>{
+    if(activeKey==='retro3d') return;
+    try{
+      sessionStorage.setItem('tablefolk_ultralow_fallback','1'); sessionStorage.removeItem('tablefolk_cpu2d');
+      const g=JSON.parse(localStorage.getItem('tablefolkGfxSettings')||'{}'); g.quality='ultralow'; g.lite=true; localStorage.setItem('tablefolkGfxSettings',JSON.stringify(g));
+      const u=new URL(location.href); u.searchParams.set('gfx','ultralow'); location.href=u.href;
+    }catch{ location.reload(); }
+  });
+  b.querySelector('[data-act="webgpu"]')?.addEventListener('click',()=>{
+    if(activeKey==='webgpu') return;
+    try{
+      sessionStorage.removeItem('tablefolk_ultralow_fallback'); sessionStorage.removeItem('tablefolk_cpu2d'); sessionStorage.removeItem('tablefolk_oom_reloaded');
+      const g=JSON.parse(localStorage.getItem('tablefolkGfxSettings')||'{}'); if(g.quality==='ultralow'||g.quality==='cpu2d'){ g.quality='light'; g.lite=true; localStorage.setItem('tablefolkGfxSettings',JSON.stringify(g)); }
+      const u=new URL(location.href); u.searchParams.delete('gfx'); location.href=u.href;
+    }catch{ location.reload(); }
+  });
+}
+setInterval(()=>{
+  const diag=document.getElementById('tfGfxDiag'); if(!diag) return;
+  const eng=state.engine, gl=eng?._gl;
+  const parts=[`${window.TABLEFOLK_FRAMES||0}f`, `${canvas.width}x${canvas.height}`];
+  const lv=window.tablefolkLiveVRAM;
+  if(lv && lv.freeGB!=null) parts.push((lv.capped?'≥':'~')+lv.freeGB.toFixed(2)+'GB free');
+  if(gl){
+    if(gl.isContextLost?.()) parts.push('CTX_LOST');
+    else {
+      const err=gl.getError?.();
+      if(err && err!==0){ const names={1280:'INVALID_ENUM',1281:'INVALID_VALUE',1282:'INVALID_OP',1285:'OUT_OF_MEMORY',1286:'INVALID_FB'}; parts.push('GL:'+(names[err]||err)); }
+    }
+  }
+  if(window._tfLastRenderErr) parts.push('ERR:'+String(window._tfLastRenderErr).slice(0,40));
+  diag.textContent=parts.join(' · ');
+},2000);
+function showGfxRecoveryBanner(reason){
+  setGfxBadge('GPU lost',false,reason);
+  if(document.getElementById('tfGfxBanner')) return;
+  const bar=document.createElement('div'); bar.id='tfGfxBanner';
+  bar.style.cssText='position:fixed;top:42px;left:50%;transform:translateX(-50%);z-index:99999;background:#24201b;color:#ede6d9;border:1px solid #d9ae6f;border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 28px rgba(0,0,0,.5);font:14px/1.4 system-ui,sans-serif;max-width:min(640px,92vw)';
+  bar.innerHTML=`<span>${reason}</span><button type="button" data-act="retro" style="background:#d9ae6f;color:#191612;border:0;border-radius:8px;padding:6px 11px;font-weight:700;cursor:pointer;white-space:nowrap">Reload in Retro 3D</button><button type="button" data-act="cpu2d" style="background:rgba(255,255,255,.12);color:#ede6d9;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 11px;font-weight:600;cursor:pointer;white-space:nowrap">2D Tiles (0 GPU)</button>`;
+  bar.querySelector('[data-act="retro"]').onclick=()=>{ try{ sessionStorage.setItem('tablefolk_ultralow_fallback','1'); sessionStorage.removeItem('tablefolk_cpu2d'); }catch{} location.reload(); };
+  bar.querySelector('[data-act="cpu2d"]').onclick=()=>{ try{ sessionStorage.setItem('tablefolk_cpu2d','1'); sessionStorage.removeItem('tablefolk_ultralow_fallback'); }catch{} location.reload(); };
+  document.body.appendChild(bar);
+}
+let _tfFallbackReloading = false;
+function triggerRetroFallback(why){
+  if(_tfFallbackReloading) return;
+  let already=false; try{ already=sessionStorage.getItem('tablefolk_oom_reloaded')==='1'; }catch{}
+  window._tfWebGPUFailedReason=why;
+  recordGfxChoice('WebGPU OOM/lost', why, why);
+  if(!already){
+    _tfFallbackReloading=true;
+    try{ sessionStorage.setItem('tablefolk_ultralow_fallback','1'); sessionStorage.setItem('tablefolk_oom_reloaded','1'); }catch{}
+    console.warn('[WebGPU] auto-switching to Retro 3D (WebGL2):', why);
+    location.reload();
+    return;
+  }
+  showGfxRecoveryBanner(`WebGPU out of memory (${why}). Switch to Retro 3D or 2D Tiles?`);
+}
+function computeAutoGfx(liveFreeGB = null, webgpuFailedReason = ''){
+  if(!navigator.gpu) return { mode: 'Retro 3D (WebGL2)', why: 'WebGPU is not available in this browser' };
+  if(webgpuFailedReason) return { mode: 'Retro 3D (WebGL2)', why: `WebGPU failed (${webgpuFailedReason})` };
+  if(liveFreeGB != null){
+    if(liveFreeGB < 0.35) return { mode: '2D Tiles (0 GPU)', why: `only ~${liveFreeGB.toFixed(2)} GB VRAM free (below 0.35 GB needed for 3D)` };
+    if(liveFreeGB < 0.75) return { mode: 'Retro 3D (WebGL2)', why: `only ~${liveFreeGB.toFixed(2)} GB VRAM free (tight for WebGPU)` };
+    return { mode: 'WebGPU (light)', why: `${liveFreeGB >= 2 ? '≥ 2.0' : '~' + liveFreeGB.toFixed(2)} GB VRAM free` };
+  }
+  return { mode: 'WebGPU (light)', why: 'WebGPU available (default light quality)' };
+}
+function recordGfxChoice(mode, why, webgpuFailedReason = ''){
+  window.tablefolkGfxMode=mode;
+  const auto=computeAutoGfx(window.tablefolkLiveVRAM?.freeGB ?? null, webgpuFailedReason);
+  window.tablefolkGfxAuto=auto;
+  const fullWhy = (why && !/auto-detect would pick/.test(why))
+    ? `${why} · auto-detect would pick: ${auto.mode} (${auto.why})`
+    : (why || `auto-detect: ${auto.mode} (${auto.why})`);
+  window.tablefolkGfxWhy=fullWhy;
+  try{ window.tablefolkDiag?.note?.('graphics', `${mode}: ${fullWhy}`); }catch{}
+}
+// Safely probe live available GPU VRAM (accounts for external processes like Strata)
+async function measureLiveFreeVRAM(eng){
+  if(!eng || eng._isCpu2D) return null;
+  const t0=performance.now();
+  const CHUNK_MB=64, MAX_CHUNKS=32; // up to 2.0 GB
+  const CHUNK_BYTES=CHUNK_MB*1024*1024;
+  let okChunks=0, hitLimit=false, limitWhy='reached 2.0 GB probe cap';
+  if(eng._device){
+    const dev=eng._device, bufs=[];
+    const probeData=new Uint32Array(1024); // 4 KB touch per chunk
+    try{
+      for(let i=0;i<MAX_CHUNKS;i++){
+        const ts=performance.now();
+        dev.pushErrorScope('out-of-memory');
+        const b=dev.createBuffer({size:CHUNK_BYTES,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+        dev.queue.writeBuffer(b,0,probeData);
+        const err=await dev.popErrorScope();
+        if(err){ try{ b.destroy(); }catch{} hitLimit=true; limitWhy='out-of-memory'; break; }
+        await dev.queue.onSubmittedWorkDone();
+        const dt=performance.now()-ts;
+        bufs.push(b); okChunks++;
+        if(dt>220){ hitLimit=true; limitWhy=`slow commit (${Math.round(dt)} ms, VRAM spilling)`; break; }
+      }
+    }catch(e){ hitLimit=true; limitWhy=e?.message||'probe stopped'; }
+    finally{ for(const b of bufs){ try{ b.destroy(); }catch{} } }
+  } else if(eng._gl){
+    const gl=eng._gl, texs=[];
+    const patch=new Uint8Array(16*16*4);
+    try{
+      while(gl.getError()!==0){}
+      for(let i=0;i<MAX_CHUNKS;i++){
+        const ts=performance.now();
+        const t=gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D,t);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4096,4096,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        const e1=gl.getError();
+        if(e1){ try{ gl.deleteTexture(t); }catch{} hitLimit=true; limitWhy=e1===gl.OUT_OF_MEMORY?'OUT_OF_MEMORY':('GL error '+e1); break; }
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,16,16,gl.RGBA,gl.UNSIGNED_BYTE,patch);
+        gl.finish();
+        const e2=gl.getError();
+        if(e2){ try{ gl.deleteTexture(t); }catch{} hitLimit=true; limitWhy=e2===gl.OUT_OF_MEMORY?'OUT_OF_MEMORY':('GL error '+e2); break; }
+        const dt=performance.now()-ts;
+        texs.push(t); okChunks++;
+        if(dt>220){ hitLimit=true; limitWhy=`slow commit (${Math.round(dt)} ms, VRAM spilling)`; break; }
+      }
+      gl.bindTexture(gl.TEXTURE_2D,null);
+    }catch(e){ hitLimit=true; limitWhy=e?.message||'probe stopped'; }
+    finally{ for(const t of texs){ try{ gl.deleteTexture(t); }catch{} } }
+  } else return null;
+  const freeGB=+(okChunks*CHUNK_MB/1024).toFixed(2);
+  const capped=!hitLimit && okChunks>=MAX_CHUNKS;
+  const ms=Math.round(performance.now()-t0);
+  const method=eng._device?'WebGPU':'WebGL2';
+  const res={freeGB,capped,method,why:limitWhy,ms,at:Date.now()};
+  window.tablefolkLiveVRAM=res;
+  const auto=computeAutoGfx(freeGB, window._tfWebGPUFailedReason||'');
+  window.tablefolkGfxAuto=auto;
+  const baseWhy=(window.TABLEFOLK_GFX?.why || 'selected');
+  window.tablefolkGfxWhy=`${baseWhy} · auto-detect would pick: ${auto.mode} (${auto.why})`;
+  try{
+    window.tablefolkDiag?.note?.('vram', `live free VRAM measured on ${method}: ${capped?'≥ ':''}${freeGB.toFixed(2)} GB (${limitWhy}, ${ms} ms) — auto-detect would pick ${auto.mode} (${auto.why})`);
+    window.tablefolkDiag?.render?.();
+  }catch{}
+  // If WebGPU is active and live free VRAM is critically low (< 0.25 GB) and user didn't explicitly force ?gfx=, proactively switch to Retro 3D before Vulkan OOMs
+  const forcedGfx=new URLSearchParams(location.search).get('gfx');
+  if(eng._device && !capped && freeGB < 0.25 && !['light','medium','high'].includes(forcedGfx)){
+    triggerRetroFallback(`only ${freeGB.toFixed(2)} GB free VRAM on WebGPU`);
+  }
+  return res;
+}
+function makeWebGLEngine(ultralow, reason, webgpuErr = ''){
+  const eng=new BABYLON.Engine(canvas,!ultralow,{preserveDrawingBuffer:!ultralow,stencil:!ultralow,antialias:!ultralow,powerPreference:ultralow?'low-power':'default',failIfMajorPerformanceCaveat:false},!ultralow);
+  if(ultralow){
+    eng.setHardwareScalingLevel(2);
+    canvas.style.imageRendering='pixelated';
+    if(window.TABLEFOLK_GFX){ Object.assign(window.TABLEFOLK_GFX,{quality:'ultralow',ultralow:true,lite:true,keyShadowEnabled:false,campfireShadowEnabled:false,seaWaveEnabled:false,seaFoamEnabled:false}); }
+  }
+  let gpuTag='';
+  try{ const info=eng.getGlInfo?.(); if(info?.renderer) gpuTag=' · '+String(info.renderer).replace(/ANGLE \((?:[^,]+,\s*)?([^,(]+).*/,'$1').slice(0,26); }catch{}
+  const modeLabel=ultralow?'Retro 3D (WebGL2)':'WebGL2 · '+(window.TABLEFOLK_GFX?.quality||'light');
+  if(webgpuErr) window._tfWebGPUFailedReason=webgpuErr;
+  recordGfxChoice(modeLabel, reason || window.TABLEFOLK_GFX?.why || 'WebGL2 selected', webgpuErr);
+  setGfxBadge((ultralow?'Retro 3D · WebGL2':'WebGL2 · '+(window.TABLEFOLK_GFX?.quality||'light'))+gpuTag,ultralow);
+  canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); recordGfxChoice('GPU lost', 'WebGL2 context lost (GPU memory full)'); showGfxRecoveryBanner('Graphics context lost (GPU memory may be full).'); },false);
+  setTimeout(()=>{ measureLiveFreeVRAM(eng).catch(()=>{}); },1500);
+  return eng;
+}
+function makeCpu2DEngine(){
+  const eng=new BABYLON.NullEngine({renderWidth:Math.max(320,innerWidth),renderHeight:Math.max(240,innerHeight),textureSize:64,deterministicLockstep:false});
+  eng._isCpu2D=true;
+  eng.getRenderingCanvas=()=>canvas;
+  eng.getRenderingCanvasClientRect=()=>canvas.getBoundingClientRect();
+  eng.setHardwareScalingLevel=()=>{};
+  eng.resize=()=>{ window.tablefolkCpu2D?.resize?.(); };
+  window.tablefolkCpu2D?.init?.(canvas);
+  recordGfxChoice('2D Tiles (0 GPU)', window.TABLEFOLK_GFX?.why || '2D Tiles CPU mode selected (0 GPU memory)');
+  setGfxBadge('2D Tiles · 0 GPU',true);
+  return eng;
+}
+async function createEngine(){
+  if(window.TABLEFOLK_GFX?.cpu2d){
+    console.info('createEngine: 2D Tiles mode (NullEngine, 0 GPU)');
+    const eng=makeCpu2DEngine();
+    setTimeout(()=>window.tablefolkToast?.('2D Tiles mode active (0 GPU memory). Click ground to walk, characters to select.',{duration:6000}),1000);
+    return eng;
+  }
+  const forceWebGL=window.TABLEFOLK_FORCE_WEBGL || new URLSearchParams(location.search).has('webgl');
+  const wantUltra=!!window.TABLEFOLK_GFX?.ultralow;
+  if(wantUltra || forceWebGL || !navigator.gpu){
+    const why=!navigator.gpu ? 'WebGPU is not available in this browser — fell back to Retro 3D (WebGL2)'
+      : forceWebGL ? 'forced by ?webgl in the URL'
+      : (window.TABLEFOLK_GFX?.why || 'Retro 3D (WebGL2) selected');
+    if(wantUltra) console.info('createEngine: Retro 3D mode (WebGL2, low VRAM)');
+    else console.warn('createEngine: using WebGL2 fallback');
+    const eng=makeWebGLEngine(wantUltra || !navigator.gpu, why);
+    if(wantUltra) setTimeout(()=>window.tablefolkToast?.('Retro 3D mode active (WebGL2, low GPU memory). Change in Settings → Graphics.',{duration:6000}),1200);
+    return eng;
+  }
+  const tStart=performance.now();
+  setGfxBadge('WebGPU · starting…',false);
+  try{
+    const engine=new BABYLON.WebGPUEngine(canvas,{antialias:true,adaptToDeviceRatio:!window.TABLEFOLK_GFX?.lite,deviceDescriptor:{requiredFeatures:['texture-compression-bc','texture-compression-etc2','texture-compression-astc']}});
+    await Promise.race([engine.initAsync(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('WebGPU init timed out')),16000))]);
+    const q=window.TABLEFOLK_GFX?.quality||'light';
+    recordGfxChoice(`WebGPU (${q})`, window.TABLEFOLK_GFX?.why || 'WebGPU initialized normally');
+    setGfxBadge('WebGPU · '+q,false);
+    setTimeout(()=>{ measureLiveFreeVRAM(engine).catch(()=>{}); },1500);
+    // Catch WebGPU out-of-memory texture/buffer errors (e.g. VK_ERROR_OUT_OF_DEVICE_MEMORY) immediately before the screen goes white
+    engine._device?.addEventListener?.('uncapturederror', ev => {
+      const err=ev?.error, msg=err?.message || String(err || '');
+      if((typeof GPUOutOfMemoryError !== 'undefined' && err instanceof GPUOutOfMemoryError) || /OUT_OF_DEVICE_MEMORY|out of memory|vkAllocateMemory/i.test(msg)){
+        console.warn('[WebGPU] uncaptured OOM error:', msg);
+        triggerRetroFallback('WebGPU out of device memory');
+      }
+    });
+    // Watch for WebGPU device loss at any time (not just first 15s) and Babylon context loss
+    engine._device?.lost?.then(info=>{
+      if(info?.reason==='destroyed') return;
+      console.warn('[WebGPU] device lost:',info);
+      triggerRetroFallback(info?.reason || info?.message || 'GPU memory full');
+    });
+    engine.onContextLostObservable?.add?.(()=>{
+      console.warn('[WebGPU] Babylon context lost');
+      triggerRetroFallback('WebGPU context lost');
+    });
+    return engine;
+  } catch(e){
+    console.warn('createEngine: WebGPU failed, falling back to Retro 3D (WebGL2):',e);
+    const errMsg=e?.message || String(e);
+    const eng=makeWebGLEngine(true, `WebGPU failed (${errMsg}) — fell back to Retro 3D (WebGL2)`, errMsg);
+    setTimeout(()=>window.tablefolkToast?.('GPU memory is tight (WebGPU unavailable) — switched to Retro 3D (WebGL2) mode.',{duration:7000}),1200);
+    return eng;
+  }
 }
 function mat(scene,name,texture,opts={}){
   const m=new BABYLON.PBRMaterial(name,scene);
@@ -562,17 +809,22 @@ function playRig(g,mode,loop=true){
     sleep:['Lie_Idle','Lie_Down'],
     bow:['Interact','Use_Item'],
     // uses.js: things with a use, sitting and lying
-    hammer:['Hammering','Hammer','Work_A'], saw:['Sawing','Saw','Working_A'], stir:['Working_B','Working_A','Interact'], chop:['Chopping','Chop'],
-    mine:['Pickaxing','Pickaxe','Dig'], drink:['Use_Item','Interact'], read:['Use_Item','Interact'], train:['Melee_1H_Attack_Chop','Melee_Unarmed_Attack_Punch_A'],
-    pickup:['PickUp','Interact'], open:['Interact','PickUp'], pose_sit:['Sit_Chair_Idle','Sit_Floor_Idle'], pose_lie:['Lie_Idle','Sit_Floor_Idle']
+    hammer:['Hammering','Hammer','Work_A'], saw:['Sawing','Saw','Working_A'], stir:['Working_B','Working_A','Idle_A'], chop:['Chopping','Chop'],
+    mine:['Pickaxing','Pickaxe','Dig'], drink:['Use_Item','Idle_A'], read:['Idle_A'], reach:['Idle_A'], look:['Idle_A'], train:['Melee_1H_Attack_Chop','Melee_Unarmed_Attack_Punch_A'],
+    pickup:['PickUp','Interact'], open:['Interact','Idle_A'], pose_sit:['Sit_Chair_Idle','Sit_Floor_Idle'], pose_lie:['Lie_Idle','Sit_Floor_Idle']
   }[g.charModel && mode==='talk' ? 'idle' : mode] || ['Idle_A'];   // people talk without waving
   const ag=pickAnim(g,choices) || pickAnim(g,['Idle_A']);
   if(ag){
     // walk and idle ease into each other (no snap from mid-stride to standing)
     if(mode==='walk'||mode==='idle'){ ag.enableBlending=true; ag.blendingSpeed=.12; }
-    ag.start(loop,1.0,ag.from,ag.to,false);
+    ag.start(mode==='read'||mode==='reach'||mode==='look'?true:loop,ag._tfCalmed?.7:1.0,ag.from,ag.to,false);
     if(mode==='walk' && g._walkFrame!=null && g._walkFrame>ag.from && g._walkFrame<ag.to) try{ ag.goToFrame(g._walkFrame); }catch{}
     g.activeRigAnim=ag; g.rigMode=mode;
+  }
+  if(mode==='read'||mode==='reach'||mode==='look'){ g.emote=mode; g.emoteTime=0; }
+  else if((mode==='walk'||mode==='run'||mode==='idle') && (g.emote==='read'||g.emote==='reach'||g.emote==='look')){
+    const b=findBones(g); for(const key of Object.keys(b)) restoreBone(b[key]);
+    g.emote=null; g.emoteTime=null;
   }
   g._lastRigAnimName = ag ? ag.name : null;
 }
@@ -920,7 +1172,7 @@ function updateProceduralEmote(g,dt){
   const t=g.emoteTime, b=findBones(g);
   if(!Object.keys(b).length){ g.emote=null; g.emoteTime=null; return; }
   const damp=Math.min(1,t*6);
-  const endT={dance:3.2,laugh:2.2,sit:4.0,wave:1.8,clap:2.2,cheer:2.6,sleep:5.0,bow:1.8}[g.emote]||2.5;
+  const endT={dance:3.2,laugh:2.2,sit:4.0,wave:1.8,clap:2.2,cheer:2.6,sleep:5.0,bow:1.8,read:4.0,reach:1.5,look:1.8}[g.emote]||2.5;
   const fade=t>endT-.4 ? Math.max(0,(endT-t)/.4) : 1;
   const k=damp*fade;
   // Compose rest * delta as quaternions; GLB bones ignore .rotation when
@@ -969,6 +1221,23 @@ function updateProceduralEmote(g,dt){
   } else if(g.emote==='bow'){
     const p=Math.sin(Math.min(1,t/.9)*Math.PI);
     R(b.spine,.75*p,0,0); R(b.chest,.35*p,0,0); R(b.head,.25*p,0,0);
+  } else if(g.emote==='read'){
+    // Natural browsing/reading: slight attentive lean, head scans left-to-right, right hand gently raised to touch/turn pages
+    const scan=Math.sin(t*1.5)*.26, touchPulse=Math.sin(t*2.1)*.12;
+    R(b.spine,.06,0,0); R(b.chest,.06,scan*.2,0);
+    R(b.head,.16,scan,.04*Math.cos(t*1.5));
+    R(b.armR,-.75+touchPulse,-.2,-.35); R(b.forearmR,-.65-touchPulse*.5,0,0);
+    R(b.armL,-.28,.15,.22); R(b.forearmL,-.4,0,0);
+  } else if(g.emote==='reach'){
+    // Reach out and touch something in front
+    const p=Math.sin(Math.min(1,t/1.5)*Math.PI);
+    R(b.chest,.1*p,-.14*p,0); R(b.head,.08*p,-.08*p,0);
+    R(b.armR,-1.15*p,-.15*p,-.25*p); R(b.forearmR,-.22*p,0,0);
+  } else if(g.emote==='look'){
+    // Look around attentively
+    const s=Math.sin(t*2.6);
+    R(b.head,-.04+Math.abs(s)*.06,s*.44,s*.06);
+    R(b.chest,0,s*.14,0);
   }
   if(t>=endT){
     for(const key of Object.keys(b)) restoreBone(b[key]);
@@ -1401,7 +1670,7 @@ function makeObject(type,x,z,opts={}){
 // the object's opts, which saves and restores with it.
 function keepLoot(m,opts){
   const mm=m&&meta(m); if(!mm) return m;
-  const o={}; for(const k of ['gold','items','name','opened','left','book','stock','crop','tended','contents']) if(opts?.[k]!=null) o[k]=opts[k];
+  const o={}; for(const k of ['gold','items','name','opened','left','book','on','shelf','stock','crop','tended','contents']) if(opts?.[k]!=null) o[k]=opts[k];
   if(Object.keys(o).length) mm.opts={...(mm.opts||{}),...o};
   return m;
 }
@@ -1942,7 +2211,7 @@ function ensureDoorAnimator(){
 // of textures, not twenty. Shared materials are never disposed with an object.
 const modelContainers=new Map();
 // the env models' version (assets/models/props/env, rebuilt in place): bump it with them so browsers refetch
-const ENV_MODELS_V='20261122b';
+const ENV_MODELS_V='20261207a';
 // the env building models: their windows glow (roofs.js windowGlow), and medium loads their 2048 files (roofs.js envFull)
 const ENV_BUILDINGS=/^(house|fantasy_house|tall_house|stone_house|inn|blacksmith|barracks|stable|barn|mill_house|sawmill)$/;
 function loadModelInstance(scene,dir,name,prepare){
@@ -3067,19 +3336,31 @@ function buildModernItem(scene,type,proxy,h){
       const l=ball(.24+(i%3)*.05,Math.cos(a)*r,y,Math.sin(a)*r,M.leaf); l.scaling.set(1,.75,1);
     }
   } else if(type==='bookshelf'){
-    for(const sx of [-1,1]) box(.03,1.6,.36,sx*.485,.8,0,M.white);
-    for(const y of [.015,.4,.79,1.18,1.585]) box(.97,.03,.36,0,y,0,M.white);
-    box(.97,1.6,.01,0,.8,-.175,M.oak);
-    const books=boxBatch(), cols=[[.62,.22,.18],[.18,.32,.5],[.86,.78,.6],[.25,.42,.3],[.8,.55,.2],[.3,.3,.32],[.7,.68,.64]];
+    for(const sx of [-1,1]) box(.035,1.6,.36,sx*.482,.8,0,M.oak);
+    for(const y of [.02,.4,.79,1.18,1.58]) box(.97,.035,.36,0,y,0,M.oak);
+    box(.97,1.6,.015,0,.8,-.175,M.oak);
+    const books=boxBatch(), cols=[[.62,.22,.18],[.18,.32,.5],[.82,.74,.56],[.22,.42,.28],[.78,.52,.18],[.36,.24,.44],[.52,.28,.16],[.26,.3,.34]];
     let seed=Math.abs(Math.round(proxy.position.x*31+proxy.position.z*17))+1;
     const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
-    for(const y of [.03,.415,.805,1.195]){
-      let x=-.46;
-      while(x<.44){
-        if(rnd()<.12){ x+=.08+rnd()*.12; continue; }
-        const bw=.03+rnd()*.035, bh=.2+rnd()*.12;
-        if(x+bw>.46) break;
-        books.add(x+bw/2,y+bh/2-h/2,.01,bw,bh,.24+rnd()*.06,cols[Math.floor(rnd()*cols.length)]);
+    for(const y of [.038,.418,.808,1.198]){
+      let x=-.45;
+      while(x<.43){
+        const r=rnd();
+        if(r<.18){ x+=.09+rnd()*.14; continue; }   // natural gaps (also room for real placed books)
+        if(r>.86 && x+.22<.44){
+          // Occasional horizontal stack of 2-3 books
+          const n=2+Math.floor(rnd()*2), sw=.17+rnd()*.05, sd=.22+rnd()*.05;
+          let sy=y;
+          for(let k=0;k<n;k++){
+            const sh=.032+rnd()*.018;
+            books.add(x+sw/2+(rnd()-.5)*.012,sy+sh/2-h/2,.01+(rnd()-.5)*.015,sw-k*.008,sh,sd-k*.008,cols[Math.floor(rnd()*cols.length)]);
+            sy+=sh+.002;
+          }
+          x+=sw+.02; continue;
+        }
+        const bw=.028+rnd()*.036, bh=.18+rnd()*.13;
+        if(x+bw>.45) break;
+        books.add(x+bw/2,y+bh/2-h/2,.01+(rnd()-.5)*.02,bw,bh,.22+rnd()*.07,cols[Math.floor(rnd()*cols.length)]);
         x+=bw+.004;
       }
     }
@@ -3122,8 +3403,49 @@ function makeCatalogItem(scene,type,x,z,opts={}){
   if(base.tier && (base.tier==='med' ? window.TABLEFOLK_GFX?.lite : !(window.tablefolkRoofs?.envFull?.() && ENV_BUILDINGS.test(type)) && window.TABLEFOLK_GFX?.quality!=='high')) url=base.tier==='med' ? url.replace(/\.gltf$/,'.med.gltf') : url.replace(/\.glb$/,'.1k.glb');
   const p=importPropAsset(scene,url,{...base,type,x,z,ry:opts.ry||0,y:(state.terrainTopY??0)+floorLiftAt(x,z)+base.h/2,onProxy:m=>{ proxy=m; }});
   p.catch(e=>console.warn('catalog item failed',type,e));
+  if(type==='bookcase' && proxy && !opts.empty) populateBookcase(scene,proxy,base);
   if(type==='torch' && proxy) addLampPool(scene,proxy,{warm:true,y:-base.h/2+.025});
   return proxy;
+}
+// Populate an empty bookcase's shelves with varied seeded book_row / book_stack instances (leaving space for real books)
+function populateBookcase(scene,proxy,base){
+  const dir=ASSET_BASE+'models/props/env/', halfH=(base.h||1.9)/2;
+  let seed=Math.abs(Math.round(proxy.position.x*73+proxy.position.z*37))+11;
+  const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  // 3 open oak shelf top surfaces in bookcase.1k.glb (skipping top arch at 1.54 so books never clip the top)
+  const shelves=[.615,.945,1.275];
+  const slots=[];
+  for(const sy of shelves){
+    // 1-2 varied clusters per shelf, well inside the side pillars (-0.36..+0.36) and leaving open gaps for real books
+    const count=rnd()<.25 ? 1 : 2;
+    const xs=count===1 ? [(rnd()-.5)*.26] : [-.19+(rnd()-.5)*.03, .19+(rnd()-.5)*.03];
+    for(const sx of xs){
+      if(rnd()<.15) continue;
+      const isStack=rnd()<.42;
+      slots.push({ file:isStack?'book_stack.glb':'book_row.glb', targetH:isStack?(.095+rnd()*.025):(.18+rnd()*.035), x:sx, y:sy-halfH, z:-.03+(rnd()-.5)*.02, ry:isStack?(rnd()-.5)*.35:(rnd()<.5?0:Math.PI)+(rnd()-.5)*.1 });
+    }
+  }
+  for(const sl of slots){
+    loadModelInstance(scene,dir,sl.file).then(({meshes,rootNodes})=>{
+      if(!proxy || proxy.isDisposed?.()) { for(const r of rootNodes) r.dispose?.(); return; }
+      // Measure bounds at the world origin BEFORE parenting to proxy so local offsets are exact
+      const holder=new BABYLON.TransformNode('shelf_books',scene);
+      for(const r of rootNodes) r.parent=holder;
+      for(const m of meshes){ m.isPickable=false; m.receiveShadows=true; }
+      holder.computeWorldMatrix(true);
+      let mn=new BABYLON.Vector3(1e9,1e9,1e9), mx=new BABYLON.Vector3(-1e9,-1e9,-1e9);
+      for(const m of meshes){ if(!m.getTotalVertices?.()) continue; m.computeWorldMatrix(true); const b=m.getBoundingInfo().boundingBox; mn=BABYLON.Vector3.Minimize(mn,b.minimumWorld); mx=BABYLON.Vector3.Maximize(mx,b.maximumWorld); }
+      const h=Math.max(.01,mx.y-mn.y), s=sl.targetH/h;
+      const cx=(mn.x+mx.x)/2, cz=(mn.z+mx.z)/2;
+      const pivot=new BABYLON.TransformNode('shelf_books_slot',scene);
+      pivot.parent=proxy;
+      pivot.position.set(sl.x, sl.y, sl.z);
+      pivot.rotation.y=sl.ry;
+      holder.parent=pivot;
+      holder.scaling.setAll(s);
+      holder.position.set(-cx*s, -mn.y*s, -cz*s);
+    }).catch(()=>{});
+  }
 }
 async function importPropAsset(scene,file,opts={}){
   const type=opts.type||file.replace(/^.*\//,'').replace(/\.gltf$/,'').toLowerCase();
@@ -3905,7 +4227,7 @@ function walk(g,destination){
 }
 // a walk refused while the player talks with it (modes.js mayWalkTo): its turn's result says why
 function stayEngaged(g){ return quietFail(g,'stays here: '+((document.getElementById('chatName')?.value||'').trim()||'the player')+' is talking with you (walk only if they ask you to go somewhere)'); }
-function look(g){ if(window.tablefolkSenses) return window.tablefolkSenses.look(g); const t=nearestTarget(g,6); if(!t) return say(g,pickRandom(['I see many legal surfaces','nothing but vibes and grass','the horizon looks back at me','empty space, legally distinct'])); const m=meta(t); const desc=m?.state==='intact'?'looking normal-ish':m?.state==='cracked'?'definitely cracked':m?.state==='burned'?'crispy':m?.state==='broken'?'gone, actually':'suspicious'; say(g,pickRandom([`that ${m?.type||t.name} is ${desc}`,`the ${m?.type||t.name} seems ${desc}`,`checking: ${m?.type||t.name}, status ${desc}`])); }
+function look(g){ if(g.rigged && !g.emote && !g.pose){ g.emote='look'; g.emoteTime=0; } if(window.tablefolkSenses) return window.tablefolkSenses.look(g); const t=nearestTarget(g,6); if(!t) return say(g,pickRandom(['I see many legal surfaces','nothing but vibes and grass','the horizon looks back at me','empty space, legally distinct'])); const m=meta(t); const desc=m?.state==='intact'?'looking normal-ish':m?.state==='cracked'?'definitely cracked':m?.state==='burned'?'crispy':m?.state==='broken'?'gone, actually':'suspicious'; say(g,pickRandom([`that ${m?.type||t.name} is ${desc}`,`the ${m?.type||t.name} seems ${desc}`,`checking: ${m?.type||t.name}, status ${desc}`])); }
 function touch(g,targetId=''){ 
   let t=null;
   if(targetId){
@@ -3939,7 +4261,10 @@ function touch(g,targetId=''){
   } else {
     t=nearestTarget(g);
   }
-  if(!t) return say(g,'touching the air respectfully'); 
+  if(!t) return say(g,'touching the air respectfully');
+  const p=g.logicalPos||g.root.position, tp=t.getAbsolutePosition?.()||t.position;
+  if(tp) setCharacterFacing(g,new BABYLON.Vector3(tp.x-p.x,0,tp.z-p.z));
+  playRig(g,'reach',false);
   const m=meta(t); 
   if(m?.soft){ impulse(t,g.root.position,1.7,.45); say(g,'boing verified'); } 
   else { damage(t,.35,'touch'); say(g,'texture report: probably real'); } 
@@ -4045,7 +4370,7 @@ function build(g,thing='wall',at=null){
 }
 function panic(g){ g.anim='panic'; playRig(g,'panic',true); say(g,`${g.id} panics and runs in circles`); if(!isTurnMode()){ for(let i=0;i<5;i++) setTimeout(()=>{ const v=new BABYLON.Vector3(Math.random()-.5,0,Math.random()-.5).normalize(); g.collider.physicsBody?.applyImpulse(v.scale(1.15),g.collider.position); },i*160); } else emitBadge(g,'panic'); setTimeout(()=>{ g.anim='idle'; playRig(g,'idle',true); zeroMeshMotion(g.collider); },1050); }
 function emote(g,name,loop=false){
-  const valid=['dance','laugh','sit','wave','clap','cheer','sleep','bow'];
+  const valid=['dance','laugh','sit','wave','clap','cheer','sleep','bow','read','reach','look'];
   name=String(name||'dance').toLowerCase().replace(/^["']|["']$/g,'').trim();
   // a body's own emotes (a pack's or package's "emotes": howl, bow...): its clip, once or looping (bodies.js)
   if(window.tablefolkBodies?.emote(g,name,loop)) return;
@@ -4053,7 +4378,7 @@ function emote(g,name,loop=false){
   if(window.tablefolkUses?.emoteUse(g,/sleep|nap|bed|lie|tired|yawn|doze|exhaust/.test(name)?'sleep':/sit|seat|bench|chair|rest/.test(name)?'sit':name)) return;
   // Models invent emotes (frown, smile, nod, gossip): the nearest real one,
   // else just the word over its head (unknown ones used to make it dance).
-  const NEAR={smile:'laugh',grin:'laugh',giggle:'laugh',chuckle:'laugh',happy:'cheer',celebrate:'cheer',nod:'bow',greet:'wave',hello:'wave',bye:'wave',applaud:'clap',rest:'sit',yawn:'sleep',tired:'sleep',curtsy:'bow'};
+  const NEAR={smile:'laugh',grin:'laugh',giggle:'laugh',chuckle:'laugh',happy:'cheer',celebrate:'cheer',nod:'bow',greet:'wave',hello:'wave',bye:'wave',applaud:'clap',rest:'sit',yawn:'sleep',tired:'sleep',curtsy:'bow',inspect:'read',examine:'read',browse:'read',study:'read',scan:'read',point:'reach',touch:'reach',poke:'reach',glance:'look',peer:'look',gaze:'look'};
   if(!valid.includes(name)) name=NEAR[name]||name;
   // "frown" -> "(grub frowns)"; longer words as they are ("(grub: deep in thought)")
   if(!valid.includes(name)){ const v=/^[a-z]+$/.test(name)?(/(s|sh|ch|x)$/.test(name)?(/s$/.test(name)?name:name+'es'):name+'s'):null; emitBadge(g,name); log(g.id+' '+(v||name)); return say(g,v?`(${g.id} ${v})`:`(${g.id}: ${name})`,false); }
@@ -5158,7 +5483,7 @@ function defaultVoiceFor(id,model){
 const FIG_ASSET=ASSET_BASE+'models/characters/quaternius/';
 const FIGURES={
   // Universal rig (tools/build-figures.sh): realistic proportions, a little taller
-  peasant:{h:1.34}, hooded:{h:1.3}, farmer:{h:1.28}, wizard:{h:1.28,lift:.016,v:'20261109g'},
+  peasant:{h:1.34}, hooded:{h:1.3}, farmer:{h:1.28}, wizard:{dir:'meshy',h:1.36,lift:-.02,grounded:true,v:'20261207a'}, wizard_classic:{file:'wizard',h:1.28,lift:.016,v:'20261109g'},
   // The main people are Meshy models made from JRPG concept art (tools/fal-character.py, 2026-10-25);
   // the old Quaternius ones stay as <name>_classic.
   swordswoman:{dir:'meshy',h:1.3,v:'20261101a'}, sorceress:{dir:'meshy',h:1.32,v:'20261101a'}, huntress:{dir:'meshy',h:1.3,v:'20261101a'}, villager_woman:{dir:'meshy',h:1.26,v:'20261101a'},
@@ -5180,7 +5505,7 @@ const FIGURES={
   wyrmling:{h:1.0,v:'20261114a'}, imp:{dir:'meshy',h:.85,v:'20261115a'}, imp_classic:{file:'imp',h:0.9,v:'20261114a'}, mushroom_warrior:{h:1.0,v:'20261114a'}, bunny:{h:0.8,v:'20261114a'}, snake:{h:0.45,v:'20261114a'}, wasp:{h:0.6,v:'20261114a',lift:.45}, frog:{h:0.35,v:'20261114a'},
   bat:{h:.45,lift:.75}, dragon:{h:1.3,lift:.35}, ghost:{h:1.1,lift:.25}, slime:{h:.5},
   // the old chibi KayKit names point at newer bodies (look pass 3, 2026-11-20); the chibi ones are <name>_classic (AVATAR_MODELS)
-  knight:{dir:'meshy',file:'guard',h:1.38,v:'20261114a'}, mage:{file:'wizard',h:1.28,lift:.016,v:'20261109g'}, rogue:{dir:'meshy',file:'wanderer',h:1.36,v:'20261101a'},
+  knight:{dir:'meshy',file:'guard',h:1.38,v:'20261114a'}, mage:{dir:'meshy',file:'wizard',h:1.36,lift:-.02,grounded:true,v:'20261207a'}, rogue:{dir:'meshy',file:'wanderer',h:1.36,v:'20261101a'},
   ranger:{dir:'meshy',file:'huntress',h:1.3,v:'20261101a'}, barbarian:{dir:'meshy',file:'swordsman',h:1.36,v:'20261101a'}, woman:{dir:'meshy',file:'villager_woman',h:1.26,v:'20261101a'},
 };
 const FIG_CLIPS={
@@ -5260,7 +5585,7 @@ let feetChecks=0;
 // g.feetCheck: {lowestBelowRoot, raised} of the idle clip as before, and
 // clips: {clip name: raised} for each clip measured.
 const FEET_MODES=new Set(['idle','walk','run','panic','talk']), FEET_SAMPLES=16, FEET_MAX=.08;
-function standOnFeet(g,inner){
+function standOnFeet(g,inner,flier=false){
   const turn=feetChecks++%8, cache=new Map(), base=inner.position.y, V=new BABYLON.Vector3();
   const clips=new Map();   // AnimationGroup -> {lo, n, raise}
   let frames=0, cur=0, want=0, lastAg=null, since=0;
@@ -5298,7 +5623,7 @@ function standOnFeet(g,inner){
       const lo=sample()-cur;   // below the root, without our raise
       if(!Number.isFinite(lo)) return;
       rec.n++; if(lo<rec.lo) rec.lo=lo;
-      const sink=-rec.lo; rec.raise=sink>.002 ? Math.min(sink,FEET_MAX) : 0;
+      const sink=-rec.lo; rec.raise=sink>.002 ? Math.min(sink,FEET_MAX) : (!flier && sink<-.002 ? Math.max(sink,-FEET_MAX) : 0);
       if(rec.n===FEET_SAMPLES){
         g.feetCheck.clips[ag.name]=+rec.raise.toFixed(4);
         if(g.rigMode==='idle' && g.feetCheck.lowestBelowRoot==null){ g.feetCheck.lowestBelowRoot=+rec.lo.toFixed(4); g.feetCheck.raised=+rec.raise.toFixed(4); }
@@ -5334,6 +5659,25 @@ async function createFigure(id,pos,model,label){
   const rigAnims={...clips};
   for(const [want,from] of Object.entries(FIG_CLIPS)){ if(clips[want] && !/^Melee_/.test(want)) continue; const hit=from.map(n=>clips[n]).find(Boolean); if(hit) rigAnims[want]=hit; }
   if(F.clips) window.tablefolkBodies?.mapClips(F,clips,rigAnims);   // a pack's or package's body: its own clip map
+  // Meshy's action_id 0 "Idle" swings the torso and looks over both shoulders constantly;
+  // dampen it toward its grounded frame-0 standing pose so characters stand calmly with subtle breathing.
+  if(F.dir==='meshy' && rigAnims.Idle_A && !rigAnims.Idle_A._tfCalmed){
+    const ag=rigAnims.Idle_A; ag._tfCalmed=true;
+    for(const ta of ag.targetedAnimations||[]){
+      const anim=ta.animation, keys=anim?.getKeys?.(); if(!keys || keys.length<2) continue;
+      const nm=String(ta.target?.name||'').toLowerCase();
+      const f=/head|neck/.test(nm) ? .08 : /hips|pelvis|spine|chest/.test(nm) ? .12 : /leg|foot|toe|thigh|calf|shin/.test(nm) ? .15 : .24;
+      const base=keys[0].value;
+      if(anim.dataType===BABYLON.Animation.ANIMATIONTYPE_QUATERNION && base?.clone){
+        const b0=base.clone();
+        anim.setKeys(keys.map(k=>({frame:k.frame,value:BABYLON.Quaternion.Slerp(b0,k.value,f)})));
+      } else if(anim.dataType===BABYLON.Animation.ANIMATIONTYPE_VECTOR3 && base?.clone){
+        const b0=base.clone();
+        anim.setKeys(keys.map(k=>({frame:k.frame,value:BABYLON.Vector3.Lerp(b0,k.value,.15)})));
+      }
+    }
+    ag.speedRatio=.7;
+  }
   // size to its height in cells
   root.computeWorldMatrix(true);
   const bb=root.getHierarchyBoundingVectors(true,m=>m.isEnabled() && (m.getTotalVertices?.()||0)>0);
@@ -5357,7 +5701,7 @@ async function createFigure(id,pos,model,label){
   const mouthTargets=res.meshes.flatMap(m=>{ const mtm=m.morphTargetManager; if(!mtm) return []; const out=[]; for(let i=0;i<mtm.numTargets;i++){ const t=mtm.getTarget(i); if(t.name==='mouth_open') out.push(t); } return out; });
   if(mouthTargets.length) g.mouth={influence:0,apply(){ for(const t of mouthTargets) t.influence=this.influence; }};
   playRig(g,'idle',true);
-  standOnFeet(g,importedRoot);
+  if(!F.grounded) standOnFeet(g,importedRoot,(F.lift||0)>.05);
   contactShadow(g,F.h);
   state.characters.push(g);
   return g;
@@ -6771,25 +7115,23 @@ async function addTerrainPolish(scene){
   try{ groundBody.shape.filterMembershipMask=GROUND_FILTER; }catch{}
 }
 
-async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks?.ready.catch(e=>console.error('[packs] core pack failed to load',e)); const engine=await createEngine(); state.engine=engine; addEventListener('pagehide',()=>{ try{ engine.dispose(); }catch{} }); const scene=new BABYLON.Scene(engine); state.scene=scene; scene.onNewMaterialAddedObservable.add(m=>{ if('maxSimultaneousLights' in m) m.maxSimultaneousLights=8; });
+async function main(){ window.TABLEFOLK_STATE=state; window.TABLEFOLK_WORLD=WORLD; window.tablefolkSelectCharacter=selectCharacter; window.tablefolkWalk=walk; await window.tablefolkPacks?.ready.catch(e=>console.error('[packs] core pack failed to load',e)); const engine=await createEngine(); state.engine=engine; addEventListener('pagehide',()=>{ try{ engine.dispose(); }catch{} }); const scene=new BABYLON.Scene(engine); state.scene=scene; scene.onNewMaterialAddedObservable.add(m=>{ if('maxSimultaneousLights' in m) m.maxSimultaneousLights=8; });
   // Bones as shader uniforms, not a texture: on WebGPU every animated
   // skeleton's bone texture went up through a new staging buffer each frame
   // (14 a frame in the market village); uniforms took the village's CPU frame
   // from 9.4 to 6.3 ms (p95 20 -> 9 ms), 2026-11-08. Our rigs have 23-24
   // bones; WebGPU's uniform room (16384 vectors) holds thousands.
-  scene.onNewSkeletonAddedObservable.add(sk=>{ sk.useTextureToStoreBoneMatrices=false; });
+  scene.onNewSkeletonAddedObservable.add(sk=>{ if(engine.isWebGPU) sk.useTextureToStoreBoneMatrices=false; });
   scene.clearColor=new BABYLON.Color4(.030,.058,.088,1);
   scene.fogMode=BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity=.0075; scene.fogColor=new BABYLON.Color3(.045,.105,.145); const hk=await HavokPhysics(); scene.enablePhysics(new BABYLON.Vector3(0,-9.81,0),new BABYLON.HavokPlugin(true,hk));
   // fast-forward (worldSpeed): the frame's time times the speed, taken in fixed ~1/60 s steps (no bigger steps, no tunnelling)
   { const step0=scene._advancePhysicsEngineStep; if(step0) scene._advancePhysicsEngineStep=function(e){ const pe=this._physicsEngine, k=worldSpeed(); if(pe && k!==1){ if(pe.getSubTimeStep()!==17) pe.setSubTimeStep(17); return step0.call(this,Math.min(250,e*k)); } if(pe && pe.getSubTimeStep()===17) pe.setSubTimeStep(0); return step0.call(this,e); }; } if(window.TABLEFOLK_STILL_MODE){ try{ scene.getPhysicsEngine()?.setTimeStep(0); console.warn('TABLEFOLK: still mode - physics frozen'); }catch(e){} }
   // Initial three-quarter composition: house high-right, fire/character left of
   // centre, and the near tree/crates framing the lower-right foreground.
-  const camera=new BABYLON.ArcRotateCamera('camera',-Math.PI*.69+Math.PI,1.16,20.5,new BABYLON.Vector3(.9,.62,-.15),scene); state.camera=camera; camera.fov=.46; camera.lowerRadiusLimit=.25; camera.upperRadiusLimit=60; camera.panningSensibility=60; camera.minZ=.5; camera.maxZ=600; camera.upperBetaLimit=1.42; camera.lowerBetaLimit=.22; camera.attachControl(canvas,true); setupMouseWheelZoom(camera);
-  // Left-drag = orbit about the point under the pointer (setupPivotOrbit). Left-click (no drag) = center on clicked tile. Right-click = show tile info in history.
-  setupPivotOrbit(camera);
+  const camera=new BABYLON.ArcRotateCamera('camera',-Math.PI*.69+Math.PI,1.16,20.5,new BABYLON.Vector3(.9,.62,-.15),scene); state.camera=camera; camera.fov=.46; camera.lowerRadiusLimit=.25; camera.upperRadiusLimit=60; camera.panningSensibility=60; camera.minZ=.5; camera.maxZ=600; camera.upperBetaLimit=1.42; camera.lowerBetaLimit=.22; if(!engine._isCpu2D){ camera.attachControl(canvas,true); setupMouseWheelZoom(camera); setupPivotOrbit(camera); }
   let clickStart=null;
-  canvas.addEventListener('pointerdown',e=>{ if(e.button===0){ clickStart={x:e.clientX,y:e.clientY}; } });
-  canvas.addEventListener('pointerup',e=>{
+  if(!engine._isCpu2D) canvas.addEventListener('pointerdown',e=>{ if(e.button===0){ clickStart={x:e.clientX,y:e.clientY}; } });
+  if(!engine._isCpu2D) canvas.addEventListener('pointerup',e=>{
     if(e.button===0 && clickStart){
       const moved=Math.abs(e.clientX-clickStart.x)+Math.abs(e.clientY-clickStart.y); clickStart=null;
       if(moved<5){
@@ -6838,8 +7180,10 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
   const rig=window.tablefolkSky.init(scene,camera);
   state.sun=rig.sun; state.shadow=rig.shadow;
   // Image-based light: broad, soft shape cues; its strength follows the time of day (sky.js).
-  const envTexture=BABYLON.CubeTexture.CreateFromPrefilteredData((window.tablefolkVendorUrl||(u=>u))('https://assets.babylonjs.com/environments/studio.env'),scene);
-  scene.environmentTexture=envTexture;
+  if(!engine._isCpu2D){
+    const envTexture=BABYLON.CubeTexture.CreateFromPrefilteredData((window.tablefolkVendorUrl||(u=>u))('https://assets.babylonjs.com/environments/studio.env'),scene);
+    scene.environmentTexture=envTexture;
+  }
   // Diorama polish: soft bloom on emissives, gentle vignette, and a subtle tilt-shift depth of field.
   if(window.TABLEFOLK_GFX?.lite || window.TABLEFOLK_TABLETOP){
     // Light mode: no post-process pipeline, SSAO or glow layer (each holds
@@ -6956,8 +7300,10 @@ async function main(){ window.TABLEFOLK_STATE=state; await window.tablefolkPacks
     // after the first sound (RTX 2060). Graphics pane, localStorage tablefolkSpeakFps; 60 = no cap.
     // ZONOS3-Mini (zonos-web) is far lighter: capped only when tablefolkSpeakFpsZonos is set.
     if(window.tablefolkTTS?.running && (window.tablefolkTTS.engine==='breeze-web' || (window.tablefolkTTS.engine==='zonos-web' && localStorage.getItem('tablefolkSpeakFpsZonos')))){ const fps=speakFps(); if(fps<60 && performance.now()-lastFrameAt<1000/fps) return; }
+    if(engine._isCpu2D && performance.now()-lastFrameAt<50) return;
     lastFrameAt=performance.now();
-    scene.render(); window.TABLEFOLK_FRAMES=(window.TABLEFOLK_FRAMES||0)+1;
+    try{ scene.render(); if(engine._isCpu2D) window.tablefolkCpu2D?.draw?.(); window.TABLEFOLK_FRAMES=(window.TABLEFOLK_FRAMES||0)+1; }
+    catch(e){ if(!window._tfLastRenderErr){ window._tfLastRenderErr=e?.message||String(e); console.error('[render]',e); } }
     // (TABLEFOLK_GPU_LAT: the longest submit-to-done of a frame, ms, since a test last reset it)
     const dev=engine._device; if(dev?.queue?.onSubmittedWorkDone){ gpuFramesInFlight++; const ts=performance.now(); const done=()=>{ gpuFramesInFlight--; const l=performance.now()-ts; if(l>(window.TABLEFOLK_GPU_LAT||0)) window.TABLEFOLK_GPU_LAT=l; }; dev.queue.onSubmittedWorkDone().then(done,done); }
     const recorder=window.tablefolkFrameRecorder;
