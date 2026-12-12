@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Fixed: the world builder page (/builder, /world) stopped with "Illegal return statement" in `app/builder.js`: two lines of the sight change had landed after the end of the file.
 - Themed scrollbars everywhere: the app (mint; amber on the welcome screen), the home page, the world builder and admin pages, and the documentation (thin, in each page's own colours; `::-webkit-scrollbar` in Chrome and Safari, `scrollbar-color` in Firefox).
 - Worlds to try (the app's welcome screen and the home page, `scenarios/showcase.json`) start with the package games: Thornfield (homestead), The Keeper's Lair, The Night Watch, God of Ashford and Hearth Spirit.
 - Documentation at tablefolk.world/docs/, linked from the home page (Documentation in the header, and a section of its own): pages for players (start playing, how a world plays, every world), for making worlds (the builder and map editor, JSON, what to read for what, the built-in skills, roles and jobs), for agent skills (what they are, installing the scenario skill), for developers (start here, the libraries, the packages, the test tools), with the scenario guide and the maintainer manual. The world, catalogue, library and package pages are made from the repository when the site is built; the local server serves it at `/docs/`.
