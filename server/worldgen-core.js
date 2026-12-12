@@ -376,7 +376,7 @@ export function worldPage(url, { saved = null, admin = false, defaultView = 'bui
 <style>
 :root{--bg:#f3eee4;--fg:#2a251f;--muted:#7a6f62;--card:#fffbf3;--line:#e3d9c7;--accent:#7a5426;--accent2:#a8732f;--track:#e6dccb;--ok:#2f7a45;--bad:#b5442e;--shadow:0 1px 2px rgba(60,40,10,.06),0 8px 24px rgba(60,40,10,.08)}
 @media (prefers-color-scheme:dark){:root{--bg:#191612;--fg:#ede6d9;--muted:#a39886;--card:#24201b;--line:#3a332b;--accent:#d9ae6f;--accent2:#e7c48e;--track:#3a332b;--ok:#7bc58f;--bad:#e08a66;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 45%,transparent) transparent}}::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:9px}::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--accent) 70%,transparent)}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:min(1500px,100%);margin:0 auto;padding:0 20px 60px}
 a{color:var(--accent)}button,input,select,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:16px;padding:14px 0}.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--fg);font-size:1.05rem}.brand svg{width:28px;height:28px}.brand span{color:var(--muted)}

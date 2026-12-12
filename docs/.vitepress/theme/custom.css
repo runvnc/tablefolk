@@ -1,0 +1,13 @@
+/* Themed scrollbars, light and dark: the brand colour, thin, no track
+   (::-webkit-scrollbar in Chrome and Safari, whose standard-styled bars keep
+   arrow buttons; scrollbar-color in Firefox). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--vp-c-brand-1) 40%, transparent) transparent;
+  }
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--vp-c-brand-1) 40%, transparent); border-radius: 9px; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--vp-c-brand-1) 65%, transparent); }

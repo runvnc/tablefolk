@@ -40,6 +40,8 @@ bun run dev          # http://localhost:5173/docs/
 bun run build        # static site in docs/.vitepress/dist (the Bun server serves it at /docs/)
 ```
 
+The default theme is extended in `.vitepress/theme/` (`custom.css`: the scrollbars).
+
 Published with the rest of tablefolk.world: `bun cloud/build.mjs --deploy`
 builds this site into `cloud/public/docs/`. The home page links it
 (Documentation, in the header and its own section).

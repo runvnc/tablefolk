@@ -360,21 +360,24 @@ code { color:#ffe0a0; }
 #rail .rail-btn { color:#cfe3d6; }
 #rail .rail-btn.active, #rail .rail-btn:hover { color:#9fe8c8; }
 
-/* ---- side panel: no horizontal scrolling, thin themed scrollbars ---- */
-#sidePanel { overflow-x:hidden; scrollbar-width:thin; scrollbar-color:rgba(159,232,200,.35) transparent; }
+/* ---- themed scrollbars everywhere in the app: thin, mint thumb, no track.
+   ::-webkit-scrollbar in Chrome and Safari (Chrome's scrollbar-color bars keep arrow buttons);
+   scrollbar-color only where that is missing (Firefox) ---- */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width:thin; scrollbar-color:rgba(159,232,200,.35) transparent; } }
+::-webkit-scrollbar { width:8px; height:8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgba(159,232,200,.35); border-radius:8px; }
+::-webkit-scrollbar-thumb:hover { background:rgba(159,232,200,.55); }
+::-webkit-scrollbar-button { display:none; width:0; height:0; }
+
+/* ---- side panel: no horizontal scrolling ---- */
+#sidePanel { overflow-x:hidden; }
 #sidePanel .pane, #sidePanel .pane * { max-width:100%; }
 #sidePanel input:not([type=checkbox]):not([type=radio]), #sidePanel select, #sidePanel textarea { box-sizing:border-box; }
 #sidePanel textarea, #sidePanel pre { max-width:100%; }
 #sidePanel pre { white-space:pre-wrap; overflow-wrap:anywhere; }
-#sidePanel textarea, #sidePanel pre, #log, #promptOut { scrollbar-width:thin; scrollbar-color:rgba(159,232,200,.3) transparent; }
-#sidePanel::-webkit-scrollbar, #sidePanel *::-webkit-scrollbar { width:7px; height:7px; }
-#sidePanel::-webkit-scrollbar-track, #sidePanel *::-webkit-scrollbar-track { background:transparent; }
-#sidePanel::-webkit-scrollbar-thumb, #sidePanel *::-webkit-scrollbar-thumb { background:rgba(159,232,200,.3); border-radius:8px; }
-#sidePanel::-webkit-scrollbar-thumb:hover, #sidePanel *::-webkit-scrollbar-thumb:hover { background:rgba(159,232,200,.5); }
-#sidePanel::-webkit-scrollbar-corner { background:transparent; }
 #agentGold, #agentItems, #scnJson, #scnMap, #scnTactics, #scnDescribe, #scnSeed, #scnTestRuns, #playerGold { width:100%; border:1px solid rgba(255,255,255,.18); color:#fff; background:rgba(0,0,0,.28); border-radius:10px; padding:7px 8px; font:11px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; resize:vertical; }
 #scnSeed, #scnTestRuns { width:5em; }
-#sidePanel::-webkit-scrollbar-button, #sidePanel *::-webkit-scrollbar-button { display:none; width:0; height:0; }
 
 /* ---- player avatar ---- */
 .bubble.player-bubble { background:#ffe7b0; border-color:rgba(160,110,30,.45); }
@@ -543,6 +546,9 @@ html:fullscreen #ttBar { display:none; }
 /* welcome.js: pick a world */
 #welcome { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,10,12,.62); backdrop-filter:blur(6px); }
 #welcome[hidden] { display:none; }
+@supports not selector(::-webkit-scrollbar) { #welcome, #welcome * { scrollbar-color:rgba(255,217,138,.35) transparent; } }
+#welcome ::-webkit-scrollbar-thumb { background:rgba(255,217,138,.35); }
+#welcome ::-webkit-scrollbar-thumb:hover { background:rgba(255,217,138,.55); }
 #welcome .wl-card { position:relative; width:min(980px,100%); max-height:100%; overflow:auto; background:#1b1814; color:#efe6d6; border:1px solid rgba(255,220,160,.18); border-radius:20px; padding:28px 30px 22px; box-shadow:0 24px 70px rgba(0,0,0,.55); }
 #welcome header h1 { margin:0 0 6px; font:700 30px/1.1 Georgia,serif; color:#ffd98a; letter-spacing:.01em; }
 #welcome header p { margin:0 0 20px; color:#cbbfa9; max-width:64ch; line-height:1.5; }
