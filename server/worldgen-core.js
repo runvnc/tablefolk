@@ -484,6 +484,20 @@ if(f){
   f.agent.onchange=()=>{ const p=agentPrefs(); p[agentKey()]=f.agent.checked; try{ localStorage.setItem(AG,JSON.stringify(p)); }catch{} agentShow(); };
   // ---- your own key (app/worldgen-own.js keeps it in this browser) ----
   const own=()=>window.tfOwnModel;
+  // OpenRouter's models in a real dropdown (2026-12-12): the model field's suggestions
+  // (a datalist) filter by what is in it, and it starts filled in, so they showed one
+  // model or none. The suggested ones first, then every model OpenRouter lists (its
+  // public /models, fetched once); the field still takes any name.
+  let orAll=null;
+  const orPick=async w=>{ const sug=(w||OPTS.where.find(x=>x.id==='own'))?.models||[], pick=$('ownPick');
+    const e=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])), opt=(id,l)=>'<option value="'+e(id)+'">'+e(l||id)+'</option>';
+    const fill=()=>{ if(own().get().provider!=='openrouter') return;
+      const cur=$('ownModel').value.trim(), seen=new Set(sug.map(m=>m.id)), rest=(orAll||[]).filter(id=>!seen.has(id));
+      pick.innerHTML='<optgroup label="Suggested">'+sug.map(m=>opt(m.id,m.label)).join('')+'</optgroup>'+(rest.length?'<optgroup label="All OpenRouter models ('+rest.length+')">'+rest.map(id=>opt(id)).join('')+'</optgroup>':'');
+      if(cur && ![...pick.options].some(o=>o.value===cur)) pick.insertAdjacentHTML('afterbegin',opt(cur));
+      pick.value=cur; $('ownPickBox').hidden=false; };
+    fill();
+    if(!orAll){ orAll=[]; try{ const j=await (await fetch('https://openrouter.ai/api/v1/models',{signal:AbortSignal.timeout(15000)})).json(); orAll=(j.data||[]).map(m=>m.id).filter(Boolean).sort(); }catch{} fill(); } };
   const ownShow=w=>{ const c=own().get();
     for(const b of $('ownProv').querySelectorAll('button')) b.setAttribute('aria-checked',String(b.dataset.p===c.provider));
     $('ownOR').hidden=c.provider!=='openrouter'; $('ownCustom').hidden=c.provider!=='custom';
@@ -494,6 +508,8 @@ if(f){
     $('ownModel').placeholder=c.provider==='openrouter'?'deepseek/deepseek-v4.1-flash-1017':'the server’s model name';
     $('ownPlay').checked=!!c.useForPlay;
     $('ownPickBox').hidden=true; $('ownModelNote').hidden=true; $('ownFound').hidden=true;
+    $('ownPickBox').querySelector('.lbl').textContent=c.provider==='openrouter'?'OpenRouter models':'On this server';
+    if(c.provider==='openrouter') orPick(w);
     // a local server: what stands between this page and it (checked each time it is shown, and live), and its models
     if(c.provider==='custom'){ ownAccessShow(c.baseURL); ownList('load'); } else ownAccessShow(''); };
   const escH=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -547,7 +563,7 @@ if(f){
     b.disabled=false; b.textContent='Detect'; };
   $('ownFound').onclick=e=>{ const b=e.target.closest('button[data-use]'); if(!b) return; const r=found[+b.dataset.use]; if(!r) return; useServer(r);
     for(const x of $('ownFound').querySelectorAll('button[data-use]')) x.disabled=x===b; };
-  $('ownPick').onchange=()=>{ $('ownModel').value=$('ownPick').value; own().chooseModel(own().get().baseURL,$('ownPick').value); ownSave(); agentShow(); };
+  $('ownPick').onchange=()=>{ $('ownModel').value=$('ownPick').value; if(own().get().provider==='custom') own().chooseModel(own().get().baseURL,$('ownPick').value); ownSave(); agentShow(); };
   const ownSave=()=>{ const c=own().get(), p=$('ownProv').querySelector('[aria-checked=true]')?.dataset.p||c.provider;
     const key=p==='openrouter'?($('ownKeyOR').value.trim()||(c.provider==='openrouter'?c.apiKey:'')):$('ownKeyC').value.trim();
     return own().set({provider:p,baseURL:p==='custom'?$('ownURL').value.trim().replace(/[/]+$/,''):'',apiKey:key,model:$('ownModel').value.trim(),useForPlay:$('ownPlay').checked}); };
@@ -555,6 +571,7 @@ if(f){
   $('ownProv').onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled||b.dataset.p==='tablefolk') return; own().set({provider:b.dataset.p}); ownShow(); agentShow(); };
   $('ownSignIn').onclick=()=>{ ownSave(); own().signIn(); };
   for(const id of ['ownKeyOR','ownURL','ownKeyC','ownModel','ownPlay']) $(id).onchange=()=>{
+    if(id==='ownModel'&&own().get().provider==='openrouter'&&[...$('ownPick').options].some(o=>o.value===$('ownModel').value.trim())) $('ownPick').value=$('ownModel').value.trim();
     if(id==='ownModel'&&own().get().provider==='custom'){ own().chooseModel(own().get().baseURL,$('ownModel').value.trim()); if([...$('ownPick').options].some(o=>o.value===$('ownModel').value.trim())) $('ownPick').value=$('ownModel').value.trim(); }
     ownSave(); if(id==='ownKeyOR') ownShow();
     // a new address or key: what stands in the way, and its models
