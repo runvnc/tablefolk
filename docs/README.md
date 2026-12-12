@@ -8,9 +8,9 @@ one copy of every chapter:
 |---|---|
 | `/` | `index.md` (the audiences) |
 | `/play/`, `/play/gameplay` | `play/*.md`: for players |
-| `/play/worlds` | made from `scenarios/*.json` (`play/[list].paths.mjs`) |
+| `/play/worlds` | made from `scenarios/*.json` (`play/list.paths.mjs`) |
 | `/build/` | `build/index.md`: making worlds, what to read for what |
-| `/build/catalogue` | made from `skills/`, `roles/`, `jobs/` (`build/[cat].paths.mjs`) |
+| `/build/catalogue` | made from `skills/`, `roles/`, `jobs/` (`build/cat.paths.mjs`) |
 | `/agents/` | `agents/index.md`: the agent skills and installing them |
 | `/develop/`, `/develop/test-tools` | `develop/index.md`; `tools/browser-test/README.md` |
 | `/develop/libs/`, `/develop/libs/<name>` | `libs/README.md`; `libs/<name>/README.md` |
@@ -22,7 +22,11 @@ one copy of every chapter:
 | `/changelog` | `CHANGELOG.md` |
 | `/CHARACTER-AI` | the file in this folder (`LAUNCH-PLAN.md` and `REQUESTS.md` stay out) |
 
-The chapter pages are dynamic routes (`*.paths.mjs` read the folders); the
+The pages made from the repository (the chapters, the worlds, the catalogue,
+the libraries, the packages) are written as files by `.vitepress/generate.mjs`
+when the config loads, from the `*.paths.mjs` module beside each (git-ignored,
+marked as made, rewritten on every build): VitePress's local search indexes
+only files on disk, so dynamic routes left all of them out of the search. The
 overview pages and the changelog use `<!--@include-->`. The scenario guide's
 and the maintainer manual's sidebars follow each `SKILL.md`'s chapter table
 (`.vitepress/config.mjs`); the libraries' and packages' list their folders.

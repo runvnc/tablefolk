@@ -23,6 +23,15 @@ tools/browser-test/work/
 docs/node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+# pages docs/.vitepress/generate.mjs writes from the repository
+docs/guide/reference/*.md
+docs/dev/reference/*.md
+docs/play/worlds.md
+docs/build/catalogue.md
+docs/develop/libs/*.md
+!docs/develop/libs/index.md
+docs/develop/packages/*.md
+!docs/develop/packages/index.md
 
 # Cloudflare build output (cloud/build.mjs)
 cloud/public/

@@ -72,8 +72,9 @@ The README stays an overview with links; no version history in it.
 ## Docs site
 
 `docs/` is a VitePress site that renders the skills' chapters as pages
-(dynamic routes in `docs/guide/` and `docs/dev/` read the chapter files, so
-nothing is copied), plus pages of its own for each audience (`docs/play/`,
+(`docs/.vitepress/generate.mjs` writes them into `docs/guide/reference/` and
+`docs/dev/reference/` as git-ignored files at build time, so the repository
+keeps one copy and the search finds them), plus pages of its own for each audience (`docs/play/`,
 `docs/build/`, `docs/agents/`, `docs/develop/`) and pages made at build time
 from the repository: every world (`scenarios/`), the built-in skills, roles
 and jobs, each library's README and each package's README and manifest.

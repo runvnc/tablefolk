@@ -1,5 +1,6 @@
 // The Tablefolk documentation site (VitePress). The pages are the skills'
-// own chapter files, read at build time: nothing is copied.
+// own chapter files, written into the site by generate.mjs at build (and dev)
+// time from their *.paths.mjs modules, so the repository keeps one copy.
 //
 //   /guide/            plugins/tablefolk-scenario/skills/tablefolk-scenario/SKILL.md
 //   /guide/reference/x                                       .../reference/x.md
@@ -19,6 +20,10 @@
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+import { generate } from './generate.mjs'
+
+// the pages made from the repository, written as files first (generate.mjs: the search reads files)
+await generate()
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const SCENARIO = root + 'plugins/tablefolk-scenario/skills/tablefolk-scenario/'
