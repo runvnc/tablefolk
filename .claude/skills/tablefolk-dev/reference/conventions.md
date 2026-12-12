@@ -73,7 +73,17 @@ The README stays an overview with links; no version history in it.
 
 `docs/` is a VitePress site that renders the skills' chapters as pages
 (dynamic routes in `docs/guide/` and `docs/dev/` read the chapter files, so
-nothing is copied). See `docs/README.md`. Inside chapters, link other
-chapters with plain relative links (`[board.md](board.md)`), and name repo
-files in code spans (`app/scenario.js`), not links, so the same text works
-in the skill folder and on the site.
+nothing is copied), plus pages of its own for each audience (`docs/play/`,
+`docs/build/`, `docs/agents/`, `docs/develop/`) and pages made at build time
+from the repository: every world (`scenarios/`), the built-in skills, roles
+and jobs, each library's README and each package's README and manifest.
+Published at tablefolk.world/docs/ (`cloud/build.mjs` builds it into
+`cloud/public/docs/`; the Bun server serves `docs/.vitepress/dist` at
+`/docs/` when it is built) and linked from the home page. See
+`docs/README.md`. Inside chapters, link other chapters with plain relative
+links (`[board.md](board.md)`), and name repo files in code spans
+(`app/scenario.js`), not links, so the same text works in the skill folder
+and on the site. Markdown's raw HTML is off on the site (a `<tag>` in prose
+is shown as text). A new library or package shows up by itself; a new kind
+of page for players, world makers or developers goes in the folder for its
+audience and the sidebar in `docs/.vitepress/config.mjs`.

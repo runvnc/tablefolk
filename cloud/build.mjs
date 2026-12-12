@@ -10,8 +10,10 @@
 // server's files and the admin page's settings: the generator's prompt
 // (fast-skill.md), the voices, the worlds in scenarios/ (short links), the
 // built-in skills and roles. Both are git-ignored: rebuild before deploying.
+// The documentation site (docs/, VitePress) is built too and served at /docs/
+// (its packages are installed in docs/node_modules the first time).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, copyFileSync, writeFileSync, readFileSync, readdirSync, existsSync, lstatSync, statSync, realpathSync } from 'node:fs';
+import { mkdirSync, rmSync, copyFileSync, writeFileSync, readFileSync, readdirSync, existsSync, lstatSync, statSync, realpathSync, cpSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +37,17 @@ for (const f of files) {
   }
   copy(src, join(OUT, f));
 }
+// The documentation at /docs/: built from docs/ (and the skills' chapters it reads)
+{
+  const DOCS = join(ROOT, 'docs');
+  if (!existsSync(join(DOCS, 'node_modules/vitepress'))) execFileSync('bun', ['install'], { cwd: DOCS, stdio: 'inherit' });
+  execFileSync('bun', ['run', 'build'], { cwd: DOCS, stdio: ['ignore', 'ignore', 'inherit'] });
+  cpSync(join(DOCS, '.vitepress/dist'), join(OUT, 'docs'), { recursive: true });
+  const count = d => readdirSync(d, { withFileTypes: true }).reduce((k, e) => k + (e.isDirectory() ? count(join(d, e.name)) : 1), 0);
+  const nDocs = count(join(OUT, 'docs')); n += nDocs;
+  console.log(`cloud/public/docs: ${nDocs} files (the documentation)`);
+}
+
 // Static files get the same headers as the Bun server's (server.js headersFor):
 // cross-origin isolation (the models' threads need it) and open CORS. No
 // Referer: Hugging Face answers a request from a *.workers.dev page with a 404

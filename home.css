@@ -171,3 +171,11 @@ footer p { flex: 1; }
 .world-card .who img:first-child { margin-left: -16px; }
 .world-card b { font-size: 18px; }
 .world-card span { color: var(--muted); font-size: 15px; line-height: 1.45; }
+.docs-section { padding: 30px 0 70px; }
+.doc-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.doc-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--line); background: var(--panel); text-decoration: none; color: inherit; transition: transform .15s, border-color .15s; }
+.doc-card:hover { transform: translateY(-3px); border-color: var(--acid); }
+.doc-card b { font-size: 18px; }
+.doc-card span { color: var(--muted); font-size: 15px; line-height: 1.45; }
+@media (max-width: 860px) { .doc-list { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .doc-list { grid-template-columns: 1fr; } }

@@ -2,26 +2,35 @@
 layout: home
 hero:
   name: Tablefolk
-  text: Little worlds that live on their own
-  tagline: Small language models running in your browser play the characters of little 3D worlds. Set one up, share it as a link, and watch what they do.
+  text: Documentation
+  tagline: Little 3D worlds whose characters are language models, most of them running in your own browser. How to play them, make them, extend them, and work on the game itself.
   actions:
     - theme: brand
-      text: User guide
-      link: /guide/
+      text: Start playing
+      link: /play/
     - theme: alt
-      text: Maintainers
-      link: /dev/
+      text: Make a world
+      link: /build/
+    - theme: alt
+      text: Open tablefolk.world
+      link: https://tablefolk.world/
 features:
-  - title: Scenarios are links
-    details: A world is a JSON object compressed into the URL. Write one by hand, with an agent, or from a prompt in the world builder.
-    link: /guide/reference/format
-  - title: Characters with minds
-    details: The game keeps feelings, needs, memories and prices, so a 2B model can run a shop or hold a grudge.
-    link: /guide/reference/characters
-  - title: A platform
-    details: Asset packs, skills, roles and packages from any URL, npm or GitHub.
-    link: /guide/reference/packages
-  - title: A base for games
-    details: Bodies, objects with code, commands, jobs, threats and sounds in one package, no engine changes. The Night Watch is one.
-    link: /guide/reference/api
+  - title: Play
+    details: Opening a world, the controls, talking to characters, the game modes, voices and the 🎤, saving and sharing, and what to do when something goes wrong.
+    link: /play/
+  - title: All the worlds
+    details: Every world that ships with Tablefolk, what it is about, and a link straight into it.
+    link: /play/worlds
+  - title: Make worlds
+    details: From a sentence in the world builder, by hand in the map editor, as JSON, or with an AI agent. What to read for what.
+    link: /build/
+  - title: Scenario guide
+    details: The full reference for worlds - the format, maps, things, characters, living villages, combat, goals, scripted stories, skills, packages, sharing.
+    link: /guide/
+  - title: Agent skills
+    details: The same chapters as skills for Claude Code and other agents. Install the scenario skill and ask an agent for a world.
+    link: /agents/
+  - title: Developers
+    details: Run it, the code's map, the rules for changes, tests, the @tablefolk libraries, the packages, and the full maintainer manual.
+    link: /develop/
 ---

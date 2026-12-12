@@ -79,6 +79,9 @@ and everything users see: `plugins/tablefolk-scenario/skills/tablefolk-scenario/
   commit new files first). It runs no AI: visitors use in-browser models or
   their own key/server. Details: the maintainer skill's `server.md`, "The
   public site on Cloudflare".
+- The documentation site (`docs/`, VitePress, built from the skills' chapters
+  and the repository) is published at tablefolk.world/docs/ by `cloud/build.mjs`
+  and linked from the home page: `docs/README.md`.
 - The world builder's portable code is `server/worldgen-core.js` (shared by
   the Bun server and the Worker); "your own key" is `app/worldgen-own.js`;
   `--byo-model` / `BYO_MODEL=1` closes the server's AI to visitors.

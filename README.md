@@ -22,6 +22,10 @@ through walls and get on each other's nerves, while you watch or join in.
 - It also prints: the tabletop view renders a map for a tabletop
   role-playing game at one inch per square.
 
+**Documentation: [tablefolk.world/docs](https://tablefolk.world/docs/)**: playing, making
+worlds, the scenario guide, agent skills and developer docs (built from
+`docs/` and the skills' chapters; `docs/README.md`).
+
 ## Run it
 
 Play at **https://tablefolk.world**, or run your own copy:

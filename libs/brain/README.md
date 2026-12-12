@@ -4,7 +4,8 @@ A language model in the browser with one call. It picks what this device can
 run, downloads and caches it, and gives you plain methods:
 
 - **Gemma 4 E2B/E4B** on WebGPU (LiteRT-LM, in a worker, cached in OPFS);
-- **Bonsai 2 9B** for 6 GB+ cards (fast; best with thinking on), **Bonsai 2 27B** and **Gemma 4 12B** for 10 GB+ cards;
+- **Bonsai 2 9B** for 6 GB+ cards (fast; best with thinking on), **Bonsai 2.5 27B** and **Gemma 4 12B** for 10 GB+ cards; Bonsai can also see pictures (`loadBonsai2(…, { sight: true })`: Qwen's vision projector, about 0.9 GB more);
+- **llama.cpp models** (Inkling 2 Mini, SenseNova-Loop-9B, Raon-1 nano) through wllama on WebGPU;
 - a **tiny Qwen** where there is no GPU;
 - **Chrome's built-in model**;
 - any **OpenAI-compatible server**.

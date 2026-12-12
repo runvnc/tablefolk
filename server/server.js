@@ -71,7 +71,22 @@ function scenarioShortLink(url) {
   return null;
 }
 
+// /docs/: the documentation site, built by `cd docs && bun install && bun run build`
+// (cloud/build.mjs does it for tablefolk.world). Clean URLs: /docs/play/gameplay is gameplay.html.
+const DOCS_DIST = join(ROOT, 'docs/.vitepress/dist');
+function serveDocs(url) {
+  if (url.pathname === '/docs') return Response.redirect('/docs/' + url.search, 301);
+  if (!existsSync(DOCS_DIST)) return new Response('The documentation is not built on this server: cd docs && bun install && bun run build (or read it at https://tablefolk.world/docs/).', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const rel = decodeURIComponent(url.pathname.slice('/docs'.length)) || '/';
+  const base = normalize(join(DOCS_DIST, rel));
+  if (!base.startsWith(DOCS_DIST)) return new Response('forbidden', { status: 403 });
+  const file = [base, join(base, 'index.html'), base + '.html'].find(f => existsSync(f) && statSync(f).isFile()) || join(DOCS_DIST, '404.html');
+  const f = Bun.file(file), type = TYPES[extname(file)] || f.type;
+  return new Response(f, { status: file.endsWith('404.html') && !base.endsWith('404.html') ? 404 : 200, headers: { ...headersFor(url.pathname), 'Content-Type': type } });
+}
+
 async function serveStatic(req, url) {
+  if (url.pathname === '/docs' || url.pathname.startsWith('/docs/')) return serveDocs(url);
   const short = scenarioShortLink(url); if (short) return short;
   let rel = decodeURIComponent(url.pathname);
   const file0 = normalize(join(ROOT, rel));

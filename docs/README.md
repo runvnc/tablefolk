@@ -6,27 +6,41 @@ one copy of every chapter:
 
 | page | source |
 |---|---|
+| `/` | `index.md` (the audiences) |
+| `/play/`, `/play/gameplay` | `play/*.md`: for players |
+| `/play/worlds` | made from `scenarios/*.json` (`play/[list].paths.mjs`) |
+| `/build/` | `build/index.md`: making worlds, what to read for what |
+| `/build/catalogue` | made from `skills/`, `roles/`, `jobs/` (`build/[cat].paths.mjs`) |
+| `/agents/` | `agents/index.md`: the agent skills and installing them |
+| `/develop/`, `/develop/test-tools` | `develop/index.md`; `tools/browser-test/README.md` |
+| `/develop/libs/`, `/develop/libs/<name>` | `libs/README.md`; `libs/<name>/README.md` |
+| `/develop/packages/<id>` | `packages/<id>/README.md` (or its manifest's description) and what `tablefolk.json` holds, with the worlds that use it |
 | `/guide/` | `plugins/tablefolk-scenario/skills/tablefolk-scenario/SKILL.md` (from line 5, after the skill's front matter) |
 | `/guide/reference/<chapter>` | `plugins/tablefolk-scenario/skills/tablefolk-scenario/reference/<chapter>.md` |
 | `/dev/` | `.claude/skills/tablefolk-dev/SKILL.md` |
 | `/dev/reference/<chapter>` | `.claude/skills/tablefolk-dev/reference/<chapter>.md` |
 | `/changelog` | `CHANGELOG.md` |
-| `/LAUNCH-PLAN`, `/REQUESTS` | the files in this folder |
+| `/CHARACTER-AI` | the file in this folder (`LAUNCH-PLAN.md` and `REQUESTS.md` stay out) |
 
-The chapter pages are dynamic routes (`guide/reference/[chapter].paths.mjs`
-reads the folder); the overview pages and the changelog use `<!--@include-->`.
-The sidebar follows each `SKILL.md`'s chapter table
-(`.vitepress/config.mjs`). Restart the dev server after adding a chapter.
+The chapter pages are dynamic routes (`*.paths.mjs` read the folders); the
+overview pages and the changelog use `<!--@include-->`. The scenario guide's
+and the maintainer manual's sidebars follow each `SKILL.md`'s chapter table
+(`.vitepress/config.mjs`); the libraries' and packages' list their folders.
+Restart the dev server after adding a chapter. The site lives under
+`/docs/` (`base`), with clean URLs.
 
 ```bash
 cd docs
 bun install          # or npm install
-bun run dev          # http://localhost:5173
-bun run build        # static site in docs/.vitepress/dist
+bun run dev          # http://localhost:5173/docs/
+bun run build        # static site in docs/.vitepress/dist (the Bun server serves it at /docs/)
 ```
+
+Published with the rest of tablefolk.world: `bun cloud/build.mjs --deploy`
+builds this site into `cloud/public/docs/`. The home page links it
+(Documentation, in the header and its own section).
 
 Writing chapters so they work in both places: link other chapters with
 relative links (`[board.md](board.md)`), and name repository files in code
 spans (`app/scenario.js`), not links.
 
-Not built or deployed yet.
