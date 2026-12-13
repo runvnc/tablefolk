@@ -111,7 +111,11 @@ Ops:
   // ---- LLM helper (reuses tfOwnModel: Local server or OpenRouter) ----
   async function askLLM(messages, opts) { return (await askLLMFull(messages, opts)).content; }
   // the whole answer: content, finish_reason ('length' = it ran out of tokens), reasoning, model
-  async function askLLMFull(messages, { maxTokens = 2400, signal } = {}) {
+  // effort: thinking effort ('low' | 'medium' | 'high' | 'none'; '' sends nothing): OpenRouter
+  // gets reasoning.effort, other OpenAI-style servers reasoning_effort. A server that refuses
+  // the token limit or the effort is asked again without them.
+  const llmLimits = {};
+  async function askLLMFull(messages, { maxTokens = 2400, signal, effort = '' } = {}) {
     const own = window.tfOwnModel?.get?.();
     if (!own || !own.baseURL || !own.model) {
       throw new Error('Configure a Local server or OpenRouter model at the top of /world first.');
@@ -123,12 +127,16 @@ Ops:
       headers['X-Title'] = 'Tablefolk';
     }
     const url = own.baseURL.replace(/\/+$/, '') + '/chat/completions';
+    const lim = (llmLimits[own.model] ||= {});   // what this model refused before, for this page's life
+    let mt = Math.min(maxTokens, lim.mt || Infinity), eff = lim.noEffort ? '' : effort;
     const send = async (msgs) => {
+      const body = { model: own.model, messages: msgs, temperature: 0.4, max_tokens: mt };
+      if (eff) { if (own.provider === 'openrouter') body.reasoning = eff === 'none' ? { enabled: false } : { effort: eff }; else body.reasoning_effort = eff; }
       const r = await fetch(url, {
         method: 'POST',
         headers,
         signal,
-        body: JSON.stringify({ model: own.model, messages: msgs, temperature: 0.4, max_tokens: maxTokens }),
+        body: JSON.stringify(body),
       });
       const txt = await r.text();
       let d = null; try { d = JSON.parse(txt); } catch {}
@@ -141,8 +149,18 @@ Ops:
       const ch = d?.choices?.[0] || {};
       return { content: ch.message?.content || '', finish: ch.finish_reason || '', reasoning: ch.message?.reasoning || ch.message?.reasoning_content || '', model: d?.model || own.model };
     };
+    const sendAdapting = async msgs => {
+      for (let i = 0; ; i++) {
+        try { return await send(msgs); } catch (e) {
+          if (i > 2 || !(e.status === 400 || e.status === 422)) throw e;
+          if (mt > 8000 && /max_tokens|max tokens|maximum|context|too (large|long|many)|exceed/i.test(e.message)) { mt = lim.mt = 8000; continue; }
+          if (eff && /reason|effort|think/i.test(e.message)) { eff = ''; lim.noEffort = true; continue; }
+          throw e;
+        }
+      }
+    };
     try {
-      return await send(messages);
+      return await sendAdapting(messages);
     } catch (e) {
       // If the model rejects multimodal image_url parts, automatically retry text-only
       const hasImg = messages.some(m => Array.isArray(m.content));
@@ -150,7 +168,7 @@ Ops:
         const textOnly = messages.map(m => Array.isArray(m.content)
           ? { ...m, content: m.content.filter(p => p.type === 'text').map(p => p.text).join('\n') }
           : m);
-        return await send(textOnly);
+        return await sendAdapting(textOnly);
       }
       throw e;
     }
@@ -186,6 +204,31 @@ Ops:
     return line ? `${msg}\n  line ${n} is: ${line.trim().slice(0, 240)}` : msg;
   }
 
+  // A program as statements: one starts at a line `name = ...` (or `def name(`) at the
+  // start of the line; comments, `| op` lines and other continuation lines belong to it
+  function statements(code) {
+    const out = []; let cur = { name: '', lines: [] };
+    for (const line of String(code).split('\n')) {
+      const m = /^([A-Za-z_]\w*)\s*=(?!=)/.exec(line) || /^def\s+([A-Za-z_]\w*)\s*\(/.exec(line);
+      if (m || /^del\s*\(/.test(line)) { if (cur.lines.length) out.push(cur); cur = { name: m ? m[1] : '', lines: [line] }; }   // del(...): its own, added at the end
+      else cur.lines.push(line);
+    }
+    if (cur.lines.length) out.push(cur);
+    return out;
+  }
+  // An edit to the program: each statement in `patch` replaces the one of the same name
+  // where it stands, new ones go at the end (del("x") too); `# all` first replaces it whole
+  function mergeProgram(base, patch) {
+    if (!String(base).trim() || /^\s*#\s*all\b/i.test(patch)) return String(patch).replace(/^\s*#\s*all\b[^\n]*\n?/i, '').trim();
+    const b = statements(base), done = new Set();
+    for (const st of statements(patch)) {
+      if (!st.name) { if (st.lines.some(l => l.trim() && !/^\s*#/.test(l))) b.push(st); continue; }
+      const i = b.findIndex(x => x.name === st.name);
+      if (i >= 0 && !done.has(st.name)) { b[i] = st; done.add(st.name); } else b.push(st);
+    }
+    return b.map(x => x.lines.join('\n').replace(/\s+$/, '')).join('\n').trim();
+  }
+
   // Checks of our own on a compiled scene (lint does not see these): where it rests, its
   // size, parts that touch nothing, the parts lint flags, grouped
   function sceneChecks(obs, lint) {
@@ -217,7 +260,7 @@ Ops:
   // compiled is the result. Every turn is kept in `transcript` (result.transcript /
   // err.transcript) for the studio to show:
   //   [{ role: 'system'|'user'|'assistant'|'sculta'|'error', text, image?, code?, ok?, finish?, ms? }]
-  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 10, signal, startCode = '' } = {}) {
+  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 10, signal, startCode = '', effort = 'low' } = {}) {
     prompt = String(prompt || '').trim();
     if (!prompt) throw new Error('Describe the 3D prop to generate first.');
     const sys = `You are a 3D game prop modeler writing Sculta-Pipe code for a tabletop RPG (1 square = 1 meter). You work in turns: write the program, see it compiled and rendered, fix and improve it, and say when it is done.
@@ -236,10 +279,10 @@ How to write it:
 - Realistic size: most props are 0.4 m to 1.8 m across.
 - Use only the prims and ops listed above, with the argument names shown.
 
-Each turn reply with exactly one of:
-1. The WHOLE program in one fenced code block (\`\`\`sculta ... \`\`\`), with at most two short lines before it saying what you changed. It is compiled; you get back the errors, or a render of four views (front, side, top, 3D), each part's size and position, and checks.
-2. SPEC <topic> to read more about one of: deform, curves, uv, remesh, scene.
-3. DONE, when the render shows the prop as asked, resting on the ground, with nothing floating or misplaced.`;
+Each turn reply with exactly one of these (think briefly; keep replies short):
+- DONE  (just that word) when the last render shows the prop as asked, resting on the ground, with nothing floating or misplaced. Do not send the program again to finish.
+- A fenced code block (\`\`\`sculta ... \`\`\`) with what to change. The first time, the whole program. After that send ONLY the statements that change: a statement \`name = ...\` replaces the statement of that name where it stands (write the whole statement, all its | lines), a new name is added at the end, del("name") removes a part; start the block with "# all" to replace the whole program. At most two short lines before the block saying what you change. It is compiled; you get back the errors, or a render of four views (front, side, top, 3D), each part's size and position, and checks.
+- SPEC <topic> to read more about one of: deform, curves, uv, remesh, scene.`;
     const userText = (conceptImage ? `Build this 3D prop in Sculta-Pipe, matching the silhouette and colors of the concept image: ${prompt}` : `Build this 3D prop in Sculta-Pipe: ${prompt}`)
       + (startCode ? `\n\nStart from this program (improve it):\n\`\`\`sculta\n${startCode}\n\`\`\`` : '');
     const userContent = conceptImage ? [{ type: 'text', text: userText }, { type: 'image_url', image_url: { url: conceptImage } }] : userText;
@@ -259,14 +302,15 @@ Each turn reply with exactly one of:
       const t0 = performance.now();
       let ans;
       trimImages();
-      try { ans = await askLLMFull(msgs, { maxTokens: 8000, signal }); }
+      try { ans = await askLLMFull(msgs, { maxTokens: 32000, signal, effort }); }
       catch (e) { if (signal?.aborted) return finish('stopped'); note({ role: 'error', text: e.message }); if (good) return finish('the model call failed: ' + e.message); throw fail(e.message); }
       msgs.push({ role: 'assistant', content: ans.content || '(empty reply)' });
       const text = ans.content || '', hasFence = /```/.test(text);
       const spec = !hasFence && /^\s*SPEC\s+(\w+)/im.exec(text);
       const done = !hasFence && /^\s*\**DONE\b/im.test(text);
-      const code = hasFence ? extractCode(text) : '';
-      note({ role: 'assistant', text, ...(code ? { code } : {}), finish: ans.finish, model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
+      const edit = hasFence ? extractCode(text) : '';
+      const code = edit ? mergeProgram(good?.code || startCode, edit) : '';
+      note({ role: 'assistant', text, ...(code ? { code } : {}), ...(code && code !== edit ? { merged: true } : {}), finish: ans.finish, model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
       if (done) {
         if (good) return finish('the model said DONE');
         tell('There is no program that compiled yet. Send the whole program in a fenced code block.'); continue;
@@ -278,7 +322,7 @@ Each turn reply with exactly one of:
       if (!code) {
         lastErr = !text.trim() ? (ans.finish === 'length' ? 'the reply was empty: the model used all its tokens (on thinking?) before writing code' : 'the reply was empty') : 'the reply had no fenced code block, SPEC or DONE';
         note({ role: 'sculta', ok: false, text: lastErr });
-        tell(`${lastErr}. Reply with the whole program in one fenced \`\`\`sculta block, SPEC <topic>, or DONE.`); continue;
+        tell(`${lastErr}. ${ans.finish === 'length' ? 'Think much less: decide quickly and write the reply. ' : ''}Reply with DONE, a fenced \`\`\`sculta block with the statements to change (the whole program if none compiled yet), or SPEC <topic>.`); continue;
       }
       if (code === lastCode && good) { if (++idle >= 2) return finish('the model sent the same program again'); }
       lastCode = code;
@@ -288,13 +332,13 @@ Each turn reply with exactly one of:
       catch (e) {
         lastErr = errWithLine(e.message, code);
         note({ role: 'sculta', ok: false, text: lastErr });
-        tell(`Sculta error:\n${lastErr}\nFix it and send the whole program again.`); continue;
+        tell(`Sculta error:\n${lastErr}\n${good || startCode ? 'Nothing was changed. Send the fixed statements (or "# all" and the whole program).' : 'Fix it and send the whole program again.'}`); continue;
       }
       good = { code, ...result };
       const chk = sceneChecks(result.obs, result.lint);
       const parts = String(result.obs?.text || '').split('\n').filter(l => /^- /.test(l)).map(l => l.replace(/ V=\d+ F=\d+ WT=\w+ NM=\d+ B=\d+ g=\d+/, '')).slice(0, 24).join('\n');
       note({ role: 'sculta', ok: true, text: `compiled in ${result.ms} ms\n${chk.lines.join('\n')}\n${parts}`, image: result.quadDataUrl });
-      tell(`Compiled in ${result.ms} ms. The render shows four views: front, side, top and 3D.\nChecks:\n- ${chk.lines.join('\n- ')}\nParts (bbox in metres, z up):\n${parts}\n${round === rounds ? 'This was the last turn.' : `Turn ${round} of ${rounds}. Compare the render with the request${conceptImage ? ' and the concept image' : ''}. ${chk.bad ? 'Fix what the checks found, ' : 'If something is wrong or crude, '}send the whole improved program; reply DONE if it is right.`}`, result.quadDataUrl);
+      tell(`Compiled in ${result.ms} ms. The render shows four views: front, side, top and 3D.\nChecks:\n- ${chk.lines.join('\n- ')}\nParts (bbox in metres, z up):\n${parts}\n${round === rounds ? 'This was the last turn.' : `Turn ${round} of ${rounds}. Compare the render with the request${conceptImage ? ' and the concept image' : ''}. ${chk.bad ? 'Fix what the checks found, ' : 'If something is wrong or crude, '}send the statements to change; if it is right, reply just DONE.`}`, result.quadDataUrl);
     }
     return finish(`the round limit (${rounds}) was reached`);
   }

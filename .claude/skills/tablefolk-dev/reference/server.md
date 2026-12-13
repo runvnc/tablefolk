@@ -334,9 +334,12 @@ is the scenario skill's `server.md`; this is how it works inside.
   write a prop: `#` comments (Sculta stops at `//`), Z up, the prop in its
   game pose at z=0, every part placed in that pose (rot() then align_z0()
   per part makes each part land at its own height: a shield fell apart that
-  way), parts touching. Each turn the model sends the whole program in a
-  fence (any label: `extractCode` takes the last block and turns `//`
-  comments into `#`), `SPEC <topic>`, or `DONE`. A compile sends back the
+  way), parts touching. Each turn the model sends `DONE` (just that), a
+  fenced block (any label: `extractCode` takes the last block and turns
+  `//` comments into `#`), or `SPEC <topic>`. After the first program a
+  block is an edit: `mergeProgram` replaces each statement (`name = ...`
+  with its `|` lines, `def name(`) where the same name stands, adds new
+  ones and `del(...)` at the end; `# all` first replaces the program. A compile sends back the
   quad render (only the newest render stays in the request), each part's
   bbox, and `sceneChecks`: the lowest point (should be z=0), parts whose
   box is over 1 cm from every other and off the ground (floating; lint
@@ -344,8 +347,12 @@ is the scenario skill's `server.md`; this is how it works inside.
   limit (the studio's "turns", 10), Stop (an AbortController through
   `askLLMFull`), or the same program twice; the last program that compiled
   is the result. "Keep improving" starts it from the code in the editor
-  (`startCode`). max_tokens 8000 (a thinking model used to spend 2400 on
-  reasoning and answer nothing). `transcript` (result or `err.transcript`)
+  (`startCode`). max_tokens 32000 and the studio's "thinking" effort (low
+  by default; OpenRouter `reasoning: { effort }` or `{ enabled: false }`
+  for none, other servers `reasoning_effort`): a thinking model spent all
+  its tokens thinking and answered nothing. `askLLMFull` asks again with
+  8000, or without the effort, when a server refuses them (400/422), and
+  remembers that per model (`llmLimits`). `transcript` (result or `err.transcript`)
   is shown under the status, live, with Copy.
   **Paint textures** (paintScultaTextures; the studio's 🎨 button, after a
   Sculta prop compiled): the code is evaluated again with

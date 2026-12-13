@@ -607,6 +607,7 @@
     textures: [],     // painted textures in glbDataUrl: [{ material, prompt, image }]
     tile: 0.5,        // metres a texture tile covers
     rounds: 10,       // the Sculta agent's turn limit
+    effort: (() => { try { return localStorage.getItem('tablefolk.scultaEffort') || 'low'; } catch { return 'low'; } })(),   // its thinking effort
     busy: false,
     lib: [],
     libLoaded: false,
@@ -704,6 +705,7 @@
           ${apState.scultaCode && !apState.busy ? '<button type="button" data-apact="improveSculta" title="Run the agent again, starting from the code below">↻ Keep improving</button>' : ''}
           ${apState.busy && apState.agentStop ? '<button type="button" data-apact="stopSculta" title="Stop the agent: the last model that compiled is kept">■ Stop</button>' : ''}
           <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="The most turns the agent takes (it stops sooner when the model says it is done)">turns <input id="apRounds" type="number" min="1" max="40" value="${apState.rounds}" style="width:54px"></label>
+          <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="How much a thinking model thinks each turn (OpenRouter: reasoning effort; other servers: reasoning_effort). Low keeps it from spending all its tokens on thinking.">thinking <select id="apEffort">${['none', 'low', 'medium', 'high'].map(v => `<option${v === apState.effort ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
           <button type="button" data-apact="evalSculta"${apState.busy ? ' disabled' : ''}>▶ Recompile code</button>
           <span class="muted">Runs in-browser via <code>sculta.wasm</code> (~30 ms, 0 GPU, watertight PBR GLB + quad-view lint).</span>
         </div>
@@ -793,6 +795,7 @@
   document.addEventListener('input', e => {
     const id = e.target?.id;
     if (id === 'apPrompt') apState.prompt = e.target.value;
+    else if (id === 'apEffort') { apState.effort = e.target.value; try { localStorage.setItem('tablefolk.scultaEffort', apState.effort); } catch {} }
     else if (id === 'apRounds') apState.rounds = Math.min(40, Math.max(1, Math.round(+e.target.value) || 10));
     else if (id === 'apTile') apState.tile = Math.min(4, Math.max(0.1, +e.target.value || 0.5));
     else if (id === 'apPropId') apState.propId = e.target.value;
@@ -841,7 +844,7 @@
       try {
         apState.transcript = [];
         const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
-        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, rounds: apState.rounds, signal: ctl.signal, startCode: act === 'improveSculta' ? apState.scultaCode : '', onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
+        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, rounds: apState.rounds, effort: apState.effort, signal: ctl.signal, startCode: act === 'improveSculta' ? apState.scultaCode : '', onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
         apState.transcript = res.transcript || apState.transcript;
         apState.scultaCode = res.code;
         apState.glbDataUrl = res.glbDataUrl; apState.textures = [];
