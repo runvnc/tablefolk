@@ -537,10 +537,11 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     return { packId: p.id, id };
   }
   const MAKE_PROP_TOOL = { type: 'function', function: { name: 'make_prop',
-    description: 'Hand a new 3D prop to a modelling sub-agent: something the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). Give only a short description (one or two sentences): do NOT plan its parts, coordinates or code yourself, the sub-agent designs, writes, renders and checks the 3D model (a minute or two) and you get back only the result. It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to change one of this world\'s own props: give its id and only what to change ("the front panel is tilted up: make it vertical and flush"); the sub-agent starts from its current model and the placed copies update.',
+    description: 'Hand a new 3D prop to a modelling sub-agent: something the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). Give only a short description (one or two sentences): do NOT plan its parts, coordinates or code yourself, the sub-agent designs, writes, renders and checks the 3D model (a minute or two) and you get back only the result. It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to change one of this world\'s own props: give its id and only what to change ("the front panel is tilted up: make it vertical and flush"); the sub-agent starts from its current model (textured again if it was) and the placed copies update.',
     parameters: { type: 'object', properties: {
       id: { type: 'string', description: 'the new object type, lowercase with _ (e.g. "brass_astrolabe")' },
       description: { type: 'string', description: 'one or two sentences: what it is, its look and materials, its rough size (e.g. "a brass astrolabe on a wooden stand, about 0.6 m tall")' },
+      only_textures: { type: 'boolean', description: 'with the id of one of this world\'s own props: keep its model and only paint new textures (the description says what they should look like)' },
       texture: { type: 'boolean', description: 'paint textures on its materials (slower); default: the builder\'s "paint textures when done" setting' },
     }, required: ['id', 'description'] } } };
   // the tool: the same agent as the studio (generateWithSculta, its own messages: only a short
@@ -549,13 +550,15 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
   // all, to look at or keep improving)
   // onTurn(entry): each transcript entry as it is written (the world agent's log); the studio gets
   // 'tf-prop-progress' events { id, prompt, transcript, progress } while it works
+  function glbHasImages(u) {
+    try { const b = dataUrlBytes(u), n = new DataView(b.buffer).getUint32(12, true); return !!JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))).images?.length; } catch { return false; }
+  }
   async function runMakeProp(args, { scenario, signal, onProgress = () => {}, onTurn = () => {}, rounds = 8 } = {}) {
     const id = slugId(args?.id || args?.description || 'prop'), description = String(args?.description || '').trim();
     if (!description) return { result: { error: 'give a description: what it looks like, its parts, materials and size' } };
     const own = (scenario.customPacks || []).flatMap(p => Object.keys(p.items || {}));
     if (own.length >= 12 && !own.includes(id)) return { result: { error: 'this world already has 12 props of its own: use catalog objects' } };
     let effort = 'low'; try { effort = localStorage.getItem('tablefolk.agentEffort') || 'low'; } catch {}
-    let texture = args?.texture; if (texture == null) { try { texture = localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { texture = false; } }
     let res;
     let seen = 0;
     const live = (t, p) => { try { dispatchEvent(new CustomEvent('tf-prop-progress', { detail: { id, prompt: description, ...(t ? { transcript: t } : {}), ...(p ? { progress: p } : {}) } })); } catch {} };
@@ -563,8 +566,15 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     const prog = p => { onProgress({ ...p, prop: id }); live(null, p); };
     // one of this world's own props with its Sculta code: the modeller changes it (starts from its program)
     const oldPack = (scenario.customPacks || []).find(p => p.items?.[id]?.sculta), startCode = oldPack?.items[id].sculta || '';
+    // textures: as asked; else a remade prop keeps them if it had them (its GLB carries images); else the builder's setting
+    let texture = args?.texture;
+    if (texture == null && oldPack) texture = glbHasImages(oldPack.items[id].file) || null;
+    if (texture == null) { try { texture = localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { texture = false; } }
     const prompt = startCode ? `Change this existing prop ("${id}"): ${description}\nKeep everything else as it is.` : description;
-    try { res = await generateWithSculta({ prompt, startCode, rounds, effort, signal, onProgress: prog, onTranscript }); }
+    // only new textures: the model stays as it is (its code compiled again, then painted)
+    const onlyTex = !!(args?.only_textures && startCode);
+    if (onlyTex) texture = true;
+    try { res = onlyTex ? { ...(await evalSculta(startCode)), code: startCode, transcript: [{ role: 'sculta', ok: true, text: 'kept the model; painting new textures' }] } : await generateWithSculta({ prompt, startCode, rounds, effort, signal, onProgress: prog, onTranscript }); }
     catch (e) { try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, error: e.message, transcript: e.transcript || [] } })); } catch {} return { result: { error: 'the modeller could not make it: ' + e.message.slice(0, 300) + '. Try a simpler description, or use a catalog object.' } }; }
     let glb = res.glbDataUrl, glbBytes = res.glbBytes, textures = [], transcript = res.transcript;
     if (texture && !signal?.aborted) {

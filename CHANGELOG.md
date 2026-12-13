@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- make_prop: a remade prop that had textures is textured again (it came out plain unless "paint textures when done" was on); `only_textures` with an own prop's id keeps its model and only paints new textures.
 - make_prop with the id of one of the world's own props changes that prop: the modeller starts from its Sculta code ("Change this existing prop…"), and the new model replaces it in the same pack.
 - Fixed: a Sculta prop (Prop Studio, make_prop) lost most of its parts in the 3D game (a desk's legs and top gone, the things on it floating): Sculta reuses one mesh for repeated parts, Babylon loads those as instances, and the draw-call merge disposed the shared mesh with them. Meshes with instances are no longer merged.
 - The builder's map draws a world's own props from a tile rendered from their GLB (tfAssets.tileFromGlb: transparent, the game tiles' camera and scale, textures included) instead of Sculta's labelled preview on white.
