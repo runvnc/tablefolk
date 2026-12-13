@@ -50,13 +50,18 @@ const r = await page.evaluate(async SECONDS => {
   for (let i = 0; i < 40 && !foes().length; i++) await sleep(250);
   if (!foes().length) return { err: 'no wolves came' };
   // the player starts 3 squares from the nearest wolf
-  const w0 = foes()[0], p0 = pos(w0); window.tablefolk.setCharacterLogicalPosition(me(), { x: Math.round(p0.x) + 3, z: Math.round(p0.z) });
+  // the player stands by the first villager (the wolves come to the village: the characters are in it)
+  const ally = S.characters.find(c => !c._threat && !window.tablefolkPlay?.isHostile?.(c)), free = (x, z) => cellPassable(x, z) && !occupantAt(x, z, me());
+  if (ally) { const a = pos(ally); let start = null; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [2, 0], [0, 2]]) if (!start && free(Math.round(a.x) + dx, Math.round(a.z) + dz)) start = { x: Math.round(a.x) + dx, z: Math.round(a.z) + dz }; if (start) window.tablefolk.setCharacterLogicalPosition(me(), start); }
+  let waves = 1, quietSince = 0;
   // frames and long tasks; blows by whom; the others' model turns
   const frames = []; let lastF = performance.now(), fOn = true;
   const raf = () => { const n = performance.now(); frames.push(n - lastF); lastF = n; if (fOn) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
-  const longs = []; let po; try { po = new PerformanceObserver(l => l.getEntries().forEach(e => longs.push(e.duration))); po.observe({ type: 'longtask', buffered: false }); } catch {}
+  const longs = []; let po; try { po = new PerformanceObserver(l => l.getEntries().forEach(e => longs.push([e.startTime, e.duration]))); po.observe({ type: 'longtask', buffered: false }); } catch {}
   const blows = {}, C = window.tablefolkCombat, atk0 = C.attack;
   C.attack = (g, t) => { const id = g === S.playerAvatar ? 'player' : g.id; blows[id] = (blows[id] || 0) + 1; return atk0(g, t); };
+  const spans = []; const time = (o, k, name) => { const f = o?.[k]; if (typeof f !== 'function') return; o[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); const end = () => { const d = performance.now() - t; if (d > 150) spans.push([name, Math.round(t - tStart0), Math.round(d)]); }; if (r?.then) r.then(end, end); else end(); return r; }; };
+  const tStart0 = performance.now(); time(window, 'findRoute', 'findRoute'); time(window, 'createKayKitCharacter', 'new character'); time(window.tablefolkThreats, 'now', 'wolves come');
   const turns = []; const tStart = performance.now(); addEventListener('tablefolk-agent-turn', e => turns.push({ t: Math.round(performance.now() - tStart), id: e.detail?.agentId, line: String(e.detail?.line || '').slice(0, 80) }));
   const hp0 = S.player?.hp; let lastSwing = 0; const swingGaps = [];
   const out = { steps: 0, stepsRefused: 0, swings: 0, longestHeld: 0, heldTotal: 0, banners: new Set(), modes: new Set(), hpEnd: 0, wolvesDown: 0 };
@@ -69,7 +74,12 @@ const r = await page.evaluate(async SECONDS => {
     if (!h && heldSince != null) { out.longestHeld = Math.max(out.longestHeld, now - heldSince); out.heldTotal += now - heldSince; heldSince = null; }
   }, 50);
   while (performance.now() - t0 < SECONDS * 1000 && !me().defeated) {
-    const g = me(), list = foes(); if (!list.length) break;
+    // a menu (Brenna's briefing) pauses the world: close it as a player would, and count it
+    if (window.tablefolkModes?.paused) { out.pauses = (out.pauses || 0) + 1; out.pausedFor = window.tablefolkModes.pauseWhy; try { window.tablefolkMenu?.close?.(); } catch {} try { window.tablefolkModes.resume?.(); } catch {} await sleep(150); }
+    const g = me(), list = foes();
+    // a new wave 4 s after the last wolf falls
+    if (!list.length) { quietSince ||= performance.now(); if (performance.now() - quietSince > 4000) { try { T.now(); waves++; } catch {} quietSince = 0; } await sleep(200); continue; }
+    quietSince = 0;
     const p = pos(g), f = list.sort((a, b) => Math.hypot(pos(a).x - p.x, pos(a).z - p.z) - Math.hypot(pos(b).x - p.x, pos(b).z - p.z))[0];
     const d = Math.hypot(pos(f).x - p.x, pos(f).z - p.z);
     // turn mode: end the turn when nothing is left to do in it
@@ -77,20 +87,26 @@ const r = await page.evaluate(async SECONDS => {
     if (d <= (window.tablefolkCombat?.REACH ?? 1.6)) { const before = S.playerAttackLock; window.tablefolkCombat.attack(g, f.id); if (S.playerAttackLock !== before) { out.swings++; const n = performance.now(); if (lastSwing) swingGaps.push(n - lastSwing); lastSwing = n; } await sleep(100); continue; }
     lastSwing = 0;
     if (g.turnMove) { await sleep(60); continue; }
-    const dx = pos(f).x - p.x, dz = pos(f).z - p.z, dir = Math.abs(dx) > Math.abs(dz) ? new BABYLON.Vector3(Math.sign(dx), 0, 0) : new BABYLON.Vector3(0, 0, Math.sign(dz));
-    if (playerStep(dir)) out.steps++; else { out.stepsRefused++; if (!held() && !g.turnMove) { const alt = new BABYLON.Vector3(dir.z, 0, dir.x); playerStep(alt); } }
+    // the next cell of a route to the wolf (the way a player would walk round things)
+    const route = findRoute(new BABYLON.Vector3(p.x, 0, p.z), new BABYLON.Vector3(pos(f).x, 0, pos(f).z)) || [];
+    const nx = route[0] || pos(f), dx = Math.round(nx.x - p.x), dz = Math.round(nx.z - p.z);
+    const dir = Math.abs(dx) >= Math.abs(dz) ? new BABYLON.Vector3(Math.sign(dx) || 0, 0, 0) : new BABYLON.Vector3(0, 0, Math.sign(dz));
+    if (!dir.x && !dir.z) { await sleep(120); continue; }
+    const why = held() ? 'held' : window.tablefolkModes?.blockStep?.() ? 'turn' : 'blocked';
+    if (playerStep(dir)) out.steps++; else { out.stepsRefused++; (out.refusedWhy ||= {})[why] = (out.refusedWhy[why] || 0) + 1; }
     await sleep(120);
   }
   clearInterval(sampler); fOn = false; po?.disconnect(); C.attack = atk0;
   const sorted = frames.slice(5).sort((a, b) => a - b), pct = p => Math.round(sorted[Math.floor(sorted.length * p)] || 0);
   out.frames = { n: sorted.length, p50: pct(.5), p95: pct(.95), worst: Math.round(sorted.at(-1) || 0), hitches100: sorted.filter(x => x > 100).length, hitches250: sorted.filter(x => x > 250).length };
-  out.longTasks = { n: longs.length, worst: Math.round(Math.max(0, ...longs)), total: Math.round(longs.reduce((a, b) => a + b, 0)) };
+  out.longTasks = { n: longs.length, worst: Math.round(Math.max(0, ...longs.map(x => x[1]))), total: Math.round(longs.reduce((a, b) => a + b[1], 0)) };
   const sg = swingGaps.sort((a, b) => a - b); out.swingGap = sg.length ? { median: Math.round(sg[sg.length >> 1]), worst: Math.round(sg.at(-1)) } : null;
   out.hpLost = (hp0 ?? 0) - (S.player?.hp ?? 0); out.blows = blows;
+  out.spans = spans.slice(0, 12); out.longList = longs.filter(x => x[1] > 200).map(x => [Math.round(x[0] - tStart0), Math.round(x[1])]).slice(0, 12); 
   out.modelTurns = turns.length; out.firstTurnMs = turns[0]?.t ?? null; out.turnSample = turns.slice(0, 6);
   if (heldSince != null) { out.longestHeld = Math.max(out.longestHeld, performance.now() - heldSince); out.heldTotal += performance.now() - heldSince; }
   out.hpEnd = S.player?.hp; out.wolvesDown = S.characters.filter(c => c.defeated && (c._threat || /wolf/i.test(c.charModel || ''))).length;
-  out.seconds = Math.round((performance.now() - t0) / 1000);
+  out.seconds = Math.round((performance.now() - t0) / 1000); out.waves = waves;
   return { ...out, banners: [...out.banners], modes: [...out.modes], longestHeld: Math.round(out.longestHeld), heldTotal: Math.round(out.heldTotal) };
 }, SECONDS);
 await shooter;

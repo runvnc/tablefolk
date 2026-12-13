@@ -4007,6 +4007,7 @@ function isBlocked(x, z) {
   // painted water/lava can't be walked through
   const pt = paintAt(x, z); if (pt && PAINT_MATERIALS[pt.mat]?.blocks) return true;
   if (window.tablefolkBuildings?.solidAt?.(x, z)) return true;   // a kit house's outside stair (buildings.js)
+  if (routeBlockers) { for (const b of routeBlockers) if (Math.abs(b.x - x) < b.fx && Math.abs(b.z - z) < b.fz) return true; return false; }
   const held = new Set(state.held.values());
   for (const m of state.blocks.concat(state.props)) {
     if (!m || m.isDisposed?.() || held.has(m)) continue;
@@ -4025,7 +4026,29 @@ function isBlocked(x, z) {
 // ---- pathfinding ----
 // A* over integer cells (8 directions, no cutting past a blocked corner),
 // then string-pulled into as few straight legs as the obstacles allow.
-function cellPassable(x,z){ return hasGroundAt(x,z) && !isBlocked(x,z); }
+// (inside one findRoute the world stands still: each point is checked once, 2026-12-13: a long route took
+// 150-230 ms on the main thread, isBlocked walking every prop for each of A*'s ~8 looks per cell; a fight's
+// walks and wolf moves hitched the game every step)
+let routeCache=null, routeBlockers=null;
+// the things that block, read once for a route (isBlocked's own test, without each look's world-matrix reads)
+function blockerList(){
+  const held=new Set(state.held.values()), out=[];
+  for(const m of state.blocks.concat(state.props)){
+    if(!m || m.isDisposed?.() || held.has(m)) continue;
+    const mm=meta(m); if(!mm) continue;
+    const blocks=(mm.type==='door' && mm.locked) || (!mm.decor && (BLOCKING_TYPES.has(mm.type) || mm.solid || mm.material==='stone'));
+    if(!blocks) continue;
+    const p=m.getAbsolutePosition?.()||m.position;
+    out.push({x:p.x,z:p.z,fx:mm.foot?mm.foot[0]+.2:.7,fz:mm.foot?mm.foot[1]+.2:.7});
+  }
+  return out;
+}
+function cellPassable(x,z){
+  if(!routeCache) return hasGroundAt(x,z) && !isBlocked(x,z);
+  const k=x+','+z; let v=routeCache.get(k);
+  if(v===undefined){ v=hasGroundAt(x,z) && !isBlocked(x,z); routeCache.set(k,v); }
+  return v;
+}
 // Big bodies (a figure longer or wider than ~1.6 squares: the red dragon)
 // block every square under them, not just their centre: a rectangle from the
 // model's own length and width, turned with the body (g.footHalf, set at
@@ -4043,14 +4066,15 @@ function bigBodyAt(x,z,except){
 let routeExcept=undefined;   // findRoute: the body the route starts from
 function segmentClear(a,b){
   const len=Math.hypot(b.x-a.x,b.z-a.z), n=Math.max(1,Math.ceil(len/.2));
-  for(let i=1;i<=n;i++){ const t=i/n, x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t; if(isBlocked(x,z) || !hasGroundAt(x,z) || (routeExcept!==undefined && bigBodyAt(x,z,routeExcept))) return false; }
+  for(let i=1;i<=n;i++){ const t=i/n, x=Math.round((a.x+(b.x-a.x)*t)*100)/100, z=Math.round((a.z+(b.z-a.z)*t)*100)/100; if(!cellPassable(x,z) || (routeExcept!==undefined && bigBodyAt(x,z,routeExcept))) return false; }
   return true;
 }
 // Returns waypoints (excluding the start), [] if already there, or null if
 // there is no way through.
 function findRoute(from,to){
   routeExcept=state.characters.concat(state.playerAvatar?[state.playerAvatar]:[]).find(c=>{ const p=c?.logicalPos||c?.root?.position; return p && Math.abs(p.x-from.x)<.6 && Math.abs(p.z-from.z)<.6; })||null;
-  try{ return findRouteInner(from,to); } finally { routeExcept=undefined; }
+  const outer=!routeCache; if(outer){ routeCache=new Map(); routeBlockers=blockerList(); }
+  try{ return findRouteInner(from,to); } finally { routeExcept=undefined; if(outer){ routeCache=null; routeBlockers=null; } }
 }
 function findRouteInner(from,to){
   const sx=Math.round(from.x), sz=Math.round(from.z);
@@ -4062,19 +4086,22 @@ function findRouteInner(from,to){
     for(let dz=-2;dz<=2;dz++) for(let dx=-2;dx<=2;dx++){ const x=gx+dx,z=gz+dz; if(!cellPassable(x,z)) continue; const d=Math.hypot(dx,dz)+Math.hypot(x-sx,z-sz)*.01; if(d<bd){ bd=d; best=[x,z]; } }
     if(!best) return null; [gx,gz]=best; to=new BABYLON.Vector3(gx,0,gz);
   }
-  const key=(x,z)=>x+','+z, open=[[sx,sz,0,0]], came=new Map([[key(sx,sz),null]]), cost=new Map([[key(sx,sz),0]]);
+  // the open list: a binary heap on f (was sorted on every pop)
+  const heap=[], push=n=>{ heap.push(n); let i=heap.length-1; while(i>0){ const p=(i-1)>>1; if(heap[p][3]<=n[3]) break; heap[i]=heap[p]; i=p; } heap[i]=n; };
+  const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ let i=0; const L=heap.length; for(;;){ let c=2*i+1; if(c>=L) break; if(c+1<L && heap[c+1][3]<heap[c][3]) c++; if(heap[c][3]>=last[3]) break; heap[i]=heap[c]; i=c; } heap[i]=last; } return top; };
+  const key=(x,z)=>x+','+z, open={ get length(){ return heap.length; } }; push([sx,sz,0,0]); const came=new Map([[key(sx,sz),null]]), cost=new Map([[key(sx,sz),0]]);
   const N=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
   let found=false, guard=0;
   while(open.length && guard++<Math.max(4000,WORLD.w*WORLD.h*4)){
-    open.sort((a,b)=>a[3]-b[3]);
-    const [x,z]=open.shift();
+    const [x,z,g0]=pop();
+    if(g0>(cost.get(key(x,z))??1e9)) continue;   // a stale entry (a cheaper way was found since)
     if(x===gx && z===gz){ found=true; break; }
     for(const [dx,dz,c] of N){
       const nx=x+dx, nz=z+dz;
       if(Math.abs(nx)>WORLD.halfW+3 || Math.abs(nz)>WORLD.halfH+3 || !cellPassable(nx,nz) || bigBodyAt(nx,nz,routeExcept)) continue;
       if(dx && dz && (!cellPassable(x+dx,z) || !cellPassable(x,z+dz))) continue;
       const nc=cost.get(key(x,z))+c, k=key(nx,nz);
-      if(nc<(cost.get(k)??1e9)){ cost.set(k,nc); came.set(k,key(x,z)); open.push([nx,nz,nc,nc+Math.hypot(gx-nx,gz-nz)]); }
+      if(nc<(cost.get(k)??1e9)){ cost.set(k,nc); came.set(k,key(x,z)); push([nx,nz,nc,nc+Math.hypot(gx-nx,gz-nz)]); }
     }
   }
   if(!found) return null;
