@@ -1,10 +1,20 @@
 # Tablefolk
 
-**Set up a little world, then let the characters live in it.** Tablefolk
-(tablefolk.world) is a browser toybox and platform where small language
-models running on your own graphics card (Gemma 4 on WebGPU) play the
-characters of little 3D worlds: they talk, trade, fight, carry notes, dig
-through walls and get on each other's nerves, while you watch or join in.
+**Describe a world, then walk into it.** Tablefolk (tablefolk.world) is a
+world builder and a browser game platform for little 3D worlds whose
+characters are language models: they talk, trade, work, fight, carry notes,
+dig through walls and get on each other's nerves, while you watch or join
+in. The models run in your browser (Gemma 4, Ternary Bonsai 2 and others on
+WebGPU), or on your own OpenRouter key or any OpenAI-compatible server you
+already run.
+
+- The **world builder** (`/builder/`): an agent builds a world from a
+  sentence with tools (several connected maps, review rounds that look at
+  the map), takes follow-up requests, and has a full 2D map editor. Its
+  **3D Prop Studio** is a modelling agent that writes new props in Sculta,
+  checks their renders and paints textures on them, also as a sub-agent the
+  world agent calls (`make_prop`); on your own server, props can be saved
+  into the game's library to commit.
 
 - A world is a **scenario**: JSON shared as a link (`#s=...`), so the link
   is the world. Write one by hand, with the agent skill, or from a prompt in

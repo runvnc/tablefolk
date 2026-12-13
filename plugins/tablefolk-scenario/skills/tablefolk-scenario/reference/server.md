@@ -46,7 +46,7 @@ litert-lm import --from-huggingface-repo litert-community/gemma-4-E2B-it-litert-
 
 | route | what |
 |---|---|
-| `/` | landing page (`index.html`, `home.js`) |
+| `/` | landing page (`index.html`, `home.css`, `home/`) |
 | `/app/` | the app |
 | `/builder/<prompt>` | the world builder ([world-builder.md](world-builder.md)); the old `/world/...` links redirect here |
 | `/admin` | the admin page |

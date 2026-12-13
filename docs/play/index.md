@@ -7,9 +7,9 @@ day, walk in and talk to anyone, or build a world of your own.
 
 ## Open a world
 
-1. Go to **[tablefolk.world](https://tablefolk.world)** and pick a world under
-   *Worlds to try*, or open **[the app](https://tablefolk.world/app/?play=1)**
-   and choose one on its welcome screen. Every world in the repository has a
+1. Open **[the app](https://tablefolk.world/app/?play=1)** and choose a
+   world on its welcome screen, or press **Play** in the
+   [world builder](https://tablefolk.world/builder/). Every world in the repository has a
    short link too: [tablefolk.world/hearthvale](https://tablefolk.world/hearthvale)
    ([all of them](./worlds)).
 2. A loading screen with the world's title covers the page until everything

@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- A new home page: what the world builder and the game can do now (the agent, the map editor, the 3D Prop Studio and make_prop, pictures, sharing, the game's library; characters, living villages, sight, voices; in-browser models or your own key or server), a screenshot of the builder, the documentation. The showcase worlds and the incident recordings are off it for now (home.js removed). The README's opening, the docs home and "Making worlds" cover the builder's newer features.
 - The game's library: on your own server (owner or admin), props from the Prop Studio or make_prop can be saved into the game itself (server/library.js: assets/models/props/made/, assets/pack.json tagged "made", the map tile), to commit or offer as a pull request; the world agent's catalog lists them ("made for this game"). assets/pack.json is written in JSON.stringify form (1.0 → 1).
 - Fixed: a textured prop of the world's own (Prop Studio, make_prop) was a plain wooden box in the game: its GLB, a data: URL, was split at a '/' in the base64, so Babylon named the embedded images "data:…#image0" and fetched them (ERR_INVALID_URL). Data-URL models load as a blob URL now (app.js dataModelUrl).
 - make_prop: a remade prop that had textures is textured again (it came out plain unless "paint textures when done" was on); `only_textures` with an own prop's id keeps its model and only paints new textures.

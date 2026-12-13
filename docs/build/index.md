@@ -21,7 +21,23 @@ your own OpenRouter key, or an AI server you already run.
   several maps (a village, the forest beyond, the mine below).
 - **Look it over and improve**: rounds where the AI reviews the map it built
   and fixes what it finds (a model that takes pictures looks at the map).
-- **Ask the AI for changes** in plain words, with undo.
+- **Ask the AI for changes** in plain words, with undo; follow-ups go to
+  the same agent.
+- **New 3D props**: the **3D Prop Studio** (Assets & Packs) is a modelling
+  agent: it writes the prop in Sculta, compiles it in the browser, looks at
+  its renders, fixes what is wrong, and can paint seamless textures on it.
+  The world agent calls the same modeller as a sub-agent (`make_prop`) while
+  it builds, and changes or retextures a prop when you ask.
+- **Pictures**: signs, paintings and book covers, painted in the browser or
+  by an image model you connect (OpenRouter, a local server).
+- **Models and thinking**: the builder's agent runs on an in-browser model,
+  your OpenRouter key, or an OpenAI-compatible server; a thinking setting
+  (low, medium, high) for models that reason.
+- **Open any world**: the worlds that come with the game, a file, or a
+  shared picture; the builder remembers the world you were editing.
+- **The game's library**: on your own server, props you make can be saved
+  into the game itself (`assets/pack.json`) to commit or offer as a pull
+  request.
 
 Everything about it: [The world builder](/guide/reference/world-builder).
 
