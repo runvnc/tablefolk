@@ -115,7 +115,9 @@ Ops:
   // gets reasoning.effort, other OpenAI-style servers reasoning_effort. A server that refuses
   // the token limit or the effort is asked again without them.
   const llmLimits = {};
-  async function askLLMFull(messages, { maxTokens = 2400, signal, effort = '' } = {}) {
+  // onDelta({ content, reasoning, kind: 'thinking'|'writing' }) streams the answer (SSE) as it
+  // comes; a server that answers with plain JSON instead is read whole
+  async function askLLMFull(messages, { maxTokens = 2400, signal, effort = '', onDelta = null } = {}) {
     const own = window.tfOwnModel?.get?.();
     if (!own || !own.baseURL || !own.model) {
       throw new Error('Configure a Local server or OpenRouter model at the top of /world first.');
@@ -130,7 +132,7 @@ Ops:
     const lim = (llmLimits[own.model] ||= {});   // what this model refused before, for this page's life
     let mt = Math.min(maxTokens, lim.mt || Infinity), eff = lim.noEffort ? '' : effort;
     const send = async (msgs) => {
-      const body = { model: own.model, messages: msgs, temperature: 0.4, max_tokens: mt };
+      const body = { model: own.model, messages: msgs, temperature: 0.4, max_tokens: mt, ...(onDelta ? { stream: true } : {}) };
       if (eff) { if (own.provider === 'openrouter') body.reasoning = eff === 'none' ? { enabled: false } : { effort: eff }; else body.reasoning_effort = eff; }
       const r = await fetch(url, {
         method: 'POST',
@@ -138,6 +140,29 @@ Ops:
         signal,
         body: JSON.stringify(body),
       });
+      if (r.ok && onDelta && /event-stream/i.test(r.headers.get('content-type') || '')) {
+        const rd = r.body.getReader(), dec = new TextDecoder();
+        let buf = '', content = '', reasoning = '', finish = '', model = own.model;
+        for (;;) {
+          const { value, done } = await rd.read(); if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+            if (!line.startsWith('data:')) continue;   // ": OPENROUTER PROCESSING" and the like
+            const data = line.slice(5).trim(); if (data === '[DONE]') continue;
+            let j; try { j = JSON.parse(data); } catch { continue; }
+            if (j.error) { const err = new Error(`LLM error: ${j.error.message || JSON.stringify(j.error)}`); err.status = j.error.code || 500; throw err; }
+            const ch = j.choices?.[0] || {}, dl = ch.delta || {};
+            if (j.model) model = j.model;
+            if (ch.finish_reason) finish = ch.finish_reason;
+            const rs = dl.reasoning || dl.reasoning_content || '';
+            if (rs) { reasoning += rs; onDelta({ content, reasoning, kind: 'thinking' }); }
+            if (dl.content) { content += dl.content; onDelta({ content, reasoning, kind: 'writing' }); }
+          }
+        }
+        return { content, finish, reasoning, model };
+      }
       const txt = await r.text();
       let d = null; try { d = JSON.parse(txt); } catch {}
       if (!r.ok) {
@@ -260,7 +285,9 @@ Ops:
   // compiled is the result. Every turn is kept in `transcript` (result.transcript /
   // err.transcript) for the studio to show:
   //   [{ role: 'system'|'user'|'assistant'|'sculta'|'error', text, image?, code?, ok?, finish?, ms? }]
-  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 10, signal, startCode = '', effort = 'low' } = {}) {
+  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 10, signal, startCode = '', effort = 'low', onProgress = () => {} } = {}) {
+    // onProgress({ round, rounds, phase: 'asking'|'thinking'|'writing'|'compiling'|'compiled'|'error', chars, thought, tail, frac })
+    const prog = (round, phase, x = {}) => { try { onProgress({ round, rounds, phase, ...x }); } catch {} };
     prompt = String(prompt || '').trim();
     if (!prompt) throw new Error('Describe the 3D prop to generate first.');
     const sys = `You are a 3D game prop modeler writing Sculta-Pipe code for a tabletop RPG (1 square = 1 meter). You work in turns: write the program, see it compiled and rendered, fix and improve it, and say when it is done.
@@ -302,7 +329,13 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
       const t0 = performance.now();
       let ans;
       trimImages();
-      try { ans = await askLLMFull(msgs, { maxTokens: 32000, signal, effort }); }
+      prog(round, 'asking', { frac: 0.03 });
+      // a turn's bar: thinking fills the first 40% (slowly, by its length), writing the next 45%
+      // (against the size of the program so far), compiling the rest
+      const expect = Math.max(600, (good?.code || startCode || '').length * (good ? 0.4 : 1) || 2500);
+      const onDelta = d => prog(round, d.kind, { chars: d.content.length, thought: d.reasoning.length, tail: (d.kind === 'thinking' ? d.reasoning : d.content).slice(-160),
+        frac: d.kind === 'thinking' ? 0.05 + 0.35 * (1 - Math.exp(-d.reasoning.length / 6000)) : 0.4 + 0.45 * Math.min(1, d.content.length / expect) });
+      try { ans = await askLLMFull(msgs, { maxTokens: 32000, signal, effort, onDelta }); }
       catch (e) { if (signal?.aborted) return finish('stopped'); note({ role: 'error', text: e.message }); if (good) return finish('the model call failed: ' + e.message); throw fail(e.message); }
       msgs.push({ role: 'assistant', content: ans.content || '(empty reply)' });
       const text = ans.content || '', hasFence = /```/.test(text);
@@ -326,15 +359,16 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
       }
       if (code === lastCode && good) { if (++idle >= 2) return finish('the model sent the same program again'); }
       lastCode = code;
-      onStatus(`agent turn ${round}/${rounds}: compiling…`);
+      onStatus(`agent turn ${round}/${rounds}: compiling…`); prog(round, 'compiling', { frac: 0.9 });
       let result;
       try { result = await evalSculta(code, { strict: false }); }
       catch (e) {
         lastErr = errWithLine(e.message, code);
-        note({ role: 'sculta', ok: false, text: lastErr });
+        note({ role: 'sculta', ok: false, text: lastErr }); prog(round, 'error', { frac: 1, tail: lastErr.split('\n')[0] });
         tell(`Sculta error:\n${lastErr}\n${good || startCode ? 'Nothing was changed. Send the fixed statements (or "# all" and the whole program).' : 'Fix it and send the whole program again.'}`); continue;
       }
       good = { code, ...result };
+      prog(round, 'compiled', { frac: 1, tail: `compiled in ${result.ms} ms` });
       const chk = sceneChecks(result.obs, result.lint);
       const parts = String(result.obs?.text || '').split('\n').filter(l => /^- /.test(l)).map(l => l.replace(/ V=\d+ F=\d+ WT=\w+ NM=\d+ B=\d+ g=\d+/, '')).slice(0, 24).join('\n');
       note({ role: 'sculta', ok: true, text: `compiled in ${result.ms} ms\n${chk.lines.join('\n')}\n${parts}`, image: result.quadDataUrl });
@@ -404,7 +438,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
       return Object.fromEntries(mats.map(m => [m.name, String(j[m.name] || fallback[m.name]).slice(0, 200)]));
     } catch (e) { note({ role: 'error', text: 'texture prompts: ' + e.message + ' (using the material names)' }); return fallback; }
   }
-  async function paintScultaTextures({ code, prop = '', tile = 0.5, onStatus = () => {}, onTranscript = () => {}, transcript = [], only = null } = {}) {
+  async function paintScultaTextures({ code, prop = '', tile = 0.5, onStatus = () => {}, onProgress = () => {}, onTranscript = () => {}, transcript = [], only = null } = {}) {
     if (!window.tfPaint?.paint) throw new Error('The Pictures painter is not loaded on this page.');
     const note = t => { transcript.push(t); try { onTranscript(transcript); } catch {} };
     const engine = await getSculta(), ses = engine.createSession();
@@ -440,7 +474,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     json.images ||= []; json.textures ||= []; json.samplers ||= [];
     const sampler = json.samplers.push({ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }) - 1;
     for (const [n, m] of mats.entries()) {
-      onStatus(`painting the ${m.name} texture (${n + 1}/${mats.length})…`);
+      onStatus(`painting the ${m.name} texture (${n + 1}/${mats.length})…`); try { onProgress({ phase: 'painting', frac: n / mats.length, tail: `${m.name}: ${prompts[m.name]}`, label: `texture ${n + 1} of ${mats.length}` }); } catch {}
       let img;
       try { img = await seamless(await window.tfPaint.paint(prompts[m.name], { kind: 'texture', onStatus: s => onStatus(`${m.name}: ${s}`) })); }
       catch (e) { note({ role: 'error', text: `painting ${m.name}: ${e.message}` }); continue; }

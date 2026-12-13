@@ -352,7 +352,15 @@ is the scenario skill's `server.md`; this is how it works inside.
   for none, other servers `reasoning_effort`): a thinking model spent all
   its tokens thinking and answered nothing. `askLLMFull` asks again with
   8000, or without the effort, when a server refuses them (400/422), and
-  remembers that per model (`llmLimits`). `transcript` (result or `err.transcript`)
+  remembers that per model (`llmLimits`). The agent's calls stream
+  (`onDelta`: SSE `delta.reasoning` / `reasoning_content` and
+  `delta.content`; a plain JSON answer is read whole), and `onProgress`
+  drives the studio's bar (`progress()` / `progShow()` in builder.js, a
+  500 ms clock): a turn's thinking fills the first 40% by its length,
+  writing the next 45% against the program so far, compiling the rest;
+  painting reports each texture. "Paint textures when done" (`autoTex`,
+  localStorage `tablefolk.scultaAutoTex`) runs `runPaintTextures()` after
+  the agent, as the 🎨 button does. `transcript` (result or `err.transcript`)
   is shown under the status, live, with Copy.
   **Paint textures** (paintScultaTextures; the studio's 🎨 button, after a
   Sculta prop compiled): the code is evaluated again with

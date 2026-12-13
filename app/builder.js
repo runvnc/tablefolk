@@ -607,6 +607,7 @@
     textures: [],     // painted textures in glbDataUrl: [{ material, prompt, image }]
     tile: 0.5,        // metres a texture tile covers
     rounds: 10,       // the Sculta agent's turn limit
+    autoTex: (() => { try { return localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { return false; } })(),   // paint textures when the agent is done
     effort: (() => { try { return localStorage.getItem('tablefolk.scultaEffort') || 'low'; } catch { return 'low'; } })(),   // its thinking effort
     busy: false,
     lib: [],
@@ -637,6 +638,37 @@
     if (cv === p3dCanvas) return;
     p3dDispose?.(); p3dDispose = null; p3dCanvas = cv;
     if (cv && apState.glbDataUrl) A().preview3d(cv, apState.glbDataUrl).then(d => { if (p3dCanvas === cv) p3dDispose = d; else d(); }).catch(e => { cv.replaceWith(Object.assign(document.createElement('span'), { className: 'muted', textContent: '3D preview: ' + e.message })); });
+  }
+  // The studio's progress bar: the agent's turn (asking, thinking, writing, compiling) or the painting, with a clock
+  const PHASE = { asking: 'waiting for the model', thinking: 'thinking', writing: 'writing the program', compiling: 'compiling', compiled: 'compiled', error: 'Sculta error', painting: 'painting' };
+  let progTimer = 0;
+  function progShow() {
+    const p = apState.prog, box = $('apProg'); if (!box) return;
+    box.hidden = !(apState.busy && p); if (!p) return;
+    const secs = Math.round((Date.now() - p.t0) / 1000), k = n => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+    $('apProgBar').style.width = Math.round(Math.min(1, p.frac || 0) * 100) + '%';
+    $('apProgLabel').textContent = (p.round ? `Turn ${p.round} (of up to ${p.rounds}) · ` : '') + (p.label || PHASE[p.phase] || p.phase || '') + '…';
+    $('apProgInfo').textContent = [p.thought ? k(p.thought) + ' chars thought' : '', p.chars ? k(p.chars) + ' chars written' : '', secs + ' s'].filter(Boolean).join(' · ');
+    $('apProgTail').textContent = String(p.tail || '').replace(/\s+/g, ' ');
+  }
+  function progress(p) {
+    const prev = apState.prog;
+    apState.prog = { ...p, t0: prev && prev.round === p.round && prev.phase !== 'painting' === (p.phase !== 'painting') ? prev.t0 : Date.now() };
+    progShow();
+    if (!progTimer) progTimer = setInterval(() => { if (!apState.busy) { clearInterval(progTimer); progTimer = 0; apState.prog = null; progShow(); return; } progShow(); }, 500);
+  }
+  // 🎨 Paint textures, from the button or after the agent ("paint textures when done")
+  async function runPaintTextures() {
+    apState.busy = true; apState.status = 'painting textures…'; apState.prog = null; render();
+    const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
+    const t = [...(apState.transcript || []), { role: 'user', text: `Paint textures (a tile covers ${apState.tile} m)` }];
+    try {
+      progress({ phase: 'asking', label: 'writing texture prompts', frac: 0.02 });
+      const res = await A().paintScultaTextures({ code: apState.scultaCode, prop: apState.prompt || apState.propId, tile: apState.tile, transcript: t, onTranscript: live, onProgress: progress, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+      apState.glbDataUrl = res.glbDataUrl; apState.glbBytes = res.glbBytes; apState.textures = res.textures; apState.transcript = res.transcript;
+      apState.status = `Painted ${res.textures.length} texture${res.textures.length === 1 ? '' : 's'} (${(res.glbBytes / 1024).toFixed(1)} KB GLB). The pictures above are the untextured renders; the turning preview has the textures.`;
+    } catch (err) { apState.status = 'Painting textures failed: ' + err.message; apState.transcript = t; }
+    apState.busy = false; apState.prog = null; render();
   }
   async function refreshPackLib() {
     if (!A()?.library) return;
@@ -706,6 +738,7 @@
           ${apState.busy && apState.agentStop ? '<button type="button" data-apact="stopSculta" title="Stop the agent: the last model that compiled is kept">■ Stop</button>' : ''}
           <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="The most turns the agent takes (it stops sooner when the model says it is done)">turns <input id="apRounds" type="number" min="1" max="40" value="${apState.rounds}" style="width:54px"></label>
           <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="How much a thinking model thinks each turn (OpenRouter: reasoning effort; other servers: reasoning_effort). Low keeps it from spending all its tokens on thinking.">thinking <select id="apEffort">${['none', 'low', 'medium', 'high'].map(v => `<option${v === apState.effort ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="When the agent is done, paint a texture for each material with the Pictures panel's painter (as the 🎨 Paint textures button)"><input type="checkbox" id="apAutoTex"${apState.autoTex ? ' checked' : ''}> paint textures when done</label>
           <button type="button" data-apact="evalSculta"${apState.busy ? ' disabled' : ''}>▶ Recompile code</button>
           <span class="muted">Runs in-browser via <code>sculta.wasm</code> (~30 ms, 0 GPU, watertight PBR GLB + quad-view lint).</span>
         </div>
@@ -727,6 +760,11 @@
         ${apState.blenderCode ? `<label><span>Blender Python script (run via <code>blender -b -P prop.py</code>)</span><textarea id="apBlenderCode" class="mono" rows="8">${esc(apState.blenderCode)}</textarea></label>` : '<p class="muted" style="margin:0">Generates a runnable Blender 4.x <code>bpy</code> script that exports <code>prop.glb</code>, which you can then drop straight into your Asset Pack.</p>'}
       `}
       ${apState.status ? `<div class="muted" id="apStatus" style="font-size:.86rem">${esc(apState.status)}</div>` : ''}
+      <div id="apProg" ${apState.busy && apState.prog ? '' : 'hidden'} style="display:grid;gap:4px">
+        <div style="height:8px;border-radius:5px;background:var(--line);overflow:hidden"><i id="apProgBar" style="display:block;height:100%;width:${Math.round((apState.prog?.frac || 0) * 100)}%;background:var(--accent);transition:width .3s"></i></div>
+        <div style="display:flex;gap:10px;font-size:.82rem"><b id="apProgLabel"></b><span class="muted" id="apProgInfo"></span></div>
+        <div class="mono muted" id="apProgTail" style="font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left"></div>
+      </div>
       <div id="apTranscript">${transcriptHtml(apState.transcript)}</div>
       ${apState.glbDataUrl ? `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">
         ${apState.previewQuad ? `<img src="${apState.previewQuad}" alt="3D preview" style="width:160px;height:160px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#eef2f7">` : ''}
@@ -795,6 +833,7 @@
   document.addEventListener('input', e => {
     const id = e.target?.id;
     if (id === 'apPrompt') apState.prompt = e.target.value;
+    else if (id === 'apAutoTex') { apState.autoTex = e.target.checked; try { localStorage.setItem('tablefolk.scultaAutoTex', apState.autoTex ? '1' : '0'); } catch {} }
     else if (id === 'apEffort') { apState.effort = e.target.value; try { localStorage.setItem('tablefolk.scultaEffort', apState.effort); } catch {} }
     else if (id === 'apRounds') apState.rounds = Math.min(40, Math.max(1, Math.round(+e.target.value) || 10));
     else if (id === 'apTile') apState.tile = Math.min(4, Math.max(0.1, +e.target.value || 0.5));
@@ -844,7 +883,7 @@
       try {
         apState.transcript = [];
         const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
-        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, rounds: apState.rounds, effort: apState.effort, signal: ctl.signal, startCode: act === 'improveSculta' ? apState.scultaCode : '', onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
+        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, rounds: apState.rounds, effort: apState.effort, signal: ctl.signal, onProgress: progress, startCode: act === 'improveSculta' ? apState.scultaCode : '', onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
         apState.transcript = res.transcript || apState.transcript;
         apState.scultaCode = res.code;
         apState.glbDataUrl = res.glbDataUrl; apState.textures = [];
@@ -856,7 +895,8 @@
         const turns = res.transcript.filter(x => x.role === 'assistant').length;
         apState.status = `Compiled in ${res.ms} ms (${(res.glbBytes / 1024).toFixed(1)} KB GLB) after ${turns} turn${turns === 1 ? '' : 's'}: ${res.ended || 'done'}.`;
       } catch (err) { apState.status = 'Sculta generation failed: ' + err.message + (err.transcript ? ' (the transcript below shows each turn)' : ''); if (err.transcript) apState.transcript = err.transcript; }
-      apState.busy = false; apState.agentStop = null; render();
+      apState.busy = false; apState.agentStop = null; apState.prog = null; render();
+      if (apState.autoTex && apState.glbDataUrl && !apState.textures.length && /Compiled in/.test(apState.status)) await runPaintTextures();
     }
     else if (act === 'evalSculta') {
       syncFields();
@@ -900,18 +940,7 @@
       } catch (err) { apState.status = 'Blender script failed: ' + err.message; }
       apState.busy = false; render();
     }
-    else if (act === 'paintTextures' && apState.scultaCode) {
-      syncFields();
-      apState.busy = true; apState.status = 'painting textures…'; render();
-      const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
-      const t = [...(apState.transcript || []), { role: 'user', text: `Paint textures (a tile covers ${apState.tile} m)` }];
-      try {
-        const res = await A().paintScultaTextures({ code: apState.scultaCode, prop: apState.prompt || apState.propId, tile: apState.tile, transcript: t, onTranscript: live, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
-        apState.glbDataUrl = res.glbDataUrl; apState.glbBytes = res.glbBytes; apState.textures = res.textures; apState.transcript = res.transcript;
-        apState.status = `Painted ${res.textures.length} texture${res.textures.length === 1 ? '' : 's'} (${(res.glbBytes / 1024).toFixed(1)} KB GLB). The pictures above are the untextured renders; the turning preview has the textures.`;
-      } catch (err) { apState.status = 'Painting textures failed: ' + err.message; apState.transcript = t; }
-      apState.busy = false; render();
-    }
+    else if (act === 'paintTextures' && apState.scultaCode) { syncFields(); await runPaintTextures(); }
     else if (act === 'copyTranscript') {
       const txt = apState.transcript.map(x => `### ${x.role}${x.model ? ' (' + x.model + ')' : ''}${x.finish ? ' finish=' + x.finish : ''}${x.ok != null ? (x.ok ? ' ok' : ' FAILED') : ''}\n${x.text || '(empty)'}${x.image ? '\n[image]' : ''}`).join('\n\n');
       try { await navigator.clipboard.writeText(txt); apState.status = 'Copied the transcript.'; if ($('apStatus')) $('apStatus').textContent = apState.status; } catch {}
