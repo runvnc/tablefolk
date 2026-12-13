@@ -765,7 +765,11 @@
       const s = view.s, [px, py] = cellToPx(x, z);
       const t = tileFor(kind, name);
       if (!t) { want(kind, name); return badge(ctx, name, px, py, s, kind === 'characters' ? '#4a90e0' : '#8a7356'); }
-      const k = s / (t.t.ppu || tiles.manifest.ppu || 128), w = t.t.w * k, h = t.t.h * k;
+      // a custom pack's prop (the builder's 3D Prop Studio, the agent's make_prop): only its preview
+      // picture ({url, custom}, no size or anchor): fitted into its square, centred
+      let k, w, h, ax, ay;
+      if (t.t.anchor && t.t.w) { k = s / (t.t.ppu || tiles.manifest.ppu || 128); w = t.t.w * k; h = t.t.h * k; ax = t.t.anchor[0] * k; ay = t.t.anchor[1] * k; }
+      else { const ar = (t.im.naturalWidth || 1) / (t.im.naturalHeight || 1); w = s * .92 * Math.min(1, ar); h = s * .92 * Math.min(1, 1 / ar); ax = w / 2; ay = h / 2; }
       // a soft contact shadow
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(px + s / 2, py + s * .62, s * .36, s * .16, 0, 0, Math.PI * 2); ctx.fill();
       if (selected) { ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 10; }
@@ -773,8 +777,8 @@
       if (q) {
         // screen right is -x, so a turn by +ry in the world is a turn the other way on screen
         ctx.save(); ctx.translate(px + s / 2, py + s / 2); ctx.rotate(-q * Math.PI / 2);
-        ctx.drawImage(t.im, -t.t.anchor[0] * k, -t.t.anchor[1] * k, w, h); ctx.restore();
-      } else ctx.drawImage(t.im, px + s / 2 - t.t.anchor[0] * k, py + s / 2 - t.t.anchor[1] * k, w, h);
+        ctx.drawImage(t.im, -ax, -ay, w, h); ctx.restore();
+      } else ctx.drawImage(t.im, px + s / 2 - ax, py + s / 2 - ay, w, h);
       ctx.shadowBlur = 0;
     }
     function badge(ctx, name, px, py, s, color) {

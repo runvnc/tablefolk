@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Fixed: a world with a prop of its own (the 3D Prop Studio's or the agent's make_prop) on the map stopped the builder's map from drawing ("Cannot read properties of undefined (reading '0')" in map-editor.js drawThing: the prop's tile is only its preview picture, with no anchor). The prop is drawn as its picture fitted into its square.
 - While the world agent makes a prop, Assets & Packs shows the modeller's transcript after each turn, with the progress bar, and the agent's log gets a line per modelling turn (compiled, or the error); before, both came only when the prop was done.
 - **World agent: thinking under control.** With "Thinking" on, a "think: low / medium / high" setting beside it sets the model's reasoning effort (shared with the 3D Prop Studio and make_prop); a step may now take up to 32k tokens (the model's own limits) instead of 8,192; and a step still thinking past a cap (about 4.5k tokens at low) is asked again with thinking off. make_prop asks for a one- or two-sentence description and leaves the design to its sub-agent.
 - 3D Prop Studio agent: a model that keeps thinking is cut off at a cap that follows the "thinking" setting (about 4.5k tokens at low) and asked again with thinking off; its token limit is the model's own (maximum output and context, from OpenRouter's list or the local server) instead of a fixed 32,000.
