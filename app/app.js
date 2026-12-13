@@ -2218,7 +2218,7 @@ function loadModelInstance(scene,dir,name,prepare){
   const url=dir+name;
   if(!modelContainers.has(url)){
     const q=/props\/env\//.test(dir) && !name.includes('?') ? '?v='+ENV_MODELS_V : '';
-    const p=BABYLON.SceneLoader.LoadAssetContainerAsync(dir,name+q,scene).then(c=>{
+    const p=BABYLON.SceneLoader.LoadAssetContainerAsync(dir,name+q,scene,null,/^blob:/.test(name)?'.glb':undefined).then(c=>{
       state.sharedAssetMats ||= new Set();
       for(const m of c.materials) state.sharedAssetMats.add(m);
       try{ prepare?.(c); }catch(e){ console.warn('model prepare failed',name,e); }
@@ -3447,13 +3447,21 @@ function populateBookcase(scene,proxy,base){
     }).catch(()=>{});
   }
 }
+const dataModelUrls=new Map();
+function dataModelUrl(u){
+  if(!dataModelUrls.has(u)){ const b=atob(u.slice(u.indexOf(',')+1)), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); dataModelUrls.set(u,URL.createObjectURL(new Blob([a],{type:'model/gltf-binary'}))); }
+  return dataModelUrls.get(u);
+}
 async function importPropAsset(scene,file,opts={}){
   const type=opts.type||file.replace(/^.*\//,'').replace(/\.gltf$/,'').toLowerCase();
   const proxy=makePropProxy(scene,type,opts);
   opts.onProxy?.(proxy);
   try{
     // Pack items carry full URLs; the glTF's textures resolve from its folder.
-    const abs=/^[a-z]+:/i.test(file), dir=abs?file.slice(0,file.lastIndexOf('/')+1):PROP_ASSET, name=abs?file.slice(dir.length):file;
+    // A data: URL (a world's own prop: the builder's Prop Studio, make_prop) loads as a blob: split at a
+    // '/' in its base64, its embedded images were named "data:…#image0" and fetched as URLs (ERR_INVALID_URL)
+    const src=/^data:/i.test(file) ? dataModelUrl(file) : file;
+    const abs=/^[a-z]+:/i.test(src), dir=/^blob:/.test(src)?'':abs?src.slice(0,src.lastIndexOf('/')+1):PROP_ASSET, name=abs?src.slice(dir.length):src;
     // tall things (trees, stalls, buildings as props) fade out of the follow camera's way (cutaway.js seeThrough)
     const result=await loadModelInstance(scene,dir,name,c=>{ for(const m of c.materials){ if(!(m.needAlphaTesting?.())) m.backFaceCulling=false; LOOK()?.matte(m); if((opts.h??1)>=1.4) window.tablefolkCutaway?.seeThrough?.(m); } });
     // Some props (the chest) bring a skeleton and animation clips; free those

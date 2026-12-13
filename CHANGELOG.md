@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Fixed: a textured prop of the world's own (Prop Studio, make_prop) was a plain wooden box in the game: its GLB, a data: URL, was split at a '/' in the base64, so Babylon named the embedded images "data:…#image0" and fetched them (ERR_INVALID_URL). Data-URL models load as a blob URL now (app.js dataModelUrl).
 - make_prop: a remade prop that had textures is textured again (it came out plain unless "paint textures when done" was on); `only_textures` with an own prop's id keeps its model and only paints new textures.
 - make_prop with the id of one of the world's own props changes that prop: the modeller starts from its Sculta code ("Change this existing prop…"), and the new model replaces it in the same pack.
 - Fixed: a Sculta prop (Prop Studio, make_prop) lost most of its parts in the 3D game (a desk's legs and top gone, the things on it floating): Sculta reuses one mesh for repeated parts, Babylon loads those as instances, and the draw-call merge disposed the shared mesh with them. Meshes with instances are no longer merged.
