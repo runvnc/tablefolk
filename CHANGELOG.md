@@ -6,7 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-13
 
-- Fights run in real time: the player is never frozen while foes take their turns or a character's model answers (play.js held every move and blow behind "X's turn" / "the others are deciding…", seconds at a time with a remote model: The Night Watch on OpenRouter). Swings are limited to one every 0.7 s instead of one per round. Turn-based fights are an option: Settings → Fights (real time, turn by turn), or a world's `"fights": "turns"`; a fight then switches to turn mode until 6 s after the last foe in reach.
+- Fights run in real time: the player is never frozen while foes take their turns or a character's model answers (play.js held every move and blow behind "X's turn" / "the others are deciding…", seconds at a time with a remote model: The Night Watch on OpenRouter). Swings are limited to one every 0.7 s instead of one per round. Turn-based fights are an option: Settings → Encounters with foes (real time, turn by turn), or a world's `"fights": "turns"`; a fight then switches to a turn-based encounter until 6 s after the last foe in reach, announced in the middle of the screen ("⚔ Turn-based encounter"), the turn bar red with "⚔ Encounter", and "back to real time" as it ends.
 - tools/cloud-gpu/play-box.sh: a rented vast.ai box for play tests (this working tree on its :8000, headless Chrome on :9223, a tunnel, destroyed after a time cap by a watchdog on the laptop).
 
 ## 2026-12-12

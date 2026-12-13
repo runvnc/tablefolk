@@ -294,7 +294,10 @@ with a mind think in the background; nothing waits for a model's answer.
 turn-based instead: when a foe comes within 5 squares the game switches to
 turns (move, strike once, End turn; then everyone near takes one) and back
 6 s after the last foe in reach. The player can choose either for every world
-in Settings ("Fights").
+in Settings ("Encounters with foes"). A turn-based encounter is plain to see:
+"⚔ Turn-based encounter" in the middle of the screen as it starts, the turn
+bar red with "⚔ Encounter" while it lasts, and "The encounter is over: back to
+real time" as it ends.
 
 ```json
 { "mode": "adventure", "modeWhen": { "fight": "turns" }, "encounterWorld": "slow",

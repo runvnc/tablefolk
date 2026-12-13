@@ -108,9 +108,12 @@
   function walkIn() { const w = scn(); return !!(w && w.live && me() && !(window.tablefolkBar?.commandWorld?.() ?? false)); }
   function letLive(on) { if (on === undefined) return letLiveOn; letLiveOn = !!on; window.tablefolkDiag?.note?.('mode', on ? 'let them live (the player)' : 'interact-only again (the player)'); refresh(); return letLiveOn; }
   function refresh(quiet = false) {
-    const r = compute(), was = current;
+    const r = compute(), was = current, wasSource = source;
     current = r.mode; source = r.source;
     if (current !== was) changed(was, quiet);
+    // a turn-based fight (2026-12-13): unmistakable as it starts and as it ends
+    const fightNow = current === 'turns' && source === 'when fight', fightWas = was === 'turns' && wasSource === 'when fight';
+    if (fightNow && !fightWas) fightCall(true); else if (fightWas && !fightNow) fightCall(false);
     hud();
   }
   function set(m, why = 'switched') {
@@ -126,8 +129,20 @@
     emit('tablefolk-mode', { mode: current, was, source });
     renderPick();
   }
+  // the big call in the middle of the screen as a turn-based fight starts or ends (the turn bar stays red meanwhile)
+  let fightTimer = 0;
+  function fightCall(on) {
+    let el = document.getElementById('fightCall');
+    if (!el) { el = document.createElement('div'); el.id = 'fightCall'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.className = on ? 'start' : 'end';
+    el.innerHTML = on ? `<b>⚔ Turn-based encounter</b><span>Move up to ${O.turnMoves} squares and strike once, then End turn (Space). Then every foe and everyone near takes a turn.</span>`
+      : `<b>The encounter is over</b><span>Back to real time.</span>`;
+    el.classList.add('show'); clearTimeout(fightTimer); fightTimer = setTimeout(() => el.classList.remove('show'), on ? 3600 : 2200);
+    window.tablefolkSfx?.play?.(on ? 'swingHeavy' : 'swing');
+  }
   function announce() {
     if (source === 'walk-in') return;
+    if (current === 'turns' && source === 'when fight') return;   // fightCall says it
     toast({
       living: 'Living world: everyone lives in real time.',
       adventure: 'Adventure: the world runs by itself while you explore. Talk to someone and they think for themselves until you walk away.',
@@ -291,6 +306,11 @@
 #modeLine button{font:600 12.5px system-ui,sans-serif;padding:3px 12px;border-radius:10px;border:1px solid #e8c27a;background:#3b2f1a;color:#ffe2a6;cursor:pointer}
 #modeLine button:disabled{opacity:.45;cursor:default}#modeLine .dots{letter-spacing:1px}
 html.tabletop #modeLine{position:static;transform:none;max-width:none}
+#modeLine.fight{background:rgba(110,18,18,.86);box-shadow:0 0 0 2px #e0533c,0 0 18px rgba(224,83,60,.55);font-size:14px;padding:5px 8px 5px 14px}#modeLine.fight .tag{color:#ffd0c4;letter-spacing:.5px}
+#modeLine.fight button{border-color:#ffb199;background:#7a2416;color:#ffe9e1}
+#fightCall{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%) scale(.9);z-index:60;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 26px;border-radius:14px;background:rgba(60,10,10,.88);border:2px solid #e0533c;color:#fff1ea;font:500 15px/1.4 system-ui,sans-serif;text-align:center;max-width:min(520px,90vw);box-shadow:0 8px 40px rgba(0,0,0,.5)}
+#fightCall b{font:700 26px/1.2 system-ui,sans-serif;letter-spacing:.5px}#fightCall.end{background:rgba(20,40,28,.88);border-color:#6fbf73}
+#fightCall.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcTurnBanner,html.tf-modeline:not(.tabletop) #npcThinking{top:92px}`;
   document.head.appendChild(css);
   // (written only when it changes: rewritten every 400 ms, the End turn button lost clicks)
@@ -311,6 +331,7 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     if (current === 'turns') return turnBar(true);
     const el = line();
     // (a walk-in world's interact-only default shows no line: it is how such a world plays, not a mode to mind)
+    el.classList.remove('fight');
     if (current !== 'adventure' || !scn() || source === 'walk-in') { shown(el, false); return; }
     shown(el, true);
     setLine(el, enc.open ? `<span>Adventure</span><span class="m">talking with</span><span class="who">${esc(enc.members.join(', '))}</span>` : `<span>Adventure</span><span class="m">exploring · talk to someone to engage them</span>`);
@@ -319,9 +340,11 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     const el = line();
     if (!on || !scn()) { if (current !== 'adventure' || source === 'walk-in') shown(el, false); return; }
     shown(el, true);
+    const fight = source === 'when fight'; el.classList.toggle('fight', fight);
+    const tag = fight ? `<span class="tag">⚔ Encounter</span>` : '';
     setLine(el, roundBusy
-      ? `<span>Round ${roundNo}</span><span class="m">${actor ? `<span class="who">${esc(actor.id)}</span>${(window.tablefolkAgency?.level?.(actor) || 'rails') !== 'rails' || (getBrainConfig(actor.id).pendingChat || []).length ? ' is thinking…' : '’s turn'}` : 'the others act…'}</span><button type="button" disabled>End turn</button>`
-      : `<span>Your turn</span><span class="m">${budget.left} of ${budget.moves} squares left · talk, give, use</span><button type="button" data-end-turn title="End your turn: everyone near takes one turn (Space or N)">End turn</button>`);
+      ? `${tag}<span>Round ${roundNo}</span><span class="m">${actor ? `<span class="who">${esc(actor.id)}</span>${(window.tablefolkAgency?.level?.(actor) || 'rails') !== 'rails' || (getBrainConfig(actor.id).pendingChat || []).length ? ' is thinking…' : '’s turn'}` : 'the others act…'}</span><button type="button" disabled>End turn</button>`
+      : `${tag}<span>Your turn</span><span class="m">${budget.left} of ${budget.moves} squares left · ${fight ? 'strike once (F)' : 'talk, give, use'}</span><button type="button" data-end-turn title="End your turn: everyone near takes one turn (Space or N)">End turn</button>`);
   }
   addEventListener('keydown', e => {
     if (current !== 'turns' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -348,7 +371,7 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     const cur = setting(), w = C.normalize(here()?.mode) || C.normalize(scn()?.mode) || 'living';
     const html = CHOICES.map(([v, label, text]) => `<label class="${v === cur ? 'on' : ''}"><input type="radio" name="tfMode" value="${v}"${v === cur ? ' checked' : ''}${urlMode ? ' disabled' : ''}><b>${label}</b><small>${esc(text || `This world: ${LABEL[w]}. Now: ${LABEL[current]} (${describeSource()}).`)}</small></label>`).join('') + (urlMode ? `<small class="pane-note">Set by this page's link: ?mode=${esc(urlMode)}</small>` : '');
     const f = fightSetting(), wf = (here()?.fights ?? scn()?.fights) === 'turns' || (here()?.modeWhen || scn()?.modeWhen)?.fight === 'turns' ? 'turn by turn' : 'real time';
-    const fights = `<div class="section-subtitle">Fights</div>` + [['world', 'As the world says', `This world: ${wf}.`], ['realtime', 'Real time', 'Keep moving and swinging; foes and the others act alongside you, nobody waits.'], ['turns', 'Turn by turn', 'When a foe comes within reach the game switches to turns: you move and strike, End turn, then everyone near takes one.']]
+    const fights = `<div class="section-subtitle">Encounters with foes</div>` + [['world', 'As the world says', `This world: ${wf}.`], ['realtime', 'Real time', 'Keep moving and swinging; foes and the others act alongside you, nobody waits.'], ['turns', 'Turn by turn', 'When a foe comes near the game switches to a turn-based encounter: you move and strike, End turn, then everyone near takes one.']]
       .map(([v, label, text]) => `<label class="${v === f ? 'on' : ''}"><input type="radio" name="tfFights" value="${v}"${v === f ? ' checked' : ''}><b>${label}</b><small>${esc(text)}</small></label>`).join('');
     if (force || html + fights !== pickHtml) { box.innerHTML = html + fights; pickHtml = html + fights; }
   }
