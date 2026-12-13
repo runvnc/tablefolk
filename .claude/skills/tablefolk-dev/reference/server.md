@@ -328,16 +328,25 @@ is the scenario skill's `server.md`; this is how it works inside.
   containing `image`, newest first; a server's from `probeA1111` /
   `probeOpenAI`.
 - **3D Prop Studio, Sculta** (`app/builder-assets.js` generateWithSculta,
-  the Assets & Packs tab): the system prompt carries the engine's own spec
-  (`engine.spec()` plus the `curves`, `deform` and `scene` topics; the
-  hand-written `SCULTA_SPEC` only if the WASM fails to load). Each round:
-  the model's reply (max_tokens 8000: a thinking model used to spend
-  2400 on reasoning and answer nothing), then Sculta's verdict back to it:
-  a compile error with the failing line quoted, an empty or code-less
-  reply named as such, or lint `findings` (the field `ses.lint()` returns)
-  with the quad-view render. Three rounds; a later round that breaks keeps
-  the last model that compiled. `transcript` (result or `err.transcript`)
-  is shown under the status as "Transcript · N rounds", live, with Copy.
+  the Assets & Packs tab): an agent. The system prompt carries the engine's
+  own spec (`engine.spec()` plus the `curves`, `deform` and `scene` topics;
+  the hand-written `SCULTA_SPEC` only if the WASM fails to load) and how to
+  write a prop: `#` comments (Sculta stops at `//`), Z up, the prop in its
+  game pose at z=0, every part placed in that pose (rot() then align_z0()
+  per part makes each part land at its own height: a shield fell apart that
+  way), parts touching. Each turn the model sends the whole program in a
+  fence (any label: `extractCode` takes the last block and turns `//`
+  comments into `#`), `SPEC <topic>`, or `DONE`. A compile sends back the
+  quad render (only the newest render stays in the request), each part's
+  bbox, and `sceneChecks`: the lowest point (should be z=0), parts whose
+  box is over 1 cm from every other and off the ground (floating; lint
+  misses these), lint's findings grouped. It runs until DONE, the turn
+  limit (the studio's "turns", 10), Stop (an AbortController through
+  `askLLMFull`), or the same program twice; the last program that compiled
+  is the result. "Keep improving" starts it from the code in the editor
+  (`startCode`). max_tokens 8000 (a thinking model used to spend 2400 on
+  reasoning and answer nothing). `transcript` (result or `err.transcript`)
+  is shown under the status, live, with Copy.
   **Paint textures** (paintScultaTextures; the studio's 🎨 button, after a
   Sculta prop compiled): the code is evaluated again with
   `name = name | unwrap()` for every part (LSCM UVs), the model writes a

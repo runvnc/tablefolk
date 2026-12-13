@@ -111,7 +111,7 @@ Ops:
   // ---- LLM helper (reuses tfOwnModel: Local server or OpenRouter) ----
   async function askLLM(messages, opts) { return (await askLLMFull(messages, opts)).content; }
   // the whole answer: content, finish_reason ('length' = it ran out of tokens), reasoning, model
-  async function askLLMFull(messages, { maxTokens = 2400 } = {}) {
+  async function askLLMFull(messages, { maxTokens = 2400, signal } = {}) {
     const own = window.tfOwnModel?.get?.();
     if (!own || !own.baseURL || !own.model) {
       throw new Error('Configure a Local server or OpenRouter model at the top of /world first.');
@@ -127,6 +127,7 @@ Ops:
       const r = await fetch(url, {
         method: 'POST',
         headers,
+        signal,
         body: JSON.stringify({ model: own.model, messages: msgs, temperature: 0.4, max_tokens: maxTokens }),
       });
       const txt = await r.text();
@@ -155,9 +156,12 @@ Ops:
     }
   }
 
+  // the code in a reply: the last fenced block whatever its label (```sculta-pipe too), and
+  // `//` comments turned into Sculta's `#` (models write them; Sculta stops at the '/')
   function extractCode(text) {
-    const m = String(text || '').match(/```(?:sculta|python|py|pipe)?\s*\n([\s\S]*?)```/i);
-    return (m ? m[1] : String(text || '')).trim();
+    const blocks = [...String(text || '').matchAll(/```[\w+-]*[^\n]*\n([\s\S]*?)```/g)].map(m => m[1]);
+    const code = blocks.length ? blocks.reduce((a, b) => (b.length >= a.length * 0.5 ? b : a)) : String(text || '');
+    return code.split('\n').map(l => l.replace(/^(\s*)\/\/+/, '$1#').replace(/(\s)\/\/(?!.*["']).*$/, '$1')).join('\n').trim();
   }
 
   // Sculta's own spec, from the engine (getSpec plus the topics a prop uses), so the model
@@ -182,76 +186,117 @@ Ops:
     return line ? `${msg}\n  line ${n} is: ${line.trim().slice(0, 240)}` : msg;
   }
 
-  // The model writes Sculta-Pipe; each round is compiled; an error (with its line), or
-  // lint findings with the quad-view render, go back to it. Every round is kept in
-  // `transcript` (on the result, or on the error as err.transcript) for the studio to show:
-  //   [{ role: 'system'|'user'|'assistant'|'sculta', text, image?, code?, ok?, finish?, ms? }]
-  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 3 } = {}) {
+  // Checks of our own on a compiled scene (lint does not see these): where it rests, its
+  // size, parts that touch nothing, the parts lint flags, grouped
+  function sceneChecks(obs, lint) {
+    const P = Object.entries(obs?.parts || {}).filter(([, p]) => p.bbox_min && p.bbox_max);
+    if (!P.length) return { lines: ['no parts were exported (every part is named with _?)'], bad: true };
+    const lo = [0, 1, 2].map(k => Math.min(...P.map(([, p]) => p.bbox_min[k]))), hi = [0, 1, 2].map(k => Math.max(...P.map(([, p]) => p.bbox_max[k])));
+    const size = hi.map((v, k) => v - lo[k]), f = v => v.toFixed(2);
+    const lines = [`whole prop: ${f(size[0])} x ${f(size[1])} x ${f(size[2])} m (x, y, z), from z=${f(lo[2])} to z=${f(hi[2])}`];
+    let bad = false;
+    if (Math.abs(lo[2]) > 0.01) { lines.push(`it does not rest on the ground: its lowest point is z=${f(lo[2])} (should be 0)`); bad = true; }
+    // a part whose box is more than 1 cm from every other part's box is floating
+    const gap = (a, b) => Math.hypot(...[0, 1, 2].map(k => Math.max(0, a.bbox_min[k] - b.bbox_max[k], b.bbox_min[k] - a.bbox_max[k])));
+    if (P.length > 1) for (const [n, p] of P) {
+      const near = Math.min(...P.filter(([m]) => m !== n).map(([, q]) => gap(p, q)));
+      if (near > 0.01 && p.bbox_min[2] > 0.01) { lines.push(`"${n}" touches no other part (${f(near)} m away) and is not on the ground: it floats`); bad = true; }
+    }
+    const fs = lint?.findings || [];
+    const shells = fs.filter(x => x.code === 'FLOATING_SHELL'), inter = fs.filter(x => x.code === 'PART_INTERSECTION'), other = fs.filter(x => x.code !== 'FLOATING_SHELL' && x.code !== 'PART_INTERSECTION');
+    if (shells.length) lines.push(`separate pieces inside one part (fine for a set of rivets or studs, not for one object): ${shells.map(x => x.part + ' (' + (/\d+/.exec(x.message) || ['?'])[0] + ')').join(', ')}`);
+    if (inter.length) lines.push(`parts that overlap (fine where one is set into another, e.g. a boss on a face): ${inter.map(x => x.part).join(', ')}`);
+    for (const x of other.slice(0, 6)) lines.push(`${x.part ? x.part + ': ' : ''}${x.message}`);
+    return { lines, bad };
+  }
+
+  // The modelling agent. Each turn the model either sends the whole program in a fenced
+  // block (it is compiled, and the render of four views, the parts' sizes and our checks
+  // go back), asks for a spec topic (SPEC <topic>), or says DONE. It runs until DONE, the
+  // round limit (`rounds`), or `signal` (the studio's Stop); the last program that
+  // compiled is the result. Every turn is kept in `transcript` (result.transcript /
+  // err.transcript) for the studio to show:
+  //   [{ role: 'system'|'user'|'assistant'|'sculta'|'error', text, image?, code?, ok?, finish?, ms? }]
+  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 10, signal, startCode = '' } = {}) {
     prompt = String(prompt || '').trim();
     if (!prompt) throw new Error('Describe the 3D prop to generate first.');
-    const sys = `You are a 3D game prop modeler writing Sculta-Pipe code for a tabletop RPG (1 square = 1 meter).
+    const sys = `You are a 3D game prop modeler writing Sculta-Pipe code for a tabletop RPG (1 square = 1 meter). You work in turns: write the program, see it compiled and rendered, fix and improve it, and say when it is done.
+
 ${await scultaSpec()}
-Rules:
-- Keep total footprint realistic (typically 0.4m to 1.8m wide, resting cleanly at z=0 via align_z0(0) and on(...)).
-- Give every named part a rich PBR material with mat("name", color=(r,g,b), metallic=..., roughness=...).
-- Use bevel(), revolve(), loft(), torus(), cyl(), box(), cut(), and add() to build recognizable, detailed multi-part props (5 to 18 named parts).
-- Avoid unintended interpenetration; use on(base) to stack parts cleanly or add()/cut() for booleans.
+
+How to write it:
+- Comments start with # (never //).
+- Z is up; the finished prop stands on the ground at z=0 in the pose it has in the game: a shield or a sign stands upright (its face in the x-z plane), a table stands on its legs.
+- Place every part in that final pose with move()/at= and the numbers you compute. Do NOT build lying down and then rot() each part and align_z0() each part: every part then lands at its own height and the prop falls apart. If you must rotate, rotate all parts by the same rot() about the same origin and do not re-align them one by one.
+- align_z0(z) puts a part's own lowest point at z: use it only for parts that stand on the ground or on a known height.
+- Parts that belong together must touch or sink in slightly (1-3 mm): nothing floats.
+- Repeated small pieces (rivets, studs, nails) can be one part made with radial() or array(), or inst().
+- Give every named part a PBR material: mat("name", color=(r,g,b), metallic=..., roughness=...). Use the same material name for the same stuff (all the iron is "iron").
+- Use bevel(), revolve(), loft(), torus(), cyl(), box(), cut() and add() to build a recognizable, detailed prop of 5 to 18 named parts; helpers start with _ and are not exported.
+- Realistic size: most props are 0.4 m to 1.8 m across.
 - Use only the prims and ops listed above, with the argument names shown.
-- Reply with ONLY a single fenced code block containing valid Sculta-Pipe code.`;
-    const userText = conceptImage
-      ? `Build this 3D prop in Sculta-Pipe, matching the silhouette and colors of the concept image: ${prompt}`
-      : `Build this 3D prop in Sculta-Pipe: ${prompt}`;
+
+Each turn reply with exactly one of:
+1. The WHOLE program in one fenced code block (\`\`\`sculta ... \`\`\`), with at most two short lines before it saying what you changed. It is compiled; you get back the errors, or a render of four views (front, side, top, 3D), each part's size and position, and checks.
+2. SPEC <topic> to read more about one of: deform, curves, uv, remesh, scene.
+3. DONE, when the render shows the prop as asked, resting on the ground, with nothing floating or misplaced.`;
+    const userText = (conceptImage ? `Build this 3D prop in Sculta-Pipe, matching the silhouette and colors of the concept image: ${prompt}` : `Build this 3D prop in Sculta-Pipe: ${prompt}`)
+      + (startCode ? `\n\nStart from this program (improve it):\n\`\`\`sculta\n${startCode}\n\`\`\`` : '');
     const userContent = conceptImage ? [{ type: 'text', text: userText }, { type: 'image_url', image_url: { url: conceptImage } }] : userText;
     const msgs = [{ role: 'system', content: sys }, { role: 'user', content: userContent }];
     const transcript = [{ role: 'system', text: sys }, { role: 'user', text: userText, ...(conceptImage ? { image: conceptImage } : {}) }];
     const note = t => { transcript.push(t); try { onTranscript(transcript); } catch {} };
     const tell = (text, image) => { msgs.push({ role: 'user', content: image ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: image } }] : text }); note({ role: 'user', text, ...(image ? { image } : {}) }); };
     const fail = m => { const e = new Error(m); e.transcript = transcript; return e; };
+    // older turns' renders are dropped from what is sent (the model sees the newest only)
+    const trimImages = () => { let seen = false; for (let k = msgs.length - 1; k > 1; k--) { const c = msgs[k].content; if (Array.isArray(c) && c.some(p => p.type === 'image_url')) { if (seen) msgs[k] = { ...msgs[k], content: c.filter(p => p.type === 'text').map(p => p.text).join('\n') + '\n(render omitted: an older turn)' }; seen = true; } } };
 
-    let code = '', result = null, lastErr = '', good = null;   // good: the last round that compiled
-    // a later round that breaks keeps the model that compiled, with a note
-    const keep = () => { note({ role: 'sculta', ok: true, text: 'kept the model from the last round that compiled' }); return { ...good, transcript }; };
+    let good = null, lastErr = '', lastCode = '', idle = 0;
+    const finish = why => { note({ role: 'sculta', ok: !!good, text: why }); if (good) return { ...good, transcript, ended: why }; throw fail(`Sculta generation stopped (${why})${lastErr ? ': ' + lastErr : ''}`); };
     for (let round = 1; round <= rounds; round++) {
-      onStatus(round === 1 ? 'asking LLM for Sculta-Pipe model…' : `refining Sculta model (pass ${round}/${rounds})…`);
+      if (signal?.aborted) return finish('stopped');
+      onStatus(`agent turn ${round}/${rounds}: asking the model…`);
       const t0 = performance.now();
       let ans;
-      try { ans = await askLLMFull(msgs, { maxTokens: 8000 }); } catch (e) { note({ role: 'error', text: e.message }); throw fail(e.message); }
-      const hasFence = /```/.test(ans.content);
-      code = extractCode(ans.content);
-      note({ role: 'assistant', text: ans.content, code, finish: ans.finish, model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
+      trimImages();
+      try { ans = await askLLMFull(msgs, { maxTokens: 8000, signal }); }
+      catch (e) { if (signal?.aborted) return finish('stopped'); note({ role: 'error', text: e.message }); if (good) return finish('the model call failed: ' + e.message); throw fail(e.message); }
       msgs.push({ role: 'assistant', content: ans.content || '(empty reply)' });
-      // nothing to compile: say why, not "the script is empty"
-      if (!code || (!hasFence && !/=/.test(code))) {
-        lastErr = !ans.content.trim()
-          ? (ans.finish === 'length' ? 'the reply was empty: the model used all its tokens (on thinking?) before writing code' : 'the reply was empty')
-          : 'the reply had no Sculta-Pipe code block';
-        note({ role: 'sculta', ok: false, text: lastErr });
-        if (round === rounds) { if (good) return keep(); throw fail(`Sculta generation failed after ${rounds} tries: ${lastErr}`); }
-        tell(`Your reply had no code to compile (${lastErr}). Reply with ONLY one fenced \`\`\`sculta code block holding the full Sculta-Pipe program, without long reasoning.`);
-        continue;
+      const text = ans.content || '', hasFence = /```/.test(text);
+      const spec = !hasFence && /^\s*SPEC\s+(\w+)/im.exec(text);
+      const done = !hasFence && /^\s*\**DONE\b/im.test(text);
+      const code = hasFence ? extractCode(text) : '';
+      note({ role: 'assistant', text, ...(code ? { code } : {}), finish: ans.finish, model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
+      if (done) {
+        if (good) return finish('the model said DONE');
+        tell('There is no program that compiled yet. Send the whole program in a fenced code block.'); continue;
       }
-      onStatus(`compiling Sculta WASM (pass ${round}/${rounds})…`);
-      try {
-        result = await evalSculta(code, { strict: false });
-      } catch (e) {
+      if (spec) {
+        let t; try { t = (await getSculta()).specTopic(spec[1].toLowerCase()); } catch (e) { t = e.message; }
+        tell(`SPEC ${spec[1]}:\n${typeof t === 'string' ? t : JSON.stringify(t)}`); continue;
+      }
+      if (!code) {
+        lastErr = !text.trim() ? (ans.finish === 'length' ? 'the reply was empty: the model used all its tokens (on thinking?) before writing code' : 'the reply was empty') : 'the reply had no fenced code block, SPEC or DONE';
+        note({ role: 'sculta', ok: false, text: lastErr });
+        tell(`${lastErr}. Reply with the whole program in one fenced \`\`\`sculta block, SPEC <topic>, or DONE.`); continue;
+      }
+      if (code === lastCode && good) { if (++idle >= 2) return finish('the model sent the same program again'); }
+      lastCode = code;
+      onStatus(`agent turn ${round}/${rounds}: compiling…`);
+      let result;
+      try { result = await evalSculta(code, { strict: false }); }
+      catch (e) {
         lastErr = errWithLine(e.message, code);
         note({ role: 'sculta', ok: false, text: lastErr });
-        if (round === rounds) { if (good) return keep(); throw fail(`Sculta compile failed after ${rounds} tries: ${lastErr}`); }
-        tell(`Sculta error:\n${lastErr}\nFix it and return the full corrected Sculta-Pipe code block only.`);
-        continue;
+        tell(`Sculta error:\n${lastErr}\nFix it and send the whole program again.`); continue;
       }
       good = { code, ...result };
-      const warns = lintFindings(result.lint);
-      note({ role: 'sculta', ok: true, text: `compiled in ${result.ms} ms` + (warns.length ? `; lint: ${warns.length} finding(s)\n${warns.slice(0, 6).join('\n')}` : '; lint clean') + '\n' + String(result.obs?.text || '').slice(0, 1500), image: result.quadDataUrl });
-      if (round < rounds && warns.length) {
-        // one look at the quad-view render to fix what lint found
-        tell(`Compiled OK (${result.ms} ms), but lint reported:\n${warns.slice(0, 6).join('\n')}\nLook at the quad-view render and fix any floating/intersecting parts or improve silhouette/detail. Reply with the full updated Sculta-Pipe code block only.`, result.quadDataUrl);
-        continue;
-      }
-      return { code, ...result, transcript };
+      const chk = sceneChecks(result.obs, result.lint);
+      const parts = String(result.obs?.text || '').split('\n').filter(l => /^- /.test(l)).map(l => l.replace(/ V=\d+ F=\d+ WT=\w+ NM=\d+ B=\d+ g=\d+/, '')).slice(0, 24).join('\n');
+      note({ role: 'sculta', ok: true, text: `compiled in ${result.ms} ms\n${chk.lines.join('\n')}\n${parts}`, image: result.quadDataUrl });
+      tell(`Compiled in ${result.ms} ms. The render shows four views: front, side, top and 3D.\nChecks:\n- ${chk.lines.join('\n- ')}\nParts (bbox in metres, z up):\n${parts}\n${round === rounds ? 'This was the last turn.' : `Turn ${round} of ${rounds}. Compare the render with the request${conceptImage ? ' and the concept image' : ''}. ${chk.bad ? 'Fix what the checks found, ' : 'If something is wrong or crude, '}send the whole improved program; reply DONE if it is right.`}`, result.quadDataUrl);
     }
-    if (result) return { code, ...result, transcript };
-    throw fail(`Sculta generation failed after ${rounds} tries: ${lastErr}`);
+    return finish(`the round limit (${rounds}) was reached`);
   }
 
   // ---- painted textures for a Sculta prop ----

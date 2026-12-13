@@ -247,7 +247,7 @@ workspace below:
   picture**) to keep it anywhere else.
 
 In **Assets & Packs**, the 3D Prop Studio builds a prop with Sculta from a
-description; **Transcript** shows each round (what the model wrote and what
+description: an agent that compiles, looks at the render and fixes the prop until it is right ("turns" sets the most it takes; **■ Stop**, and **↻ Keep improving** to go on from the code); **Transcript** shows each turn (what the model wrote and what
 Sculta answered), and **🎨 Paint textures** paints a texture for each of its
 materials with the Pictures panel's painter and wraps it onto the prop
 ("tile": how many metres one tile of a texture covers). A turning preview

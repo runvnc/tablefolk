@@ -606,6 +606,7 @@
     transcript: [],   // the last Sculta generation, round by round (builder-assets.js)
     textures: [],     // painted textures in glbDataUrl: [{ material, prompt, image }]
     tile: 0.5,        // metres a texture tile covers
+    rounds: 10,       // the Sculta agent's turn limit
     busy: false,
     lib: [],
     libLoaded: false,
@@ -626,7 +627,7 @@
         + (x.image ? `<img src="${x.image}" alt="" style="width:140px;height:140px;object-fit:contain;border-radius:6px;border:1px solid var(--line);background:#eef2f7">` : '')
         + `</details>`;
     };
-    return `<details class="subsec" style="margin:0"><summary>Transcript · ${rounds} round${rounds === 1 ? '' : 's'} <span class="muted" style="font-weight:400">(what the model was told and wrote, Sculta's answers)</span></summary><div style="padding:6px 12px">${t.map(item).join('')}<button type="button" class="small" data-apact="copyTranscript">Copy transcript</button></div></details>`;
+    return `<details class="subsec" style="margin:0"><summary>Transcript · ${rounds} turn${rounds === 1 ? '' : 's'} <span class="muted" style="font-weight:400">(what the model was told and wrote, Sculta's answers)</span></summary><div style="padding:6px 12px">${t.map(item).join('')}<button type="button" class="small" data-apact="copyTranscript">Copy transcript</button></div></details>`;
   }
   // the textured prop turning on #apPreview3d (builder-assets.js preview3d), remounted when render() replaced the canvas
   let p3dCanvas = null, p3dDispose = null;
@@ -700,6 +701,9 @@
       ${apState.pipeline === 'sculta' ? `
         <div class="toolbar" style="margin:0">
           <button type="button" class="go" data-apact="genSculta"${apState.busy ? ' disabled' : ''}>✨ Generate 3D prop with Sculta</button>
+          ${apState.scultaCode && !apState.busy ? '<button type="button" data-apact="improveSculta" title="Run the agent again, starting from the code below">↻ Keep improving</button>' : ''}
+          ${apState.busy && apState.agentStop ? '<button type="button" data-apact="stopSculta" title="Stop the agent: the last model that compiled is kept">■ Stop</button>' : ''}
+          <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="The most turns the agent takes (it stops sooner when the model says it is done)">turns <input id="apRounds" type="number" min="1" max="40" value="${apState.rounds}" style="width:54px"></label>
           <button type="button" data-apact="evalSculta"${apState.busy ? ' disabled' : ''}>▶ Recompile code</button>
           <span class="muted">Runs in-browser via <code>sculta.wasm</code> (~30 ms, 0 GPU, watertight PBR GLB + quad-view lint).</span>
         </div>
@@ -789,6 +793,7 @@
   document.addEventListener('input', e => {
     const id = e.target?.id;
     if (id === 'apPrompt') apState.prompt = e.target.value;
+    else if (id === 'apRounds') apState.rounds = Math.min(40, Math.max(1, Math.round(+e.target.value) || 10));
     else if (id === 'apTile') apState.tile = Math.min(4, Math.max(0.1, +e.target.value || 0.5));
     else if (id === 'apPropId') apState.propId = e.target.value;
     else if (id === 'apScultaCode') apState.scultaCode = e.target.value;
@@ -828,13 +833,15 @@
       } catch (err) { apState.status = 'Concept paint failed: ' + err.message; }
       apState.busy = false; render();
     }
-    else if (act === 'genSculta') {
+    else if (act === 'stopSculta') { apState.agentStop?.abort(); apState.status = 'stopping…'; if ($('apStatus')) $('apStatus').textContent = apState.status; }
+    else if (act === 'genSculta' || act === 'improveSculta') {
       syncFields();
+      const ctl = new AbortController(); apState.agentStop = ctl;
       apState.busy = true; apState.status = 'generating Sculta-Pipe 3D prop…'; render();
       try {
         apState.transcript = [];
         const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
-        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
+        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, rounds: apState.rounds, signal: ctl.signal, startCode: act === 'improveSculta' ? apState.scultaCode : '', onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
         apState.transcript = res.transcript || apState.transcript;
         apState.scultaCode = res.code;
         apState.glbDataUrl = res.glbDataUrl; apState.textures = [];
@@ -843,9 +850,10 @@
         apState.previewIso = res.isoDataUrl;
         apState.size = res.size;
         if (!apState.propId.trim()) apState.propId = A().slugId(apState.prompt);
-        apState.status = `Compiled in ${res.ms} ms (${(res.glbBytes / 1024).toFixed(1)} KB GLB).`;
-      } catch (err) { apState.status = 'Sculta generation failed: ' + err.message + (err.transcript ? ' (the transcript below shows each round)' : ''); if (err.transcript) apState.transcript = err.transcript; }
-      apState.busy = false; render();
+        const turns = res.transcript.filter(x => x.role === 'assistant').length;
+        apState.status = `Compiled in ${res.ms} ms (${(res.glbBytes / 1024).toFixed(1)} KB GLB) after ${turns} turn${turns === 1 ? '' : 's'}: ${res.ended || 'done'}.`;
+      } catch (err) { apState.status = 'Sculta generation failed: ' + err.message + (err.transcript ? ' (the transcript below shows each turn)' : ''); if (err.transcript) apState.transcript = err.transcript; }
+      apState.busy = false; apState.agentStop = null; render();
     }
     else if (act === 'evalSculta') {
       syncFields();
