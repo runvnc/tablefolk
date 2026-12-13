@@ -76,8 +76,12 @@ footer p { flex: 1; }
 
 /* the hero's screenshot of the builder */
 .hero-shot { margin: 0; border: 1px solid var(--line); background: var(--panel); padding: 10px; box-shadow: 0 30px 60px #0007; }
-.hero-shot img { display: block; width: 100%; height: auto; }
+.hero-shot img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .hero-shot figcaption { padding: 10px 4px 2px; color: var(--muted); font: 12px/1.4 var(--mono); }
+/* the builder's screenshot over its cards */
+.wide-shot { margin: 0 0 24px; border: 1px solid var(--line); background: var(--panel); padding: 10px; }
+.wide-shot img { display: block; width: 100%; height: auto; }
+.wide-shot figcaption { padding: 10px 4px 2px; color: var(--muted); font: 12px/1.4 var(--mono); }
 /* what it can do */
 .feature-section { padding: 40px 0 70px; }
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }

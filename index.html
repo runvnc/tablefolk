@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Build little 3D worlds whose characters are AI: describe one and an agent builds it, edit it on a map, model props, then play. Models run in your browser, or bring your own key or server." />
+  <meta name="description" content="Build little 3D worlds whose characters are AI: describe one and an agent builds it, edit it on a map, model props, then play. Models run in your browser, on a local AI server (PolyStrata, llama-server), or your own OpenRouter key." />
   <title>Tablefolk — Build little 3D worlds with AI characters</title>
   <link rel="stylesheet" href="/home.css" />
 </head>
@@ -28,11 +28,11 @@
           <a class="button primary" href="/builder/">Build a world <span aria-hidden="true">→</span></a>
           <a class="button quiet" href="/docs/">Read the documentation</a>
         </div>
-        <p class="local-note"><span></span> No install: models run in the browser, or use your own OpenRouter key or AI server.</p>
+        <p class="local-note"><span></span> No install: models run in the browser, or connect a local AI server you already run (PolyStrata, llama-server) or your OpenRouter key.</p>
       </div>
       <figure class="hero-shot">
-        <img src="/home/builder-map.jpg" alt="The world builder's map editor showing a market village: houses, trees, a square, and characters by name" width="1351" height="703" />
-        <figcaption>The map editor: a village the builder made, every person and thing editable.</figcaption>
+        <img src="/home/oracle-retro.jpg" alt="The Oracle in Retro 3D mode: a hooded wizard on a glowing rune circle, between a crystal ball and a scrying pool" width="1400" height="760" />
+        <figcaption>The Oracle, in Retro 3D mode.</figcaption>
       </figure>
     </section>
 
@@ -41,6 +41,10 @@
         <div><p class="eyebrow">The world builder</p><h2>From a sentence to a world</h2></div>
         <p>One page to write, edit and share a world. The AI does the first draft and the chores; you decide what stays.</p>
       </div>
+      <figure class="wide-shot">
+        <img src="/home/builder-map.jpg" alt="The world builder's map editor showing a market village: houses, trees, a square, and characters by name" width="1351" height="703" loading="lazy" />
+        <figcaption>The map editor: a village the builder made, every person and thing editable.</figcaption>
+      </figure>
       <div class="feature-grid">
         <article><h3>An agent builds it</h3><p>Describe the world and an agent lays it out with tools: places, buildings, characters, items, goals. It checks its own work, looks at the map it drew, and can build several connected maps: a village, the forest beyond, the mine below.</p></article>
         <article><h3>Ask for changes</h3><p>"Make the baker suspicious of the smith." "Add a locked cellar." Follow-ups go to the same agent, with undo. <em>Look it over and improve</em> runs review rounds that find and fix problems.</p></article>
@@ -70,11 +74,11 @@
     </section>
 
     <section class="intro strip">
-      <p>Use the strongest model your setup allows. The app measures your device and picks the biggest in-browser model that fits; or point the characters and the builder at OpenRouter or any OpenAI-compatible server you already run.</p>
+      <p>Use the strongest model your setup allows. The app measures your device and picks the biggest in-browser model that fits; or point the characters and the builder at a local AI server on your own machine (PolyStrata, llama-server, anything OpenAI-compatible) or at OpenRouter.</p>
       <dl>
         <div><dt>In the browser</dt><dd>Gemma 4, Ternary Bonsai 2, and more</dd></div>
         <div><dt>Your key</dt><dd>Any OpenRouter model</dd></div>
-        <div><dt>Your server</dt><dd>llama-server, any OpenAI-compatible</dd></div>
+        <div><dt>Your local server</dt><dd>PolyStrata, llama-server, any OpenAI-compatible</dd></div>
       </dl>
     </section>
 
