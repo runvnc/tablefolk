@@ -263,7 +263,10 @@ type a name.
 When a world is ready the builder stays on the page (`app/builder.js`):
 
 - **Map editor** (`app/map-editor.js`): the board drawn from 2D tiles on a
-  canvas (no 3D, so it is instant even for big maps). Drag monsters, people
+  canvas (no 3D, so it is instant even for big maps). A thing with no tile
+  yet gets one drawn in a hidden 3D page; the world's own props (Prop Studio,
+  make_prop) show their preview picture, also when made mid-run; a rug is a
+  blue square. Drag monsters, people
   and things from the palette onto the map (or pick one and click), drag
   them around, select one to change it on the right (name, body, hostile or
   talking, hit points, weapon, gold, items, brief; a chest's gold and items,

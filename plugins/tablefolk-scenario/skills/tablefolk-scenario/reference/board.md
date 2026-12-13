@@ -109,7 +109,8 @@ flagstones, `concrete` rough stone. Natural ground (grass, dirt, sand, mud
 under water) blends softly into its neighbours; built floors (cobbles,
 flagstones, planks) keep a crisper edge; the edges wander and never follow
 the squares. Unpainted squares inside a house are planks. `carpet` is a
-woven rug standing on the floor. Outdoors on medium and high quality, grass
+woven rug standing on the floor; an object of type `rug` is the same, one
+square of carpet (rugs side by side join into one). Outdoors on medium and high quality, grass
 gets tufts, wild flowers and pebbles (thicker along paths and wall feet).
 
 The squares' lines are off by default; the Graphics pane's **show grid**

@@ -86,9 +86,20 @@
     tiles.manifest = { objects: {}, characters: {}, floors: {}, ...m };
     // tiles rendered in this browser before
     for (const t of await idb('getAll').catch(() => [])) if (t?.kind && t.url) (tiles.manifest[t.kind] ||= {})[t.name] = { url: t.url, w: t.w, h: t.h, anchor: t.anchor, local: true };
-    changed();
+    customTiles(lastWorld); changed();
     return tiles.manifest;
   });
+  // the world's own props (customPacks: the 3D Prop Studio's, the agent's make_prop): the hidden 3D page
+  // cannot draw them (it knows only the game's things), so their preview picture is their tile; read
+  // whenever the world loads or changes (a prop made mid-run) and when the tiles arrive
+  let lastWorld = null;
+  function customTiles(s) {
+    lastWorld = s;
+    if (!tiles.manifest) return;
+    for (const cp of s?.customPacks || []) for (const [k, it] of Object.entries(cp?.items || {})) {
+      if (it?.preview && tiles.manifest.objects[k]?.url !== it.preview) tiles.manifest.objects[k] = { url: it.preview, custom: true };
+    }
+  }
   function image(src) {
     let im = tiles.img.get(src);
     if (!im) { im = new Image(); im.decoding = 'async'; im.onload = changed; im.src = src; tiles.img.set(src, im); }
@@ -763,6 +774,13 @@
     // which way a bench or a table runs)
     function drawThing(ctx, kind, name, x, z, selected, ry = 0) {
       const s = view.s, [px, py] = cellToPx(x, z);
+      // a rug is a square of carpet floor in the game (scenario.js; the royal-blue woven rug of app.js)
+      if (kind === 'objects' && name === 'rug') {
+        ctx.fillStyle = '#26357a'; ctx.fillRect(px + 1, py + 1, s - 2, s - 2);
+        ctx.strokeStyle = '#c9a44c'; ctx.lineWidth = Math.max(1, s * .06); ctx.strokeRect(px + s * .12, py + s * .12, s * .76, s * .76);
+        if (selected) { ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.strokeRect(px, py, s, s); }
+        return;
+      }
       const t = tileFor(kind, name);
       if (!t) { want(kind, name); return badge(ctx, name, px, py, s, kind === 'characters' ? '#4a90e0' : '#8a7356'); }
       // a custom pack's prop (the builder's 3D Prop Studio, the agent's make_prop): only its preview
@@ -995,18 +1013,11 @@
     setTool('select'); renderPalette();
     const api = {
       load(s) {
-        scn = s;
-        if (tiles.manifest) {
-          for (const cp of s?.customPacks || []) {
-            for (const [k, it] of Object.entries(cp?.items || {})) {
-              if (it?.preview) tiles.manifest.objects[k] = { url: it.preview, custom: true };
-            }
-          }
-        }
+        scn = s; customTiles(s);
         L = layout(s); sel = null; renderPalette(); renderInspector(); requestAnimationFrame(fit); dirty = true; return L;
       },
       // the scenario changed elsewhere (forms, AI): redraw from it, keeping the view
-      refresh(s) { scn = s; L = layout(s); if (sel) sel = null; renderInspector(); dirty = true; },
+      refresh(s) { scn = s; customTiles(s); L = layout(s); if (sel) sel = null; renderInspector(); dirty = true; },
       fit, get layout() { return L; },
       // where the player starts on the map as drawn (a generated map places them itself), and the
       // nearest free square to a cell: no wall, door, thing or character, not water or lava (a book put "on the floor")

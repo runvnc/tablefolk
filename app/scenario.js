@@ -1282,10 +1282,14 @@
       }
       if (evalCond(scn.goal.win, planContext(scn, plan))) plan.warnings.unshift('warning: the goal is already met at the start for every layout tried');
     }
-    w.setPaint?.([...plan.paint, ...scn.paint.map(c => ({ x: +c.x, z: +c.z, mat: c.mat, tint: c.tint }))]);
+    // a "rug" object (the world builder's catalog offers one) is a square of carpet floor, the
+    // woven rug (app.js buildRug; neighbouring rugs join into one); the game has no rug object
+    const isRug = o => o?.type === 'rug';
+    const rugPaint = [...scn.objects, ...plan.objects].filter(isRug).map(o => ({ x: Math.round(+o.x), z: Math.round(+o.z), mat: 'carpet', tint: o.tint }));
+    w.setPaint?.([...plan.paint, ...scn.paint.map(c => ({ x: +c.x, z: +c.z, mat: c.mat, tint: c.tint })), ...rugPaint]);
     backToWalls([...scn.objects, ...plan.objects], existing);
-    for (const o of scn.objects) w.makeObject(o.type, +o.x, +o.z, o);
-    for (const o of plan.objects) w.makeObject(o.type, o.x, o.z, o);
+    for (const o of scn.objects) if (!isRug(o)) w.makeObject(o.type, +o.x, +o.z, o);
+    for (const o of plan.objects) if (!isRug(o)) w.makeObject(o.type, o.x, o.z, o);
     // Roles (roles.js) and skills (skills.js): fetch every manifest the
     // scenario names first. A role brings its skills, so agents are read
     // with their role's skills added.
