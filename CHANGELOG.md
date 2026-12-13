@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- The game's library: on your own server (owner or admin), props from the Prop Studio or make_prop can be saved into the game itself (server/library.js: assets/models/props/made/, assets/pack.json tagged "made", the map tile), to commit or offer as a pull request; the world agent's catalog lists them ("made for this game"). assets/pack.json is written in JSON.stringify form (1.0 → 1).
 - Fixed: a textured prop of the world's own (Prop Studio, make_prop) was a plain wooden box in the game: its GLB, a data: URL, was split at a '/' in the base64, so Babylon named the embedded images "data:…#image0" and fetched them (ERR_INVALID_URL). Data-URL models load as a blob URL now (app.js dataModelUrl).
 - make_prop: a remade prop that had textures is textured again (it came out plain unless "paint textures when done" was on); `only_textures` with an own prop's id keeps its model and only paints new textures.
 - make_prop with the id of one of the world's own props changes that prop: the modeller starts from its Sculta code ("Change this existing prop…"), and the new model replaces it in the same pack.

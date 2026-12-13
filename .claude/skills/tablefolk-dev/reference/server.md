@@ -352,6 +352,19 @@ is the scenario skill's `server.md`; this is how it works inside.
   public `/api/v1/models` filtered on `architecture.output_modalities`
   containing `image`, newest first; a server's from `probeA1111` /
   `probeOpenAI`.
+- **The game's library** (`server/library.js`, Bun server only): `GET
+  /api/library` says `canSave` (isAdmin: the owner on this machine or the
+  logged-in admin); `POST /api/library/prop` writes
+  `assets/models/props/made/<id>.glb` (+ `<id>.sculta`), the item in
+  `assets/pack.json` (`tags: ["made"]`, `made: {by, description, date}`; the
+  file is written as `JSON.stringify(_, null, 1)`) and its tile in
+  `assets/tiles/`. It refuses the game's own types (pack.json items not
+  `made`, OBJECT_TYPES, app.js built-ins); a made one only with `replace`.
+  `worldgen-tools.js` imports pack.json and lists the made ones as the
+  catalog group "made for this game" (after a restart; the Worker gets them
+  at its next build). The builder: 📚 buttons and "add new props to the
+  game's library" (localStorage `tablefolk.propsToLibrary`, also used by
+  runMakeProp), shown only when `canSave`.
 - **Map tiles of a world's own props**: `tfAssets.tileFromGlb(glb)` renders
   the GLB in an offscreen Babylon engine like `app/tile-render.js` (ortho,
   from +z at 58 degrees, 128 px a metre, transparent, anchor at the

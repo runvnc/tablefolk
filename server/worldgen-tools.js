@@ -31,6 +31,8 @@
 // map methods); the whole world is checked by "validate" and "finish" with the
 // server's own checkScenario / finishScenario (worldgen-core.js), so an agent's
 // world passes exactly what a one-answer world passes.
+// the game's library (assets/pack.json): props made in the builder and saved there (server/library.js, tags "made")
+import CORE_PACK from '../assets/pack.json' with { type: 'json' };
 import { checkScenario, finishScenario, encodeScenario, MODELS, MINDLESS, ANIMALS, COMMANDS, PICKUPS } from './worldgen-core.js';
 import '../app/procgen.js';
 import '../app/autonomy-profile.js';
@@ -51,6 +53,8 @@ const OBJECT_GROUPS = {
   nature: ['pine_tree', 'tall_pine', 'oak_tree', 'tall_tree', 'autumn_tree', 'dead_tree', 'red_bush', 'flower_bush', 'fern', 'mushroom_cluster', 'shelf_fungus', 'mossy_rock', 'tall_grass', 'heather', 'flower_patch'],
   buildings: ['house', 'fantasy_house', 'stable', 'windmill', 'bell_tower', 'watch_tower', 'inn', 'stone_house', 'tall_house', 'mill_house', 'sawmill', 'blacksmith', 'barracks', 'gazebo', 'barn', 'big_barn', 'small_barn', 'open_barn', 'silo', 'silo_barn', 'chicken_coop', 'stone_windmill'],
 };
+const MADE = Object.entries(CORE_PACK.items || {}).filter(([, it]) => it?.made).map(([k]) => k);
+if (MADE.length) OBJECT_GROUPS['made for this game'] = MADE;
 export const OBJECT_TYPES = new Set([...Object.values(OBJECT_GROUPS).flat(), 'wall', 'door', 'light', 'tile', ...Object.keys(PICKUPS)]);
 const PLACES = {
   village: ['square', 'tavern', 'smithy', 'shop', 'temple', 'alchemist', 'guardhouse', 'library', 'stable', 'house', 'pond', 'garden'],

@@ -18,7 +18,8 @@
  *      - Export/import standalone .pack.json files and raw .glb models
  *
  *   window.tfAssets = { evalSculta, generateWithSculta, paintScultaTextures, generateBlenderScript,
- *                       addPropToScenario, runMakeProp, tileFromGlb (a prop's 2D map tile), MAKE_PROP_TOOL (the world agent's make_prop),
+ *                       addPropToScenario, runMakeProp, tileFromGlb (a prop's 2D map tile),
+ *                       libraryAvailable, saveToLibrary (into the game's own pack: server/library.js), MAKE_PROP_TOOL (the world agent's make_prop),
  *                       generateFromImage3D, getImg3dConfig, setImg3dConfig,
  *                       library, exportPack, importGlbFile, slugId }
  */
@@ -550,6 +551,20 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
   // all, to look at or keep improving)
   // onTurn(entry): each transcript entry as it is written (the world agent's log); the studio gets
   // 'tf-prop-progress' events { id, prompt, transcript, progress } while it works
+  // The game's own library (server/library.js): only a server that takes them (the owner's or the admin's)
+  let libOk = null;
+  function libraryAvailable() {
+    return libOk ||= fetch('/api/library', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => !!j.canSave).catch(() => false);
+  }
+  async function saveToLibrary({ id, glbDataUrl, size = [1, 1, 1], code = '', description = '', replace = false }) {
+    let tile = null; try { tile = await tileFromGlb(glbDataUrl); } catch {}
+    const r = await fetch('/api/library/prop', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, glb: glbDataUrl, w: size[0], h: size[1], d: size[2], sculta: code, description, tile, replace }) });
+    const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
+    if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.exists = !!j.exists; throw e; }
+    return j;
+  }
+  const libAuto = () => { try { return localStorage.getItem('tablefolk.propsToLibrary') === '1'; } catch { return false; } };
   function glbHasImages(u) {
     try { const b = dataUrlBytes(u), n = new DataView(b.buffer).getUint32(12, true); return !!JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))).images?.length; } catch { return false; }
   }
@@ -586,12 +601,18 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     const turns = transcript.filter(x => x.role === 'assistant').length;
     try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, code: res.code, glbDataUrl: glb, glbBytes, size: res.size, previewQuad: res.quadDataUrl, previewIso: res.isoDataUrl, textures, transcript, packId: where.packId } })); } catch {}
     const chk = sceneChecks(res.obs, res.lint);
+    // "add new props to the game's library" (the studio's checkbox): saved on the server too
+    let lib = '';
+    if (libAuto() && await libraryAvailable()) {
+      try { const j = await saveToLibrary({ id, glbDataUrl: glb, size: res.size, code: res.code, description, replace: true }); lib = ` Saved to the game's library (${j.file}).`; }
+      catch (e) { lib = ` (Not saved to the game's library: ${e.message}.)`; }
+    }
     return {
       scenario: next,
       result: { ok: true, type: id, size_m: { w: res.size[0], h: res.size[1], d: res.size[2] }, parts: Object.keys(res.obs?.parts || {}).length,
         materials: [...new Set((res.code.match(/mat\("([^"]+)"/g) || []).map(m => m.slice(5, -1)))], textured: textures.length > 0,
         note: `"${id}" is now an object type of this world (${res.ended || 'done'}, ${turns} modelling turns). Place it with object add {type: "${id}", in or x, z}.` + (chk.bad ? ' Its checks still found: ' + chk.lines.slice(1).join('; ') : '') },
-      log: `made the prop "${id}" (${turns} modelling turns${textures.length ? ', textured' : ''}; its transcript is in Assets & Packs)`,
+      log: `made the prop "${id}" (${turns} modelling turns${textures.length ? ', textured' : ''}; its transcript is in Assets & Packs)${lib}`,
     };
   }
 
@@ -813,7 +834,7 @@ Start by clearing the default scene. Reply with ONLY a single Python code block.
     addPropToScenario,
     runMakeProp,
     MAKE_PROP_TOOL,
-    preview3d, tileFromGlb,
+    preview3d, tileFromGlb, libraryAvailable, saveToLibrary,
     generateBlenderScript,
     generateFromImage3D,
     getImg3dConfig,

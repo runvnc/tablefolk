@@ -734,6 +734,9 @@
     if (!apState.libLoaded && A()?.library) refreshPackLib();
     const cps = scn.customPacks || [];
     const extPacks = scn.packs || [];
+    // the game's own library (server/library.js): offered only where the server takes props (the owner's, the admin's)
+    if (apState.libOk == null && A()?.libraryAvailable) { apState.libOk = false; A().libraryAvailable().then(v => { if (v) { apState.libOk = true; render(); } }); }
+    const libAuto = (() => { try { return localStorage.getItem('tablefolk.propsToLibrary') === '1'; } catch { return false; } })();
     const img3d = A()?.getImg3dConfig?.() || { baseURL: 'http://127.0.0.1:8082', apiKey: '' };
     const activePackId = apState.packId && cps.some(p => p.id === apState.packId) ? apState.packId : (cps[0]?.id || '');
     const packOpts = cps.length
@@ -766,6 +769,7 @@
           <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="The most turns the agent takes (it stops sooner when the model says it is done)">turns <input id="apRounds" type="number" min="1" max="40" value="${apState.rounds}" style="width:54px"></label>
           <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="How much a thinking model thinks each turn (OpenRouter: reasoning effort; other servers: reasoning_effort). Low keeps it from spending all its tokens on thinking.">thinking <select id="apEffort">${['none', 'low', 'medium', 'high'].map(v => `<option${v === apState.effort ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="When the agent is done, paint a texture for each material with the Pictures panel's painter (as the 🎨 Paint textures button)"><input type="checkbox" id="apAutoTex"${apState.autoTex ? ' checked' : ''}> paint textures when done</label>
+          ${apState.libOk ? `<label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="Also save each new prop (added here, or made by the world agent's make_prop) into the game's own library on this server: assets/models/props/made/ and assets/pack.json, ready to commit"><input type="checkbox" id="apLibAuto"${libAuto ? ' checked' : ''}> add new props to the game's library</label>` : ''}
           <button type="button" data-apact="evalSculta"${apState.busy ? ' disabled' : ''}>▶ Recompile code</button>
           <span class="muted">Runs in-browser via <code>sculta.wasm</code> (~30 ms, 0 GPU, watertight PBR GLB + quad-view lint).</span>
         </div>
@@ -800,6 +804,7 @@
           <div class="toolbar" style="margin:0">
             <button type="button" class="go" data-apact="saveToPack">＋ Add to Asset Pack &amp; Map Palette</button>
             <button type="button" data-apact="dlPreviewGlb">Download .glb</button>
+            ${apState.libOk ? `<button type="button" data-apact="toLibrary" title="Save it into the game's own library on this server (assets/models/props/made/, assets/pack.json), ready to commit">📚 Add to the game's library</button>` : ''}
             ${apState.pipeline === 'sculta' && apState.scultaCode ? `<button type="button" data-apact="paintTextures"${apState.busy ? ' disabled' : ''} title="Paint a seamless texture for each material with the Pictures panel's image model and put it on the prop">🎨 ${apState.textures.length ? 'Paint textures again' : 'Paint textures'}</button><label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="How many metres one tile of a texture covers">tile <input id="apTile" type="number" min="0.1" max="4" step="0.1" value="${apState.tile}" style="width:58px"> m</label>` : ''}
           </div>
           <span class="muted">Once added, it appears under <b>Custom packs</b> in the Map Editor Objects palette and loads automatically in 3D when you click Play.</span>
@@ -835,6 +840,7 @@
               <div style="display:flex;gap:4px;flex-wrap:wrap">
                 ${it.sculta ? `<button type="button" class="small" data-apact="editSculta" data-pi="${pi}" data-k="${esc(k)}">Edit</button>` : ''}
                 <button type="button" class="small" data-apact="dlItemGlb" data-pi="${pi}" data-k="${esc(k)}">.glb</button>
+                ${apState.libOk && it.file ? `<button type="button" class="small" data-apact="itemToLibrary" data-pi="${pi}" data-k="${esc(k)}" title="Save it into the game's own library on this server, ready to commit">📚 game</button>` : ''}
                 <button type="button" class="small" data-apact="rmItem" data-pi="${pi}" data-k="${esc(k)}">×</button>
               </div>
             </div>`).join('')}</div>` : '<span class="muted">Empty pack — generate a prop above or click "+ Import .glb".</span>'}
@@ -860,6 +866,7 @@
   document.addEventListener('input', e => {
     const id = e.target?.id;
     if (id === 'apPrompt') apState.prompt = e.target.value;
+    else if (id === 'apLibAuto') { try { localStorage.setItem('tablefolk.propsToLibrary', e.target.checked ? '1' : '0'); } catch {} }
     else if (id === 'apAutoTex') { apState.autoTex = e.target.checked; try { localStorage.setItem('tablefolk.scultaAutoTex', apState.autoTex ? '1' : '0'); } catch {} }
     else if (id === 'apEffort') { apState.effort = e.target.value; try { localStorage.setItem('tablefolk.agentEffort', apState.effort); } catch {} }
     else if (id === 'apRounds') apState.rounds = Math.min(40, Math.max(1, Math.round(+e.target.value) || 10));
@@ -978,6 +985,21 @@
       const u = URL.createObjectURL(blob); dlDataUrl(u, (A().slugId(apState.propId || apState.prompt) || 'prop') + '.py'); setTimeout(() => URL.revokeObjectURL(u), 2000);
     }
     else if (act === 'dlPreviewGlb' && apState.glbDataUrl) { dlDataUrl(apState.glbDataUrl, (A().slugId(apState.propId || apState.prompt) || 'prop') + '.glb'); }
+    else if ((act === 'toLibrary' && apState.glbDataUrl) || act === 'itemToLibrary') {
+      // into the game's own library (server/library.js); a name already there is replaced after asking
+      let p, item;
+      if (act === 'itemToLibrary') { const pk = scn.customPacks?.[+b.dataset.pi]; item = pk?.items?.[b.dataset.k]; if (!item?.file) return;
+        p = { id: b.dataset.k, glbDataUrl: item.file, size: [item.w || 1, item.h || 1, item.d || 1], code: item.sculta || '' }; }
+      else { syncFields(); p = { id: A().slugId(apState.propId || apState.prompt || 'prop'), glbDataUrl: apState.glbDataUrl, size: apState.size || [1, 1, 1], code: apState.pipeline === 'sculta' ? apState.scultaCode : '', description: apState.prompt || '' }; }
+      apState.status = `Saving "${p.id}" to the game's library…`; render();
+      try {
+        let j;
+        try { j = await A().saveToLibrary(p); }
+        catch (e) { if (!e.exists || !confirm(`"${p.id}" is already in the game's library. Replace it?`)) throw e; j = await A().saveToLibrary({ ...p, replace: true }); }
+        apState.status = `Saved "${p.id}" to the game's library: ${j.file} (and assets/pack.json). Commit them to keep it; the world agent lists it after the server restarts.`;
+      } catch (e) { apState.status = `Not saved to the game's library: ${e.message}`; }
+      render();
+    }
     else if (act === 'saveToPack' && apState.glbDataUrl) {
       syncFields();
       remember();
@@ -988,6 +1010,11 @@
         preview: apState.previewIso || apState.previewQuad || apState.conceptImg || '', code: apState.pipeline === 'sculta' ? apState.scultaCode : '' });
       apState.status = `Added "${id}" to pack "${pack.name || pack.id}" — find it under Custom packs in the Map Editor!`;
       render(); mapSoon();
+      // "add new props to the game's library"
+      if (apState.libOk && localStorage.getItem('tablefolk.propsToLibrary') === '1') {
+        A().saveToLibrary({ id, glbDataUrl: apState.glbDataUrl, size: apState.size || [1, 1, 1], code: apState.pipeline === 'sculta' ? apState.scultaCode : '', description: apState.prompt || '', replace: true })
+          .then(j => { apState.status += ` Also saved to the game's library (${j.file}).`; render(); }, e => { apState.status += ` Not saved to the game's library: ${e.message}`; render(); });
+      }
     }
     else if (act === 'newPack') {
       const name = prompt('Asset Pack name (e.g. Wizard Study Props):'); if (!name) return;

@@ -334,7 +334,19 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   modeller starts from its current model (a textured prop is textured
   again); asked only for new textures, it keeps the model and repaints it
   (`only_textures`). By hand: **Edit** on the pack's item, then **Paint
-  textures** and save it back. While it works, Assets & Packs shows the
+  textures** and save it back.
+
+  **The game's library** (on your own Tablefolk server, as its owner or
+  admin; not on tablefolk.world): **📚 Add to the game's library** in the
+  studio, **📚 game** on a pack's item, or "add new props to the game's
+  library" for every new prop (the studio's and make_prop's) saves the prop
+  into the game itself: `assets/models/props/made/<id>.glb` (and its Sculta
+  program), an entry in `assets/pack.json` and its map tile. Commit those
+  files (or open a pull request) to add it to the game for everyone; worlds
+  then use it like any built-in thing, and the world agent lists it once the
+  server restarts. The game's own things cannot be replaced.
+
+  While it works, Assets & Packs shows the
   modeller's transcript turn by turn, and the agent's log a line per turn. Beside **Thinking**, "think: low / medium / high"
   sets how long a thinking model may think each step (the agent and the prop
   modeller alike); a step that thinks past it is asked again with thinking off. The studio (Assets & Packs) shows the last

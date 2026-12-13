@@ -30,6 +30,7 @@ import { existsSync, statSync } from 'node:fs';
 import { config, ROOT, LITERT_URL, SPEECH_MODEL } from './config.js';
 import { handleWorld, handleGenerate, handleRevise, handleCritique, handleFinish, handleWorldgenMessages, handleWorldgenAgent, handleWorldgenStep, worldgenOptions } from './generate.js';
 import { guestMay } from './settings.js';
+import { saveLibraryProp } from './library.js';
 import { setupAdmin, handleAdmin, savedWorld, isAdmin, ownerRequests, requestIps, overLimit } from './admin.js';
 import { handleSdServer } from './sd-server.js';
 import { listWorlds } from './worlds.js';
@@ -229,6 +230,13 @@ const server = Bun.serve({
     // the builder's old address: /world/... -> /builder/... (308 keeps the method)
     if (p === '/world' || p.startsWith('/world/')) return new Response(null, { status: 308, headers: { Location: '/builder' + p.slice(6) + url.search } });
     if (p === '/builder' || p.startsWith('/builder/')) return handleWorld(req, url, { saved: url.searchParams.get('edit') ? savedWorld(req, url.searchParams.get('edit')) : null });
+    // the builder's props into the game's library (assets/pack.json): the owner or the admin only (server/library.js)
+    if (p === '/api/library') return Response.json({ canSave: isAdmin(req) });
+    if (p === '/api/library/prop' && req.method === 'POST') {
+      if (!isAdmin(req)) return Response.json({ error: 'only the owner or the admin can add to the game\'s library' }, { status: 403 });
+      const r = saveLibraryProp(ROOT, await req.json().catch(() => ({})));
+      return Response.json(r, { status: r.status });
+    }
     if (p === '/admin' || p === '/admin/' || p.startsWith('/api/admin/') || p === '/api/voices') return handleAdmin(req, url);
     if (p === '/api/status') return Response.json({
       characters: { baseURL: config.characters.baseURL, model: config.characters.model, key: !!config.characters.apiKey },
