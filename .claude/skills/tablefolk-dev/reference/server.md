@@ -352,6 +352,11 @@ is the scenario skill's `server.md`; this is how it works inside.
   public `/api/v1/models` filtered on `architecture.output_modalities`
   containing `image`, newest first; a server's from `probeA1111` /
   `probeOpenAI`.
+- **Map tiles of a world's own props**: `tfAssets.tileFromGlb(glb)` renders
+  the GLB in an offscreen Babylon engine like `app/tile-render.js` (ortho,
+  from +z at 58 degrees, 128 px a metre, transparent, anchor at the
+  footprint's middle), one at a time; `map-editor.js` customTiles() asks for
+  it per GLB (cached by the file) and shows the item's `preview` meanwhile.
 - **3D Prop Studio, Sculta** (`app/builder-assets.js` generateWithSculta,
   the Assets & Packs tab): an agent. The system prompt carries the engine's
   own spec (`engine.spec()` plus the `curves`, `deform` and `scene` topics;

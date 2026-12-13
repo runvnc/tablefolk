@@ -18,7 +18,7 @@
  *      - Export/import standalone .pack.json files and raw .glb models
  *
  *   window.tfAssets = { evalSculta, generateWithSculta, paintScultaTextures, generateBlenderScript,
- *                       addPropToScenario, runMakeProp, MAKE_PROP_TOOL (the world agent's make_prop),
+ *                       addPropToScenario, runMakeProp, tileFromGlb (a prop's 2D map tile), MAKE_PROP_TOOL (the world agent's make_prop),
  *                       generateFromImage3D, getImg3dConfig, setImg3dConfig,
  *                       library, exportPack, importGlbFile, slugId }
  */
@@ -610,6 +610,51 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     return () => { try { engine.stopRenderLoop(); scene.dispose(); engine.dispose(); } catch {} };
   }
 
+  // A 2D map tile of a prop's GLB (the builder's map editor): drawn like the game's own tiles
+  // (app/tile-render.js): orthographic, from the south (+z) 58 degrees up, screen right = -x,
+  // PPU pixels a metre, a transparent background, neutral studio light; its anchor is where the
+  // middle of its footprint on the ground falls in the picture. -> {url, w, h, anchor, ppu}
+  let tileQueue = Promise.resolve();
+  function tileFromGlb(glb, { ppu = 128 } = {}) {
+    const job = tileQueue.then(() => renderTile(glb, ppu));
+    tileQueue = job.catch(() => {});
+    return job;
+  }
+  async function renderTile(glb, PPU) {
+    await babylon();
+    const B = window.BABYLON, canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+    const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, premultipliedAlpha: false, alpha: true }), scene = new B.Scene(engine);
+    try {
+      scene.clearColor = new B.Color4(0, 0, 0, 0);
+      try { scene.environmentTexture = B.CubeTexture.CreateFromPrefilteredData('/app/vendor/studio.env', scene); scene.environmentIntensity = 0.7; } catch {}
+      const sky = new B.HemisphericLight('sky', new B.Vector3(0, 1, 0), scene);
+      sky.intensity = 0.95; sky.diffuse = new B.Color3(1, 0.98, 0.95); sky.groundColor = new B.Color3(0.42, 0.4, 0.38);
+      const key = new B.DirectionalLight('key', new B.Vector3(-0.45, -0.8, -0.4), scene); key.intensity = 1.6; key.diffuse = new B.Color3(1, 0.96, 0.9);
+      const bytes = /^data:/.test(glb) ? dataUrlBytes(glb) : new Uint8Array(await (await fetch(glb)).arrayBuffer());
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }));
+      try { await B.SceneLoader.AppendAsync('', url, scene, null, '.glb'); } finally { URL.revokeObjectURL(url); }
+      const meshes = scene.meshes.filter(m => m.getTotalVertices() > 0);
+      if (!meshes.length) throw new Error('the model is empty');
+      let min = new B.Vector3(Infinity, Infinity, Infinity), max = min.scale(-1);
+      for (const m of meshes) { m.computeWorldMatrix(true); const bb = m.getBoundingInfo().boundingBox; min = B.Vector3.Minimize(min, bb.minimumWorld); max = B.Vector3.Maximize(max, bb.maximumWorld); }
+      const ELEV = 58 * Math.PI / 180, dir = new B.Vector3(0, Math.sin(ELEV), Math.cos(ELEV)), mid = min.add(max).scale(0.5);
+      const cam = new B.FreeCamera('tile', mid.add(dir.scale(60)), scene); cam.mode = B.Camera.ORTHOGRAPHIC_CAMERA; cam.minZ = 0.05; cam.maxZ = 200;
+      cam.setTarget(mid); cam.computeWorldMatrix(true); scene.activeCamera = cam;
+      const view = cam.getViewMatrix(), foot = new B.Vector3(mid.x, min.y, mid.z), pts = [];
+      for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) pts.push(new B.Vector3(x, y, z));
+      const v = pts.map(p => B.Vector3.TransformCoordinates(p, view)), pad = 2 / PPU;
+      const l = Math.min(...v.map(p => p.x)) - pad, b = Math.min(...v.map(p => p.y)) - pad;
+      const w = Math.min(1024, Math.max(8, Math.ceil((Math.max(...v.map(p => p.x)) + pad - l) * PPU))), h = Math.min(1024, Math.max(8, Math.ceil((Math.max(...v.map(p => p.y)) + pad - b) * PPU)));
+      const r = l + w / PPU, t = b + h / PPU;
+      cam.orthoLeft = l; cam.orthoRight = r; cam.orthoBottom = b; cam.orthoTop = t;
+      const a = B.Vector3.TransformCoordinates(foot, view), anchor = [+((a.x - l) * PPU).toFixed(1), +((t - a.y) * PPU).toFixed(1)];
+      canvas.width = w; canvas.height = h; engine.resize();
+      await scene.whenReadyAsync();
+      scene.render(); scene.render();
+      return { url: canvas.toDataURL('image/png'), w, h, anchor, ppu: PPU };
+    } finally { try { scene.dispose(); engine.dispose(); } catch {} }
+  }
+
   async function generateBlenderScript({ prompt, conceptImage = null, onStatus = () => {} } = {}) {
     prompt = String(prompt || '').trim();
     if (!prompt) throw new Error('Describe the 3D prop first.');
@@ -755,7 +800,7 @@ Start by clearing the default scene. Reply with ONLY a single Python code block.
     addPropToScenario,
     runMakeProp,
     MAKE_PROP_TOOL,
-    preview3d,
+    preview3d, tileFromGlb,
     generateBlenderScript,
     generateFromImage3D,
     getImg3dConfig,

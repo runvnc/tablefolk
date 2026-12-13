@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- The builder's map draws a world's own props from a tile rendered from their GLB (tfAssets.tileFromGlb: transparent, the game tiles' camera and scale, textures included) instead of Sculta's labelled preview on white.
 - A `rug` object (offered in the world agent's catalog) was a crate in the game and two letters on the builder's map: it is now a square of carpet floor (the woven rug; neighbouring rugs join), drawn on the map as a blue rug. A prop the agent makes mid-run shows its preview picture on the map at once (it was read only when the world loaded).
 - Fixed: a world with a prop of its own (the 3D Prop Studio's or the agent's make_prop) on the map stopped the builder's map from drawing ("Cannot read properties of undefined (reading '0')" in map-editor.js drawThing: the prop's tile is only its preview picture, with no anchor). The prop is drawn as its picture fitted into its square.
 - While the world agent makes a prop, Assets & Packs shows the modeller's transcript after each turn, with the progress bar, and the agent's log gets a line per modelling turn (compiled, or the error); before, both came only when the prop was done.

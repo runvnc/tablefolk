@@ -93,11 +93,22 @@
   // cannot draw them (it knows only the game's things), so their preview picture is their tile; read
   // whenever the world loads or changes (a prop made mid-run) and when the tiles arrive
   let lastWorld = null;
+  // Their real tile is rendered from the GLB (the builder's tfAssets.tileFromGlb: a cut-out picture
+  // at the tiles' own scale, like the game's things); the preview stands in until it is ready.
+  const glbTiles = new Map();   // the GLB (data URL or path) -> its tile, or the promise of it
   function customTiles(s) {
     lastWorld = s;
     if (!tiles.manifest) return;
     for (const cp of s?.customPacks || []) for (const [k, it] of Object.entries(cp?.items || {})) {
+      const g = it?.file && glbTiles.get(it.file);
+      if (g && !g.then) { tiles.manifest.objects[k] = g; continue; }
       if (it?.preview && tiles.manifest.objects[k]?.url !== it.preview) tiles.manifest.objects[k] = { url: it.preview, custom: true };
+      const make = window.tfAssets?.tileFromGlb;
+      if (it?.file && g === undefined && make) {
+        const file = it.file;
+        glbTiles.set(file, make(file).then(t => { glbTiles.set(file, { ...t, custom: true }); customTiles(lastWorld); changed(); },
+          e => { console.warn('[map editor] no tile for', k, e); glbTiles.set(file, false); }));
+      }
     }
   }
   function image(src) {
