@@ -537,7 +537,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     return { packId: p.id, id };
   }
   const MAKE_PROP_TOOL = { type: 'function', function: { name: 'make_prop',
-    description: 'Hand a new 3D prop to a modelling sub-agent: something the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). Give only a short description (one or two sentences): do NOT plan its parts, coordinates or code yourself, the sub-agent designs, writes, renders and checks the 3D model (a minute or two) and you get back only the result. It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to remake one (same id).',
+    description: 'Hand a new 3D prop to a modelling sub-agent: something the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). Give only a short description (one or two sentences): do NOT plan its parts, coordinates or code yourself, the sub-agent designs, writes, renders and checks the 3D model (a minute or two) and you get back only the result. It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to change one of this world\'s own props: give its id and only what to change ("the front panel is tilted up: make it vertical and flush"); the sub-agent starts from its current model and the placed copies update.',
     parameters: { type: 'object', properties: {
       id: { type: 'string', description: 'the new object type, lowercase with _ (e.g. "brass_astrolabe")' },
       description: { type: 'string', description: 'one or two sentences: what it is, its look and materials, its rough size (e.g. "a brass astrolabe on a wooden stand, about 0.6 m tall")' },
@@ -561,7 +561,10 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     const live = (t, p) => { try { dispatchEvent(new CustomEvent('tf-prop-progress', { detail: { id, prompt: description, ...(t ? { transcript: t } : {}), ...(p ? { progress: p } : {}) } })); } catch {} };
     const onTranscript = t => { live(t.slice()); for (; seen < t.length; seen++) { try { onTurn(t[seen]); } catch {} } };
     const prog = p => { onProgress({ ...p, prop: id }); live(null, p); };
-    try { res = await generateWithSculta({ prompt: description, rounds, effort, signal, onProgress: prog, onTranscript }); }
+    // one of this world's own props with its Sculta code: the modeller changes it (starts from its program)
+    const oldPack = (scenario.customPacks || []).find(p => p.items?.[id]?.sculta), startCode = oldPack?.items[id].sculta || '';
+    const prompt = startCode ? `Change this existing prop ("${id}"): ${description}\nKeep everything else as it is.` : description;
+    try { res = await generateWithSculta({ prompt, startCode, rounds, effort, signal, onProgress: prog, onTranscript }); }
     catch (e) { try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, error: e.message, transcript: e.transcript || [] } })); } catch {} return { result: { error: 'the modeller could not make it: ' + e.message.slice(0, 300) + '. Try a simpler description, or use a catalog object.' } }; }
     let glb = res.glbDataUrl, glbBytes = res.glbBytes, textures = [], transcript = res.transcript;
     if (texture && !signal?.aborted) {
@@ -569,7 +572,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
       catch (e) { transcript = [...transcript, { role: 'error', text: 'textures: ' + e.message }]; }
     }
     const next = JSON.parse(JSON.stringify(scenario));
-    const where = addPropToScenario(next, { id, glbDataUrl: glb, size: res.size, preview: res.isoDataUrl || res.quadDataUrl, code: res.code });
+    const where = addPropToScenario(next, { id, glbDataUrl: glb, size: res.size, preview: res.isoDataUrl || res.quadDataUrl, code: res.code, packId: oldPack?.id || '' });
     const turns = transcript.filter(x => x.role === 'assistant').length;
     try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, code: res.code, glbDataUrl: glb, glbBytes, size: res.size, previewQuad: res.quadDataUrl, previewIso: res.isoDataUrl, textures, transcript, packId: where.packId } })); } catch {}
     const chk = sceneChecks(res.obs, res.lint);
