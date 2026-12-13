@@ -2260,7 +2260,7 @@ function lookKey(m){
 }
 function mergeContainerLooks(c){
   if(c.skeletons?.length || c.animationGroups?.length) return 0;
-  const scene=c.scene||state.scene, pieces=c.meshes.filter(m=>m.getTotalVertices?.()>0 && m.getTotalIndices?.()>0 && m.material && !m.morphTargetManager && !(m instanceof BABYLON.InstancedMesh) && (m.subMeshes?.length||1)===1);
+  const scene=c.scene||state.scene, pieces=c.meshes.filter(m=>m.getTotalVertices?.()>0 && m.getTotalIndices?.()>0 && m.material && !m.morphTargetManager && !(m instanceof BABYLON.InstancedMesh) && !m.instances?.length && (m.subMeshes?.length||1)===1);   // (a mesh with instances stays: a glTF mesh used by several nodes, as Sculta writes repeated parts; disposing it took its instances along)
   if(pieces.length<2) return 0;
   const groups=new Map();
   for(const m of pieces){ const k=lookKey(m.material); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(m); }

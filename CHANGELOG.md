@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-12
 
+- Fixed: a Sculta prop (Prop Studio, make_prop) lost most of its parts in the 3D game (a desk's legs and top gone, the things on it floating): Sculta reuses one mesh for repeated parts, Babylon loads those as instances, and the draw-call merge disposed the shared mesh with them. Meshes with instances are no longer merged.
 - The builder's map draws a world's own props from a tile rendered from their GLB (tfAssets.tileFromGlb: transparent, the game tiles' camera and scale, textures included) instead of Sculta's labelled preview on white.
 - A `rug` object (offered in the world agent's catalog) was a crate in the game and two letters on the builder's map: it is now a square of carpet floor (the woven rug; neighbouring rugs join), drawn on the map as a blue rug. A prop the agent makes mid-run shows its preview picture on the map at once (it was read only when the world loaded).
 - Fixed: a world with a prop of its own (the 3D Prop Studio's or the agent's make_prop) on the map stopped the builder's map from drawing ("Cannot read properties of undefined (reading '0')" in map-editor.js drawThing: the prop's tile is only its preview picture, with no anchor). The prop is drawn as its picture fitted into its square.

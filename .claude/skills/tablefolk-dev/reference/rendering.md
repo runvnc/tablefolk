@@ -170,7 +170,8 @@ neutral vignette, FXAA, mild sharpen; SSAO (strength 1.6) only at high.
   vertex colours and a white copy of the material (`lookKey`: the material's
   serialization without its `albedo`); textured or transparent pieces merge
   only with pieces of the same material; skinned, animated and morphing
-  models are left alone. A bookcase went from 14 draw calls to 1. The merged
+  models are left alone, and so is a mesh with instances (a glTF mesh several
+  nodes use, as Sculta writes repeated parts: disposing it took them along). A bookcase went from 14 draw calls to 1. The merged
   meshes are the object's children like the pieces were (proxy, picking,
   physics unchanged). New meshes must copy `sideOrientation` from glTF
   pieces: the default showed a merged body's insides.
