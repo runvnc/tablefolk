@@ -200,9 +200,11 @@ function findObjectIndex(list, idOrIdx) {
   }
   return -1;
 }
-function checkObject(s, o) {
+// the world's own props (customPacks: the builder's 3D Prop Studio and the agent's make_prop) are object types too
+const customTypes = s => new Set((Array.isArray(s?.customPacks) ? s.customPacks : []).flatMap(p => Object.keys(p?.items || {})));
+function checkObject(s, o, world = s) {
   const out = [];
-  if (!o.type || !OBJECT_TYPES.has(o.type)) out.push(`no object type "${o.type}"${near(o.type, OBJECT_TYPES).length ? ' (close: ' + near(o.type, OBJECT_TYPES).join(', ') + ')' : ''}: see get_catalog "objects"`);
+  if (!o.type || !(OBJECT_TYPES.has(o.type) || customTypes(world).has(o.type) || customTypes(s).has(o.type))) out.push(`no object type "${o.type}"${near(o.type, OBJECT_TYPES).length ? ' (close: ' + near(o.type, OBJECT_TYPES).join(', ') + ')' : ''}: see get_catalog "objects"`);
   const p = o.in != null && placeKnown(s, o.in); if (p) out.push('in: ' + p);
   if (o.in == null && !(Number.isFinite(+o.x) && Number.isFinite(+o.z))) out.push('give it a place ("in") or a square ("x" and "z")');
   return out;
@@ -359,6 +361,7 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
         const c = { bodies: { people: PEOPLE, monsters: [...MODELS].filter(m => !PEOPLE.includes(m) && !ANIMALS.has(m) && !['critter', 'woman', 'rogue', 'knight', 'mage', 'ranger', 'barbarian'].includes(m)), animals: [...ANIMALS], note: 'monsters in MINDLESS fight by default: ' + [...MINDLESS].join(' ') },
           objects: OBJECT_GROUPS, jobs: JOBS, places: PLACES, map_styles: MAP_STYLES, houses: { ...HOUSE, pitch: '30-60', jetty: 'true|false', porch: 'true|false', sign: 'true|false', dormers: '0-3', seed: 'a number' },
           commands: [...COMMANDS], goals: GOALS };
+        const own = [...customTypes(ctx.world || s)]; if (own.length) c.objects = { ...OBJECT_GROUPS, 'this world\'s own props': own };
         if (w === 'all') return ok({ catalog: c }, null, false);
         return c[w] ? ok({ [w]: c[w] }, null, false) : no(`no catalog "${w}" (bodies, objects, jobs, places, houses, commands, goals, all)`);
       }
@@ -523,7 +526,7 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
         ensureObjectIds(s);
         if (args.action === 'add') {
           const o = { ...f, id: (typeof f.id === 'string' && f.id.trim()) ? f.id.trim() : nextObjectId(list) };
-          const bad = checkObject(s, o); if (bad.length) return no(bad.join('; '));
+          const bad = checkObject(s, o, ctx.world || s); if (bad.length) return no(bad.join('; '));
           list.push(o);
           return ok({ id: o.id, index: list.length - 1 }, `added ${a_n(o.type)} (${o.id})${o.in ? ' in the ' + o.in : ''}`);
         }
@@ -547,7 +550,7 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
           const keepId = list[i].id;
           const o = { ...list[i] }; for (const [k, v] of Object.entries(f)) { if (v === null) delete o[k]; else o[k] = v; }
           if (!o.id) o.id = keepId;
-          const bad = checkObject(s, o); if (bad.length) return no(bad.join('; '));
+          const bad = checkObject(s, o, ctx.world || s); if (bad.length) return no(bad.join('; '));
           list[i] = o; return ok({ id: o.id, index: i }, `changed ${o.id} (${words(o.type)}: ${Object.keys(f).join(', ')})`);
         }
         if (args.action === 'remove') {

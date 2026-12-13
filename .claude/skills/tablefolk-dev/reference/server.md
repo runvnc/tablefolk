@@ -155,7 +155,18 @@ is the scenario skill's `server.md`; this is how it works inside.
   (`systemPrompt`) behind a short "how to work" with its one-JSON-answer
   line replaced (`agentSystem`). The loop (`loop()`): each step one model
   call; each call's result goes back as a `tool` message (errors included);
-  `undo` is the page's own history, and so is `view_map` (2026-12-12: added
+  `undo` is the page's own history, and so is `make_prop` (2026-12-12:
+  `enableProps` adds `tfAssets.MAKE_PROP_TOOL` when the page has
+  `tfAssets.runMakeProp` and `tfOwnModel` a model; `runMakeProp` runs
+  generateWithSculta, the studio's agent, with its own messages and returns
+  a short result, paints textures per `texture` or the studio's setting,
+  puts the prop in `customPacks` (`addPropToScenario`, which the studio's
+  "Add to Asset Pack" uses too) and fires `tf-prop-made` for the studio.
+  `toolPost` sends the server's tools and `/api/finish` the world without
+  the props' `file`/`preview`/`sculta` (`lightWorld`) and puts them back
+  (`heavyWorld`); builder.js `heavyPacks` merges by item, so props made in
+  a follow-up stay. The server's `checkObject` and `get_catalog` take the
+  world's customPacks keys as object types, sections included), and so is `view_map` (2026-12-12: added
   to the server's tools by the page, `enableSight`, when `backendSees`: an
   `openai` backend whose `cfg` passes `model-sight.js`, on a page with
   `tfMapEditor`; a hidden map editor draws `snapshot()` + `describe()`;

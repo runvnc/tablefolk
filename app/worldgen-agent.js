@@ -27,6 +27,10 @@
  *                                        POST /api/worldgen/step (the server's system message and tools)
  *     localBackend(spec)                 a backend over an in-browser engine (worldgen-browser.js)
  *     parseToolCalls(text, format), renderMessages(messages, tools, format), inklingPrompt(messages, tools), compact(...)
+ *   make_prop (offered with the builder's 3D Prop Studio and the player's own key or server):
+ *     window.tfAssets.runMakeProp, the studio's Sculta modeller as a sub-agent with its own
+ *     messages (only a short result joins this history); the prop joins the world's customPacks.
+ *     The props' GLBs never go to the server (lightWorld / heavyWorld around its tools)
  *     viewMap(scenario, section)         the board as { url (JPEG data URL), text } (builder page only): the
  *                                        view_map tool, offered when the model takes images (app/model-sight.js)
  *   }
@@ -381,6 +385,33 @@
     for (const m of messages) if (Array.isArray(m.content) && m.content.some(p => p?.type === 'image_url'))
       m.content = m.content.filter(p => p?.type !== 'image_url').map(p => p?.type === 'text' ? p.text : '').join(' ') + ' (the picture is no longer shown)';
   }
+  // make_prop (builder-assets.js, the 3D Prop Studio's modeller as a tool): offered on the
+  // builder page when the player's own key or server is set (the modeller asks that model)
+  const propsOk = () => !!(W?.tfAssets?.runMakeProp && W.tfOwnModel?.get?.()?.model);
+  function enableProps(S) {
+    const has = S.tools.some(t => (t.function || t).name === 'make_prop');
+    if (propsOk() && !has) S.tools = S.tools.concat([W.tfAssets.MAKE_PROP_TOOL]);
+    if (!propsOk() && has) S.tools = S.tools.filter(t => (t.function || t).name !== 'make_prop');
+  }
+  // the props' models (data URLs, tens of KB each) stay here: the server's tools get the
+  // packs without them, and its answers get them back
+  const HEAVY = ['file', 'preview', 'sculta'];
+  function lightWorld(sc) {
+    if (!Array.isArray(sc?.customPacks) || !sc.customPacks.length) return sc;
+    return { ...sc, customPacks: sc.customPacks.map(p => ({ ...p, items: Object.fromEntries(Object.entries(p.items || {}).map(([k, it]) => [k, Object.fromEntries(Object.entries(it || {}).filter(([f]) => !HEAVY.includes(f)))])) })) };
+  }
+  function heavyWorld(sc, from) {
+    if (!sc || typeof sc !== 'object' || !Array.isArray(from?.customPacks)) return sc;
+    if (!Array.isArray(sc.customPacks)) { sc.customPacks = from.customPacks; return sc; }
+    for (const p of sc.customPacks) { const q = from.customPacks.find(x => x.id === p.id); if (!q) continue; for (const [k, it] of Object.entries(p.items || {})) { const o = q.items?.[k]; if (o) for (const f of HEAVY) if (o[f] != null && it[f] == null) it[f] = o[f]; } }
+    return sc;
+  }
+  async function toolPost(S, body) {
+    const d = await post('/api/worldgen/tool', { ...body, scenario: lightWorld(body.scenario) });
+    if (d?.scenario) d.scenario = heavyWorld(d.scenario, body.scenario);
+    if (d?.done?.scenario) d.done.scenario = heavyWorld(d.done.scenario, body.scenario);
+    return d;
+  }
   async function enableSight(S) {
     S.sees = await backendSees(S.backend);
     if (S.sees && !S.tools.some(t => (t.function || t).name === 'view_map')) S.tools = S.tools.concat([VIEW_TOOL]);
@@ -480,6 +511,16 @@
             d = { result: { ok: true, note: v.url && S.sees ? 'the picture follows in the next message' : 'no picture: the grid below', map: v.text }, log: 'looked at the map' + (c.args?.section ? ' of ' + c.args.section : '') };
             if (v.url && S.sees) pictures.push({ url: v.url, section: c.args?.section || '' });
           }
+        } else if (c.name === 'make_prop' && propsOk()) {
+          // a sub-agent with its own messages: only its short result comes back into this history
+          let shown = 0;
+          const r = await W.tfAssets.runMakeProp(c.args || {}, { scenario: S.scenario, signal: aborter?.signal, onProgress: p => {
+            const now = Date.now(); if (now - shown < 500) return; shown = now;
+            const k = n => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : n;
+            say(emit, `step ${S.steps}: making the prop "${p.prop}": ${p.round ? 'turn ' + p.round + ', ' : ''}${p.label || p.phase}${p.thought ? ' · ' + k(p.thought) + ' thought' : ''}${p.chars ? ' · ' + k(p.chars) + ' written' : ''}…`, { step: S.steps });
+          } }).catch(e => ({ result: { error: 'make_prop failed: ' + e.message } }));
+          if (r.scenario) { S.history.push(JSON.stringify(S.scenario)); if (S.history.length > 80) S.history.shift(); S.scenario = r.scenario; S.version++; S.lastChange = { sig, version: S.version }; }
+          d = { result: r.result, log: r.log || ('make_prop: ' + (r.result?.error || 'done')) };
         } else if (c.name === 'undo') {
           const prev = S.history.pop();
           if (prev) { S.scenario = JSON.parse(prev); S.version++; d = { result: { ok: true }, log: 'took back the last change' }; } else d = { result: { error: 'nothing to take back' }, log: 'undo: nothing to take back' };
@@ -487,7 +528,7 @@
           // the same change again on the same world: already done (it would change nothing)
           d = { result: { ok: true, unchanged: true, note: `already done: this exact call was made last time and the world has not changed since. Do not repeat it. Next: ${nextStep(S)}.` }, log: `${c.name}: already done (repeated)`, repeat: true };
         } else {
-          try { d = await post('/api/worldgen/tool', { scenario: S.scenario, name: c.name, args: c.args, prompt: S.prompt, fresh: S.fresh }); }
+          try { d = await toolPost(S, { scenario: S.scenario, name: c.name, args: c.args, prompt: S.prompt, fresh: S.fresh }); }
           catch (e) { d = { result: { error: 'the tool could not run: ' + e.message }, log: `${c.name}: ${e.message}` }; }
           if (d.changed && d.scenario) { S.history.push(JSON.stringify(S.scenario)); if (S.history.length > 80) S.history.shift(); S.scenario = d.scenario; S.version++; S.lastChange = { sig, version: S.version }; }
           if (c.name === 'validate' && Array.isArray(d.result?.problems)) S.problems = d.result.problems;
@@ -527,15 +568,15 @@
       return emit('failed', { error: `${B.name} ${why} before building anything${said ? ' (' + said.slice(0, 200) + ')' : ''}. Try again, or turn agent mode off to have it write the world as one answer.`, noTools: why === 'stopped calling tools' });
     }
     say(emit, `the agent ${why}: checking what was built…`);
-    const d = await post('/api/worldgen/tool', { scenario: S.scenario, name: 'finish', args: { summary: stopping ? 'Stopped by the player.' : `The agent ${why}; what it built was checked and completed.` }, prompt: S.prompt, fresh: S.fresh, auto: true }).catch(e => ({ result: { problems: [e.message] } }));
+    const d = await toolPost(S, { scenario: S.scenario, name: 'finish', args: { summary: stopping ? 'Stopped by the player.' : `The agent ${why}; what it built was checked and completed.` }, prompt: S.prompt, fresh: S.fresh, auto: true }).catch(e => ({ result: { problems: [e.message] } }));
     if (d.done) { if (d.done.auto?.length) S.log.push('completed by code: ' + d.done.auto.join('; ')); return done(emit, d.done, t0, why); }
     emit('failed', { error: `${B.name} ${why}, and the world could not be completed: ${(d.result?.problems || []).slice(0, 4).join('; ')}. Try again (runs differ), ask for a smaller world, or turn agent mode off to have the model write it as one answer.` });
   }
   async function done(emit, d, t0, why = '') {
     const S = session;
     // the server's record and link, as other built worlds (no request: the checks already ran)
-    let saved = null; try { saved = await post('/api/finish', { scenario: d.scenario, model: S.backend.name + ' (agent)', ms: Date.now() - t0, mode: 'agent' }); } catch {}
-    const finalScn = saved?.scenario || d.scenario;
+    let saved = null; try { saved = await post('/api/finish', { scenario: lightWorld(d.scenario), model: S.backend.name + ' (agent)', ms: Date.now() - t0, mode: 'agent' }); } catch {}
+    const finalScn = heavyWorld(saved?.scenario || d.scenario, d.scenario);
     S.scenario = finalScn; S.history.push(JSON.stringify(finalScn));
     const cost = S.cost ? ` · $${S.cost.toFixed(4)}` : '';
     const auto = d.auto?.length ? ` (The agent ${why || 'ended early'}; code completed: ${d.auto.join('; ')}.)` : why ? ` (The agent ${why}.)` : '';
@@ -561,7 +602,7 @@
     try {
       const d = await start({ prompt, ...(+opts.sections > 1 ? { sections: +opts.sections, shape: opts.shape || 'auto' } : {}) });
       session = fresh(backend, d, {}, prompt);
-      await enableSight(session);
+      await enableSight(session); enableProps(session);
       say(emit, `agent mode: ${backend.name} builds the world with tools${+opts.sections > 1 ? ` in ${opts.sections} sections` : ''}`);
       await loop(emit, t0);
     } catch (e) { emit('failed', { error: String(e?.message || e) }); }
@@ -581,7 +622,7 @@
         session.scenario = scenario; session.fresh = false;
       }
       session.log.push(opts.review ? `review round ${opts.review.round} of ${opts.review.rounds}` : 'the player asked: ' + String(request).slice(0, 160));
-      await enableSight(session);
+      await enableSight(session); enableProps(session);
       if (session.sees && opts.review) { const u = session.messages[session.messages.length - 1]; if (u?.role === 'user' && typeof u.content === 'string') u.content += '\n\nYou can see pictures: call view_map (for each section too) to look at the world as a player will.'; }
       session.steps = 0; session.cost = 0; session.tokens = 0; session.version = 1;   // the step cap and the budget are per request; the world exists
       session.lastChange = null;

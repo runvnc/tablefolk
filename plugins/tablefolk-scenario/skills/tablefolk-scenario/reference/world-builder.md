@@ -319,7 +319,14 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   `section`) with the text grid; the picture goes to the model after that
   step's tool results, only the newest one stays in the conversation, and
   each review round asks it to look. The agent history shows the pictures it
-  looked at. Otherwise: Each round the map editor draws the whole map
+  looked at. With your own key or local server set, the agent also gets
+  **make_prop**, during a build or a later request ("add a dragon-skull
+  throne"): the 3D Prop Studio's modeller runs as a sub-agent with its own
+  conversation (the world agent gets back only the result: the new object
+  type, its size and materials), textures it if "paint textures when done"
+  is on, and adds the prop to the world's Custom Props pack; the agent then
+  places it like any object. The studio (Assets & Packs) shows the last
+  prop it made, with the modeller's transcript, to keep improving. Otherwise: Each round the map editor draws the whole map
   at once (2D tiles, coordinates along the edges) and writes it out as text
   (a glyph map, the rooms, who and what stands where); the model reviews it
   with the scenario (the picture goes along to models that can see; others

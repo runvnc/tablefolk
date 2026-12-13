@@ -18,6 +18,7 @@
  *      - Export/import standalone .pack.json files and raw .glb models
  *
  *   window.tfAssets = { evalSculta, generateWithSculta, paintScultaTextures, generateBlenderScript,
+ *                       addPropToScenario, runMakeProp, MAKE_PROP_TOOL (the world agent's make_prop),
  *                       generateFromImage3D, getImg3dConfig, setImg3dConfig,
  *                       library, exportPack, importGlbFile, slugId }
  */
@@ -497,6 +498,58 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     return { glbDataUrl: bytesToDataUrl(glb, 'model/gltf-binary'), glbBytes: glb.length, textures, transcript };
   }
 
+  // ---- one prop into a world, and the world agent's make_prop tool (the same modeller) ----
+  // addPropToScenario: the item goes into the world's customPacks (the first one, or a new
+  // "Custom Props"); its key is the object type the map and the game use
+  function addPropToScenario(scenario, { id, glbDataUrl, size = [1, 1, 1], preview = '', code = '', packId = '' }) {
+    scenario.customPacks ||= [];
+    let p = (packId && scenario.customPacks.find(x => x.id === packId)) || scenario.customPacks[0];
+    if (!p) { p = { id: 'custom_props', name: 'Custom Props', description: 'Generated and imported 3D props', version: '1.0.0', items: {} }; scenario.customPacks.push(p); }
+    p.items ||= {};
+    const [w, h, d] = size;
+    p.items[id] = { file: glbDataUrl, w, h, d, static: true, fit: 'height', ...(preview ? { preview } : {}), ...(code ? { sculta: code } : {}) };
+    return { packId: p.id, id };
+  }
+  const MAKE_PROP_TOOL = { type: 'function', function: { name: 'make_prop',
+    description: 'Model a new 3D prop that the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). A modelling sub-agent writes, renders and checks the 3D model (about a minute or two; you get back only the result). It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to remake one (same id).',
+    parameters: { type: 'object', properties: {
+      id: { type: 'string', description: 'the new object type, lowercase with _ (e.g. "brass_astrolabe")' },
+      description: { type: 'string', description: 'what it looks like: shape, parts, materials, colours, size in metres' },
+      texture: { type: 'boolean', description: 'paint textures on its materials (slower); default: the builder\'s "paint textures when done" setting' },
+    }, required: ['id', 'description'] } } };
+  // the tool: the same agent as the studio (generateWithSculta, its own messages: only a short
+  // result goes back to the world agent), textures if asked, the item added to the world.
+  // Every run is announced as a 'tf-prop-made' event (the studio shows it, its transcript and
+  // all, to look at or keep improving)
+  async function runMakeProp(args, { scenario, signal, onProgress = () => {}, rounds = 8 } = {}) {
+    const id = slugId(args?.id || args?.description || 'prop'), description = String(args?.description || '').trim();
+    if (!description) return { result: { error: 'give a description: what it looks like, its parts, materials and size' } };
+    const own = (scenario.customPacks || []).flatMap(p => Object.keys(p.items || {}));
+    if (own.length >= 12 && !own.includes(id)) return { result: { error: 'this world already has 12 props of its own: use catalog objects' } };
+    let effort = 'low'; try { effort = localStorage.getItem('tablefolk.scultaEffort') || 'low'; } catch {}
+    let texture = args?.texture; if (texture == null) { try { texture = localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { texture = false; } }
+    let res;
+    try { res = await generateWithSculta({ prompt: description, rounds, effort, signal, onProgress: p => onProgress({ ...p, prop: id }) }); }
+    catch (e) { try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, error: e.message, transcript: e.transcript || [] } })); } catch {} return { result: { error: 'the modeller could not make it: ' + e.message.slice(0, 300) + '. Try a simpler description, or use a catalog object.' } }; }
+    let glb = res.glbDataUrl, glbBytes = res.glbBytes, textures = [], transcript = res.transcript;
+    if (texture && !signal?.aborted) {
+      try { const t = await paintScultaTextures({ code: res.code, prop: description, transcript: [...transcript], onProgress: p => onProgress({ ...p, prop: id }) }); glb = t.glbDataUrl; glbBytes = t.glbBytes; textures = t.textures; transcript = t.transcript; }
+      catch (e) { transcript = [...transcript, { role: 'error', text: 'textures: ' + e.message }]; }
+    }
+    const next = JSON.parse(JSON.stringify(scenario));
+    const where = addPropToScenario(next, { id, glbDataUrl: glb, size: res.size, preview: res.isoDataUrl || res.quadDataUrl, code: res.code });
+    const turns = transcript.filter(x => x.role === 'assistant').length;
+    try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, code: res.code, glbDataUrl: glb, glbBytes, size: res.size, previewQuad: res.quadDataUrl, previewIso: res.isoDataUrl, textures, transcript, packId: where.packId } })); } catch {}
+    const chk = sceneChecks(res.obs, res.lint);
+    return {
+      scenario: next,
+      result: { ok: true, type: id, size_m: { w: res.size[0], h: res.size[1], d: res.size[2] }, parts: Object.keys(res.obs?.parts || {}).length,
+        materials: [...new Set((res.code.match(/mat\("([^"]+)"/g) || []).map(m => m.slice(5, -1)))], textured: textures.length > 0,
+        note: `"${id}" is now an object type of this world (${res.ended || 'done'}, ${turns} modelling turns). Place it with object add {type: "${id}", in or x, z}.` + (chk.bad ? ' Its checks still found: ' + chk.lines.slice(1).join('; ') : '') },
+      log: `made the prop "${id}" (${turns} modelling turns${textures.length ? ', textured' : ''}; its transcript is in Assets & Packs)`,
+    };
+  }
+
   // A turning 3D preview of a GLB on a canvas (Babylon from the CDN, as the game loads it,
   // only when a preview is asked for; studio.env for reflections). Returns a dispose().
   let babylonP = null;
@@ -667,6 +720,9 @@ Start by clearing the default scene. Reply with ONLY a single Python code block.
     evalSculta,
     generateWithSculta,
     paintScultaTextures,
+    addPropToScenario,
+    runMakeProp,
+    MAKE_PROP_TOOL,
     preview3d,
     generateBlenderScript,
     generateFromImage3D,

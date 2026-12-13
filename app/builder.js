@@ -657,6 +657,15 @@
     progShow();
     if (!progTimer) progTimer = setInterval(() => { if (!apState.busy) { clearInterval(progTimer); progTimer = 0; apState.prog = null; progShow(); return; } progShow(); }, 500);
   }
+  // a prop the world agent made (make_prop): the studio shows it, its transcript and all, to look
+  // at, keep improving or texture; it is already in the world's pack
+  addEventListener('tf-prop-made', e => {
+    const p = e.detail || {}; if (apState.busy) return;
+    Object.assign(apState, { pipeline: 'sculta', prompt: p.prompt || apState.prompt, propId: p.id || apState.propId, transcript: p.transcript || [], ...(p.packId ? { packId: p.packId } : {}),
+      ...(p.error ? { status: `The world agent could not make "${p.id}": ${p.error}` } : { scultaCode: p.code, glbDataUrl: p.glbDataUrl, glbBytes: p.glbBytes, size: p.size, previewQuad: p.previewQuad, previewIso: p.previewIso, textures: p.textures || [],
+        status: `The world agent made "${p.id}" (it is in the world's pack; the transcript below shows how).` }) });
+    if (tabNow === 'assets') render();
+  });
   // 🎨 Paint textures, from the button or after the agent ("paint textures when done")
   async function runPaintTextures() {
     apState.busy = true; apState.status = 'painting textures…'; apState.prog = null; render();
@@ -696,10 +705,21 @@
       })),
     };
   }
+  // the models back into what came back: the items it had get their files from before; items
+  // the answer added (the agent's make_prop) keep their own; packs it dropped come back
   function heavyPacks(next, before) {
     if (!Array.isArray(before.customPacks) || !before.customPacks.length) return next;
     if (!Array.isArray(next.customPacks)) { next.customPacks = before.customPacks; return next; }
-    next.customPacks = before.customPacks;
+    for (const q of before.customPacks) {
+      const p = next.customPacks.find(x => x.id === q.id);
+      if (!p) { next.customPacks.push(q); continue; }
+      p.items ||= {};
+      for (const [k, it] of Object.entries(q.items || {})) {
+        const n = p.items[k];
+        if (!n) p.items[k] = it;
+        else if (!n.file) { const { hasGlb, ...light } = n; p.items[k] = { ...it, ...light }; }   // its sizes as the answer has them, its model as before
+      }
+    }
     return next;
   }
   function assetsPanel() {
@@ -956,13 +976,9 @@
       remember();
       const pack = ensureCustomPack(apState.packId);
       const id = A().slugId(apState.propId || apState.prompt || 'prop');
-      const [w, h, d] = apState.size || [1, 1, 1];
-      pack.items[id] = {
-        file: apState.glbDataUrl,
-        w, h, d, static: true, fit: 'height',
-        preview: apState.previewIso || apState.previewQuad || apState.conceptImg || '',
-        ...(apState.pipeline === 'sculta' && apState.scultaCode ? { sculta: apState.scultaCode } : {}),
-      };
+      // the same as the world agent's make_prop (builder-assets.js addPropToScenario)
+      A().addPropToScenario(scn, { id, packId: pack.id, glbDataUrl: apState.glbDataUrl, size: apState.size || [1, 1, 1],
+        preview: apState.previewIso || apState.previewQuad || apState.conceptImg || '', code: apState.pipeline === 'sculta' ? apState.scultaCode : '' });
       apState.status = `Added "${id}" to pack "${pack.name || pack.id}" — find it under Custom packs in the Map Editor!`;
       render(); mapSoon();
     }
