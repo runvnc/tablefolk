@@ -7,6 +7,8 @@
  *        The model gets the engine's own spec (engine.spec() + topics); a compile error
  *        goes back with its line, lint findings with the quad-view render; every round
  *        is in `transcript` (result.transcript / err.transcript), shown in the studio.
+ *      - Paint textures: unwrap() every part, a texture prompt per material from the model,
+ *        tfPaint paints it (made seamless), the JPEGs go into the GLB (paintScultaTextures)
  *   2. Image -> 3D Server (local Hunyuan3D-2 / TRELLIS / custom GPU endpoint):
  *      - POST <url>/generate with { image: base64 } -> .glb bytes (or { glb_base64 })
  *   3. Blender (bpy) script generator:
@@ -15,7 +17,7 @@
  *      - Save/load/delete reusable asset packs in this browser
  *      - Export/import standalone .pack.json files and raw .glb models
  *
- *   window.tfAssets = { evalSculta, generateWithSculta, generateBlenderScript,
+ *   window.tfAssets = { evalSculta, generateWithSculta, paintScultaTextures, generateBlenderScript,
  *                       generateFromImage3D, getImg3dConfig, setImg3dConfig,
  *                       library, exportPack, importGlbFile, slugId }
  */
@@ -252,6 +254,154 @@ Rules:
     throw fail(`Sculta generation failed after ${rounds} tries: ${lastErr}`);
   }
 
+  // ---- painted textures for a Sculta prop ----
+  // Sculta's mat() takes a colour only. paintScultaTextures re-evaluates the code with
+  // unwrap() on every part (LSCM UVs), has the model write a texture prompt per material,
+  // paints each with the Pictures panel's painter (tfPaint, kind 'texture'), makes it
+  // seamless, scales each part's UVs so a tile covers about `tile` metres, and puts the
+  // JPEGs into the GLB (baseColorTexture, REPEAT sampler).
+  //   -> { glbDataUrl, glbBytes, textures: [{ material, prompt, image }] }
+  const dataUrlBytes = u => { const b = atob(String(u).split(',')[1] || ''); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+  function parseGlb(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB');
+    let off = 12, json = null, bin = new Uint8Array(0);
+    while (off < bytes.length) {
+      const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true), body = bytes.subarray(off + 8, off + 8 + len);
+      if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(body)); else if (type === 0x004E4942) bin = body.slice();
+      off += 8 + len;
+    }
+    return { json, bin };
+  }
+  function buildGlb(json, bin) {
+    const pad = (n, m = 4) => (m - (n % m)) % m;
+    let jb = new TextEncoder().encode(JSON.stringify(json));
+    const jp = pad(jb.length), bp = pad(bin.length);
+    const total = 12 + 8 + jb.length + jp + 8 + bin.length + bp;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jb.length + jp, true); dv.setUint32(16, 0x4E4F534A, true); out.set(jb, 20); out.fill(0x20, 20 + jb.length, 20 + jb.length + jp);
+    let o = 20 + jb.length + jp;
+    dv.setUint32(o, bin.length + bp, true); dv.setUint32(o + 4, 0x004E4942, true); out.set(bin, o + 8);
+    return out;
+  }
+  // seamless: the picture shifted by half (continuous across the tile's edges) shows near
+  // the edges, the picture itself in the middle (hiding the shifted copy's cross)
+  async function seamless(dataUrl, size = 256) {
+    const img = await createImageBitmap(new Blob([dataUrlBytes(dataUrl)], { type: 'image/jpeg' }));
+    const cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
+    g.drawImage(img, 0, 0, size, size); const a = g.getImageData(0, 0, size, size);
+    const h = size / 2, sh = document.createElement('canvas'); sh.width = sh.height = size; const g2 = sh.getContext('2d');
+    g2.drawImage(cv, h, h, h, h, 0, 0, h, h); g2.drawImage(cv, 0, h, h, h, h, 0, h, h); g2.drawImage(cv, h, 0, h, h, 0, h, h, h); g2.drawImage(cv, 0, 0, h, h, h, h, h, h);
+    const b = g2.getImageData(0, 0, size, size), o = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const e = Math.min(x, y, size - 1 - x, size - 1 - y) / (size * 0.22), w = e >= 1 ? 1 : e * e * (3 - 2 * e), k = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) o.data[k + c] = a.data[k + c] * w + b.data[k + c] * (1 - w);
+      o.data[k + 3] = 255;
+    }
+    g.putImageData(o, 0, 0); if (img.close) img.close();
+    return cv.toDataURL('image/jpeg', 0.85);
+  }
+  async function texturePrompts(prop, mats, note) {
+    const list = mats.map(m => `- ${m.name}: colour rgb(${m.rgb.map(v => Math.round(v * 255)).join(',')})${m.metallic >= 0.5 ? ', metal' : ''}`).join('\n');
+    const fallback = Object.fromEntries(mats.map(m => [m.name, `${m.name.replace(/[_-]+/g, ' ')} surface${m.metallic >= 0.5 ? ', metal' : ''}`]));
+    if (!window.tfOwnModel?.get?.()?.baseURL) return fallback;
+    const ask = `A 3D game prop: "${prop}". Its materials:\n${list}\nFor each material write a short image prompt (6 to 14 words) for a seamless, tileable, flat surface texture of it, seen straight on, matching its colour and the prop (e.g. "weathered dark oak planks, fine wood grain"). No objects, no scenes, no lighting words. Reply with ONLY a JSON object {"material name": "prompt", ...}.`;
+    note({ role: 'user', text: ask });
+    try {
+      const ans = await askLLMFull([{ role: 'user', content: ask }], { maxTokens: 4000 });
+      note({ role: 'assistant', text: ans.content, finish: ans.finish, model: ans.model });
+      const j = JSON.parse((ans.content.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+      return Object.fromEntries(mats.map(m => [m.name, String(j[m.name] || fallback[m.name]).slice(0, 200)]));
+    } catch (e) { note({ role: 'error', text: 'texture prompts: ' + e.message + ' (using the material names)' }); return fallback; }
+  }
+  async function paintScultaTextures({ code, prop = '', tile = 0.5, onStatus = () => {}, onTranscript = () => {}, transcript = [], only = null } = {}) {
+    if (!window.tfPaint?.paint) throw new Error('The Pictures painter is not loaded on this page.');
+    const note = t => { transcript.push(t); try { onTranscript(transcript); } catch {} };
+    const engine = await getSculta(), ses = engine.createSession();
+    let json, bin, parts;
+    try {
+      const obs = ses.eval(code, { strict: false });
+      if (obs.ok === false || obs.error) throw new Error(obs.error || obs.text);
+      parts = obs.parts || {};
+      onStatus('unwrapping UVs…');
+      for (const n of Object.keys(parts)) { try { ses.eval(`${n} = ${n} | unwrap()`, { strict: false }); } catch (e) { note({ role: 'sculta', ok: false, text: `unwrap(${n}): ${e.message}` }); } }
+      ({ json, bin } = parseGlb(ses.exportSceneBytes('glb')));
+    } finally { try { ses.dispose(); } catch {} }
+    const mats = (json.materials || []).map((m, i) => ({ i, name: m.name || 'material' + i, rgb: (m.pbrMetallicRoughness?.baseColorFactor || [0.7, 0.7, 0.7]).slice(0, 3).map(v => Math.pow(v, 1 / 2.2)), metallic: m.pbrMetallicRoughness?.metallicFactor || 0 }))
+      .filter(m => !only || only.includes(m.name)).slice(0, 8);
+    if (!mats.length) throw new Error('The prop has no materials to texture (give its parts mat("name", ...)).');
+    note({ role: 'sculta', ok: true, text: `unwrapped ${Object.keys(parts).length} part(s); materials: ${mats.map(m => m.name).join(', ')}` });
+    onStatus('writing texture prompts…');
+    const prompts = await texturePrompts(prop, mats, note);
+    // UVs: each accessor once, scaled by its part's size (the LSCM atlas fills [0,1] at about half)
+    const seen = new Set();
+    for (const mesh of json.meshes || []) {
+      const area = parts[mesh.name]?.surface_area || 1, k = Math.max(0.25, Math.sqrt(area / 0.5) / tile);
+      for (const p of mesh.primitives || []) {
+        const ai = p.attributes?.TEXCOORD_0; if (ai == null || seen.has(ai)) continue; seen.add(ai);
+        const acc = json.accessors[ai], bv = json.bufferViews[acc.bufferView], stride = bv.byteStride || 8;
+        const dv = new DataView(bin.buffer, bin.byteOffset + (bv.byteOffset || 0) + (acc.byteOffset || 0));
+        for (let v = 0; v < acc.count; v++) for (let c = 0; c < 2; c++) dv.setFloat32(v * stride + c * 4, dv.getFloat32(v * stride + c * 4, true) * k, true);
+        delete acc.min; delete acc.max;
+      }
+    }
+    const textures = [], chunks = [];
+    let binLen = bin.length + ((4 - bin.length % 4) % 4);
+    json.images ||= []; json.textures ||= []; json.samplers ||= [];
+    const sampler = json.samplers.push({ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }) - 1;
+    for (const [n, m] of mats.entries()) {
+      onStatus(`painting the ${m.name} texture (${n + 1}/${mats.length})…`);
+      let img;
+      try { img = await seamless(await window.tfPaint.paint(prompts[m.name], { kind: 'texture', onStatus: s => onStatus(`${m.name}: ${s}`) })); }
+      catch (e) { note({ role: 'error', text: `painting ${m.name}: ${e.message}` }); continue; }
+      note({ role: 'sculta', ok: true, text: `painted ${m.name}: ${prompts[m.name]}`, image: img });
+      const bytes = dataUrlBytes(img);
+      json.bufferViews.push({ buffer: 0, byteOffset: binLen, byteLength: bytes.length });
+      chunks.push([binLen, bytes]); binLen += bytes.length + ((4 - bytes.length % 4) % 4);
+      json.images.push({ bufferView: json.bufferViews.length - 1, mimeType: 'image/jpeg', name: m.name });
+      json.textures.push({ sampler, source: json.images.length - 1 });
+      const pbr = (json.materials[m.i].pbrMetallicRoughness ||= {});
+      const a = pbr.baseColorFactor?.[3] ?? 1;
+      pbr.baseColorFactor = [1, 1, 1, a];   // the painting carries the colour
+      pbr.baseColorTexture = { index: json.textures.length - 1 };
+      textures.push({ material: m.name, prompt: prompts[m.name], image: img });
+    }
+    if (!textures.length) throw new Error('No texture could be painted (see the transcript).');
+    const out = new Uint8Array(binLen); out.set(bin, 0); for (const [o, b] of chunks) out.set(b, o);
+    json.buffers[0].byteLength = binLen;
+    const glb = buildGlb(json, out);
+    return { glbDataUrl: bytesToDataUrl(glb, 'model/gltf-binary'), glbBytes: glb.length, textures, transcript };
+  }
+
+  // A turning 3D preview of a GLB on a canvas (Babylon from the CDN, as the game loads it,
+  // only when a preview is asked for; studio.env for reflections). Returns a dispose().
+  let babylonP = null;
+  const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s); });
+  function babylon() {
+    return babylonP ||= (window.BABYLON?.SceneLoader ? Promise.resolve() : loadScript('https://cdn.babylonjs.com/babylon.js').then(() => loadScript('https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js')))
+      .catch(e => { babylonP = null; throw e; });
+  }
+  async function preview3d(canvas, glbDataUrl) {
+    await babylon();
+    const B = window.BABYLON, engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true }), scene = new B.Scene(engine);
+    scene.clearColor = new B.Color4(0.93, 0.95, 0.97, 1);
+    try { scene.environmentTexture = B.CubeTexture.CreateFromPrefilteredData('/app/vendor/studio.env', scene); scene.environmentIntensity = 0.9; } catch {}
+    new B.HemisphericLight('h', new B.Vector3(0.3, 1, 0.2), scene).intensity = 0.6;
+    const blob = new Blob([dataUrlBytes(glbDataUrl)], { type: 'model/gltf-binary' }), url = URL.createObjectURL(blob);
+    try { await B.SceneLoader.AppendAsync('', url, scene, null, '.glb'); } finally { URL.revokeObjectURL(url); }
+    const meshes = scene.meshes.filter(m => m.getTotalVertices() > 0);
+    let min = new B.Vector3(Infinity, Infinity, Infinity), max = min.scale(-1);
+    for (const m of meshes) { m.computeWorldMatrix(true); const bb = m.getBoundingInfo().boundingBox; min = B.Vector3.Minimize(min, bb.minimumWorld); max = B.Vector3.Maximize(max, bb.maximumWorld); }
+    const c = min.add(max).scale(0.5), r = Math.max(0.3, B.Vector3.Distance(min, max));
+    const cam = new B.ArcRotateCamera('c', -Math.PI / 4, 1.1, r * 1.35, c, scene);
+    cam.attachControl(canvas, true); cam.wheelPrecision = 200 / r; cam.minZ = r / 100;
+    scene.onBeforeRenderObservable.add(() => { if (!cam._userMoved) cam.alpha += 0.006; });
+    canvas.addEventListener('pointerdown', () => { cam._userMoved = true; }, { once: true });
+    engine.runRenderLoop(() => scene.render());
+    return () => { try { engine.stopRenderLoop(); scene.dispose(); engine.dispose(); } catch {} };
+  }
+
   async function generateBlenderScript({ prompt, conceptImage = null, onStatus = () => {} } = {}) {
     prompt = String(prompt || '').trim();
     if (!prompt) throw new Error('Describe the 3D prop first.');
@@ -393,6 +543,8 @@ Start by clearing the default scene. Reply with ONLY a single Python code block.
   window.tfAssets = {
     evalSculta,
     generateWithSculta,
+    paintScultaTextures,
+    preview3d,
     generateBlenderScript,
     generateFromImage3D,
     getImg3dConfig,

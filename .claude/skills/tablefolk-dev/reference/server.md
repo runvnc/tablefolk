@@ -338,8 +338,21 @@ is the scenario skill's `server.md`; this is how it works inside.
   with the quad-view render. Three rounds; a later round that breaks keeps
   the last model that compiled. `transcript` (result or `err.transcript`)
   is shown under the status as "Transcript · N rounds", live, with Copy.
-  Texturing: `unwrap()` gives the GLB `TEXCOORD_0`, but `mat()` takes no
-  image and nothing paints one yet.
+  **Paint textures** (paintScultaTextures; the studio's 🎨 button, after a
+  Sculta prop compiled): the code is evaluated again with
+  `name = name | unwrap()` for every part (LSCM UVs), the model writes a
+  short texture prompt per material (JSON; the material names if there is
+  no model), `tfPaint.paint(prompt, { kind: 'texture' })` paints each
+  (256 px; "seamless texture, " goes first for tiny-sd) and `seamless()`
+  crossfades it with its half-shifted copy so the edges tile. Each part's
+  UV accessor is scaled by sqrt(surface_area / 0.5) / tile (the atlas fills
+  about half of [0,1]; `tile` = metres a tile covers, 0.5 by default), the
+  JPEGs go into the BIN chunk (images, textures, one REPEAT sampler) and
+  the material's baseColorFactor becomes white (the painting carries the
+  colour). Sculta's PNG renders cannot show textures: `preview3d` loads
+  Babylon from the CDN on demand and turns the GLB on `#apPreview3d`
+  (`/app/vendor/studio.env` for reflections). "Recompile" or a new
+  generation drops the textures (paint them again).
 - **Edit a world** (`#openBar`, above the prompt): `GET /api/worlds`
   (`server/worlds.js` listWorlds: file, title, packages, its showcase
   place, test) lists `scenarios/`; the Bun server reads the folder each

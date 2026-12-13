@@ -604,6 +604,8 @@
     size: [1, 1, 1],
     status: '',
     transcript: [],   // the last Sculta generation, round by round (builder-assets.js)
+    textures: [],     // painted textures in glbDataUrl: [{ material, prompt, image }]
+    tile: 0.5,        // metres a texture tile covers
     busy: false,
     lib: [],
     libLoaded: false,
@@ -625,6 +627,14 @@
         + `</details>`;
     };
     return `<details class="subsec" style="margin:0"><summary>Transcript · ${rounds} round${rounds === 1 ? '' : 's'} <span class="muted" style="font-weight:400">(what the model was told and wrote, Sculta's answers)</span></summary><div style="padding:6px 12px">${t.map(item).join('')}<button type="button" class="small" data-apact="copyTranscript">Copy transcript</button></div></details>`;
+  }
+  // the textured prop turning on #apPreview3d (builder-assets.js preview3d), remounted when render() replaced the canvas
+  let p3dCanvas = null, p3dDispose = null;
+  function mountPreview3d() {
+    const cv = $('apPreview3d');
+    if (cv === p3dCanvas) return;
+    p3dDispose?.(); p3dDispose = null; p3dCanvas = cv;
+    if (cv && apState.glbDataUrl) A().preview3d(cv, apState.glbDataUrl).then(d => { if (p3dCanvas === cv) p3dDispose = d; else d(); }).catch(e => { cv.replaceWith(Object.assign(document.createElement('span'), { className: 'muted', textContent: '3D preview: ' + e.message })); });
   }
   async function refreshPackLib() {
     if (!A()?.library) return;
@@ -659,6 +669,7 @@
     return next;
   }
   function assetsPanel() {
+    setTimeout(mountPreview3d);
     if (!apState.libLoaded && A()?.library) refreshPackLib();
     const cps = scn.customPacks || [];
     const extPacks = scn.packs || [];
@@ -718,8 +729,11 @@
           <div class="toolbar" style="margin:0">
             <button type="button" class="go" data-apact="saveToPack">＋ Add to Asset Pack &amp; Map Palette</button>
             <button type="button" data-apact="dlPreviewGlb">Download .glb</button>
+            ${apState.pipeline === 'sculta' && apState.scultaCode ? `<button type="button" data-apact="paintTextures"${apState.busy ? ' disabled' : ''} title="Paint a seamless texture for each material with the Pictures panel's image model and put it on the prop">🎨 ${apState.textures.length ? 'Paint textures again' : 'Paint textures'}</button><label class="muted" style="font-size:.8rem;display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap" title="How many metres one tile of a texture covers">tile <input id="apTile" type="number" min="0.1" max="4" step="0.1" value="${apState.tile}" style="width:58px"> m</label>` : ''}
           </div>
           <span class="muted">Once added, it appears under <b>Custom packs</b> in the Map Editor Objects palette and loads automatically in 3D when you click Play.</span>
+          ${apState.textures.length ? `<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><canvas id="apPreview3d" width="240" height="240" title="Drag to turn, wheel to zoom" style="width:240px;height:240px;border-radius:8px;border:1px solid var(--line);touch-action:none"></canvas>
+            <div style="display:grid;gap:6px;flex:1;min-width:180px">${apState.textures.map(t => `<div style="display:flex;gap:8px;align-items:center"><img src="${t.image}" alt="" style="width:48px;height:48px;border-radius:6px;border:1px solid var(--line)"><span style="font-size:.82rem"><b>${esc(t.material)}</b> <span class="muted">${esc(t.prompt)}</span></span></div>`).join('')}</div></div>` : ''}
         </div>
       </div>` : ''}
     </div></details>`;
@@ -775,6 +789,7 @@
   document.addEventListener('input', e => {
     const id = e.target?.id;
     if (id === 'apPrompt') apState.prompt = e.target.value;
+    else if (id === 'apTile') apState.tile = Math.min(4, Math.max(0.1, +e.target.value || 0.5));
     else if (id === 'apPropId') apState.propId = e.target.value;
     else if (id === 'apScultaCode') apState.scultaCode = e.target.value;
     else if (id === 'apBlenderCode') apState.blenderCode = e.target.value;
@@ -822,7 +837,7 @@
         const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
         apState.transcript = res.transcript || apState.transcript;
         apState.scultaCode = res.code;
-        apState.glbDataUrl = res.glbDataUrl;
+        apState.glbDataUrl = res.glbDataUrl; apState.textures = [];
         apState.glbBytes = res.glbBytes;
         apState.previewQuad = res.quadDataUrl;
         apState.previewIso = res.isoDataUrl;
@@ -837,7 +852,7 @@
       apState.busy = true; apState.status = 'compiling Sculta-Pipe…'; render();
       try {
         const res = await A().evalSculta(apState.scultaCode);
-        apState.glbDataUrl = res.glbDataUrl;
+        apState.glbDataUrl = res.glbDataUrl; apState.textures = [];
         apState.glbBytes = res.glbBytes;
         apState.previewQuad = res.quadDataUrl;
         apState.previewIso = res.isoDataUrl;
@@ -855,7 +870,7 @@
       apState.busy = true; apState.status = 'generating 3D mesh from concept image…'; render();
       try {
         const res = await A().generateFromImage3D({ imageDataUrl: apState.conceptImg, baseURL: url, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
-        apState.glbDataUrl = res.glbDataUrl;
+        apState.glbDataUrl = res.glbDataUrl; apState.textures = [];
         apState.glbBytes = res.glbBytes;
         apState.previewQuad = res.quadDataUrl;
         apState.previewIso = res.isoDataUrl;
@@ -872,6 +887,18 @@
         apState.blenderCode = await A().generateBlenderScript({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
         apState.status = 'Blender script ready — run with `blender -b -P prop.py`, then import the exported .glb.';
       } catch (err) { apState.status = 'Blender script failed: ' + err.message; }
+      apState.busy = false; render();
+    }
+    else if (act === 'paintTextures' && apState.scultaCode) {
+      syncFields();
+      apState.busy = true; apState.status = 'painting textures…'; render();
+      const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
+      const t = [...(apState.transcript || []), { role: 'user', text: `Paint textures (a tile covers ${apState.tile} m)` }];
+      try {
+        const res = await A().paintScultaTextures({ code: apState.scultaCode, prop: apState.prompt || apState.propId, tile: apState.tile, transcript: t, onTranscript: live, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+        apState.glbDataUrl = res.glbDataUrl; apState.glbBytes = res.glbBytes; apState.textures = res.textures; apState.transcript = res.transcript;
+        apState.status = `Painted ${res.textures.length} texture${res.textures.length === 1 ? '' : 's'} (${(res.glbBytes / 1024).toFixed(1)} KB GLB). The pictures above are the untextured renders; the turning preview has the textures.`;
+      } catch (err) { apState.status = 'Painting textures failed: ' + err.message; apState.transcript = t; }
       apState.busy = false; render();
     }
     else if (act === 'copyTranscript') {

@@ -43,12 +43,13 @@
     sign: ', emblem for a painted wooden shop sign, simple bold shapes, centered',
     poster: ', ink drawing on old parchment, simple lines',
     cover: ', ornate fantasy book cover illustration, centered emblem',
+    texture: ', seamless tileable texture, flat surface seen straight on, even soft lighting, no shadows, fine detail',   // a 3D prop's material (builder-assets.js)
   };
   const NEGATIVE = 'text, letters, words, writing, watermark, signature, blurry, deformed';
   // output sizes [w, h]: covers are book-shaped, tapestries tall
-  const SIZE = { painting: [320, 320], tapestry: [256, 448], sign: [384, 240], poster: [320, 320], cover: [256, 360] };
+  const SIZE = { painting: [320, 320], tapestry: [256, 448], sign: [384, 240], poster: [320, 320], cover: [256, 360], texture: [256, 256] };
   // generation sizes [w, h] (multiples of 64 for SD / Flux / OpenAI endpoints; resized to SIZE afterwards)
-  const GEN_SIZE = { painting: [512, 512], tapestry: [512, 768], sign: [768, 512], poster: [512, 512], cover: [512, 768] };
+  const GEN_SIZE = { painting: [512, 512], tapestry: [512, 768], sign: [768, 512], poster: [512, 512], cover: [512, 768], texture: [512, 512] };
 
   function rawCfg() {
     try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch { return {}; }
@@ -378,6 +379,7 @@
     // the kind first: tiny-sd heeds the front of a prompt most (the AI's prompts and the editor's alike)
     if (kind === 'painting' && !/painting/i.test(prompt)) prompt = 'painting ' + prompt;
     if (kind === 'tapestry' && !/tapestry/i.test(prompt)) prompt = 'woven tapestry ' + prompt;
+    if (kind === 'texture' && !/^seamless/i.test(prompt)) prompt = 'seamless texture, ' + prompt;
     if (/^(painting|woven tapestry)\s*$/i.test(prompt)) throw new Error('write what it shows first');
 
     const cfg = getConfig();

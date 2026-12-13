@@ -246,6 +246,13 @@ workspace below:
   in this browser only; save a file (**.zip**, **.json**, **Share as a
   picture**) to keep it anywhere else.
 
+In **Assets & Packs**, the 3D Prop Studio builds a prop with Sculta from a
+description; **Transcript** shows each round (what the model wrote and what
+Sculta answered), and **🎨 Paint textures** paints a texture for each of its
+materials with the Pictures panel's painter and wraps it onto the prop
+("tile": how many metres one tile of a texture covers). A turning preview
+shows the textured prop.
+
 The **Pictures** panel's model is a dropdown too: OpenRouter's models that
 make images (newest first), or the models your image server lists (Forge /
 A1111 checkpoints, an OpenAI-style `/v1/models`), with **another model…** to
