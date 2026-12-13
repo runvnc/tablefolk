@@ -327,6 +327,19 @@ is the scenario skill's `server.md`; this is how it works inside.
   public `/api/v1/models` filtered on `architecture.output_modalities`
   containing `image`, newest first; a server's from `probeA1111` /
   `probeOpenAI`.
+- **3D Prop Studio, Sculta** (`app/builder-assets.js` generateWithSculta,
+  the Assets & Packs tab): the system prompt carries the engine's own spec
+  (`engine.spec()` plus the `curves`, `deform` and `scene` topics; the
+  hand-written `SCULTA_SPEC` only if the WASM fails to load). Each round:
+  the model's reply (max_tokens 8000: a thinking model used to spend
+  2400 on reasoning and answer nothing), then Sculta's verdict back to it:
+  a compile error with the failing line quoted, an empty or code-less
+  reply named as such, or lint `findings` (the field `ses.lint()` returns)
+  with the quad-view render. Three rounds; a later round that breaks keeps
+  the last model that compiled. `transcript` (result or `err.transcript`)
+  is shown under the status as "Transcript · N rounds", live, with Copy.
+  Texturing: `unwrap()` gives the GLB `TEXCOORD_0`, but `mat()` takes no
+  image and nothing paints one yet.
 - **Edit a world** (`#openBar`, above the prompt): `GET /api/worlds`
   (`server/worlds.js` listWorlds: file, title, packages, its showcase
   place, test) lists `scenarios/`; the Bun server reads the folder each

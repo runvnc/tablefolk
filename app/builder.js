@@ -603,10 +603,29 @@
     glbBytes: 0,
     size: [1, 1, 1],
     status: '',
+    transcript: [],   // the last Sculta generation, round by round (builder-assets.js)
     busy: false,
     lib: [],
     libLoaded: false,
   };
+  // The Sculta generation's transcript: what the model was told, what it wrote, what Sculta
+  // said back (errors, lint, the render it was shown), to see why a prop failed
+  function transcriptHtml(t) {
+    if (!t?.length) return '';
+    const rounds = t.filter(x => x.role === 'assistant').length;
+    const who = { system: 'System prompt', user: 'To the model', assistant: 'The model', sculta: 'Sculta', error: 'Error' };
+    const item = (x, i) => {
+      const head = `${who[x.role] || x.role}${x.role === 'assistant' ? ` · ${esc(x.model || '')}${x.ms ? ' · ' + (x.ms / 1000).toFixed(1) + ' s' : ''}${x.finish ? ' · finish: ' + esc(x.finish) : ''}` : ''}${x.role === 'sculta' ? (x.ok ? ' · ✓' : ' · ✗') : ''}`;
+      const body = x.role === 'assistant' && !String(x.text || '').trim() ? '(empty reply)' : String(x.text || '');
+      const color = x.role === 'sculta' ? (x.ok ? 'var(--ok, #2e7d32)' : 'var(--bad, #c62828)') : x.role === 'error' ? 'var(--bad, #c62828)' : 'var(--muted)';
+      return `<details${x.role === 'system' ? '' : ' open'} style="border-left:3px solid ${color};padding:2px 0 2px 8px;margin:6px 0"><summary style="cursor:pointer;font-size:.82rem;font-weight:600;color:${color}">${head}</summary>`
+        + (x.reasoning ? `<details style="margin:4px 0"><summary class="muted" style="font-size:.78rem;cursor:pointer">its reasoning (end)</summary><pre class="mono" style="white-space:pre-wrap;font-size:.75rem;max-height:220px;overflow:auto;margin:4px 0">${esc(x.reasoning)}</pre></details>` : '')
+        + `<pre class="mono" style="white-space:pre-wrap;font-size:.76rem;max-height:${x.role === 'system' ? 360 : 280}px;overflow:auto;margin:4px 0">${esc(body)}</pre>`
+        + (x.image ? `<img src="${x.image}" alt="" style="width:140px;height:140px;object-fit:contain;border-radius:6px;border:1px solid var(--line);background:#eef2f7">` : '')
+        + `</details>`;
+    };
+    return `<details class="subsec" style="margin:0"><summary>Transcript · ${rounds} round${rounds === 1 ? '' : 's'} <span class="muted" style="font-weight:400">(what the model was told and wrote, Sculta's answers)</span></summary><div style="padding:6px 12px">${t.map(item).join('')}<button type="button" class="small" data-apact="copyTranscript">Copy transcript</button></div></details>`;
+  }
   async function refreshPackLib() {
     if (!A()?.library) return;
     apState.lib = await A().library.list();
@@ -691,6 +710,7 @@
         ${apState.blenderCode ? `<label><span>Blender Python script (run via <code>blender -b -P prop.py</code>)</span><textarea id="apBlenderCode" class="mono" rows="8">${esc(apState.blenderCode)}</textarea></label>` : '<p class="muted" style="margin:0">Generates a runnable Blender 4.x <code>bpy</code> script that exports <code>prop.glb</code>, which you can then drop straight into your Asset Pack.</p>'}
       `}
       ${apState.status ? `<div class="muted" id="apStatus" style="font-size:.86rem">${esc(apState.status)}</div>` : ''}
+      <div id="apTranscript">${transcriptHtml(apState.transcript)}</div>
       ${apState.glbDataUrl ? `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">
         ${apState.previewQuad ? `<img src="${apState.previewQuad}" alt="3D preview" style="width:160px;height:160px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#eef2f7">` : ''}
         <div style="flex:1;min-width:200px;display:grid;gap:6px">
@@ -797,7 +817,10 @@
       syncFields();
       apState.busy = true; apState.status = 'generating Sculta-Pipe 3D prop…'; render();
       try {
-        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; } });
+        apState.transcript = [];
+        const live = t => { apState.transcript = t; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(t); if (wasOpen) el.querySelector('details').open = true; } };
+        const res = await A().generateWithSculta({ prompt: apState.prompt, conceptImage: apState.conceptImg || null, onStatus: s => { apState.status = s; if ($('apStatus')) $('apStatus').textContent = s; }, onTranscript: live });
+        apState.transcript = res.transcript || apState.transcript;
         apState.scultaCode = res.code;
         apState.glbDataUrl = res.glbDataUrl;
         apState.glbBytes = res.glbBytes;
@@ -806,7 +829,7 @@
         apState.size = res.size;
         if (!apState.propId.trim()) apState.propId = A().slugId(apState.prompt);
         apState.status = `Compiled in ${res.ms} ms (${(res.glbBytes / 1024).toFixed(1)} KB GLB).`;
-      } catch (err) { apState.status = 'Sculta generation failed: ' + err.message; }
+      } catch (err) { apState.status = 'Sculta generation failed: ' + err.message + (err.transcript ? ' (the transcript below shows each round)' : ''); if (err.transcript) apState.transcript = err.transcript; }
       apState.busy = false; render();
     }
     else if (act === 'evalSculta') {
@@ -850,6 +873,10 @@
         apState.status = 'Blender script ready — run with `blender -b -P prop.py`, then import the exported .glb.';
       } catch (err) { apState.status = 'Blender script failed: ' + err.message; }
       apState.busy = false; render();
+    }
+    else if (act === 'copyTranscript') {
+      const txt = apState.transcript.map(x => `### ${x.role}${x.model ? ' (' + x.model + ')' : ''}${x.finish ? ' finish=' + x.finish : ''}${x.ok != null ? (x.ok ? ' ok' : ' FAILED') : ''}\n${x.text || '(empty)'}${x.image ? '\n[image]' : ''}`).join('\n\n');
+      try { await navigator.clipboard.writeText(txt); apState.status = 'Copied the transcript.'; if ($('apStatus')) $('apStatus').textContent = apState.status; } catch {}
     }
     else if (act === 'copyBlender') { try { await navigator.clipboard.writeText(apState.blenderCode); apState.status = 'Copied Blender script to clipboard.'; render(); } catch {} }
     else if (act === 'dlBlender') {

@@ -4,6 +4,9 @@
  *   1. Sculta (in-browser WASM, /libs/sculta/sculta.wasm, 0 GPU, ~30 ms):
  *      - Live Sculta-Pipe evaluation -> watertight PBR .glb + quad/iso PNG previews
  *      - AI Prompt (+ optional concept image from tfPaint) -> Sculta-Pipe -> auto-fix loop
+ *        The model gets the engine's own spec (engine.spec() + topics); a compile error
+ *        goes back with its line, lint findings with the quad-view render; every round
+ *        is in `transcript` (result.transcript / err.transcript), shown in the studio.
  *   2. Image -> 3D Server (local Hunyuan3D-2 / TRELLIS / custom GPU endpoint):
  *      - POST <url>/generate with { image: base64 } -> .glb bytes (or { glb_base64 })
  *   3. Blender (bpy) script generator:
@@ -104,7 +107,9 @@ Ops:
   }
 
   // ---- LLM helper (reuses tfOwnModel: Local server or OpenRouter) ----
-  async function askLLM(messages, { maxTokens = 2400 } = {}) {
+  async function askLLM(messages, opts) { return (await askLLMFull(messages, opts)).content; }
+  // the whole answer: content, finish_reason ('length' = it ran out of tokens), reasoning, model
+  async function askLLMFull(messages, { maxTokens = 2400 } = {}) {
     const own = window.tfOwnModel?.get?.();
     if (!own || !own.baseURL || !own.model) {
       throw new Error('Configure a Local server or OpenRouter model at the top of /world first.');
@@ -130,7 +135,8 @@ Ops:
         err.status = r.status;
         throw err;
       }
-      return d?.choices?.[0]?.message?.content || '';
+      const ch = d?.choices?.[0] || {};
+      return { content: ch.message?.content || '', finish: ch.finish_reason || '', reasoning: ch.message?.reasoning || ch.message?.reasoning_content || '', model: d?.model || own.model };
     };
     try {
       return await send(messages);
@@ -152,54 +158,98 @@ Ops:
     return (m ? m[1] : String(text || '')).trim();
   }
 
-  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {} } = {}) {
+  // Sculta's own spec, from the engine (getSpec plus the topics a prop uses), so the model
+  // gets every op the WASM build has; SCULTA_SPEC is the fallback
+  let scultaSpecText = '';
+  async function scultaSpec() {
+    if (scultaSpecText) return scultaSpecText;
+    try {
+      const eng = await getSculta();
+      const main = eng.spec(), topics = ['curves', 'deform', 'scene'].map(t => { try { return eng.specTopic(t); } catch { return ''; } }).filter(Boolean);
+      scultaSpecText = [typeof main === 'string' ? main : JSON.stringify(main), ...topics].join('\n\n')
+        .replace(/ pass --scene \(CLI\) or scene=true \(MCP\) to export\/render ALL parts\)/, ' every named part is exported)')
+        .replace(/\n- Pass `scene: true`[^\n]*/g, '');
+    } catch { scultaSpecText = SCULTA_SPEC; }
+    return scultaSpecText;
+  }
+  const lintFindings = lint => (lint?.findings || lint?.issues || lint?.warnings || []).map(w => typeof w === 'string' ? w : (w.message || w.text || JSON.stringify(w)));
+  // "line 3: ..." -> the error, with that line of the code under it
+  function errWithLine(msg, code) {
+    const n = +(/^line (\d+):/.exec(msg) || [])[1];
+    const line = n ? String(code).split('\n')[n - 1] : '';
+    return line ? `${msg}\n  line ${n} is: ${line.trim().slice(0, 240)}` : msg;
+  }
+
+  // The model writes Sculta-Pipe; each round is compiled; an error (with its line), or
+  // lint findings with the quad-view render, go back to it. Every round is kept in
+  // `transcript` (on the result, or on the error as err.transcript) for the studio to show:
+  //   [{ role: 'system'|'user'|'assistant'|'sculta', text, image?, code?, ok?, finish?, ms? }]
+  async function generateWithSculta({ prompt, conceptImage = null, onStatus = () => {}, onTranscript = () => {}, rounds = 3 } = {}) {
     prompt = String(prompt || '').trim();
     if (!prompt) throw new Error('Describe the 3D prop to generate first.');
     const sys = `You are a 3D game prop modeler writing Sculta-Pipe code for a tabletop RPG (1 square = 1 meter).
-${SCULTA_SPEC}
+${await scultaSpec()}
 Rules:
 - Keep total footprint realistic (typically 0.4m to 1.8m wide, resting cleanly at z=0 via align_z0(0) and on(...)).
 - Give every named part a rich PBR material with mat("name", color=(r,g,b), metallic=..., roughness=...).
 - Use bevel(), revolve(), loft(), torus(), cyl(), box(), cut(), and add() to build recognizable, detailed multi-part props (5 to 18 named parts).
 - Avoid unintended interpenetration; use on(base) to stack parts cleanly or add()/cut() for booleans.
+- Use only the prims and ops listed above, with the argument names shown.
 - Reply with ONLY a single fenced code block containing valid Sculta-Pipe code.`;
-    const userContent = conceptImage
-      ? [
-          { type: 'text', text: `Build this 3D prop in Sculta-Pipe, matching the silhouette and colors of the concept image: ${prompt}` },
-          { type: 'image_url', image_url: { url: conceptImage } },
-        ]
+    const userText = conceptImage
+      ? `Build this 3D prop in Sculta-Pipe, matching the silhouette and colors of the concept image: ${prompt}`
       : `Build this 3D prop in Sculta-Pipe: ${prompt}`;
+    const userContent = conceptImage ? [{ type: 'text', text: userText }, { type: 'image_url', image_url: { url: conceptImage } }] : userText;
     const msgs = [{ role: 'system', content: sys }, { role: 'user', content: userContent }];
+    const transcript = [{ role: 'system', text: sys }, { role: 'user', text: userText, ...(conceptImage ? { image: conceptImage } : {}) }];
+    const note = t => { transcript.push(t); try { onTranscript(transcript); } catch {} };
+    const tell = (text, image) => { msgs.push({ role: 'user', content: image ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: image } }] : text }); note({ role: 'user', text, ...(image ? { image } : {}) }); };
+    const fail = m => { const e = new Error(m); e.transcript = transcript; return e; };
 
-    let code = '', result = null, lastErr = '';
-    for (let round = 1; round <= 3; round++) {
-      onStatus(round === 1 ? 'asking LLM for Sculta-Pipe model…' : `refining Sculta model (pass ${round}/3)…`);
-      const reply = await askLLM(msgs);
-      code = extractCode(reply);
-      msgs.push({ role: 'assistant', content: '```sculta\n' + code + '\n```' });
-      onStatus(`compiling Sculta WASM (pass ${round}/3)…`);
+    let code = '', result = null, lastErr = '', good = null;   // good: the last round that compiled
+    // a later round that breaks keeps the model that compiled, with a note
+    const keep = () => { note({ role: 'sculta', ok: true, text: 'kept the model from the last round that compiled' }); return { ...good, transcript }; };
+    for (let round = 1; round <= rounds; round++) {
+      onStatus(round === 1 ? 'asking LLM for Sculta-Pipe model…' : `refining Sculta model (pass ${round}/${rounds})…`);
+      const t0 = performance.now();
+      let ans;
+      try { ans = await askLLMFull(msgs, { maxTokens: 8000 }); } catch (e) { note({ role: 'error', text: e.message }); throw fail(e.message); }
+      const hasFence = /```/.test(ans.content);
+      code = extractCode(ans.content);
+      note({ role: 'assistant', text: ans.content, code, finish: ans.finish, model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
+      msgs.push({ role: 'assistant', content: ans.content || '(empty reply)' });
+      // nothing to compile: say why, not "the script is empty"
+      if (!code || (!hasFence && !/=/.test(code))) {
+        lastErr = !ans.content.trim()
+          ? (ans.finish === 'length' ? 'the reply was empty: the model used all its tokens (on thinking?) before writing code' : 'the reply was empty')
+          : 'the reply had no Sculta-Pipe code block';
+        note({ role: 'sculta', ok: false, text: lastErr });
+        if (round === rounds) { if (good) return keep(); throw fail(`Sculta generation failed after ${rounds} tries: ${lastErr}`); }
+        tell(`Your reply had no code to compile (${lastErr}). Reply with ONLY one fenced \`\`\`sculta code block holding the full Sculta-Pipe program, without long reasoning.`);
+        continue;
+      }
+      onStatus(`compiling Sculta WASM (pass ${round}/${rounds})…`);
       try {
         result = await evalSculta(code, { strict: false });
-        const warns = (result.lint?.issues || result.lint?.warnings || []).map(w => typeof w === 'string' ? w : (w.message || JSON.stringify(w)));
-        if (round === 1 && warns.length > 0) {
-          // Give the model one chance to fix geometry/lint warnings using the quad-view preview
-          msgs.push({
-            role: 'user',
-            content: [
-              { type: 'text', text: `Compiled OK (${result.ms} ms), but lint reported:\n${warns.slice(0, 6).join('\n')}\nLook at the quad-view render and fix any floating/intersecting parts or improve silhouette/detail. Reply with the full updated Sculta-Pipe code block only.` },
-              { type: 'image_url', image_url: { url: result.quadDataUrl } },
-            ],
-          });
-          continue;
-        }
-        return { code, ...result };
       } catch (e) {
-        lastErr = e.message;
-        if (round === 3) throw new Error(`Sculta compile failed after 3 tries: ${lastErr}`);
-        msgs.push({ role: 'user', content: `Sculta error:\n${lastErr}\nFix the syntax/operation and return the full corrected Sculta-Pipe code block only.` });
+        lastErr = errWithLine(e.message, code);
+        note({ role: 'sculta', ok: false, text: lastErr });
+        if (round === rounds) { if (good) return keep(); throw fail(`Sculta compile failed after ${rounds} tries: ${lastErr}`); }
+        tell(`Sculta error:\n${lastErr}\nFix it and return the full corrected Sculta-Pipe code block only.`);
+        continue;
       }
+      good = { code, ...result };
+      const warns = lintFindings(result.lint);
+      note({ role: 'sculta', ok: true, text: `compiled in ${result.ms} ms` + (warns.length ? `; lint: ${warns.length} finding(s)\n${warns.slice(0, 6).join('\n')}` : '; lint clean') + '\n' + String(result.obs?.text || '').slice(0, 1500), image: result.quadDataUrl });
+      if (round < rounds && warns.length) {
+        // one look at the quad-view render to fix what lint found
+        tell(`Compiled OK (${result.ms} ms), but lint reported:\n${warns.slice(0, 6).join('\n')}\nLook at the quad-view render and fix any floating/intersecting parts or improve silhouette/detail. Reply with the full updated Sculta-Pipe code block only.`, result.quadDataUrl);
+        continue;
+      }
+      return { code, ...result, transcript };
     }
-    return { code, ...result };
+    if (result) return { code, ...result, transcript };
+    throw fail(`Sculta generation failed after ${rounds} tries: ${lastErr}`);
   }
 
   async function generateBlenderScript({ prompt, conceptImage = null, onStatus = () => {} } = {}) {
