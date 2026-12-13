@@ -644,7 +644,7 @@
   let progTimer = 0;
   function progShow() {
     const p = apState.prog, box = $('apProg'); if (!box) return;
-    box.hidden = !(apState.busy && p); if (!p) return;
+    box.hidden = !((apState.busy || apState.extProp) && p); if (!p) return;
     const secs = Math.round((Date.now() - p.t0) / 1000), k = n => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
     $('apProgBar').style.width = Math.round(Math.min(1, p.frac || 0) * 100) + '%';
     $('apProgLabel').textContent = (p.round ? `Turn ${p.round} (of up to ${p.rounds}) · ` : '') + (p.label || PHASE[p.phase] || p.phase || '') + '…';
@@ -655,12 +655,19 @@
     const prev = apState.prog;
     apState.prog = { ...p, t0: prev && prev.round === p.round && prev.phase !== 'painting' === (p.phase !== 'painting') ? prev.t0 : Date.now() };
     progShow();
-    if (!progTimer) progTimer = setInterval(() => { if (!apState.busy) { clearInterval(progTimer); progTimer = 0; apState.prog = null; progShow(); return; } progShow(); }, 500);
+    if (!progTimer) progTimer = setInterval(() => { if (!apState.busy && !apState.extProp) { clearInterval(progTimer); progTimer = 0; apState.prog = null; progShow(); return; } progShow(); }, 500);
   }
   // a prop the world agent made (make_prop): the studio shows it, its transcript and all, to look
   // at, keep improving or texture; it is already in the world's pack
-  addEventListener('tf-prop-made', e => {
+  // ...and while it works: its transcript fills in and the bar moves (the studio's own run comes first)
+  addEventListener('tf-prop-progress', e => {
     const p = e.detail || {}; if (apState.busy) return;
+    if (apState.extProp !== p.id) { apState.extProp = p.id; Object.assign(apState, { pipeline: 'sculta', prompt: p.prompt || apState.prompt, propId: p.id || apState.propId, transcript: [] }); apState.status = `The world agent is making "${p.id}"…`; if (tabNow === 'assets') render(); }
+    if (p.transcript) { apState.transcript = p.transcript; const el = $('apTranscript'); if (el) { const wasOpen = el.querySelector('details')?.open; el.innerHTML = transcriptHtml(p.transcript); if (wasOpen) el.querySelector('details').open = true; } }
+    if (p.progress) progress(p.progress);
+  });
+  addEventListener('tf-prop-made', e => {
+    const p = e.detail || {}; apState.extProp = null; if (apState.busy) return;
     Object.assign(apState, { pipeline: 'sculta', prompt: p.prompt || apState.prompt, propId: p.id || apState.propId, transcript: p.transcript || [], ...(p.packId ? { packId: p.packId } : {}),
       ...(p.error ? { status: `The world agent could not make "${p.id}": ${p.error}` } : { scultaCode: p.code, glbDataUrl: p.glbDataUrl, glbBytes: p.glbBytes, size: p.size, previewQuad: p.previewQuad, previewIso: p.previewIso, textures: p.textures || [],
         status: `The world agent made "${p.id}" (it is in the world's pack; the transcript below shows how).` }) });
@@ -780,7 +787,7 @@
         ${apState.blenderCode ? `<label><span>Blender Python script (run via <code>blender -b -P prop.py</code>)</span><textarea id="apBlenderCode" class="mono" rows="8">${esc(apState.blenderCode)}</textarea></label>` : '<p class="muted" style="margin:0">Generates a runnable Blender 4.x <code>bpy</code> script that exports <code>prop.glb</code>, which you can then drop straight into your Asset Pack.</p>'}
       `}
       ${apState.status ? `<div class="muted" id="apStatus" style="font-size:.86rem">${esc(apState.status)}</div>` : ''}
-      <div id="apProg" ${apState.busy && apState.prog ? '' : 'hidden'} style="display:grid;gap:4px">
+      <div id="apProg" ${(apState.busy || apState.extProp) && apState.prog ? '' : 'hidden'} style="display:grid;gap:4px">
         <div style="height:8px;border-radius:5px;background:var(--line);overflow:hidden"><i id="apProgBar" style="display:block;height:100%;width:${Math.round((apState.prog?.frac || 0) * 100)}%;background:var(--accent);transition:width .3s"></i></div>
         <div style="display:flex;gap:10px;font-size:.82rem"><b id="apProgLabel"></b><span class="muted" id="apProgInfo"></span></div>
         <div class="mono muted" id="apProgTail" style="font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left"></div>

@@ -325,7 +325,8 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   conversation (the world agent gets back only the result: the new object
   type, its size and materials), textures it if "paint textures when done"
   is on, and adds the prop to the world's Custom Props pack; the agent then
-  places it like any object. Beside **Thinking**, "think: low / medium / high"
+  places it like any object. While it works, Assets & Packs shows the
+  modeller's transcript turn by turn, and the agent's log a line per turn. Beside **Thinking**, "think: low / medium / high"
   sets how long a thinking model may think each step (the agent and the prop
   modeller alike); a step that thinks past it is asked again with thinking off. The studio (Assets & Packs) shows the last
   prop it made, with the modeller's transcript, to keep improving. Otherwise: Each round the map editor draws the whole map

@@ -547,7 +547,9 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
   // result goes back to the world agent), textures if asked, the item added to the world.
   // Every run is announced as a 'tf-prop-made' event (the studio shows it, its transcript and
   // all, to look at or keep improving)
-  async function runMakeProp(args, { scenario, signal, onProgress = () => {}, rounds = 8 } = {}) {
+  // onTurn(entry): each transcript entry as it is written (the world agent's log); the studio gets
+  // 'tf-prop-progress' events { id, prompt, transcript, progress } while it works
+  async function runMakeProp(args, { scenario, signal, onProgress = () => {}, onTurn = () => {}, rounds = 8 } = {}) {
     const id = slugId(args?.id || args?.description || 'prop'), description = String(args?.description || '').trim();
     if (!description) return { result: { error: 'give a description: what it looks like, its parts, materials and size' } };
     const own = (scenario.customPacks || []).flatMap(p => Object.keys(p.items || {}));
@@ -555,11 +557,15 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     let effort = 'low'; try { effort = localStorage.getItem('tablefolk.agentEffort') || 'low'; } catch {}
     let texture = args?.texture; if (texture == null) { try { texture = localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { texture = false; } }
     let res;
-    try { res = await generateWithSculta({ prompt: description, rounds, effort, signal, onProgress: p => onProgress({ ...p, prop: id }) }); }
+    let seen = 0;
+    const live = (t, p) => { try { dispatchEvent(new CustomEvent('tf-prop-progress', { detail: { id, prompt: description, ...(t ? { transcript: t } : {}), ...(p ? { progress: p } : {}) } })); } catch {} };
+    const onTranscript = t => { live(t.slice()); for (; seen < t.length; seen++) { try { onTurn(t[seen]); } catch {} } };
+    const prog = p => { onProgress({ ...p, prop: id }); live(null, p); };
+    try { res = await generateWithSculta({ prompt: description, rounds, effort, signal, onProgress: prog, onTranscript }); }
     catch (e) { try { dispatchEvent(new CustomEvent('tf-prop-made', { detail: { id, prompt: description, error: e.message, transcript: e.transcript || [] } })); } catch {} return { result: { error: 'the modeller could not make it: ' + e.message.slice(0, 300) + '. Try a simpler description, or use a catalog object.' } }; }
     let glb = res.glbDataUrl, glbBytes = res.glbBytes, textures = [], transcript = res.transcript;
     if (texture && !signal?.aborted) {
-      try { const t = await paintScultaTextures({ code: res.code, prop: description, transcript: [...transcript], onProgress: p => onProgress({ ...p, prop: id }) }); glb = t.glbDataUrl; glbBytes = t.glbBytes; textures = t.textures; transcript = t.transcript; }
+      try { const t = await paintScultaTextures({ code: res.code, prop: description, transcript: [...transcript], onProgress: prog, onTranscript }); glb = t.glbDataUrl; glbBytes = t.glbBytes; textures = t.textures; transcript = t.transcript; }
       catch (e) { transcript = [...transcript, { role: 'error', text: 'textures: ' + e.message }]; }
     }
     const next = JSON.parse(JSON.stringify(scenario));

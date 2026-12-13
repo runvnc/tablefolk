@@ -548,6 +548,10 @@
             const now = Date.now(); if (now - shown < 500) return; shown = now;
             const k = n => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : n;
             say(emit, `step ${S.steps}: making the prop "${p.prop}": ${p.round ? 'turn ' + p.round + ', ' : ''}${p.label || p.phase}${p.thought ? ' · ' + k(p.thought) + ' thought' : ''}${p.chars ? ' · ' + k(p.chars) + ' written' : ''}…`, { step: S.steps });
+          }, onTurn: t => {
+            // each modelling turn in this log: what Sculta said (the whole transcript is in Assets & Packs)
+            if (t.role === 'sculta') say(emit, `step ${S.steps}: prop "${c.args?.id || 'prop'}": ${t.ok ? '✓ ' : '✗ '}${String(t.text || '').split('\n')[0].slice(0, 160)}`, { step: S.steps });
+            else if (t.role === 'error') say(emit, `step ${S.steps}: prop "${c.args?.id || 'prop'}": ${String(t.text).slice(0, 160)}`, { step: S.steps });
           } }).catch(e => ({ result: { error: 'make_prop failed: ' + e.message } }));
           if (r.scenario) { S.history.push(JSON.stringify(S.scenario)); if (S.history.length > 80) S.history.shift(); S.scenario = r.scenario; S.version++; S.lastChange = { sig, version: S.version }; }
           d = { result: r.result, log: r.log || ('make_prop: ' + (r.result?.error || 'done')) };

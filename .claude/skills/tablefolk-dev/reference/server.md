@@ -171,6 +171,9 @@ is the scenario skill's `server.md`; this is how it works inside.
   `tfAssets.runMakeProp` and `tfOwnModel` a model; `runMakeProp` runs
   generateWithSculta, the studio's agent, with its own messages and returns
   a short result, paints textures per `texture` or the studio's setting,
+  sends `tf-prop-progress` events while it works (the transcript after each
+  turn and the progress: the studio shows them live, `apState.extProp`) and
+  `onTurn` entries (the agent's log gets a line per modelling turn),
   puts the prop in `customPacks` (`addPropToScenario`, which the studio's
   "Add to Asset Pack" uses too) and fires `tf-prop-made` for the studio.
   `toolPost` sends the server's tools and `/api/finish` the world without
