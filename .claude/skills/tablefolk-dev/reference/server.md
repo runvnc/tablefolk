@@ -155,6 +155,17 @@ is the scenario skill's `server.md`; this is how it works inside.
   (`systemPrompt`) behind a short "how to work" with its one-JSON-answer
   line replaced (`agentSystem`). The loop (`loop()`): each step one model
   call; each call's result goes back as a `tool` message (errors included);
+  The own-model backend (`openaiBackend`, 2026-12-12): with thinking on,
+  each step sends the form's effort (`#thinkEffort` by the Thinking pill,
+  localStorage `tablefolk.agentEffort`, low by default; shared with the 3D
+  Prop Studio and make_prop) and may take up to 32k tokens (within the
+  model's maxOutput and the room its context leaves; it was 8,192), and
+  `THINK_CAP` (16k characters low, 48k medium, 120k high) cuts off a step
+  still thinking with nothing written and asks it again with thinking off
+  (`withThinking(base, 'none')`). The runaway guard (28k characters,
+  repetition) now counts the written text, not the thinking. A model that
+  ignored effort thought ~27k characters and ran out of its 8,192 tokens
+  before its make_prop call.
   `undo` is the page's own history, and so is `make_prop` (2026-12-12:
   `enableProps` adds `tfAssets.MAKE_PROP_TOOL` when the page has
   `tfAssets.runMakeProp` and `tfOwnModel` a model; `runMakeProp` runs

@@ -329,7 +329,7 @@ ${view === 'builder' ? `<section class="openbar" id="openBar" aria-label="edit a
     <label class="field"><span class="lbl">Model</span><select name="model" id="model"></select></label>
     <div class="toggles">
       <label class="pill" id="agentBox" title="The model builds the world with tools, step by step, checks its own work, and stays ready for more changes"><input type="checkbox" name="agent"><span>Agent mode</span></label>
-      <label class="pill" id="thinkBox" title="Let reasoning models think before answering (uncheck for faster replies)"><input type="checkbox" name="think"><span>Thinking</span></label>
+      <label class="pill" id="thinkBox" title="Let reasoning models think before answering (uncheck for faster replies)"><input type="checkbox" name="think"><span>Thinking</span></label><select id="thinkEffort" class="effortsel" title="How long a thinking model may think each step (agent mode and the 3D prop modeller with your own key or server). A step that thinks past it is asked again with thinking off."><option value="low">think: low</option><option value="medium">think: medium</option><option value="high">think: high</option></select>
     </div>
   </div>
   <details class="moreopts" id="moreOpts">
@@ -443,6 +443,7 @@ button.primary{display:inline-flex;align-items:center;justify-content:center;gap
 .seg button{border:0;background:none;padding:.38rem .82rem;border-radius:8px;cursor:pointer;font-weight:600;font-size:.87rem;color:var(--muted);transition:background .15s,color .15s}.seg button[aria-checked=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.14)}.seg button:disabled{opacity:.45;cursor:not-allowed}
 .toggles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:.42rem .8rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:.86rem;font-weight:600;color:var(--muted);user-select:none;transition:border-color .15s,background .15s,color .15s}.pill:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pill:has(input:checked){border-color:color-mix(in srgb,var(--accent) 60%,var(--line));background:color-mix(in srgb,var(--accent) 11%,var(--bg));color:var(--fg)}.pill:has(input:disabled){opacity:.48;cursor:not-allowed}.pill input{margin:0;accent-color:var(--accent);cursor:pointer}.pill[hidden]{display:none}
+.effortsel{padding:.36rem .6rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:.82rem;font-weight:600;color:inherit;cursor:pointer}.effortsel[hidden]{display:none}
 .moreopts{margin-top:10px;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:11px;background:color-mix(in srgb,var(--bg) 65%,var(--card))}.moreopts>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;font-size:.86rem;user-select:none}.moreopts>summary::-webkit-details-marker{display:none}.moreopts>summary:hover{background:color-mix(in srgb,var(--accent) 5%,transparent);border-radius:10px}.moreopts[open]>summary{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}.more-r{font-size:.8rem;font-weight:600;color:var(--accent)}.more-r::before{content:'Adjust ▸'}.moreopts[open] .more-r::before{content:'Hide ▾'}.moregrid{margin:0;padding:10px 12px 12px}
 .hintbar{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.82rem;color:var(--muted)}.hintbar:empty{display:none}.hintbar span:empty{display:none}.hintbar span[hidden]{display:none}
 .note{margin:6px 0 0;color:var(--muted);font-size:.84rem}.note:empty{display:none}
@@ -527,7 +528,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 @media (max-width:700px){main{padding:0 12px 40px}.prompt{flex-direction:column}.create{padding:16px}.acts{margin-left:0}}
 </style></head><body><main>
 ${view === 'loading' ? loadingBody : builderBody}
-</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261212b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212e"></script><script src="/app/builder-assets.js?v=20261212i"></script><script src="/app/builder.js?v=20261212l"></script><script src="/app/worldgen-own.js?v=20261212a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212d"></script><script>
+</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261212b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212e"></script><script src="/app/builder-assets.js?v=20261212j"></script><script src="/app/builder.js?v=20261212m"></script><script src="/app/worldgen-own.js?v=20261212a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212g"></script><script>
 const qs=new URLSearchParams(${JSON.stringify(qs.toString())}), f=document.getElementById('f'), view=${JSON.stringify(view)};
 const SAVED=${JSON.stringify(saved).replace(/</g, '\\u003c')};
 const $=id=>document.getElementById(id);
@@ -585,6 +586,8 @@ if(f){
     else { $('thinkBox').hidden=false; $('improveBox').hidden=cb.checked; }
     secShow(); };
   f.agent.onchange=()=>{ const p=agentPrefs(); p[agentKey()]=f.agent.checked; try{ localStorage.setItem(AG,JSON.stringify(p)); }catch{} agentShow(); };
+  // the agent's thinking effort (worldgen-agent.js agentEffort), shown while Thinking is on
+  { const te=$('thinkEffort'); if(te){ try{ te.value=localStorage.getItem('tablefolk.agentEffort')||'low'; }catch{} te.onchange=()=>{ try{ localStorage.setItem('tablefolk.agentEffort',te.value); }catch{} }; const sh=()=>{ te.hidden=!f.think.checked; }; sh(); f.think.addEventListener('change',sh); } }
   f.think.onchange=()=>{ try{ const m=JSON.parse(localStorage.getItem('tablefolk.worldgen')||'{}')||{}; m.think=f.think.checked; localStorage.setItem('tablefolk.worldgen',JSON.stringify(m)); }catch{} };
   // ---- your own key (app/worldgen-own.js keeps it in this browser) ----
   const own=()=>window.tfOwnModel;

@@ -537,10 +537,10 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     return { packId: p.id, id };
   }
   const MAKE_PROP_TOOL = { type: 'function', function: { name: 'make_prop',
-    description: 'Model a new 3D prop that the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). A modelling sub-agent writes, renders and checks the 3D model (about a minute or two; you get back only the result). It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to remake one (same id).',
+    description: 'Hand a new 3D prop to a modelling sub-agent: something the objects catalog does not have (a signature thing of this world: "ornate brass astrolabe on a stand", "throne carved from a dragon skull"). Give only a short description (one or two sentences): do NOT plan its parts, coordinates or code yourself, the sub-agent designs, writes, renders and checks the 3D model (a minute or two) and you get back only the result. It becomes an object type of this world named by its id: place it afterwards with object add {type: id, in or x, z}. Make only the few props that matter to the story (at most 4); use catalog objects for everything ordinary. Also use it when the player asks for a prop the catalog lacks, or to remake one (same id).',
     parameters: { type: 'object', properties: {
       id: { type: 'string', description: 'the new object type, lowercase with _ (e.g. "brass_astrolabe")' },
-      description: { type: 'string', description: 'what it looks like: shape, parts, materials, colours, size in metres' },
+      description: { type: 'string', description: 'one or two sentences: what it is, its look and materials, its rough size (e.g. "a brass astrolabe on a wooden stand, about 0.6 m tall")' },
       texture: { type: 'boolean', description: 'paint textures on its materials (slower); default: the builder\'s "paint textures when done" setting' },
     }, required: ['id', 'description'] } } };
   // the tool: the same agent as the studio (generateWithSculta, its own messages: only a short
@@ -552,7 +552,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
     if (!description) return { result: { error: 'give a description: what it looks like, its parts, materials and size' } };
     const own = (scenario.customPacks || []).flatMap(p => Object.keys(p.items || {}));
     if (own.length >= 12 && !own.includes(id)) return { result: { error: 'this world already has 12 props of its own: use catalog objects' } };
-    let effort = 'low'; try { effort = localStorage.getItem('tablefolk.scultaEffort') || 'low'; } catch {}
+    let effort = 'low'; try { effort = localStorage.getItem('tablefolk.agentEffort') || 'low'; } catch {}
     let texture = args?.texture; if (texture == null) { try { texture = localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { texture = false; } }
     let res;
     try { res = await generateWithSculta({ prompt: description, rounds, effort, signal, onProgress: p => onProgress({ ...p, prop: id }) }); }

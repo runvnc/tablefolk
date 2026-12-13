@@ -230,8 +230,12 @@
 
   // ---- backends ----
   // an OpenAI-compatible endpoint with "tools" (the visitor's key or server)
+  // the agent's thinking effort (the form's select by "Thinking": tablefolk.agentEffort), and how
+  // many characters of thinking a step may take before it is cut off and asked again without
+  const agentEffort = () => { try { return W?.localStorage?.getItem('tablefolk.agentEffort') || 'low'; } catch { return 'low'; } };
+  const THINK_CAP = { low: 16000, medium: 48000, high: 120000 };
   function openaiBackend(cfg, info = {}, opts = {}) {
-    let client = null, lib = null;
+    let client = null, lib = null, noEffort = false;
     const OPENROUTER = /openrouter\.ai/.test(cfg.baseURL), STRICT_OPENAI = /api\.openai\.com/i.test(cfg.baseURL || '');
     const think = opts.think !== false;
     return {
@@ -240,32 +244,56 @@
         lib ||= await import('/libs/brain/engines/openai.js');
         client ||= new lib.OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey, timeout: 600000, defaultHeaders: OPENROUTER ? { 'HTTP-Referer': location.origin, 'X-Title': 'Tablefolk' } : {} });
         const room = Math.max(1024, (info.context || 32768) - Math.ceil(JSON.stringify(messages).length / 3.5) - Math.ceil(JSON.stringify(tools).length / 3.5) - 512);
-        const stepCap = think ? 8192 : 4096;
-        const body = { model: cfg.model, messages, tools, tool_choice: 'auto', stream: true, temperature: 0.4, max_tokens: Math.min(info.maxOutput || stepCap, room, stepCap), ...(OPENROUTER ? { usage: { include: true } } : { stream_options: { include_usage: true } }) };
-        if (!think) {
-          if (OPENROUTER) body.reasoning = { enabled: false };
-          else if (!STRICT_OPENAI) body.chat_template_kwargs = { enable_thinking: false };
-        }
-        const stepCtl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        if (stepCtl && signal) { if (signal.aborted) stepCtl.abort(); else signal.addEventListener('abort', () => stepCtl.abort(), { once: true }); }
-        let res, runaway = '';
-        const guardLoop = (len, tail) => {
-          if (runaway) return;
-          if (len > 28000) { runaway = 'step exceeded 28,000 characters'; stepCtl?.abort(); return; }
-          if (tail && tail.length >= 320) {
-            const chunk = tail.slice(-80);
-            if (chunk.trim().length > 20 && tail.split(chunk).length >= 5) { runaway = 'model stuck repeating itself'; stepCtl?.abort(); }
+        // thinking on: the effort the form sets (low by default), room for up to 32k tokens, and a cap
+        // on the thinking itself (THINK_CAP, by effort): past it with nothing written yet, the step is
+        // cut off and asked again with thinking off (a model that ignores "low" thought ~27k
+        // characters and ran out of its 8,192 tokens before its tool call)
+        const effort = think ? agentEffort() : 'none';
+        const stepCap = think ? 32000 : 8192, thinkCap = THINK_CAP[effort] || THINK_CAP.low;
+        const base = { model: cfg.model, messages, tools, tool_choice: 'auto', stream: true, temperature: 0.4, max_tokens: Math.min(info.maxOutput || stepCap, room, stepCap), ...(OPENROUTER ? { usage: { include: true } } : { stream_options: { include_usage: true } }) };
+        const withThinking = (b, eff) => {
+          b = { ...b }; delete b.reasoning; delete b.reasoning_effort; delete b.chat_template_kwargs;
+          if (eff === 'none') { if (OPENROUTER) b.reasoning = { enabled: false }; else if (!STRICT_OPENAI) b.chat_template_kwargs = { enable_thinking: false }; }
+          else if (eff && !noEffort) { if (OPENROUTER) b.reasoning = { effort: eff }; else b.reasoning_effort = eff; }
+          return b;
+        };
+        const attempt = async b => {
+          const stepCtl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          if (stepCtl && signal) { if (signal.aborted) stepCtl.abort(); else signal.addEventListener('abort', () => stepCtl.abort(), { once: true }); }
+          let res, runaway = '', capped = false, wrote = false;
+          const guardLoop = (len, tail, thought) => {
+            if (runaway || capped) return;
+            if (thought) { if (!wrote && len > thinkCap) { capped = true; stepCtl?.abort(); return; } }
+            else if (len > 28000) { runaway = 'step exceeded 28,000 characters'; stepCtl?.abort(); return; }
+            if (tail && tail.length >= 320) {
+              const chunk = tail.slice(-80);
+              if (chunk.trim().length > 20 && tail.split(chunk).length >= 5) { runaway = 'model stuck repeating itself'; stepCtl?.abort(); }
+            }
+          };
+          const create = bb => client.chat.completions.create(bb, { signal: stepCtl?.signal || signal });
+          try { res = await create(b); }
+          catch (e) {
+            if ((e?.status === 402 || /max_tokens|fewer/i.test(e?.message)) && b.max_tokens > 4096) res = await create({ ...b, max_tokens: 4096 });
+            else if ((e?.status === 400 || e?.status === 422) && (b.reasoning?.effort || b.reasoning_effort) && /reason|effort|think/i.test(e?.message)) { noEffort = true; res = await create(withThinking(b, '')); }
+            else throw e;
+          }
+          try {
+            const out = await lib.collect(res, t => { wrote = true; guardLoop(t.length, t.slice(-600)); onStream?.({ text: t }); }, (n, tail) => { guardLoop(n, tail, true); onStream?.({ thought: n, tail }); }, calls => { wrote = true; onStream?.({ calls: calls.map(c => ({ name: c.function.name, chars: c.function.arguments.length })) }); });
+            if (capped && !signal?.aborted) return { capped: true };   // a server that finished the stream anyway
+            return { out };
+          } catch (e) {
+            if (capped && !signal?.aborted) return { capped: true };
+            if (runaway) throw new Error('stopped runaway generation (' + runaway + ')');
+            throw e;
           }
         };
-        try { res = await client.chat.completions.create(body, { signal: stepCtl?.signal || signal }); }
-        catch (e) { if ((e?.status === 402 || /max_tokens|fewer/i.test(e?.message)) && body.max_tokens > 4096) res = await client.chat.completions.create({ ...body, max_tokens: 4096 }, { signal: stepCtl?.signal || signal }); else throw e; }
-        let out;
-        try {
-          out = await lib.collect(res, t => { guardLoop(t.length, t.slice(-600)); onStream?.({ text: t }); }, (n, tail) => { guardLoop(n, tail); onStream?.({ thought: n, tail }); }, calls => onStream?.({ calls: calls.map(c => ({ name: c.function.name, chars: c.function.arguments.length })) }));
-        } catch (e) {
-          if (runaway) throw new Error('stopped runaway generation (' + runaway + ')');
-          throw e;
+        let r1 = await attempt(withThinking(base, effort));
+        if (r1.capped) {
+          onStream?.({ thought: thinkCap, tail: `thought past ${thinkCap.toLocaleString()} characters: asking again with thinking off` });
+          r1 = await attempt(withThinking(base, 'none'));
+          if (r1.capped) throw new Error(`the model kept thinking past ${thinkCap.toLocaleString()} characters even with thinking off`);
         }
+        const out = r1.out;
         return readAnswer(out);
       },
     };
@@ -465,8 +493,10 @@
       let lastShown = 0;
       try {
         r = await B.step(S.messages, S.tools, d => {
-          const now = Date.now(); if (now - lastShown < 400) return; lastShown = now;
-          if (d.calls?.length) { const c = d.calls[d.calls.length - 1]; say(emit, `step ${S.steps}: writing ${c.name || 'a call'}… ${c.chars || 0} characters`, { step: S.steps }); }
+          const now = Date.now(), note = d.tail && /asking again with thinking off/.test(d.tail);
+          if (now - lastShown < 400 && !note) return; lastShown = now;
+          if (note) say(emit, `step ${S.steps}: the model ${d.tail}`, { step: S.steps });
+          else if (d.calls?.length) { const c = d.calls[d.calls.length - 1]; say(emit, `step ${S.steps}: writing ${c.name || 'a call'}… ${c.chars || 0} characters`, { step: S.steps }); }
           else if (d.thought) say(emit, `step ${S.steps}: thinking… ${d.thought} characters`, { step: S.steps });
           else if (d.text) say(emit, `step ${S.steps}: writing… ${typeof d.text === 'number' ? d.text : d.text.length} characters`, { step: S.steps });
         }, aborter?.signal);

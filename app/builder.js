@@ -608,7 +608,7 @@
     tile: 0.5,        // metres a texture tile covers
     rounds: 10,       // the Sculta agent's turn limit
     autoTex: (() => { try { return localStorage.getItem('tablefolk.scultaAutoTex') === '1'; } catch { return false; } })(),   // paint textures when the agent is done
-    effort: (() => { try { return localStorage.getItem('tablefolk.scultaEffort') || 'low'; } catch { return 'low'; } })(),   // its thinking effort
+    effort: (() => { try { return localStorage.getItem('tablefolk.agentEffort') || 'low'; } catch { return 'low'; } })(),   // its thinking effort
     busy: false,
     lib: [],
     libLoaded: false,
@@ -854,7 +854,7 @@
     const id = e.target?.id;
     if (id === 'apPrompt') apState.prompt = e.target.value;
     else if (id === 'apAutoTex') { apState.autoTex = e.target.checked; try { localStorage.setItem('tablefolk.scultaAutoTex', apState.autoTex ? '1' : '0'); } catch {} }
-    else if (id === 'apEffort') { apState.effort = e.target.value; try { localStorage.setItem('tablefolk.scultaEffort', apState.effort); } catch {} }
+    else if (id === 'apEffort') { apState.effort = e.target.value; try { localStorage.setItem('tablefolk.agentEffort', apState.effort); } catch {} }
     else if (id === 'apRounds') apState.rounds = Math.min(40, Math.max(1, Math.round(+e.target.value) || 10));
     else if (id === 'apTile') apState.tile = Math.min(4, Math.max(0.1, +e.target.value || 0.5));
     else if (id === 'apPropId') apState.propId = e.target.value;
