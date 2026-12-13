@@ -363,7 +363,13 @@ is the scenario skill's `server.md`; this is how it works inside.
   for none, other servers `reasoning_effort`): a thinking model spent all
   its tokens thinking and answered nothing. `askLLMFull` asks again with
   8000, or without the effort, when a server refuses them (400/422), and
-  remembers that per model (`llmLimits`). The agent's calls stream
+  remembers that per model (`llmLimits`). The limit is the model's own:
+  `tfOwnModel.modelInfo` (OpenRouter's list, llama-server's /props) gives
+  its maximum output and context (`promptTok` counts a picture as ~1100
+  tokens, not its data URL). `thinkCap` (characters; the agent: 8k none,
+  16k low, 48k medium, 120k high) cuts off a streamed answer that is still
+  thinking with no reply and asks once more with thinking off (a model
+  that ignored "low" thought 27k and ran out). The agent's calls stream
   (`onDelta`: SSE `delta.reasoning` / `reasoning_content` and
   `delta.content`; a plain JSON answer is read whole), and `onProgress`
   drives the studio's bar (`progress()` / `progShow()` in builder.js, a

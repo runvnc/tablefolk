@@ -118,7 +118,12 @@ Ops:
   const llmLimits = {};
   // onDelta({ content, reasoning, kind: 'thinking'|'writing' }) streams the answer (SSE) as it
   // comes; a server that answers with plain JSON instead is read whole
-  async function askLLMFull(messages, { maxTokens = 2400, signal, effort = '', onDelta = null } = {}) {
+  // thinkCap (characters): a streamed answer whose thinking passes it before any reply is
+  // cut off and asked once more with thinking off (a model that ignores "low" thought 27k
+  // tokens and ran out); the token limit is the model's own (tfOwnModel.modelInfo: its
+  // maximum output and what its context leaves after the prompt), at most maxTokens
+  const promptTok = msgs => msgs.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.reduce((k, p) => k + (p.type === 'image_url' ? 1100 : String(p.text || '').length / 3.5), 0) : String(m.content || '').length / 3.5), 0);
+  async function askLLMFull(messages, { maxTokens = 2400, signal, effort = '', onDelta = null, thinkCap = 0 } = {}) {
     const own = window.tfOwnModel?.get?.();
     if (!own || !own.baseURL || !own.model) {
       throw new Error('Configure a Local server or OpenRouter model at the top of /world first.');
@@ -131,16 +136,18 @@ Ops:
     }
     const url = own.baseURL.replace(/\/+$/, '') + '/chat/completions';
     const lim = (llmLimits[own.model] ||= {});   // what this model refused before, for this page's life
-    let mt = Math.min(maxTokens, lim.mt || Infinity), eff = lim.noEffort ? '' : effort;
+    let info = null; try { info = await window.tfOwnModel?.modelInfo?.(own); } catch {}
+    const room = info?.context ? Math.max(2048, info.context - Math.ceil(promptTok(messages)) - 512) : Infinity;
+    let mt = Math.min(maxTokens, lim.mt || Infinity, info?.maxOutput || Infinity, room), eff = lim.noEffort ? '' : effort;
+    let capped = false;
     const send = async (msgs) => {
       const body = { model: own.model, messages: msgs, temperature: 0.4, max_tokens: mt, ...(onDelta ? { stream: true } : {}) };
       if (eff) { if (own.provider === 'openrouter') body.reasoning = eff === 'none' ? { enabled: false } : { effort: eff }; else body.reasoning_effort = eff; }
-      const r = await fetch(url, {
-        method: 'POST',
-        headers,
-        signal,
-        body: JSON.stringify(body),
-      });
+      const ctl = new AbortController(), onAbort = () => ctl.abort();
+      if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
+      let r;
+      try { r = await fetch(url, { method: 'POST', headers, signal: ctl.signal, body: JSON.stringify(body) }); }
+      catch (e) { signal?.removeEventListener?.('abort', onAbort); throw e; }
       if (r.ok && onDelta && /event-stream/i.test(r.headers.get('content-type') || '')) {
         const rd = r.body.getReader(), dec = new TextDecoder();
         let buf = '', content = '', reasoning = '', finish = '', model = own.model;
@@ -158,10 +165,14 @@ Ops:
             if (j.model) model = j.model;
             if (ch.finish_reason) finish = ch.finish_reason;
             const rs = dl.reasoning || dl.reasoning_content || '';
-            if (rs) { reasoning += rs; onDelta({ content, reasoning, kind: 'thinking' }); }
+            if (rs) {
+              reasoning += rs; onDelta({ content, reasoning, kind: 'thinking' });
+              if (thinkCap && !content && reasoning.length > thinkCap) { try { ctl.abort(); } catch {} signal?.removeEventListener?.('abort', onAbort); return { content: '', finish: 'thinking-cap', reasoning, model }; }
+            }
             if (dl.content) { content += dl.content; onDelta({ content, reasoning, kind: 'writing' }); }
           }
         }
+        signal?.removeEventListener?.('abort', onAbort);
         return { content, finish, reasoning, model };
       }
       const txt = await r.text();
@@ -185,8 +196,20 @@ Ops:
         }
       }
     };
+    const once = async msgs => {
+      let a = await sendAdapting(msgs);
+      if (a.finish === 'thinking-cap' && !signal?.aborted) {
+        // thought past the cap: the same request with thinking off (a model that cannot turn it off
+        // thinks again and is cut off again: the caller is told)
+        onDelta?.({ content: '', reasoning: a.reasoning, kind: 'thinking', capped: true });
+        const kept = a.reasoning; eff = 'none'; capped = true;
+        const b = await sendAdapting(msgs);
+        a = { ...b, reasoning: (kept.slice(-1500) + (b.reasoning ? '\n[thinking off]\n' + b.reasoning : '')), capped: true };
+      }
+      return { ...a, maxTokens: mt, ...(capped ? { capped: true } : {}) };
+    };
     try {
-      return await sendAdapting(messages);
+      return await once(messages);
     } catch (e) {
       // If the model rejects multimodal image_url parts, automatically retry text-only
       const hasImg = messages.some(m => Array.isArray(m.content));
@@ -194,7 +217,7 @@ Ops:
         const textOnly = messages.map(m => Array.isArray(m.content)
           ? { ...m, content: m.content.filter(p => p.type === 'text').map(p => p.text).join('\n') }
           : m);
-        return await sendAdapting(textOnly);
+        return await once(textOnly);
       }
       throw e;
     }
@@ -334,9 +357,11 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
       // a turn's bar: thinking fills the first 40% (slowly, by its length), writing the next 45%
       // (against the size of the program so far), compiling the rest
       const expect = Math.max(600, (good?.code || startCode || '').length * (good ? 0.4 : 1) || 2500);
-      const onDelta = d => prog(round, d.kind, { chars: d.content.length, thought: d.reasoning.length, tail: (d.kind === 'thinking' ? d.reasoning : d.content).slice(-160),
+      const onDelta = d => d.capped ? prog(round, 'thinking', { label: 'thought too long: asking again with thinking off', thought: d.reasoning.length, frac: 0.4 }) : prog(round, d.kind, { chars: d.content.length, thought: d.reasoning.length, tail: (d.kind === 'thinking' ? d.reasoning : d.content).slice(-160),
         frac: d.kind === 'thinking' ? 0.05 + 0.35 * (1 - Math.exp(-d.reasoning.length / 6000)) : 0.4 + 0.45 * Math.min(1, d.content.length / expect) });
-      try { ans = await askLLMFull(msgs, { maxTokens: 32000, signal, effort, onDelta }); }
+      // about 4.5k tokens of thinking at "low" (16k characters), 13k at medium, 32k at high
+      const thinkCap = { none: 8000, low: 16000, medium: 48000, high: 120000 }[effort] || 16000;
+      try { ans = await askLLMFull(msgs, { maxTokens: 32000, signal, effort, onDelta, thinkCap }); }
       catch (e) { if (signal?.aborted) return finish('stopped'); note({ role: 'error', text: e.message }); if (good) return finish('the model call failed: ' + e.message); throw fail(e.message); }
       msgs.push({ role: 'assistant', content: ans.content || '(empty reply)' });
       const text = ans.content || '', hasFence = /```/.test(text);
@@ -344,7 +369,8 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
       const done = !hasFence && /^\s*\**DONE\b/im.test(text);
       const edit = hasFence ? extractCode(text) : '';
       const code = edit ? mergeProgram(good?.code || startCode, edit) : '';
-      note({ role: 'assistant', text, ...(code ? { code } : {}), ...(code && code !== edit ? { merged: true } : {}), finish: ans.finish, model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
+      if (ans.capped) note({ role: 'sculta', ok: false, text: `the model thought past the cap (${thinkCap.toLocaleString()} characters for "${effort}" thinking) without answering: it was asked again with thinking off` });
+      note({ role: 'assistant', text, ...(code ? { code } : {}), ...(code && code !== edit ? { merged: true } : {}), finish: ans.finish + (ans.maxTokens ? ` · max_tokens ${ans.maxTokens}` : ''), model: ans.model, ms: Math.round(performance.now() - t0), ...(ans.reasoning ? { reasoning: String(ans.reasoning).slice(-4000) } : {}) });
       if (done) {
         if (good) return finish('the model said DONE');
         tell('There is no program that compiled yet. Send the whole program in a fenced code block.'); continue;
@@ -354,7 +380,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
         tell(`SPEC ${spec[1]}:\n${typeof t === 'string' ? t : JSON.stringify(t)}`); continue;
       }
       if (!code) {
-        lastErr = !text.trim() ? (ans.finish === 'length' ? 'the reply was empty: the model used all its tokens (on thinking?) before writing code' : 'the reply was empty') : 'the reply had no fenced code block, SPEC or DONE';
+        lastErr = !text.trim() ? (ans.finish === 'length' ? 'the reply was empty: the model used all its tokens (on thinking?) before writing code' : ans.finish === 'thinking-cap' ? 'the reply was empty: the model kept thinking past the cap even with thinking off' : 'the reply was empty') : 'the reply had no fenced code block, SPEC or DONE';
         note({ role: 'sculta', ok: false, text: lastErr });
         tell(`${lastErr}. ${ans.finish === 'length' ? 'Think much less: decide quickly and write the reply. ' : ''}Reply with DONE, a fenced \`\`\`sculta block with the statements to change (the whole program if none compiled yet), or SPEC <topic>.`); continue;
       }
