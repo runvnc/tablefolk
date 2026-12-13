@@ -28,3 +28,11 @@ the repo there): game modes (`living`, `adventure`, `turnsg`, `turnsf`, `when`, 
 decider (`godoff`, `godon`, `godauto`), windows and memory (`sweephigh`, `roleshigh`, `wg`:
 the world builder through `wg-run.mjs`), each with a fresh Chrome and its peak graphics memory
 in `<log dir>/peaks.txt` (2026-11-27, brains.md "Rented-card checks").
+
+## Play tests on a rented box (`play-box.sh`, 2026-12-13)
+
+For game tests with a remote model (OpenRouter) when the laptop is busy: `play-box.sh up [hours]`
+rents the cheapest fitting card in the US or Canada (~$0.07/h), sets up Chrome and bun, and syncs this
+working tree (uncommitted edits included); a watchdog on the laptop destroys it after the hours given
+(default 4). `sync` after edits, `tunnel` (9231 → its Chrome, 8031 → its game), `down` when done. Only
+`OPENROUTER_API_KEY` is copied to the box's `.env`; tests set the browser's own key themselves.

@@ -287,6 +287,15 @@ mode runs and why. The world builder sets the world's mode on the Story tab
 ("how the game runs", beside the autonomy choice); the AI that builds worlds
 sets it only when the request asks.
 
+**Fights** (2026-12-13) run in real time by default: the player keeps moving
+and swinging (one swing every 0.7 s) while foes strike back and characters
+with a mind think in the background; nothing waits for a model's answer.
+`"fights": "turns"` (or `"modeWhen": { "fight": "turns" }`) makes a fight
+turn-based instead: when a foe comes within 5 squares the game switches to
+turns (move, strike once, End turn; then everyone near takes one) and back
+6 s after the last foe in reach. The player can choose either for every world
+in Settings ("Fights").
+
 ```json
 { "mode": "adventure", "modeWhen": { "fight": "turns" }, "encounterWorld": "slow",
   "triggers": [ { "on": "flag", "flag": "trial_begins", "do": { "mode": "turns" } } ] }

@@ -85,9 +85,18 @@
     O = C.options({ modeRadius: urlRadius ?? f('modeRadius'), encounterWorld: f('encounterWorld'), turnMoves: f('turnMoves'), turnMinutes: f('turnMinutes') });
     O.ewSet = !!f('encounterWorld');
   }
+  // Fights (2026-12-13): "realtime" (the default: nobody waits on anybody, play.js) or "turns": a fight runs in
+  // turn mode, the End turn bar until 6 s after the last foe in reach. The player's choice in Settings, else the
+  // world's "fights", else its "modeWhen": { "fight": "turns" }. The link's ?mode= still wins.
+  const FKEY = 'tablefolk.fights';
+  function fightSetting() { try { const v = localStorage.getItem(FKEY); return v === 'turns' || v === 'realtime' ? v : 'world'; } catch { return 'world'; } }
+  function setFightSetting(v) { try { if (v === 'turns' || v === 'realtime') localStorage.setItem(FKEY, v); else localStorage.removeItem(FKEY); } catch {} refresh(); renderPick(true); }
+  function fightTurns() { const f = fightSetting(); return f === 'world' ? (here()?.fights ?? scn()?.fights) === 'turns' : f === 'turns'; }
+  function whenOf() { const w = here()?.modeWhen || scn()?.modeWhen || null; return fightTurns() ? { ...(w || {}), fight: 'turns' } : w; }
   function compute() {
     const h = here(), w = scn();
-    return C.resolve({ url: urlMode, setting: setting() === 'world' ? null : setting(), when: h?.modeWhen || w?.modeWhen, situation, switched, section: h && h !== w ? h.mode : null, world: w?.mode,
+    if (!urlMode && fightTurns() && situation.fight && me()) return { mode: 'turns', source: 'when fight' };
+    return C.resolve({ url: urlMode, setting: setting() === 'world' ? null : setting(), when: whenOf(), situation, switched, section: h && h !== w ? h.mode : null, world: w?.mode,
       // a world with no mode on Bonsai 2.5 27B on a ~12 GB card: adventure (its replies take 8 s there against 16-26 s
       // in living, where the village's calls queue ahead: brains.md "Rented-card checks"); living elsewhere
       walkIn: walkIn(), letLive: letLiveOn,
@@ -130,7 +139,7 @@
   }
   // the situation, for "modeWhen" (checked every 400 ms)
   function sense() {
-    const when = here()?.modeWhen || scn()?.modeWhen, p = me();
+    const when = whenOf(), p = me();
     if (!when || !p || p.defeated) { situation = {}; return; }
     const pp = posOf(p), now = performance.now();
     if (when.fight && state.characters.some(c => !c.defeated && !getBrainConfig(c.id).defeated && (P()?.isHostile?.(c) || P()?.hostileTarget?.(c)) && dist(posOf(c), pp) <= 5 && (window.tablefolkDark?.visible?.(posOf(c).x, posOf(c).z) ?? true))) lastFightAt = now;
@@ -251,6 +260,7 @@
       emit('tablefolk-round', { round: roundNo, order: list.map(c => c.id), early: { ...early } });
     } finally {
       actor = null; roundBusy = false; budget.reset(O.turnMoves); turnBar(current === 'turns');
+      state.playerAttackLock = 0;   // one blow a turn (combat.js): the next turn may swing again
       schedulePrefetch();
     }
   }
@@ -337,9 +347,12 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     }
     const cur = setting(), w = C.normalize(here()?.mode) || C.normalize(scn()?.mode) || 'living';
     const html = CHOICES.map(([v, label, text]) => `<label class="${v === cur ? 'on' : ''}"><input type="radio" name="tfMode" value="${v}"${v === cur ? ' checked' : ''}${urlMode ? ' disabled' : ''}><b>${label}</b><small>${esc(text || `This world: ${LABEL[w]}. Now: ${LABEL[current]} (${describeSource()}).`)}</small></label>`).join('') + (urlMode ? `<small class="pane-note">Set by this page's link: ?mode=${esc(urlMode)}</small>` : '');
-    if (force || html !== pickHtml) { box.innerHTML = html; pickHtml = html; }
+    const f = fightSetting(), wf = (here()?.fights ?? scn()?.fights) === 'turns' || (here()?.modeWhen || scn()?.modeWhen)?.fight === 'turns' ? 'turn by turn' : 'real time';
+    const fights = `<div class="section-subtitle">Fights</div>` + [['world', 'As the world says', `This world: ${wf}.`], ['realtime', 'Real time', 'Keep moving and swinging; foes and the others act alongside you, nobody waits.'], ['turns', 'Turn by turn', 'When a foe comes within reach the game switches to turns: you move and strike, End turn, then everyone near takes one.']]
+      .map(([v, label, text]) => `<label class="${v === f ? 'on' : ''}"><input type="radio" name="tfFights" value="${v}"${v === f ? ' checked' : ''}><b>${label}</b><small>${esc(text)}</small></label>`).join('');
+    if (force || html + fights !== pickHtml) { box.innerHTML = html + fights; pickHtml = html + fights; }
   }
-  addEventListener('change', e => { if (e.target?.name === 'tfMode') setSetting(e.target.value); });
+  addEventListener('change', e => { if (e.target?.name === 'tfMode') setSetting(e.target.value); else if (e.target?.name === 'tfFights') setFightSetting(e.target.value); });
   setInterval(() => { if (document.getElementById('pane-settings')?.classList.contains('active')) renderPick(); }, 1500);
   setTimeout(() => renderPick(true), 1500);
   function diagRow() {
@@ -554,7 +567,7 @@ html.tf-modeline #holdPill{top:92px}html.tabletop #holdPill{top:auto;bottom:12px
     mode: () => current, get source() { return source; }, set, setting, setSetting, mayThink, whyNot,
     inEncounter: g => !!g && enc.has(g.id), engage, encounter: { get open() { return enc.open; }, get members() { return enc.members; }, end: endEncounter },
     clockRate, holdLive: () => current === 'turns' || paused, holdReplies: () => current === 'turns', mayAct, paceFactor, get speed() { return speed; }, setSpeed,
-    blockStep, stepTaken, endTurn, noteEarly, diagRow, get options() { return { ...O }; },
+    blockStep, stepTaken, endTurn, fightSetting, setFightSetting, fightTurns, holdsFights: () => current === 'turns', noteEarly, diagRow, get options() { return { ...O }; },
     turn: { get round() { return roundNo; }, get busy() { return roundBusy; }, get actor() { return actor?.id || null; }, get left() { return budget.left; }, get early() { return { ...early }; } },
   };
 })();

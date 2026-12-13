@@ -4,6 +4,11 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-13
+
+- Fights run in real time: the player is never frozen while foes take their turns or a character's model answers (play.js held every move and blow behind "X's turn" / "the others are deciding…", seconds at a time with a remote model: The Night Watch on OpenRouter). Swings are limited to one every 0.7 s instead of one per round. Turn-based fights are an option: Settings → Fights (real time, turn by turn), or a world's `"fights": "turns"`; a fight then switches to turn mode until 6 s after the last foe in reach.
+- tools/cloud-gpu/play-box.sh: a rented vast.ai box for play tests (this working tree on its :8000, headless Chrome on :9223, a tunnel, destroyed after a time cap by a watchdog on the laptop).
+
 ## 2026-12-12
 
 - A new home page: what the world builder and the game can do now (the agent, the map editor, the 3D Prop Studio and make_prop, pictures, sharing, the game's library; characters, living villages, sight, voices; in-browser models or your own key or server), a screenshot of the builder, the documentation. The showcase worlds and the incident recordings are off it for now (home.js removed). The README's opening, the docs home and "Making worlds" cover the builder's newer features.

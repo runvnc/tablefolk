@@ -449,16 +449,23 @@
         // mind.js decides who has something to say or do this round
         const fighters = actors.filter(c => isHostile(c) || hostileTarget(c)), talkers = brains ? actors.filter(c => !isHostile(c) && sees(c) && (window.tablefolkMind?.wantsTurn(c) ?? true)) : [];
         if (talkers.length && !talking) { const t = talking = talk(talkers); t.finally(() => { if (talking === t) talking = null; }); }
-        // after an attack the player waits for the characters with a mind
-        // too (they may strike back, or cast), so blows go turn about
-        if (state.playerAttackLock && talking) { setBusy(true, 'the others are deciding…'); await talking; }
+        // Real time (2026-12-13, the default): the player is never held. The fighters
+        // strike back and the characters with a mind think in the background while
+        // the player keeps moving and swinging (a player frozen for seconds while a
+        // model answered, mid-fight with wolves, The Night Watch on OpenRouter).
+        // Turn-about blows, waiting for the others, are the "fights: turn by turn"
+        // setting (modes.js fightTurns), which runs a fight in turn mode instead.
+        const hold = !!window.tablefolkModes?.holdsFights?.();
         // a character in a fight (a monster within reach of it) gets its turn
         // before the monsters strike again: a slow brain (Bonsai 2 27B, a
         // few seconds a turn) otherwise lost whole rounds to them
-        else if (talking && talkers.some(c => window.tablefolkMind?.foes?.(c, 2.2)?.length)) { setBusy(true, 'the others are deciding…'); await talking; }
+        if (talking && (state.playerAttackLock || talkers.some(c => window.tablefolkMind?.foes?.(c, 2.2)?.length))) {
+          if (hold) setBusy(true, 'the others are deciding…');
+          await Promise.race([talking, sleep(hold ? 60000 : 4000)]);
+        }
         for (const c of fighters) {
           if (c.defeated || me()?.defeated) break;
-          setBusy(true, `${c.id}${/s$/.test(c.id) ? "'" : "'s"} turn`);
+          if (hold) setBusy(true, `${c.id}${/s$/.test(c.id) ? "'" : "'s"} turn`);
           await fighterTurn(c);
           await until(() => !c.turnMove, 15000);
         }

@@ -197,10 +197,12 @@
       if (isPlayer(g)) { if (target) window.tablefolkToast?.(`no ${target} here`, { type: 'error' }); else { swingAnim(g); window.tablefolkSfx?.play('swing'); } }
       return;
     }
-    // One blow a round: the player's next swing waits until everyone in the
-    // fight has had their turn (play.js clears the lock when the round ends).
-    if (isPlayer(g)) {
-      if (state.playerAttackLock && performance.now() - state.playerAttackLock < 30000) { window.tablefolkToast?.('wait for your turn'); return; }
+    // Real time: a swing every 0.7 s (the clip's length), never a wait for the others.
+    // Held fights (modes.js holdsFights: turn mode, or the old turn-about rounds): one
+    // blow a round, until everyone in the fight has had their turn (play.js clears it).
+    if (isPlayer(g) && state.playerAttackLock) {
+      const since = performance.now() - state.playerAttackLock, held = window.tablefolkModes?.holdsFights?.();
+      if (held ? since < 30000 : since < 700) { if (held) window.tablefolkToast?.('wait for your turn'); return; }
     }
     const d = gap(g, v);
     if (d > REACH) { narrate(g, `attack failed: ${nameOf(v)} is ${d.toFixed(1)} cells away; walk next to them first`); if (isPlayer(g)) window.tablefolkToast?.(`${nameOf(v)} is too far away`, { type: 'error' }); return; }

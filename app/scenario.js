@@ -1048,6 +1048,7 @@
       mode: window.tablefolkModesCore?.normalize?.(s.mode) ?? null, modeWhen: window.tablefolkModesCore?.normalizeWhen?.(s.modeWhen) ?? null,
       modeRadius: Number.isFinite(+s.modeRadius) && s.modeRadius !== null && s.modeRadius !== '' ? Math.max(0, Math.min(999, +s.modeRadius)) : null,
       encounterWorld: ['slow', 'pause', 'run'].includes(s.encounterWorld) ? s.encounterWorld : null,
+      fights: ['realtime', 'turns'].includes(s.fights) ? s.fights : null,   // modes.js fightTurns: a fight in turn mode, or real time (the default)
       turnMoves: Number.isFinite(+s.turnMoves) && +s.turnMoves >= 1 ? Math.min(30, Math.round(+s.turnMoves)) : null,
       turnMinutes: Number.isFinite(+s.turnMinutes) && s.turnMinutes !== null && s.turnMinutes !== '' ? Math.max(0, Math.min(240, +s.turnMinutes)) : null,
       // God / Dungeon Keeper play (orders.js, designate.js, powers.js, weather.js): named groups of characters
