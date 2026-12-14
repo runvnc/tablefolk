@@ -6,7 +6,7 @@
 // long tasks on the main thread, the gap between swings, the health lost (do the wolves still fight?),
 // blows by the others (do allies with a mind join in?), their model turns and the first one's delay.
 //   CDP_PORT=9231 BASE=http://localhost:8000 [OPENROUTER_API_KEY=...] node tools/browser-test/fight-freeze-test.mjs
-//     [--brain=or|browser] [--model=gemma4-e4b-litert] [--autonomy=free] [--mode=living] [--pace=busy]
+//     [--brain=or|browser|local --llm=http://127.0.0.1:8080/v1 --llm-model=<id>] [--model=gemma4-e4b-litert] [--autonomy=free] [--mode=living] [--pace=busy]
 //     [--fights=realtime|turns] [--seconds=60] [--shots=<dir>]   (APPROVE_DOWNLOAD=1: a rented box only)
 // (the box's own server is http://localhost:8000 from its Chrome: tools/cloud-gpu/play-box.sh)
 import { chromium } from 'playwright-core';
@@ -26,7 +26,10 @@ const url = `${base}/app/?play=1&gfx=light&intro=0${q ? '&' + q : ''}&scenario=/
 console.log('open', url, 'brain', BRAIN);
 await page.goto(url);
 await page.waitForFunction(() => !!window.tfOwnModel, null, { timeout: 60000 });
-if (BRAIN === 'browser') await page.evaluate(() => { const was = localStorage.getItem('tablefolk_model'); localStorage.removeItem('tablefolk_model'); window.tfOwnModel?.set?.({ useForPlay: false }); return was; }).then(was => was === 'endpoint' && page.goto(url));
+if (BRAIN === 'local') {   // a local AI server the player already runs (Strata, llama-server): Settings' own server
+  const again = await page.evaluate(([u, m]) => { const was = localStorage.getItem('tablefolk_llm_endpoint'); window.tfOwnModel.set({ provider: 'custom', baseURL: u, model: m, apiKey: '', useForPlay: true }); return localStorage.getItem('tablefolk_llm_endpoint') !== was; }, [arg('llm', 'http://127.0.0.1:8080/v1'), arg('llm-model', '')]);
+  if (again) await page.goto(url);
+} else if (BRAIN === 'browser') await page.evaluate(() => { const was = localStorage.getItem('tablefolk_model'); localStorage.removeItem('tablefolk_model'); window.tfOwnModel?.set?.({ useForPlay: false }); return was; }).then(was => was === 'endpoint' && page.goto(url));
 else if (key) {
   const again = await page.evaluate(k => { const was = localStorage.getItem('tablefolk_model'); window.tfOwnModel.set({ provider: 'openrouter', apiKey: k, useForPlay: true }); return was !== 'endpoint'; }, key);
   if (again) await page.goto(url);

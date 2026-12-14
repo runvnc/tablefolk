@@ -3572,7 +3572,7 @@ function settleWorld(reason='settled'){
   state.turn.phase='ready'; state.turn.command=null; state.turn.lastEndedAt=performance.now();
   updateTurnUI(); updatePerceptionUI();
   if(reason) log('turn '+state.turn.index+' resolved: '+reason);
-  saveWorldState();
+  saveWorldStateSoon();
 }
 function isTurnMode(){ return document.getElementById('turnMode')?.checked !== false; }
 function updateTurnUI(){
@@ -6367,7 +6367,18 @@ function worldStateData() {
       ts: Date.now(),
     };
 }
+// The end of every command (settleWorld) saves later, at most once in 5 s and in idle time: the whole world as
+// JSON into localStorage took up to ~240 ms on the main thread, after each character's command in a living world
+// (2026-12-13, a rented RTX 3060's fight test). Any other save is at once and takes the pending one with it; the
+// page's hiding flushes it.
+let saveSoonTimer=0;
+function saveWorldStateSoon(){
+  if(saveSoonTimer) return;
+  saveSoonTimer=setTimeout(()=>{ const run=()=>{ if(saveSoonTimer){ saveSoonTimer=0; saveWorldState(); } }; window.requestIdleCallback ? requestIdleCallback(run,{timeout:3000}) : run(); },5000);
+}
+addEventListener('pagehide',()=>{ if(saveSoonTimer){ clearTimeout(saveSoonTimer); saveSoonTimer=0; saveWorldState(); } });
 function saveWorldState() {
+  if(saveSoonTimer){ clearTimeout(saveSoonTimer); saveSoonTimer=0; }
   try {
     // Scenarios save under their own key so they never overwrite the sandbox.
     localStorage.setItem(state.saveKey||'tablefolkState', JSON.stringify(worldStateData()));

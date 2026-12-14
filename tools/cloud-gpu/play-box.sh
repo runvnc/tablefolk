@@ -6,7 +6,7 @@
 #   play-box.sh up [hours]   rent the cheapest fitting card (~$0.07/h), set it up, sync; it is destroyed
 #                            after <hours> (default 4) by a watchdog on the laptop, whatever happens here
 #   play-box.sh sync         copy the working tree's tracked and new files over, restart its server
-#   play-box.sh tunnel       ssh tunnel in the background: 9231 -> Chrome, 8031 -> the game
+#   play-box.sh tunnel       ssh tunnel in the background: 9231 -> Chrome, 8031 -> the game (PLAYBOX_CDP, PLAYBOX_GAME)
 #   play-box.sh ssh [cmd]    a shell (or a command) on the box
 #   play-box.sh down         destroy it now (and the watchdog)
 #   play-box.sh status
@@ -59,9 +59,9 @@ sync)
 tunnel)
   read -r H P _ < <(hostport)
   [ -f "$STATE/tunnel.pid" ] && kill "$(cat "$STATE/tunnel.pid")" 2>/dev/null
-  setsid nohup ssh "${SSHO[@]}" -N -o ServerAliveInterval=30 -L 9231:localhost:9223 -L 8031:localhost:8000 -p "$P" root@"$H" > "$STATE/tunnel.log" 2>&1 < /dev/null &
+  setsid nohup ssh "${SSHO[@]}" -N -o ServerAliveInterval=30 -L ${PLAYBOX_CDP:-9231}:localhost:9223 -L ${PLAYBOX_GAME:-8031}:localhost:8000 -p "$P" root@"$H" > "$STATE/tunnel.log" 2>&1 < /dev/null &
   echo $! > "$STATE/tunnel.pid"; sleep 3
-  curl -s localhost:9231/json/version | grep -c Browser | sed 's/^/chrome via 9231: /'
+  curl -s localhost:${PLAYBOX_CDP:-9231}/json/version | grep -c Browser | sed "s/^/chrome via ${PLAYBOX_CDP:-9231}: /"
   ;;
 ssh) shift; remote "$@" ;;
 down)
