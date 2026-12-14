@@ -208,11 +208,6 @@
   },
   {
    "type": "torch",
-   "x": -6,
-   "z": 6
-  },
-  {
-   "type": "torch",
    "x": -8,
    "z": 9
   },
@@ -426,8 +421,8 @@
      }
     },
     "say": "Heroes. Do-gooders from the village of Merrimoor have smelled your gold and come down the tunnel past the portal. Your creatures fight on their own; 🚩 Call to arms gathers them where you point. Strike them down and they are dragged to your prison.",
-    "goal": "Strike down the heroes ({heroesDown}/2)",
-    "done": "heroesDown >= 2",
+    "goal": "Drive off the heroes ({heroesDown} struck down)",
+    "done": "heroesDown >= 2 || (heroesDown >= 1 && heroes == 0)",
     "hint": "Use 🚩 Call to arms on a square between the portal and the heart: every creature gathers there and fights. ✚ Heal keeps them standing.",
     "praise": "Two heroes fewer. Merrimoor will notice."
    },

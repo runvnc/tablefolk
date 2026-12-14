@@ -82,7 +82,7 @@
     ['roles.js?v=20261120c'],
     ['play.js?v=20261213b'],
     ['animals.js?v=20261114c'],
-    ['live.js?v=20261212a'],
+    ['live.js?v=20261213b'],
     ['director.js?v=20261127a'],
     ['clock.js?v=20261127a'],
     ['jobs.js?v=20261128b'],

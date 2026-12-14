@@ -788,6 +788,12 @@ export default function (api) {
     return 1300;
   }
   async function heroTurn(c, ctx) {
+    // one turn at a time per hero, at most every 0.9 s (the keeper's own timer and live.js may both ask)
+    if (c._heroBusy || performance.now() - (c._heroAt || 0) < 900 / (W.tablefolkModes?.speed || 1)) return true;
+    c._heroBusy = true; c._heroAt = performance.now();
+    try { return await heroTurn0(c, ctx); } finally { c._heroBusy = false; }
+  }
+  async function heroTurn0(c, ctx) {
     if (!c._keeperArmed) { c._keeperArmed = true; const w = /knight|guard/.test(c.charModel) ? 'sword' : /mage|wizard/.test(c.charModel) ? 'staff' : 'dagger'; if (w) try { api.give(c, w, 1); api.combat.wield(c, w); } catch {} }
     // creatures near: fight them; imps only when there is no creature near (or one is in reach: they flee)
     const by = (a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)), mine = o => !o.defeated && !o._threat && !held.includes(o);
@@ -1331,6 +1337,9 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   api.every(600, () => { try { trapTick(); } catch {} });
   api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
   api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } });
+  // the heroes' turns are code: the keeper runs them itself (live.js waits for a brain before anyone acts, and with
+  // no model, or a server not yet answered, the heroes stood at the gate)
+  api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
     save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners] }),

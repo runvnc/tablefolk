@@ -122,6 +122,8 @@
     if (window.tablefolkAnimals?.following(c)) { nextAt.set(c, performance.now() + 900 + Math.random() * 700); return; }
     // a fight goes at its own speed, whatever the pace: a blow every 1.5-2.5 s
     if (fighting(c)) { nextAt.set(c, performance.now() + 1500 + Math.random() * 1000); return; }
+    // a brisk raider (a threat kind with "brisk": true, e.g. the Keeper's heroes): its turns are code, every second or two
+    if (c._threat?.spec?.brisk) { nextAt.set(c, performance.now() + (1000 + Math.random() * 800) / (window.tablefolkModes?.speed || 1)); return; }
     // (modes.js: beside an open adventure encounter the world around goes slower, "encounterWorld": "slow")
     const k = (seenByPlayer(c) ? 1 : 2) * tempo() * (window.tablefolkModes?.paceFactor?.(c) ?? 1);
     nextAt.set(c, performance.now() + rand(P0().turn) * 1000 * k * (first ? Math.random() : 1));
@@ -169,7 +171,7 @@
     const fight = all.filter(c => nextAt.get(c) <= now && fighting(c)).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
     if (fight) return fight;
     // characters busy in code (jobs.js) need no quiet moment either
-    const J = window.tablefolkJobs, busy = all.filter(c => nextAt.get(c) <= now && J?.handles?.(c) && !reason(c)).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
+    const J = window.tablefolkJobs, busy = all.filter(c => nextAt.get(c) <= now && (J?.handles?.(c) || c._threat?.spec?.brisk) && !reason(c)).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
     if (busy) return busy;
     if (!quietOk) return null;
     const ready = all.filter(c => nextAt.get(c) <= now).sort((a, b) => nextAt.get(a) - nextAt.get(b));
@@ -250,7 +252,8 @@
     // The page loads the brain itself (asking first when it must download):
     // wait for that rather than start a second load, which cancelled the
     // pending download question
-    while (on && !w?.brainReady?.()) { status('waiting for the characters\u2019 brain to load…'); await sleep(1000); }
+    // ("No model (a scripted world)": nothing to load; jobs, monsters and animals act in code, as in the Keeper's Lair)
+    while (on && !w?.brainReady?.() && window.tablefolkBrainInfo?.()?.engine !== 'none') { status('waiting for the characters\u2019 brain to load…'); await sleep(1000); }
     if (!on) return;
     status('');
     nextAt.clear();
