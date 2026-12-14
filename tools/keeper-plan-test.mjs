@@ -10,7 +10,9 @@ const inPlace = (x, z) => places.some(p => ['heart', 'portal', 'hero_gate'].incl
 const map = { places, bounds: { x0: cx - gw + 1, x1: cx, z0: -cz, z1: gh - 1 - cz },
   isRock: (x, z) => '#g'.includes(at(x, z)), isVein: (x, z) => at(x, z) === 'g',
   isEdge: (x, z) => { const c = cx - x, r = z + cz; return r <= 0 || c <= 0 || r >= gh - 1 || c >= gw - 1; },
-  isFloor: (x, z) => !'#g'.includes(at(x, z)) && !inPlace(x, z), isOpen: (x, z) => !'#g'.includes(at(x, z)) };
+  isFloor: (x, z) => ours.has(x + ',' + z) && !inPlace(x, z), isOpen: (x, z) => ours.has(x + ',' + z) };
+// the open squares joined to the heart, as keeper.js planMap() has them (the portal starts sealed off)
+const ours = new Set(['0,-6']); { const q = [[0, -6]]; while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz; if (ours.has(k) || '#g'.includes(at(nx, nz))) continue; ours.add(k); q.push([nx, nz]); } } }
 let fails = 0;
 const ok = (name, cond, info = '') => { if (!cond) fails++; console.log(cond ? 'ok  ' : 'FAIL', name, info ? '- ' + info : ''); };
 const P = t => parseOrder(t, { places });
@@ -27,6 +29,9 @@ i = P('build a 5x5 lair in the cavern');
 ok('a 5x5 lair in the cavern', i?.act === 'room' && i.kind === 'lair' && i.w === 5 && i.near === 'cavern', JSON.stringify(i));
 r = plan(i, map);
 ok('  -> 25 squares, all open floor (no digging)', r.room?.cells.length === 25 && r.dig.length === 0, r.text || r.error);
+i = P('dig a tunnel to the portal');
+r = plan(i, map);
+ok('a tunnel to the sealed portal: 2 squares of rock from our side', r.dig.length === 2 && r.dig.every(c => map.isRock(c.x, c.z)), JSON.stringify(r.dig) + ' ' + (r.text || r.error));
 i = P('build a big treasury west of the heart');
 r = plan(i, map);
 ok('a big treasury west of the heart -> 4x4 west (+x), dug out of rock where needed', i.kind === 'treasury' && r.room?.cells.length === 16 && r.room.cells.every(c => c.x > 2) && r.dig.length > 0, (r.text || r.error) + ' ' + JSON.stringify(i));

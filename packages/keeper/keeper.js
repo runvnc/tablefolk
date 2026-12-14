@@ -246,6 +246,36 @@ export default function (api) {
   const roomsOf = kind => R.rooms(kind);
   const lights = new Map();   // room id -> light
   const furniture = new Map();   // room id -> meshes
+  // a room's floor: the dungeon's flagstones in the room's colour, and a glowing trim round its edge (Dungeon Keeper's
+  // rooms read at a glance by their tiles and border); one thin-instanced plane and one trim mesh per kind of room
+  const roomDraw = new Map();   // kind -> { floor, trim, cells: [], edges: [] }
+  function roomFloor(kind, cells) {
+    const C3 = BAB().Color3, col = C3.FromHexString(ROOM[kind].color), S = api.scene;
+    let d = roomDraw.get(kind);
+    if (!d) {
+      const floor = BAB().MeshBuilder.CreateGround('keeper_room_' + kind, { width: 1.002, height: 1.002 }, S);
+      const fm = new (BAB().StandardMaterial)('keeper_room_mat_' + kind, S), t = new (BAB().Texture)(TEX('claimed'), S, false, true); t.anisotropicFilteringLevel = 8;
+      fm.diffuseTexture = t; fm.diffuseColor = C3.Lerp(new C3(.9, .85, .82), col, .55).scale(1.25); fm.emissiveColor = col.scale(.07); fm.specularColor = new C3(.1, .08, .08);
+      floor.material = fm; floor.isPickable = false; floor.alwaysSelectAsActiveMesh = true; floor.receiveShadows = true;
+      const trim = BAB().MeshBuilder.CreateBox('keeper_trim_' + kind, { width: 1.04, height: .07, depth: .07 }, S);
+      const tm = new (BAB().StandardMaterial)('keeper_trim_mat_' + kind, S); tm.diffuseColor = C3.Lerp(new C3(.55, .42, .2), col, .45); tm.emissiveColor = col.scale(.05); tm.specularColor = new C3(.5, .4, .2); tm.specularPower = 32;
+      trim.material = tm; trim.isPickable = false; trim.alwaysSelectAsActiveMesh = true;
+      for (const m of [floor, trim]) m.thinInstanceSetBuffer('matrix', new Float32Array(16), 16);
+      for (const x of [floor, fm, t, trim, tm]) fx.add(x);
+      d = { floor, trim, cells: [] }; roomDraw.set(kind, d);
+    }
+    d.cells.push(...cells);
+    const top = (api.state.terrainTopY ?? 0) + .016, M = BAB().Matrix, V = BAB().Vector3, Q = BAB().Quaternion;
+    const fb = new Float32Array(d.cells.length * 16);
+    d.cells.forEach((c, i) => M.Compose(new V(1, 1, 1), Q.RotationAxis(V.Up(), ((c.x * 7 + c.z * 13) & 3) * Math.PI / 2), new V(c.x, top, c.z)).copyToArray(fb, i * 16));
+    d.floor.thinInstanceSetBuffer('matrix', fb, 16, false); d.floor.thinInstanceCount = d.cells.length;
+    // the trim: every cell side that faces outside the room
+    const has = new Set(d.cells.map(c => key(c.x, c.z))), edges = [];
+    for (const c of d.cells) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has(key(c.x + dx, c.z + dz))) edges.push([c.x + dx * .45, c.z + dz * .45, dx !== 0]);
+    const tb = new Float32Array(Math.max(1, edges.length) * 16);
+    edges.forEach(([x, z, vert], i) => M.Compose(new V(1, 1, 1), Q.RotationAxis(V.Up(), vert ? Math.PI / 2 : 0), new V(x, top + .02, z)).copyToArray(tb, i * 16));
+    d.trim.thinInstanceSetBuffer('matrix', tb, 16, false); d.trim.thinInstanceCount = edges.length;
+  }
   const hatch = new Map();   // room id -> { food, grow }
   let goldPiles = [];
   function roomName(kind) { const n = roomsOf(kind).length; return n ? `${kind} ${n + 1}` : kind; }
@@ -255,7 +285,7 @@ export default function (api) {
     const xs = cells.map(c => c.x), zs = cells.map(c => c.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     const id = roomName(kind), spec = ROOM[kind];
     (api.state.places ||= []).push({ id, kind, x0, x1, z0, z1, center: [(x0 + x1) / 2, (z0 + z1) / 2], keeper: true });
-    W.setPaint?.(cells.map(c => ({ x: c.x, z: c.z, mat: spec.floor, tint: spec.tint })));
+    roomFloor(kind, cells);
     const meshes = [], put = (type, x, z, opts = {}) => { const who = W.occupantAt?.(x, z, null); if (who) { const f = api.freeCell(x + 1, z, 2); if (f) teleport(who, f.x, f.z); } const m = W.tablefolk?.makeObject?.(type, x, z, opts); if (m) { meshes.push(m); if (meta(m)) meta(m).keeperRoom = id; } return m; };
     const has = (x, z) => cells.some(c => c.x === x && c.z === z);
     let beds = 0;
@@ -276,7 +306,7 @@ export default function (api) {
     if (kind === 'prison') odd.forEach((c, i) => put(i % 2 ? 'chains' : 'cage', c.x, c.z, {}));
     if (kind === 'torture') odd.forEach((c, i) => put(['cart', 'chains', 'stool'][i % 3], c.x, c.z, {}));
     furniture.set(id, meshes);
-    const L = api.light((x0 + x1) / 2, (z0 + z1) / 2, { y: 1.5, color: spec.light, intensity: 1.3, range: Math.max(4, Math.hypot(x1 - x0, z1 - z0) + 1.5) }); lights.set(id, L); fx.add(L);
+    const L = api.light((x0 + x1) / 2, (z0 + z1) / 2, { y: 2.2, color: spec.light, intensity: .85, range: Math.max(4, Math.hypot(x1 - x0, z1 - z0) + 1) }); lights.set(id, L); fx.add(L);
     R.setRoom(id, kind, cells); drawFloor(); const r = R.rooms().find(q => q.id === id); if (kind === 'lair') r.beds = Math.max(1, beds);
     if (kind === 'treasury') piles();
     if (!quiet) {
@@ -1025,12 +1055,15 @@ export default function (api) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const k of rock) { const [x, z] = k.split(',').map(Number); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const fixed = (x, z) => FIXED.some(id => inPlace(placeNamed(id), x, z));
+    // ours: the open squares joined to the heart (a sealed chamber is not somewhere to start a tunnel or put a room)
+    const ours = new Set(), h = heart(), q = [[Math.round(h.x), Math.round(h.z)]]; ours.add(key(q[0][0], q[0][1]));
+    while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = key(nx, nz); if (ours.has(k) || isRock(nx, nz) || nx < x0 || nx > x1 || nz < z0 || nz > z1) continue; ours.add(k); q.push([nx, nz]); } }
     return {
       bounds: { x0, x1, z0, z1 },
       places: places().filter(p => p.x0 != null).map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 })),
       isRock, isVein: (x, z) => veins.has(key(x, z)), isEdge: (x, z) => edge.has(key(x, z)) || x <= x0 || x >= x1 || z <= z0 || z >= z1,
-      isOpen: (x, z) => !isRock(x, z) && (fixed(x, z) || !!W.cellPassable?.(x, z)),
-      isFloor: (x, z) => !isRock(x, z) && !roomOf(x, z) && !fixed(x, z) && !!W.cellPassable?.(x, z),
+      isOpen: (x, z) => ours.has(key(x, z)) && (fixed(x, z) || !!W.cellPassable?.(x, z)),
+      isFloor: (x, z) => ours.has(key(x, z)) && !roomOf(x, z) && !fixed(x, z) && !!W.cellPassable?.(x, z),
     };
   }
   const followUps = [];   // rooms waiting for their rock to be dug: { dig: designation id, room: { kind, cells }, text }
@@ -1234,7 +1267,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   function start() {
     on = true;
     const scn = W.tablefolkScenario?.active?.scn || {};
-    R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; payDemand = null; traps.length = 0; prisoners.clear(); chamber.clear(); secretsUsed.clear(); tortureLog.length = 0; hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
+    roomDraw.clear(); R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; payDemand = null; traps.length = 0; prisoners.clear(); chamber.clear(); secretsUsed.clear(); tortureLog.length = 0; hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
     startHour = null; lastPaydayHour = null; lastSeenHour = null; lastArrival = -1e9;   // (set at the first quarter hour: the clock is not yet the scenario's here)
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
