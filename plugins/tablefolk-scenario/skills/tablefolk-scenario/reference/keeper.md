@@ -79,7 +79,7 @@ start only from ground joined to the heart.
 turns a realm into a guided one (`packages/keeper/keeper-mentor.js`). The
 Headmaster of the Academy of Malice gives one lesson at a time. The lesson line
 is at the top (click it to read the lesson again), with his message at the
-bottom and "👁 Show me". With voices on he speaks his lines (, a voice id such as ; Javert's by default). Rooms and powers unlock as lessons name them, and all
+bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a voice id such as `"builtin:jean"`; Javert's by default). Rooms and powers unlock as lessons name them, and all
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
