@@ -336,6 +336,8 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     shown(el, true);
     setLine(el, enc.open ? `<span>Adventure</span><span class="m">talking with</span><span class="who">${esc(enc.members.join(', '))}</span>` : `<span>Adventure</span><span class="m">exploring · talk to someone to engage them</span>`);
   }
+  // (a wolf or a skeleton takes its turn in code: it never "thinks")
+  const mindless = c => !!(c?._threat || window.tablefolkBodies?.isMindless?.(c?.charModel));
   function turnBar(on) {
     const el = line();
     if (!on || !scn()) { if (current !== 'adventure' || source === 'walk-in') shown(el, false); return; }
@@ -343,7 +345,7 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     const fight = source === 'when fight'; el.classList.toggle('fight', fight);
     const tag = fight ? `<span class="tag">⚔ Encounter</span>` : '';
     setLine(el, roundBusy
-      ? `${tag}<span>Round ${roundNo}</span><span class="m">${actor ? `<span class="who">${esc(actor.id)}</span>${(window.tablefolkAgency?.level?.(actor) || 'rails') !== 'rails' || (getBrainConfig(actor.id).pendingChat || []).length ? ' is thinking…' : '’s turn'}` : 'the others act…'}</span><button type="button" disabled>End turn</button>`
+      ? `${tag}<span>Round ${roundNo}</span><span class="m">${actor ? `<span class="who">${esc(actor.id)}</span>${!mindless(actor) && ((window.tablefolkAgency?.level?.(actor) || 'rails') !== 'rails' || (getBrainConfig(actor.id).pendingChat || []).length) ? ' is thinking…' : '’s turn'}` : 'the others act…'}</span><button type="button" disabled>End turn</button>`
       : `${tag}<span>Your turn</span><span class="m">${budget.left} of ${budget.moves} squares left · ${fight ? 'strike once (F)' : 'talk, give, use'}</span><button type="button" data-end-turn title="End your turn: everyone near takes one turn (Space or N)">End turn</button>`);
   }
   addEventListener('keydown', e => {

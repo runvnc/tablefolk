@@ -453,19 +453,17 @@
         // strike back and the characters with a mind think in the background while
         // the player keeps moving and swinging (a player frozen for seconds while a
         // model answered, mid-fight with wolves, The Night Watch on OpenRouter).
-        // Turn-about blows, waiting for the others, are the "fights: turn by turn"
-        // setting (modes.js fightTurns), which runs a fight in turn mode instead.
-        const hold = !!window.tablefolkModes?.holdsFights?.();
+        // Turn-based fights are turn mode (modes.js fightTurns: its own End turn and rounds),
+        // never a hold here: a round begun in real time that saw the mode switch to turns
+        // held the player 60 s, waiting on a reply turn mode holds back (2026-12-13, Strata).
         // a character in a fight (a monster within reach of it) gets its turn
         // before the monsters strike again: a slow brain (Bonsai 2 27B, a
         // few seconds a turn) otherwise lost whole rounds to them
         if (talking && (state.playerAttackLock || talkers.some(c => window.tablefolkMind?.foes?.(c, 2.2)?.length))) {
-          if (hold) setBusy(true, 'the others are deciding…');
-          await Promise.race([talking, sleep(hold ? 60000 : 4000)]);
+          await Promise.race([talking, sleep(4000)]);
         }
         for (const c of fighters) {
-          if (c.defeated || me()?.defeated) break;
-          if (hold) setBusy(true, `${c.id}${/s$/.test(c.id) ? "'" : "'s"} turn`);
+          if (c.defeated || me()?.defeated || window.tablefolkModes?.mode?.() === 'turns') break;
           await fighterTurn(c);
           await until(() => !c.turnMove, 15000);
         }

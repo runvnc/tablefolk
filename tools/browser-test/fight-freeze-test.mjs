@@ -45,6 +45,9 @@ for (;;) {
 await page.waitForTimeout(3000);
 if (arg('live')) await page.evaluate(() => window.tablefolkModes?.letLive?.(true));
 const shooter = SHOTS ? (async () => { for (let i = 0; i < 4; i++) { await page.waitForTimeout(SECONDS * 250); await page.screenshot({ path: `${SHOTS}/fight-${BRAIN}-${FIGHTS}-${i}.jpg`, quality: 60 }).catch(() => {}); } })() : null;
+// a turn-based encounter: shots as it starts (the call) and 4 s on (the red turn bar)
+let stopWatch = false;
+const turnShots = SHOTS && FIGHTS === 'turns' ? (async () => { while (!stopWatch) { const m = await page.evaluate(() => window.tablefolkModes?.mode?.()).catch(() => null); if (m === 'turns') { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/encounter-start-${BRAIN}.jpg`, quality: 70 }).catch(() => {}); await page.waitForTimeout(4000); await page.screenshot({ path: `${SHOTS}/encounter-bar-${BRAIN}.jpg`, quality: 70 }).catch(() => {}); return; } await page.waitForTimeout(250); } })() : null;
 const r = await page.evaluate(async SECONDS => {
   const S = window.TABLEFOLK_STATE, sleep = ms => new Promise(r => setTimeout(r, ms));
   const pos = g => g.logicalPos || g.root.position, me = () => S.playerAvatar;
@@ -115,7 +118,7 @@ const r = await page.evaluate(async SECONDS => {
   out.seconds = Math.round((performance.now() - t0) / 1000); out.waves = waves;
   return { ...out, banners: [...out.banners], modes: [...out.modes], longestHeld: Math.round(out.longestHeld), heldTotal: Math.round(out.heldTotal) };
 }, SECONDS);
-await shooter;
+await shooter; stopWatch = true; await turnShots;
 console.log(JSON.stringify({ brain: BRAIN, query: q, fights: FIGHTS, ...r, openrouterCalls: orCalls, errors: errors.slice(0, 5) }, null, 1));
 await page.close();
 process.exit(0);
