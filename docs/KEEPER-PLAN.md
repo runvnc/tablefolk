@@ -386,10 +386,10 @@ Rough times, with the usual caveat: code goes fast; the visual test-and-fix loop
 | Torture chamber: rules, wiring, unit and model tests, two fix rounds | 21:01 | 21:09 | 8 min |
 | The look, first pass: textures (FLUX), floors, heart, portal, underground light, cursor light, dressing | 21:09 | 21:17 | 8 min |
 | Rooms' floors and trims; the Headmaster's panel placement | 21:17 | 21:21 | 4 min |
-| Bugs the play-through found (tunnel start, board retry, gold waits, torch stand) | 21:18 | 21:28 | 10 min, between other parts |
+| Bugs the play-through found (tunnel start, board retry, gold waits, torch stand) | 21:18 | 21:25 | 7 min, between other parts |
 | Sound effects: 10 made with ElevenLabs on fal, wired in, checked in the browser | 21:20 | 21:23 | 3 min |
 | Torture devices drawn (rack, wheel, bard) | 21:22 | 21:24 | 2 min |
-| Docs (the Keeper chapter), changelog | 21:24 | 21:26 | 2 min |
+| Docs (the Keeper chapter), changelog | 21:23 | 21:24 | 1 min |
 
 Spent on generation: about 2 cents of FLUX (5 textures) and 4 cents of ElevenLabs (11 sounds) on fal.
 
