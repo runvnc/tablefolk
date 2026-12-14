@@ -13,7 +13,7 @@
   "bodies": ["dire_wolf"],
   "generate": { "kind": "village", "buildings": 3, "style": "hamlet", "places": ["square", "guardhouse", "tavern"] },
   "allowed": ["say", "walk", "face", "emote", "give", "attack", "wield", "look", "carry", "drop"],
-  "player": { "name": "Traveller", "gold": 5, "items": ["bread", "firewood"], "model": "adventurer", "hp": 20 },
+  "player": { "name": "Traveller", "gold": 5, "items": ["bread", "firewood"], "model": "adventurer", "hp": 20, "wield": "short sword" },
   "agents": [
     { "id": "brenna", "model": "swordswoman", "in": "guardhouse", "home": "guardhouse", "workplace": "guardhouse",
       "job": "guard", "skills": ["watchkeeping"], "wield": "iron sword", "hp": 16,

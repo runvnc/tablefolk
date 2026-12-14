@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-13
 
+- The Night Watch: the Traveller starts with a short sword in hand (they began unarmed, with only their fists against the wolves).
+- The chat box lets go of the keys in play: Enter sends and leaves the box, Escape leaves it, and a click in the world leaves it, so F, E, Space and WASD act again straight after you speak (they typed into the box instead: a swing became "f"). Enter in the world goes back to the box.
 - Fights run in real time: the player is never frozen while foes take their turns or a character's model answers (play.js held every move and blow behind "X's turn" / "the others are deciding…", seconds at a time with a remote model: The Night Watch on OpenRouter). Swings are limited to one every 0.7 s instead of one per round. Turn-based fights are an option: Settings → Encounters with foes (real time, turn by turn), or a world's `"fights": "turns"`; a fight then switches to a turn-based encounter until 6 s after the last foe in reach, announced in the middle of the screen ("⚔ Turn-based encounter"), the turn bar red with "⚔ Encounter", and "back to real time" as it ends.
 - Characters no longer "glance" (look around with a model that sees) during a fight, while the player walks or acts, or more than once in 15 s among everyone: a glance renders their view and reads the canvas back on the main thread, which froze the game for up to 1.5 s mid-fight (measured on a rented RTX 3060 with OpenRouter).
 - The world is saved at most once in 5 s after commands (in idle time, flushed when the page hides) instead of after every character's command: the save took up to ~240 ms on the main thread each time in a living world.

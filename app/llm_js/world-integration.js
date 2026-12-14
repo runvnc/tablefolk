@@ -1997,7 +1997,24 @@ async function main() {
       });
     } }
   el('chatSend')?.addEventListener('click', sendChatToAgent);
-  el('chatInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') sendChatToAgent(); });
+  // In play the chat box lets go of the keys once you have said your piece:
+  // Enter sends and leaves the box, Escape leaves it, a click in the world
+  // leaves it, so F, E, Space and WASD act again (they used to type into the
+  // box after a message: "ffff" instead of a swing). Enter in the world
+  // goes back to the box. The dev page keeps the box focused for chatting.
+  const playing = () => !!world.state?.playerAvatar;
+  el('chatInput')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { sendChatToAgent(); if (playing()) e.target.blur(); }
+    else if (e.key === 'Escape' && playing()) { e.preventDefault(); e.target.blur(); }
+  });
+  el('renderCanvas')?.addEventListener('pointerdown', () => { const c = el('chatInput'); if (c && document.activeElement === c) c.blur(); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !playing()) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.id !== 'renderCanvas') return;
+    const c = el('chatInput'); if (!c || c.offsetParent === null) return;
+    e.preventDefault(); c.focus();
+  });
 }
 
 main().catch(err => {
