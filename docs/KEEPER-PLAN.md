@@ -390,7 +390,11 @@ Rough times, with the usual caveat: code goes fast; the visual test-and-fix loop
 | Sound effects: 10 made with ElevenLabs on fal, wired in, checked in the browser | 21:20 | 21:23 | 3 min |
 | Torture devices drawn (rack, wheel, bard) | 21:22 | 21:24 | 2 min |
 | Docs (the Keeper chapter), changelog | 21:23 | 21:24 | 1 min |
+| Heroes that never moved: live.js waited forever for a brain with no model; the keeper's own hero timer; brisk raiders | 21:30 | 22:01 | 31 min (most of it waiting on play tests) |
+| No-model play-through fixes: chat retry in the test, wages, work from a reachable side, real despawn, lesson condition | 22:01 | 23:24 | 83 min, about 70 of it play-test runs of 4–16 min |
 
 Spent on generation: about 2 cents of FLUX (5 textures) and 4 cents of ElevenLabs (11 sounds) on fal.
+
+All eleven lessons now pass with no model at all, in about 4 minutes on the laptop (2026-12-13, 23:20).
 
 The long parts are the play tests on the rented box (a full eleven-lesson run is about 15–25 minutes of game).

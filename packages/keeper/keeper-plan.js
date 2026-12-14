@@ -9,6 +9,7 @@
 //     map: { isRock(x,z), isVein(x,z), isEdge(x,z), isFloor(x,z) (open, no room, no fixture), isOpen(x,z) (not rock), places: [{ id, kind, x0, x1, z0, z1 }] }
 //
 // Board directions (the game's): north is -z, south +z, east -x, west +x.
+const roomWord = k => k === 'torture' ? 'torture chamber' : k;
 export const ROOM_WORDS = {
   lair: /\b(lairs?|bed ?rooms?|beds|dormitor(y|ies)|barracks|sleeping (room|quarters|place))\b/,
   hatchery: /\b(hatcher(y|ies)|chickens?|kitchens?|food|larder|farm|feeding)\b/,
@@ -181,7 +182,7 @@ export function plan(intent, map) {
     return { dig: r.cells, room: null, text: `dig out a ${w}×${h} space${intent.side ? ` ${sideName(intent.side)} of the ${intent.near || 'heart'}` : ''}` };
   }
   const r = rects.sort((p, q) => p.score - q.score)[0];
-  if (!r) return { dig: [], room: null, error: `no room for a ${w}×${h} ${intent.kind} there` };
+  if (!r) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} there` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${intent.kind}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${intent.near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${intent.near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
 }

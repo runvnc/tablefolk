@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-13
 
+- A world with "No model" (a scripted world) runs: live.js no longer waits for a brain that will never load, so jobs, monsters and animals act in code. The Keeper's Lair plays through all eleven lessons without any model.
+- Keeper fixes from the play-through: heroes take their turns on the keeper's own timer (threat kinds can be `"brisk": true`); imps work a square only from a side they can walk to; a hero turned skeleton in the prison is really removed; a cavern torch no longer blocks the heroes' way in; "a 3×3 torture chamber" in the imps' replies.
+
 - The Keeper's Lair looks like a dungeon game:
   - painted rock, gold and bedrock textures (made with FLUX on fal and tiled), with distinct tops and wall faces;
   - flagstone floors on dug ground, and rooms in the same stone tinted by kind, with a brass trim;
