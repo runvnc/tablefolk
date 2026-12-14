@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-14
 
+- The Headmaster has a voice of his own in the Keeper's Lair (`voices: headmaster`, an 11 s sneering British villain made with ElevenLabs v4 on fal and rated by Gemini for menace and for cloning), prepared as the realm starts.
+- Voices: the 30 s "no sound" limit starts after a library or world voice's sample is ready (up to 90 s of its own); a slow line no longer rules an engine out for the whole tab: a reload tries ZONOS3-Mini again (crashes, lost devices and memory still count for the session).
 - Mark works with the mouse at once: pressing Mark arms the last kind drawn (else the first), so a drag on the map marks it; the bar says so. Before, a drag after pressing Mark did nothing until a kind was picked.
 - The pointer finds raised squares' tops (`window.tablefolkCellTop(x, z)`, set by the Keeper for its rock): a drag over the rock you see marks that rock, not the floor a square behind it.
 - The Headmaster speaks in the library's cold, menacing voice (`pack:villain_m`) by default.

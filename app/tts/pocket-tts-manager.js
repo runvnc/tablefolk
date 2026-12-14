@@ -46,10 +46,17 @@
   // next lighter voice takes over with a one-time toast. It is tried again only when the
   // player picks it in the Voice pane (setEngine).
   const FAIL_KEY='tablefolkVoiceFailed';
-  const failedMap=()=>{ try{ return JSON.parse(sessionStorage.getItem(FAIL_KEY)||'{}'); }catch{ return {}; } };
+  // A slow line ("no sound for 30 s": a first line while the graphics card compiles, a voice sample being read) is
+  // only for this page: a reload tries the engine again (ZONOS3-Mini was given up for the whole tab after one slow
+  // first line, 2026-12-14). Crashes, lost devices and memory stay for the session.
+  const pageFailed={};
+  const SLOW=/no sound for/i;
+  const storedFailed=()=>{ try{ return JSON.parse(sessionStorage.getItem(FAIL_KEY)||'{}'); }catch{ return {}; } };
+  try{ const m=storedFailed(); let ch=false; for(const k of Object.keys(m)) if(SLOW.test(m[k]?.reason||'')){ delete m[k]; ch=true; } if(ch) sessionStorage.setItem(FAIL_KEY,JSON.stringify(m)); }catch{}
+  const failedMap=()=>({...storedFailed(),...pageFailed});
   const failedHere=id=>!!failedMap()[id];
-  function markFailed(id,reason){ const m=failedMap(); m[id]={reason,at:Date.now()}; try{ sessionStorage.setItem(FAIL_KEY,JSON.stringify(m)); }catch{} }
-  function clearFailed(id){ const m=failedMap(); if(!m[id]) return; delete m[id]; try{ sessionStorage.setItem(FAIL_KEY,JSON.stringify(m)); }catch{} }
+  function markFailed(id,reason){ if(SLOW.test(reason||'')){ pageFailed[id]={reason,at:Date.now()}; return; } const m=storedFailed(); m[id]={reason,at:Date.now()}; try{ sessionStorage.setItem(FAIL_KEY,JSON.stringify(m)); }catch{} }
+  function clearFailed(id){ delete pageFailed[id]; const m=storedFailed(); if(!m[id]) return; delete m[id]; try{ sessionStorage.setItem(FAIL_KEY,JSON.stringify(m)); }catch{} }
   // lighter: the heavy graphics-card voices fall to Pocket-TTS small (on the processor), it to the browser's
   const LIGHTER={'zonos-web':'pocket-18m','breeze-web':'pocket-18m','pocket-100m':'pocket-18m','pocket-18m':'browser'};
   function lighterThan(id){ let n=LIGHTER[id]; while(n&&failedHere(n)) n=LIGHTER[n]; return n||null; }
@@ -332,7 +339,12 @@
     speak(agent,text,voiceId,level=1){ const s=settings(); if(!s.enabled||!text?.trim())return; const cfg=window.tablefolk?.getBrainConfig?.(agent.id)||{}; if(cfg.ttsEnabled===false)return; this.queue.push({agent,level:clamp(+level||1,.1,1.5),text:String(text).slice(0,500),voice:this.moodVoice(agent,voiceId||cfg.ttsVoiceId||'builtin:alba'),at:Date.now(),speakAt:performance.now()}); this.pump(); }
     async pump(){ if(this.running||!this.queue.length)return; this.running=true; try{await this.load(); if(ENGINES[this.engine]?.browser) return this.speakBrowser(); await this.ensureAudio(); if(this.audioCtx.state!=='running')throw new Error('Audio is blocked; click the page once, then try again.'); const item=this.queue.shift(); if(!item)return this.finishCurrent(false); this.current=item; this.spatialAgent=item.agent||null; this.dispatchEvent(new CustomEvent('speechstart',{detail:item}));
       // a line that never sounds (a hung engine, a lost device it did not report): 30 s, then the next lighter voice
-      clearTimeout(this.watchdog); const eng=this.engine; this.watchdog=setTimeout(()=>{ if(this.current===item&&this.engine===eng){ this.finishCurrent(false); this.engineFailed(eng,'no sound for 30 s after a line was asked for'); } },30000); const asked=item.voice; if(item.voice.startsWith('pack:')) item.voice=await this.ensurePack(item.voice).catch(e=>{console.warn('pack voice',e);return 'builtin:alba';}); const bare=item.voice.replace('builtin:',''); if(this.engine!=='zonos-web'&&ZONOS_BUILTINS[bare]) item.voice='builtin:'+ZONOS_BUILTINS[bare]; const voice=item.voice.startsWith('custom:')?item.voice:item.voice.replace('builtin:',''); this.pcmNode?.port.postMessage({type:'set-min-buffer',samples:Math.floor(this.audioCtx.sampleRate*holdFor(this.engine,item.text))}); this.worker.postMessage({type:'generate',data:{text:item.text,voice,instruction:this.designFor(asked)}}); }catch(e){this.status(e.message,'error');this.finishCurrent(false);} }
+      clearTimeout(this.watchdog); const eng=this.engine; const asked=item.voice;
+      // the voice's sample first (a library voice: fetched, and for ZONOS3-Mini its speaker embedding made), up to 90 s;
+      // the 30 s for a line start after it (they once ran together, and a first villain's line failed the engine)
+      if(item.voice.startsWith('pack:')) item.voice=await Promise.race([this.ensurePack(item.voice),new Promise((_,no)=>setTimeout(()=>no(new Error('the voice sample took over 90 s')),90000))]).catch(e=>{console.warn('pack voice',e);return 'builtin:alba';});
+      if(this.current!==item) return; if(this.engine!==eng){ this.finishCurrent(false); return; }
+      this.watchdog=setTimeout(()=>{ if(this.current===item&&this.engine===eng){ this.finishCurrent(false); this.engineFailed(eng,'no sound for 30 s after a line was asked for'); } },30000); const bare=item.voice.replace('builtin:',''); if(this.engine!=='zonos-web'&&ZONOS_BUILTINS[bare]) item.voice='builtin:'+ZONOS_BUILTINS[bare]; const voice=item.voice.startsWith('custom:')?item.voice:item.voice.replace('builtin:',''); this.pcmNode?.port.postMessage({type:'set-min-buffer',samples:Math.floor(this.audioCtx.sampleRate*holdFor(this.engine,item.text))}); this.worker.postMessage({type:'generate',data:{text:item.text,voice,instruction:this.designFor(asked)}}); }catch(e){this.status(e.message,'error');this.finishCurrent(false);} }
     // the browser's own speech: one line, the volume times how loud it is said (no placing in space)
     speakBrowser(){ const item=this.queue.shift(); if(!item) return this.finishCurrent(false); this.current=item; this.spatialAgent=item.agent||null; this.dispatchEvent(new CustomEvent('speechstart',{detail:item}));
       const u=new SpeechSynthesisUtterance(item.text); u.volume=clamp((this.volume??settings().volume)*(item.level??1),0,1); let done=false; const end=ok=>{ if(done) return; done=true; clearTimeout(t); if(this.current===item) this.finishCurrent(ok); };

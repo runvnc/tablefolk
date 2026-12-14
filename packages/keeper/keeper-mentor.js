@@ -170,7 +170,7 @@ export function createMentor(ctx) {
     all = !lessons.length; done = false; unlocked = new Set(k.unlocked || []); history = []; lastRemark = performance.now();
     if (lessons.length) begin(0); else { at = -1; objective(); ctx.unlock?.(null); }
   }
-  return {
+  return { voice,
     start, tick, event, ask, say, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),

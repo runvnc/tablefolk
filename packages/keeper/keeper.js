@@ -1332,6 +1332,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     W.tablefolkModes?.setSpeed?.(1);
     document.documentElement.classList.add('keeper-game');
     followUps.length = 0; resetTally(); mentor.start(scn); markTool(true);
+    // the Headmaster's voice ready before his second line (a library voice: its sample read, and for ZONOS3-Mini its embedding)
+    setTimeout(() => { try { W.tablefolkTTS?.prepare?.([mentor.voice()]); } catch {} }, 1500);
     bar();
     // a keeper has no body: the overhead camera over the heart
     if (!api.player()) setTimeout(() => { try { const c = api.state.camera, h = heart(); if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(h.x - 3, 0, h.z + 4)); c.radius = 24; c.beta = .72; c.alpha = -Math.PI / 2; } catch (e) { console.warn('[keeper] camera', e); } }, 400);
