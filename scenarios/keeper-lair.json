@@ -9,6 +9,8 @@
  "dayMinutes": 12,
  "seed": 5,
  "showIntro": true,
+ "director": false,
+ "glances": false,
  "packages": [
   "keeper"
  ],

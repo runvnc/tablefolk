@@ -1,0 +1,44 @@
+// keeper-plan-test.mjs: the keeper's orders in words -> squares (packages/keeper/keeper-plan.js), on the scenario's map.
+//   node tools/keeper-plan-test.mjs
+import fs from 'fs';
+import { isOrder, parseOrder, plan, parseModel } from '../packages/keeper/keeper-plan.js';
+const scn = JSON.parse(fs.readFileSync(new URL('../scenarios/keeper-lair.json', import.meta.url)));
+const grid = scn.grid, gh = grid.length, gw = grid[0].length, cx = Math.floor((gw - 1) / 2), cz = Math.floor((gh - 1) / 2);
+const at = (x, z) => { const c = cx - x, r = z + cz; return grid[r]?.[c] ?? '#'; };
+const places = scn.places.map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 }));
+const inPlace = (x, z) => places.some(p => ['heart', 'portal', 'hero_gate'].includes(p.id) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1);
+const map = { places, bounds: { x0: cx - gw + 1, x1: cx, z0: -cz, z1: gh - 1 - cz },
+  isRock: (x, z) => '#g'.includes(at(x, z)), isVein: (x, z) => at(x, z) === 'g',
+  isEdge: (x, z) => { const c = cx - x, r = z + cz; return r <= 0 || c <= 0 || r >= gh - 1 || c >= gw - 1; },
+  isFloor: (x, z) => !'#g'.includes(at(x, z)) && !inPlace(x, z), isOpen: (x, z) => !'#g'.includes(at(x, z)) };
+let fails = 0;
+const ok = (name, cond, info = '') => { if (!cond) fails++; console.log(cond ? 'ok  ' : 'FAIL', name, info ? '- ' + info : ''); };
+const P = t => parseOrder(t, { places });
+
+ok('orders are orders', ['dig out the gold east of the heart', 'imp1, dig out the gold just east of the heart, and then build me a treasury there', 'build a library', 'make a 3 by 3 library next to the treasury', 'tunnel to the portal', 'mine the gold'].every(isOrder));
+ok('questions and chatter are not', !['what are you doing?', 'hello imp', 'how much gold do we have?', 'good work'].some(isOrder));
+let i = P('dig out the gold east of the heart');
+ok('gold east of the heart', i?.act === 'gold' && i.near === 'heart' && i.side === 'e', JSON.stringify(i));
+let r = plan(i, map);
+ok('  -> vein squares east (-x) of the heart, with a tunnel', r.dig.length > 0 && r.dig.filter(c => map.isVein(c.x, c.z)).every(c => c.x < 0) && r.dig.every(c => map.isRock(c.x, c.z)), r.text || r.error);
+i = P('make a 3 by 3 library next to the treasury');
+ok('a library next to the treasury: a library', i?.act === 'room' && i.kind === 'library' && i.w === 3 && i.h === 3, JSON.stringify(i));
+i = P('build a 5x5 lair in the cavern');
+ok('a 5x5 lair in the cavern', i?.act === 'room' && i.kind === 'lair' && i.w === 5 && i.near === 'cavern', JSON.stringify(i));
+r = plan(i, map);
+ok('  -> 25 squares, all open floor (no digging)', r.room?.cells.length === 25 && r.dig.length === 0, r.text || r.error);
+i = P('build a big treasury west of the heart');
+r = plan(i, map);
+ok('a big treasury west of the heart -> 4x4 west (+x), dug out of rock where needed', i.kind === 'treasury' && r.room?.cells.length === 16 && r.room.cells.every(c => c.x > 2) && r.dig.length > 0, (r.text || r.error) + ' ' + JSON.stringify(i));
+i = P('dig a tunnel to the hero gate');
+ok('a tunnel to the hero gate', i?.act === 'tunnel' && i.to === 'hero_gate' || i?.to === 'gate', JSON.stringify(i));
+i = P('dig west of the heart');
+r = plan(i, map);
+ok('dig west of the heart: 3x3 of solid rock west (+x)', i?.act === 'dig' && r.dig.length === 9 && r.dig.every(c => c.x > 0), (r.text || r.error) + ' ' + JSON.stringify(i));
+i = P('mine the gold south of the portal');
+r = plan(i, map);
+ok('gold south of the portal', i?.act === 'gold' && i.near === 'portal' && i.side === 's' && r.dig.some(c => map.isVein(c.x, c.z)), r.text || r.error);
+ok('a model answer parsed', JSON.stringify(parseModel('Sure: {"act":"room","kind":"prison","w":4,"h":3,"near":"heart","side":"south"}')) === JSON.stringify({ act: 'room', kind: 'prison', w: 4, h: 3, near: 'heart', side: 's' }));
+ok('a model "none" is nothing', parseModel('{"act":"none"}') === null);
+console.log(fails ? `${fails} failed` : 'all passed');
+process.exit(fails ? 1 : 0);

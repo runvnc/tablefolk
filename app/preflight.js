@@ -96,7 +96,7 @@
     ['orders-core.js?v=20261127c'],
     ['weather.js?v=20261127b'],
     ['powers.js?v=20261203a'],
-    ['designate.js?v=20261203a'],
+    ['designate.js?v=20261213a'],
     ['orders.js?v=20261203a'],
     ['decider.js?v=20261210d'],
     ['speech-input.js?v=20261204b'],
@@ -113,7 +113,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261206a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261213a', 'module'],
+    ['llm_js/world-integration.js?v=20261213b', 'module'],
   ];
 
   function browserSummary() {

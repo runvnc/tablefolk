@@ -67,13 +67,19 @@
     return KINDS.get(k);
   }
   const verbsForPlan = () => Object.fromEntries([...KINDS.values()].filter(k => !CORE[k.id]).map(k => [k.id, { label: k.label, shape: k.shape, what: k.description || k.label }]));
-  function resetPackaged() { for (const [k, d] of [...KINDS]) if (d.from) KINDS.delete(k); }
+  function resetPackaged() { for (const [k, d] of [...KINDS]) if (d.from) KINDS.delete(k); CFG = {}; }
+  // a game's own Mark tool (a package: the Keeper): only these kinds in the palette, its own words planner and
+  // placeholder, a check before a mark is added (gold), and a note on the confirm bar (its cost)
+  //   configure({ only: ['dig', ...] | null, words: async text => true (handled) | false, placeholder, beforeAdd: spec -> null | 'why not', note: spec -> '' })
+  let CFG = {};
+  function configure(c) { CFG = c ? { ...CFG, ...c } : {}; }
 
   // ---------------------------------------------------------------- the board
   const board = OC().createBoard({ now: gm });
   const emit = (d, extra = {}) => { const p = board.progress(d); dispatchEvent(new CustomEvent('tablefolk-designation', { detail: { id: d.id, kind: d.kind, status: d.status, done: p.done, total: p.total, by: d.by, ...extra } })); };
   function add(spec) {
     const kind = KINDS.get(spec.kind); if (!kind) throw new Error(`no designation kind "${spec.kind}" (${[...KINDS.keys()].join(', ')})`);
+    if (CFG.beforeAdd && !spec.free) { const why = CFG.beforeAdd(spec); if (why) { const e = new Error(why); e.refused = true; throw e; } }
     const d = board.add({ maxWorkers: kind.maxWorkers, standing: !!kind.standing, label: kind.label, ...spec });
     d.section = spec.section ?? section();
     if (d.kind === 'patrol') d.cells.forEach((c, i) => { c.served = -1e9 + i; });
@@ -368,9 +374,9 @@
   const rectOf = (a, b) => { const out = []; for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) for (let z = Math.min(a.z, b.z); z <= Math.max(a.z, b.z); z++) out.push({ x, z }); return out; };
   const ringOf = (a, b) => rectOf(a, b).filter(c => c.x === Math.min(a.x, b.x) || c.x === Math.max(a.x, b.x) || c.z === Math.min(a.z, b.z) || c.z === Math.max(a.z, b.z));
   function palette() {
-    const ks = [...KINDS.values()], list = board.list().filter(d => d.status === 'open' && (d.section || '') === section());
+    const ks = [...KINDS.values()].filter(k => !CFG.only || CFG.only.includes(k.id)), list = board.list().filter(d => d.status === 'open' && (d.section || '') === section());
     B().pick(`<span>Mark:</span>` + ks.map(k => `<button type="button" data-pick="k:${esc(k.id)}" title="${esc(k.description || k.label)}" style="border-left:3px solid ${esc(k.color)}">${esc(k.label)}</button>`).join('')
-      + `<input id="tfMarkWords" type="text" placeholder="or say it: a wall around the garden, gate toward the road" /><button type="button" data-pick="words">plan it</button>`
+      + `<input id="tfMarkWords" type="text" placeholder="${esc(CFG.placeholder || 'or say it: a wall around the garden, gate toward the road')}" /><button type="button" data-pick="words">plan it</button>`
       + (list.length ? `<span>marked:</span>` + list.map(d => { const p = board.progress(d); return `<button type="button" data-pick="x:${esc(d.id)}" title="cancel this">✕ ${esc(d.label)} ${d.standing ? '' : p.done + '/' + p.total}</button>`; }).join('') : '')
       + `<button type="button" data-pick="close">close</button>`,
       Object.fromEntries([...ks.map(k => ['k:' + k.id, () => drawTool(k.id)]), ...list.map(d => ['x:' + d.id, () => { cancel(d.id); palette(); }]),
@@ -402,14 +408,15 @@
     if (!keep.length) { toast(`Nothing to mark there: ${warn[0] || 'no open squares'}`, 'warn'); ghost(null); palette(); return; }
     pending = { kind, cells: keep, gate, plan, text };
     ghost(keep, k.color, k.h || .12, gate);
-    B().pick(`<span style="color:${esc(k.color)}">■</span><span>${esc(text || k.label)}</span><small>${keep.length} square${keep.length > 1 ? 's' : ''}${warn.length ? ' · ' + esc(warn.join('; ')) : ''}</small>`
+    B().pick(`<span style="color:${esc(k.color)}">■</span><span>${esc(text || k.label)}</span><small>${keep.length} square${keep.length > 1 ? 's' : ''}${CFG.note ? esc(CFG.note({ kind, cells: keep }) || '') : ''}${warn.length ? ' · ' + esc(warn.join('; ')) : ''}</small>`
       + `<select data-change="prio" title="priority">${[1, 2, 3, 4, 5].map(p => `<option value="${p}"${p === priority ? ' selected' : ''}>priority ${p}${p === 5 ? ' (urgent)' : p === 1 ? ' (when idle)' : ''}</option>`).join('')}</select>`
       + `<button type="button" class="go" data-pick="ok">Mark it</button><button type="button" data-pick="no">cancel</button>`,
-      { prio: el => { priority = +el.value || 3; }, ok: () => { const d = add({ ...pending, priority, by }); pending = null; ghost(null); B().pick(null); toast(`Marked: ${d.text || d.label}. Workers will take it up.`); },
+      { prio: el => { priority = +el.value || 3; }, ok: () => { let d; try { d = add({ ...pending, priority, by }); } catch (e) { if (e.refused) { toast(e.message, 'warn'); return; } throw e; } pending = null; ghost(null); B().pick(null); toast(`Marked: ${d.text || d.label}. Workers will take it up.`); },
         no: () => { pending = null; ghost(null); palette(); }, cancel: () => { pending = null; ghost(null); B().pick(null); } });
   }
   async function fromWords(text) {
     text = String(text || '').trim(); if (!text) return;
+    if (CFG.words) { try { if (await CFG.words(text)) return; } catch (e) { console.warn('[designate] words', e); } }
     B().pick(`<span>Planning “${esc(text.slice(0, 60))}”…</span>`, {});
     const r = await planWords(text);
     if (r.ask === 'side') {
@@ -459,5 +466,5 @@
   window.tablefolkJobs?.addWork?.((g, s, j) => workFor(g, s, j));
 
   window.tablefolkDesignate = { add, addPlan, cancel, list: () => board.list(), get: id => board.get(id), setPriority: (id, p) => { const d = board.setPriority(id, p); draw(); return d; }, kinds: () => [...KINDS.values()], registerKind, resetPackaged,
-    workFor, options, planWords, showPlan, gameMap, ghost, openTool, mayDo, board, draw };
+    workFor, options, planWords, showPlan, gameMap, ghost, openTool, mayDo, board, draw, configure };
 })();

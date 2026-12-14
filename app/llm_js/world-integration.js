@@ -1748,8 +1748,11 @@ async function main() {
     }
     const g = world.getSelectedAgent?.();
     if (!g) { appendLog('no agent selected'); window.tablefolkToast?.('Pick someone to talk to first (click them, or start with @name)', { type: 'error' }); return; }
-    // Listeners (scenario safety check) may add a note to this agent's prompt first.
-    try { window.dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: g.id, text } })); } catch {}
+    // Listeners (scenario safety check) may add a note to this agent's prompt first; a game may claim the words
+    // as an order it carries out itself (the Keeper's imps: detail.claimed), and then no model answers them
+    const said = { agentId: g.id, text, claimed: false };
+    try { window.dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: said })); } catch {}
+    if (said.claimed) { input.value = ''; appendLog(name + ' -> ' + g.id + ': ' + text); return; }
     const cfg = world.getBrainConfig(g.id);
     g._heard = { who: world.getPlayerAvatar?.() || null, at: performance.now() }; convoReset(g.id);
     // Store chat separately so it can be appended at the end of the next prompt (after perception)

@@ -18,6 +18,7 @@
 // Map conventions: walls are rock; the scenario's grid letter "g" (legend: wall) marks gold veins; places "heart",
 // "portal" and "hero_gate"; the grid's outer ring cannot be dug.
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
+import { isOrder, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
 
 export default function (api) {
   const W = window, J = () => W.tablefolkJobs, K = () => J()?.kit, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
@@ -153,6 +154,9 @@ export default function (api) {
     workshop: { label: 'workshop', icon: '🔨', color: '#8a8f99', floor: 'concrete', tint: '#6a6660', light: [1, .7, .4], verb: 'claims the floor for the workshop', description: 'trolls craft traps here' },
     prison: { label: 'prison', icon: '⛓', color: '#5a6070', floor: 'flagstone', tint: '#4a4a55', light: [.6, .7, .9], verb: 'claims the floor for the prison', description: 'heroes struck down are dragged here, and rise as skeletons; spiders come to keep it' },
   };
+  // what a square of each room costs as the imps claim it (Dungeon Keeper charges per tile)
+  const COST = { lair: 3, hatchery: 3, treasury: 2, training: 4, library: 5, workshop: 5, prison: 4 };
+  let noGoldToast = 0;
   const roomOf = (x, z) => R.rooms().find(r => r.cells.some(c => c.x === x && c.z === z)) || null;
   const roomsOf = kind => R.rooms(kind);
   const lights = new Map();   // room id -> light
@@ -270,6 +274,13 @@ export default function (api) {
       async run(g, c, ctx) {
         if (roomOf(c.x, c.z)) return { done: true, ms: 200 };
         if (dist(posOf(g), c) > 1.1) { const r = await ctx.goTo(c.x, c.z, 'the new ' + s.label); if (r.fail) return r; if (!r.done) return { busy: true, ms: r.ms || 1500 }; }
+        const cost = COST[kind] || 0;
+        if (cost && api.resource('gold') < cost) {
+          ctx.setDoing(`waiting for gold to claim the ${s.label}`);
+          if (performance.now() - noGoldToast > 20000) { noGoldToast = performance.now(); toast(`Not enough gold to claim the ${s.label} (${cost} gold a square). Dig out more gold.`, 'warn'); }
+          return { busy: true, ms: 4000 };
+        }
+        if (cost) { api.resource('gold', -cost); piles(); badge(g, `-${cost} gold`); }
         ctx.setDoing(s.verb); clip(g, 'pickup');
         W.setPaint?.([{ x: c.x, z: c.z, mat: s.floor, tint: s.tint }]);
         return { done: true, ms: quick(g, 1300) };
@@ -799,6 +810,88 @@ export default function (api) {
   function handButton() { try { B()?.set?.('keeper:drop', { label: `Drop (${held.length})` }); B()?.render?.(); } catch {} }
   function armsButton() { try { B()?.render?.(); } catch {} }
 
+  // ---------------------------------------------------------------- orders in words (keeper-plan.js): to an imp, or the Mark tool's box
+  // An order always becomes marks the imps carry out (or the reason it cannot): an imp never promises work
+  // nothing will do. Code reads the words first; a model only reads what code could not.
+  const FIXED = ['heart', 'portal', 'hero_gate'];
+  function planMap() {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const k of rock) { const [x, z] = k.split(',').map(Number); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const fixed = (x, z) => FIXED.some(id => inPlace(placeNamed(id), x, z));
+    return {
+      bounds: { x0, x1, z0, z1 },
+      places: places().filter(p => p.x0 != null).map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 })),
+      isRock, isVein: (x, z) => veins.has(key(x, z)), isEdge: (x, z) => edge.has(key(x, z)) || x <= x0 || x >= x1 || z <= z0 || z >= z1,
+      isOpen: (x, z) => !isRock(x, z) && (fixed(x, z) || !!W.cellPassable?.(x, z)),
+      isFloor: (x, z) => !isRock(x, z) && !roomOf(x, z) && !fixed(x, z) && !!W.cellPassable?.(x, z),
+    };
+  }
+  const followUps = [];   // rooms waiting for their rock to be dug: { dig: designation id, room: { kind, cells }, text }
+  async function readOrder(text) {
+    const pl = planMap().places;
+    let intent = parseOrder(text, { places: pl }), by = 'code';
+    if (!intent && brainUsable()) {
+      try {
+        W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: 'player', kind: 'order' } }));
+        const ask = W.tablefolkLLM.chat.completions.create({ messages: orderPrompt(text, pl), max_tokens: 80, temperature: 0, agentId: 'plan', thinking: false, priority: 3 });
+        const out = await Promise.race([ask, new Promise(r => setTimeout(() => r(null), 12000))]);
+        intent = orderModel(out?.choices?.[0]?.message?.content); if (intent) by = 'model';
+      } catch (e) { console.warn('[keeper] order', e); }
+    }
+    return { intent, by };
+  }
+  async function order(text) {
+    const { intent, by } = await readOrder(text);
+    if (!intent) return { error: 'what to dig or build, and where (say "dig out the gold east of the heart", or "a 3 by 3 lair in the cavern")' };
+    const r = planOrder(intent, planMap()); if (r.error) return { ...r, intent, by };
+    const D = W.tablefolkDesignate, made = [];
+    if (r.dig.length) made.push(D.add({ kind: 'dig', cells: r.dig, priority: 4, by: 'player', text: r.room ? `dig out the ${r.room.kind}` : r.text }));
+    if (r.room) {
+      const cost = (COST[r.room.kind] || 0) * r.room.cells.length;
+      if (made.length) followUps.push({ dig: made[0].id, room: r.room, text: r.text });
+      else made.push(D.add({ kind: r.room.kind, cells: r.room.cells, priority: 4, by: 'player', text: r.text }));
+      r.cost = cost;
+    }
+    W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'order', text, intent, by, made: made.map(d => d.id) } }));
+    return { ...r, intent, by, made };
+  }
+  function followUp() {
+    const D = W.tablefolkDesignate; if (!D) return;
+    for (let i = followUps.length - 1; i >= 0; i--) {
+      const f = followUps[i], d = D.list().find(x => x.id === f.dig);
+      if (d && d.status === 'open' && f.room.cells.some(c => isRock(c.x, c.z))) continue;
+      followUps.splice(i, 1);
+      const cells = f.room.cells.filter(c => !isRock(c.x, c.z) && !roomOf(c.x, c.z));
+      if (cells.length) try { D.add({ kind: f.room.kind, cells, priority: 4, by: 'player', text: f.text }); } catch (e) { console.warn('[keeper] follow-up', e); }
+    }
+  }
+  const ORDER_OK = ['Right away, keeper: {t}.', 'Yes, keeper. {T}: marked, and we are on it.', 'Marked: {t}. Picks out, lads!', 'As you say, keeper: {t}.'];
+  const costLine = r => r.room ? ` That is ${r.cost} gold for the ${r.room.kind}, paid as we claim it.` : '';
+  async function orderFrom(g, text) {
+    badge(g, '…');
+    const r = await order(text);
+    if (r.error) { api.say(g, `Where, keeper? I can't make that out: ${r.error}.`, true); return r; }
+    const t = r.text || 'the work';
+    api.say(g, fill(pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r), true);
+    return r;
+  }
+  api.on('tablefolk-player-chat', e => {
+    const d = e.detail; if (!on || !d || d.claimed) return;
+    const g = byId(d.agentId); if (!g || !isImp(g) || !isOrder(d.text)) return;
+    d.claimed = true;
+    orderFrom(g, d.text).catch(err => console.warn('[keeper] order', err));
+  });
+  function markTool(enable) {
+    const D = W.tablefolkDesignate; if (!D?.configure) return;
+    if (!enable) { D.configure(null); return; }
+    D.configure({
+      only: ['dig', ...ROOM_KINDS, 'trap'],
+      placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
+      note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
+      words: async text => { const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(`Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },
+    });
+  }
+
   // ---------------------------------------------------------------- the creatures panel
   let panelOpen = false;
   function showPanel() {
@@ -899,6 +992,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
     W.tablefolkModes?.setSpeed?.(1);
     document.documentElement.classList.add('keeper-game');
+    followUps.length = 0; markTool(true);
     bar();
     // a keeper has no body: the overhead camera over the heart
     if (!api.player()) setTimeout(() => { try { const c = api.state.camera, h = heart(); if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(h.x - 3, 0, h.z + 4)); c.radius = 24; c.beta = .72; c.alpha = -Math.PI / 2; } catch (e) { console.warn('[keeper] camera', e); } }, 400);
@@ -909,6 +1003,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   api.on('tablefolk-demand', e => { if (payDemand && e.detail?.id === payDemand.id && e.detail.status === 'missed') { payDemand = null; missedPay().catch(err => console.warn('[keeper] missed', err)); } if (payDemand && e.detail?.id === payDemand.id && e.detail.status === 'met') payDemand = null; });
   api.every(1500, () => { pauseButton(); });
   api.every(600, () => { try { trapTick(); } catch {} });
+  api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
     save: () => ({ r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners] }),
@@ -916,7 +1011,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   };
   // what tests and other packages may read
   W.tablefolkKeeper = { rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
-    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
+    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
     resources: {
@@ -931,7 +1026,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
       rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = null;
-      W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game');
+      W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false);
       if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;
     },
   };
