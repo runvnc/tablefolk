@@ -342,7 +342,7 @@ export default function (api) {
     const k = key(x, z), gold = veins.has(k); rock.delete(k); veins.delete(k);
     W.setPaint?.([{ x, z, mat: 'dirt', tint: '#5a4a3a' }]);
     try { W.scheduleWallRebuild?.(); } catch {}
-    drawRock();
+    drawRock(); api.sound('keeper_dig', { x, z });
     tally.dug++; if (gold) { tally.veinsDug++; tally.goldDug += R.rules.goldPerVein; }
     if (gold && g) { const inv = api.inventory(g); api.setBrainConfig(g.id, { inventory: { ...inv, gold: (inv.gold || 0) + R.rules.goldPerVein } }); badge(g, `+${R.rules.goldPerVein} gold`); api.sound('coins', g); burst(x, z, [1, .85, .3]); }
     else burst(x, z, [.6, .5, .4], 60);
@@ -398,6 +398,7 @@ export default function (api) {
           return { busy: true, ms: 4000 };
         }
         if (cost) { api.resource('gold', -cost); piles(); badge(g, `-${cost} gold`); }
+        api.sound('keeper_claim', g);
         ctx.setDoing(s.verb); clip(g, 'pickup');
         W.setPaint?.([{ x: c.x, z: c.z, mat: s.floor, tint: s.tint }]);
         return { done: true, ms: quick(g, 1300) };
@@ -418,7 +419,7 @@ export default function (api) {
       if (dist(posOf(g), to) > 1.6) { const r = await k.goTo(g, s, to.x, to.z, tr ? 'the treasury' : 'the heart'); if (!r.fail) return { ms: quick(g, r.ms || 1500) }; }
       const got = deposit(inv.gold);
       api.setBrainConfig(g.id, { inventory: { ...api.inventory(g), gold: 0 } });
-      api.sound('coins', g); badge(g, got.lost ? `the treasury is full (${got.lost} lost)` : `+${got.put} gold stored`);
+      api.sound('keeper_gold', g); badge(g, got.lost ? `the treasury is full (${got.lost} lost)` : `+${got.put} gold stored`);
       if (got.lost) toast(`The treasury is full: ${got.lost} gold lost. Build a bigger treasury.`, 'warn');
       return { ms: 1200 };
     }
@@ -708,7 +709,7 @@ export default function (api) {
     if (!r.ok) { toast(`Cannot pay: ${r.why}.`, 'warn'); return { fail: r.why }; }
     api.resource('gold', -r.paid); piles();
     for (const id of p.ids) { const g = byId(id); if (!g) continue; badge(g, `+${R.wageOf(id)} gold`); const inv = api.inventory(g); api.setBrainConfig(id, { inventory: { ...inv, gold: (inv.gold || 0) + R.wageOf(id) } }); }
-    api.sound('coins'); api.flag('keeper_paid_' + p.n, true); tally.paid++;
+    api.sound('keeper_gold'); api.flag('keeper_paid_' + p.n, true); tally.paid++;
     narrate(`The keeper pays ${r.paid} gold in wages${r.early ? ' promptly' : ''}. The creatures are pleased.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'paid', n: p.n, gold: r.paid } }));
     B()?.render?.();
@@ -754,7 +755,7 @@ export default function (api) {
     try { W.tablefolkGroups?.join?.('creatures', g.id); } catch {}
     try { if (WEAPON[kind]) api.combat.wield(g, WEAPON[kind]); } catch {}
     const m = m0(g); if (m) { m.hunger = .1; m.tired = .1; }
-    burst(c.x, c.z, [.7, .4, 1], 160, 1200); api.sound('pickup', g);
+    burst(c.x, c.z, [.7, .4, 1], 160, 1200); api.sound('keeper_arrive', g);
     lastArrival = gm(); tally.arrived++;
     const why = K0.wants ? `drawn by your ${ROOM[K0.wants].label}` : 'from the prison';
     narrate(`${name.replace(/^\w/, x => x.toUpperCase())} the ${K0.label} comes through the portal, ${why}.`);
@@ -799,7 +800,7 @@ export default function (api) {
     lastBlow.set(c.id, performance.now());
     clip(c, 'attack'); api.sound('hit', c);
     const hp = R.heart(-2); api.resource('heart', -2);
-    badge(c, 'strikes the heart!');
+    badge(c, 'strikes the heart!'); api.sound('keeper_heartbeat', heart());
     if (hp <= 0 && !api.flag('keeper_fallen')) { api.flag('keeper_fallen', true); narrate('The dungeon heart shatters. The heroes have won, and your dungeon is lost.'); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'fallen' } })); }
     else if (hp % 20 === 0 || hp < 20) toast(`The heart is under attack! (${hp} left)`, 'warn');
     return true;
@@ -911,7 +912,7 @@ export default function (api) {
       e.stamina -= DEVICES[e.device].hurt;
       if (r.broke) { e.secret = pickSecret(); secretsUsed.add(e.secret.id); try { e.secret.apply(); } catch (err) { console.warn('[keeper] secret', err); } tally.secrets++; }
     }
-    clip(g, 'hit'); badge(g, r.mood);
+    clip(g, 'hit'); badge(g, r.mood); api.sound(e.device === 'bard' ? 'keeper_lute' : 'keeper_rack', g);
     const line = await captiveLine(g, e, r, words);
     try { api.say(g, line.text, true); } catch {}
     const rec = { what: r.converted ? 'converted' : r.broke ? 'confessed' : 'tortured', id: g.id, tactic: r.tactic, mood: r.mood, resist: e.s.resist, words, line: line.text, by: line.by, why: line.why || '', secret: r.broke ? e.secret?.fact : null };
@@ -978,7 +979,7 @@ export default function (api) {
     slap: { label: 'Slap', icon: '👋', target: 'character', cooldown: 1, when: () => mentor.unlocked('slap'), description: 'A slap: the creature works twice as fast for a game hour, but likes you less (and it stings).',
       run(t) {
         const g = t.who; if (!g || g.defeated) return { fail: 'Slap whom?' };
-        clip(g, 'hit'); api.sound('hit', g); badge(g, 'slapped!');
+        clip(g, 'hit'); api.sound('keeper_slap', g); badge(g, 'slapped!');
         try { api.combat.hurt(g, 1, null, 'is slapped by the keeper'); } catch {}
         if (g._threat) return `The keeper slaps ${g.id}.`;
         slapped.set(g.id, gm() + 60); tally.slaps++;
@@ -1162,7 +1163,7 @@ export default function (api) {
       const p = placeNamed(id) || places().find(q => q.kind === id); return p ? centre(p) : null;
     },
     raid: spec => {
-      scaleRaid(); spec = { ...spec };
+      scaleRaid(); spec = { sound: 'keeper_hero', ...spec };
       if (spec.lord && api.flag('keeper_lordWeak')) { spec.hp = Math.ceil((+spec.hp || 12) / 2); spec.announce = (spec.announce || '') + ' You know his secret: his armour is on back to front.'; }
       W.tablefolkThreats?.now?.('heroes', spec);
     },
@@ -1271,6 +1272,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     startHour = null; lastPaydayHour = null; lastSeenHour = null; lastArrival = -1e9;   // (set at the first quarter hour: the clock is not yet the scenario's here)
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
+    // the Keeper's sounds (packages/keeper/sfx: made with ElevenLabs sound effects on fal)
+    try { W.tablefolkSfx?.registerAll?.(Object.fromEntries(['dig', 'gold', 'slap', 'arrive', 'heartbeat', 'claim', 'rack', 'lute', 'bell', 'hero'].map(n => ['keeper_' + n, `sfx/${n}.mp3`])), import.meta.url, 'keeper'); } catch (e) { console.warn('[keeper] sounds', e); }
     readMap(); drawRock(); drawHeartAndPortal();
     // underground: no sun or sky; the rooms, torches and the heart light the dungeon (sky.js)
     try { W.tablefolkSky?.setWorld?.({ underground: true, fogNear: 40, fogFar: 120 }); } catch {}

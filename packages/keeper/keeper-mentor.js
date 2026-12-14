@@ -71,7 +71,7 @@ export function createMentor(ctx) {
     open = { text, show };
     history.push({ at: Date.now(), text }); if (history.length > 60) history.shift();
     try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {}
-    try { if (!quiet) W.tablefolkSfx?.play?.('chime'); } catch {}
+    try { if (!quiet) W.tablefolkSfx?.play?.(W.tablefolkSfx?.has?.('keeper_bell') ? 'keeper_bell' : 'chime'); } catch {}
     // spoken, when the game's voices are on (the narrator's voice)
     try { W.tablefolkVoice?.speakAs?.('narrator', text); } catch {}
     clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));

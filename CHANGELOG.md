@@ -6,6 +6,13 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-13
 
+- The Keeper's Lair looks like a dungeon game:
+  - painted rock, gold and bedrock textures (made with FLUX on fal and tiled), with distinct tops and wall faces;
+  - flagstone floors on dug ground, and rooms in the same stone tinted by kind, with a brass trim;
+  - a beating heart on a stone dais between four horns, and a portal of standing stones round a violet vortex;
+  - underground light with no sun, warm room lamps, a cursor light that follows the pointer, and torches and dressing in the cavern.
+- The Keeper's own sounds (made with ElevenLabs sound effects on fal): picks on rock, gold, the slap, a creature through the portal, the heartbeat when the heart is struck, a square claimed, the rack and the lute, the Headmaster's bell, the heroes' fanfare.
+- Designations: a square given up as out of reach gets another try once a square next to it is done (a tunnel's far end).
 - The Keeper's Lair is realm one, Merrimoor: the Headmaster of the Academy of Malice teaches it in eleven lessons (gold, a treasury, opening the portal, a lair, a hatchery, the hand and the slap, wages, a prison, heroes, questioning a prisoner, the Lord Sir Pleasance). The lesson line sits at the top with "👁 Show me". Rooms and powers unlock as the lessons reach them, and everything opens once the realm is won. With a model, the Headmaster answers questions ("Ask the Headmaster…"), remarks on what happens, and writes a report card. With none, the lessons and hints still run. The portal is sealed behind two squares of rock to begin with, and there are no nightly raids in realm one (`keeper.lessons` in the scenario, `packages/keeper/keeper-mentor.js`).
 - The torture chamber (PG-13: the Tickle Rack, the Feather Wheel, the Bard). Drop a prisoner in with the hand and question them by typing to them: threats, bribes, flattery, reason, mockery or kindness work differently on each kind of hero. Code decides when a hero breaks and what the secret is; the model only says it. The secrets change the game: the Lord's weak armour, a hidden seam of gold, heroes easier to win over. A worn-down hero changes sides as a renegade, or gives up the ghost as a ghost that serves you. Your own creatures put in sulk, and the rest work faster for an hour. A dark mistress comes to the chamber (`packages/keeper/keeper-torture.js`).
 - Keeper orders in words become marks ("dig out the gold east of the heart", "a 3 by 3 library next to the lair", "dig a tunnel to the portal"), with code first and a model only for what code can't read. An imp told to work marks it and says so. Rooms cost gold per square as imps claim them. The Mark bar shows only the dungeon's kinds. No random events or glances in the Keeper's Lair.
