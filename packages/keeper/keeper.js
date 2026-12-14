@@ -304,7 +304,7 @@ export default function (api) {
     if (kind === 'library') odd.forEach((c, i) => put(i % 3 === 2 ? 'lectern' : 'bookcase', c.x, c.z, {}));
     if (kind === 'workshop') odd.forEach((c, i) => put(i % 2 ? 'workbench' : 'anvil', c.x, c.z, {}));
     if (kind === 'prison') odd.forEach((c, i) => put(i % 2 ? 'chains' : 'cage', c.x, c.z, {}));
-    if (kind === 'torture') odd.forEach((c, i) => put(['cart', 'chains', 'stool'][i % 3], c.x, c.z, {}));
+    if (kind === 'torture') odd.forEach(c => put('chains', c.x, c.z, {}));
     furniture.set(id, meshes);
     const L = api.light((x0 + x1) / 2, (z0 + z1) / 2, { y: 2.2, color: spec.light, intensity: .85, range: Math.max(4, Math.hypot(x1 - x0, z1 - z0) + 1) }); lights.set(id, L); fx.add(L);
     R.setRoom(id, kind, cells); drawFloor(); const r = R.rooms().find(q => q.id === id); if (kind === 'lair') r.beds = Math.max(1, beds);
@@ -857,13 +857,46 @@ export default function (api) {
     ].filter(x => x && !secretsUsed.has(x.id));
     return pool[0] || { id: 'none', fact: 'there is nothing more to tell, honestly, they only gave me a pointy stick and a map', apply() {} };
   }
+  // the devices, drawn beside the captive (simple shapes, animated): a rack with feather rollers, a feather wheel, the
+  // Bard's stool and lute
+  function deviceMesh(device, x, z) {
+    const S = api.scene, MB = BAB().MeshBuilder, V = BAB().Vector3, C3 = BAB().Color3, top = api.state.terrainTopY ?? 0;
+    const root = new (BAB().TransformNode)('keeper_device', S); root.position = new V(x + .42, top, z);
+    const wood = new (BAB().StandardMaterial)('keeper_dev_wood', S); wood.diffuseColor = new C3(.2, .12, .07); wood.specularColor = new C3(.05, .04, .03);
+    const iron = new (BAB().StandardMaterial)('keeper_dev_iron', S); iron.diffuseColor = new C3(.2, .2, .22); iron.specularColor = new C3(.5, .5, .55);
+    const fea = new (BAB().StandardMaterial)('keeper_dev_feather', S); fea.diffuseColor = new C3(.97, .95, .9); fea.emissiveColor = new C3(.25, .24, .22); fea.backFaceCulling = false;
+    const box = (n, w, h, d, px, py, pz, m = wood) => { const b = MB.CreateBox(n, { width: w, height: h, depth: d }, S); b.position = new V(px, py, pz); b.material = m; b.parent = root; return b; };
+    const feather = (parent, px, py, pz, ry = 0) => { const f = MB.CreatePlane('keeper_feather', { width: .07, height: .32 }, S); f.material = fea; f.parent = parent; f.position = new V(px, py, pz); f.rotation.z = ry; return f; };
+    const spin = [];
+    if (device === 'rack') {
+      for (const sx of [-.22, .22]) for (const sz of [-.42, .42]) box('leg', .06, .45, .06, sx, .22, sz);
+      box('bed', .5, .06, .95, 0, .46, 0);
+      for (const sz of [-.42, .42]) { const r = MB.CreateCylinder('roller', { diameter: .1, height: .55 }, S); r.rotation.z = Math.PI / 2; r.position = new V(0, .52, sz); r.material = iron; r.parent = root;
+        const hub = new (BAB().TransformNode)('fhub', S); hub.parent = root; hub.position = new V(0, .52, sz); for (let k = 0; k < 4; k++) { const f = feather(hub, 0, 0, 0); f.rotation.x = k * Math.PI / 2; f.position.y = .12 * Math.cos(k * Math.PI / 2); f.position.z = .12 * Math.sin(k * Math.PI / 2); } spin.push([hub, 'x', 4]); }
+    } else if (device === 'wheel') {
+      box('post', .07, 1.1, .07, 0, .55, -.2); box('post', .07, 1.1, .07, 0, .55, .2);
+      const hub = new (BAB().TransformNode)('whub', S); hub.parent = root; hub.position = new V(0, 1.0, 0);
+      const rim = MB.CreateTorus('wrim', { diameter: .85, thickness: .05, tessellation: 24 }, S); rim.rotation.z = Math.PI / 2; rim.material = wood; rim.parent = hub;
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; const sp = MB.CreateBox('spoke', { width: .03, height: .82, depth: .03 }, S); sp.rotation.x = a; sp.material = wood; sp.parent = hub; const f = feather(hub, 0, .44 * Math.cos(a), .44 * Math.sin(a)); f.rotation.x = a; }
+      spin.push([hub, 'x', 1.6]);
+    } else {
+      box('seat', .34, .05, .34, 0, .42, 0); for (const sx of [-.13, .13]) for (const sz of [-.13, .13]) box('leg', .04, .42, .04, sx, .21, sz);
+      const body = MB.CreateSphere('lute', { diameter: .3, segments: 12 }, S); body.scaling = new V(1, .45, 1.25); body.position = new V(0, .62, 0); body.rotation.x = -.6; body.material = wood; body.parent = root;
+      box('neck', .05, .04, .42, 0, .78, -.28).rotation.x = -.6;
+      const note = MB.CreatePlane('note', { width: .16, height: .2 }, S); const nm = new (BAB().StandardMaterial)('keeper_note', S); const nt = new (BAB().DynamicTexture)('keeper_note_t', { width: 64, height: 64 }, S, true); const c = nt.getContext(); c.fillStyle = '#ffe9a0'; c.font = 'bold 52px serif'; c.fillText('♪', 14, 52); nt.hasAlpha = true; nt.update(); nm.diffuseTexture = nt; nm.emissiveColor = new C3(1, .9, .6); nm.useAlphaFromDiffuseTexture = true; nm.disableLighting = true; note.material = nm; note.billboardMode = 7; note.parent = root; note.position = new V(0, 1.1, 0);
+      spin.push([note, 'bob', 1]);
+    }
+    const obs = S.onBeforeRenderObservable.add(() => { const t = performance.now() / 1000; for (const [m, ax, sp] of spin) { if (ax === 'bob') { m.position.y = 1.0 + .25 * ((t * sp) % 1); m.visibility = 1 - ((t * sp) % 1); } else m.rotation[ax] = t * sp; } });
+    return { root, dispose() { S.onBeforeRenderObservable.remove(obs); root.getChildMeshes().forEach(m => m.dispose()); root.dispose(); for (const m of [wood, iron, fea]) m.dispose(); } };
+  }
   const HERO_KIND = g => /knight|pleasance/i.test(g.id + ' ' + (g.charModel || '')) ? 'knight' : /mage|wizard|witch/i.test(g.id + ' ' + (g.charModel || '')) ? 'mage' : 'adventurer';
   function toChamber(g, c) {
     const room = roomOf(c.x, c.z), slot = room ? room.cells.findIndex(q => q.x === c.x && q.z === c.z) : 0;
     const device = ['rack', 'wheel', 'bard'][Math.max(0, slot) % 3], hero = !!g._keeperCaptive;
     const s = makeSubject({ kind: hero ? HERO_KIND(g) : R.get(g.id)?.kind, id: g.id, hero });
     if (hero && api.flag('keeper_heroFaith')) s.faith = Math.max(0, s.faith - 30);
-    chamber.set(g.id, { s, x: c.x, z: c.z, device, stamina: 10, said: 0, secret: null });
+    let mesh = null; try { mesh = deviceMesh(device, c.x, c.z); fx.add(mesh); } catch (err) { console.warn('[keeper] device', err); }
+    chamber.set(g.id, { s, x: c.x, z: c.z, device, stamina: 10, said: 0, secret: null, mesh });
     g._keeperCaptive = false;
     badge(g, DEVICES[device].label);
     narrate(`${g.id} is strapped into ${DEVICES[device].label}.`);
@@ -924,7 +957,7 @@ export default function (api) {
   }
   const tortureLog = [];
   async function changeSides(g, kind) {
-    const e = chamber.get(g.id); chamber.delete(g.id);
+    const e = chamber.get(g.id); chamber.delete(g.id); try { e?.mesh?.dispose(); } catch {}
     const at = { x: e?.x ?? posOf(g).x, z: e?.z ?? posOf(g).z };
     try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== g.id); }); } catch {}
     despawn(g);
@@ -967,7 +1000,7 @@ export default function (api) {
       run(t) {
         const g = t.who, cap = g && (prisoners.has(g.id) || chamber.has(g.id));
         if (!g || (!cap && (g._threat || g.defeated))) return { fail: 'The hand picks up only your own creatures, imps and prisoners' };
-        if (cap) { prisoners.delete(g.id); chamber.delete(g.id); g._keeperCaptive = true; }
+        if (cap) { prisoners.delete(g.id); try { chamber.get(g.id)?.mesh?.dispose(); } catch {} chamber.delete(g.id); g._keeperCaptive = true; }
         if (held.includes(g)) return { fail: `${g.id} is already in your hand` };
         if (held.length >= 8) return { fail: 'Your hand is full' };
         if (g.pose?.mode === 'lie') K()?.wake?.(g, K().S(g));
