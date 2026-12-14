@@ -212,7 +212,10 @@
     }
 
     // record what this browser can do (window.tablefolkBrowser), from the
-    // adapter above: synchronous, nothing awaited
+    // adapter above: synchronous, nothing awaited. A world drawn without WebGPU (WebGL, 2D, ultra-low) skipped the
+    // check above, and "no adapter" then told the voice and model pickers the card had no WebGPU at all ("ZONOS3-Mini
+    // can't run here: no usable graphics adapter", 2026-12-14): ask anyway, never blocking the game on it
+    if (skipGpuCheck && !adapter && navigator.gpu) { try { adapter = await Promise.race([navigator.gpu.requestAdapter(), new Promise(r => setTimeout(() => r(null), 3000))]); } catch { adapter = null; } }
     try { window.TablefolkBrowserCheck?.publish(adapter || null); } catch {}
     document.body.classList.remove('tablefolk-preflight-pending');
     document.body.classList.add('tablefolk-compatible');

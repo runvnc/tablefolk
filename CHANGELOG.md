@@ -4,6 +4,11 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-14
+
+- The Keeper's Headmaster speaks his lines aloud when voices are on (a voice of his own, `keeper.voice`); he had been silent, calling a voice API that does not exist.
+- A world drawn without WebGPU (WebGL, 2D, ultra-low) still asks for the graphics adapter: skipping it told the voice picker "ZONOS3-Mini can't run here: no usable graphics adapter" on cards that run it.
+
 ## 2026-12-13
 
 - A world with "No model" (a scripted world) runs: live.js no longer waits for a brain that will never load, so jobs, monsters and animals act in code. The Keeper's Lair plays through all eleven lessons without any model.

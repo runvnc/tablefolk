@@ -72,10 +72,12 @@ export function createMentor(ctx) {
     history.push({ at: Date.now(), text }); if (history.length > 60) history.shift();
     try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {}
     try { if (!quiet) W.tablefolkSfx?.play?.(W.tablefolkSfx?.has?.('keeper_bell') ? 'keeper_bell' : 'chime'); } catch {}
-    // spoken, when the game's voices are on (the narrator's voice)
-    try { W.tablefolkVoice?.speakAs?.('narrator', text); } catch {}
+    // spoken, when the game's voices are on: the same speech engine as the imps, in the Headmaster's own voice
+    // (the scenario's keeper.voice, else Javert's; the old call went to a voice API that does not exist, and he was silent)
+    try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
     clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
   }
+  function voice() { return ctx.voice?.() || 'builtin:javert'; }
   function hideMsg() { if (root) root.querySelector('.kMsg').hidden = true; open = null; }
   function showMe(show) {
     if (!show) return;

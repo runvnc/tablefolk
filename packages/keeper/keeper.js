@@ -1199,7 +1199,7 @@ export default function (api) {
     return st;
   }
   const rulesText = () => `Mark rock to dig (imps dig it; gold veins give ${R.rules.goldPerVein} gold, carried to the heart, which holds ${R.rules.heartGold}, or a treasury, ${R.rules.treasuryPerCell} a square). Rooms go on open floor and cost gold a square as imps claim them (${ROOM_KINDS.filter(k => mentor.unlocked(k)).map(k => `${ROOM[k].label} ${COST[k]}`).join(', ')}). A 3 by 3 room draws a creature through the portal if there is a lair bed and a hatchery: goblins come for a lair, kobolds for a treasury, orcs for a training room, warlocks for a library, dark dwarves for a workshop, spiders for a prison. Only imps dig, carry gold and claim rooms; creatures never dig: goblins and orcs fight and train, warlocks research in the library, dark dwarves make traps in the workshop, kobolds guard the treasury, spiders keep the prison, a dark mistress runs the torture chamber. Creatures want wages every ${R.rules.paydayHours} game hours (Pay wages), food and a bed. Powers: ${['hand', 'slap', 'heal', 'call_to_arms'].filter(k => mentor.unlocked(k)).join(', ')}.`;
-  const mentor = createMentor({
+  const mentor = createMentor({ voice: () => W.tablefolkScenario?.active?.scn?.keeper?.voice,
     api, stats, rulesText, brainUsable,
     unlock: () => { try { markTool(true); B()?.render?.(); } catch {} },
     look: (x, z) => { const c = api.state.camera; if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(x, 0, z)); c.radius = Math.min(c.radius, 16); burst(x, z, [1, .9, .5], 60); },
