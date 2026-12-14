@@ -77,7 +77,7 @@ export function createMentor(ctx) {
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
     clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
   }
-  function voice() { return ctx.voice?.() || 'builtin:javert'; }
+  function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   function hideMsg() { if (root) root.querySelector('.kMsg').hidden = true; open = null; }
   function showMe(show) {
     if (!show) return;

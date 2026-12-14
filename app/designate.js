@@ -375,18 +375,24 @@
   const ringOf = (a, b) => rectOf(a, b).filter(c => c.x === Math.min(a.x, b.x) || c.x === Math.max(a.x, b.x) || c.z === Math.min(a.z, b.z) || c.z === Math.max(a.z, b.z));
   function palette() {
     const ks = [...KINDS.values()].filter(k => !CFG.only || CFG.only.includes(k.id)), list = board.list().filter(d => d.status === 'open' && (d.section || '') === section());
-    B().pick(`<span>Mark:</span>` + ks.map(k => `<button type="button" data-pick="k:${esc(k.id)}" title="${esc(k.description || k.label)}" style="border-left:3px solid ${esc(k.color)}">${esc(k.label)}</button>`).join('')
+    // the mouse works at once: the last kind drawn (else the first) is armed, and a drag on the map marks it (the bar
+    // alone armed nothing: a player dragged over the rock after pressing Mark, and nothing happened, 2026-12-14)
+    const armed = ks.find(k => k.id === lastKind && !['posts', 'path'].includes(k.shape)) || ks.find(k => !['posts', 'path'].includes(k.shape));
+    B().pick(`<span>${armed ? `Drag on the map to mark <b style="color:${esc(armed.color)}">${esc(armed.label)}</b>, or pick:` : 'Mark:'}</span>` + ks.map(k => `<button type="button" data-pick="k:${esc(k.id)}" title="${esc(k.description || k.label)}" style="border-left:3px solid ${esc(k.color)}">${esc(k.label)}</button>`).join('')
       + `<input id="tfMarkWords" type="text" placeholder="${esc(CFG.placeholder || 'or say it: a wall around the garden, gate toward the road')}" /><button type="button" data-pick="words">plan it</button>`
       + (list.length ? `<span>marked:</span>` + list.map(d => { const p = board.progress(d); return `<button type="button" data-pick="x:${esc(d.id)}" title="cancel this">✕ ${esc(d.label)} ${d.standing ? '' : p.done + '/' + p.total}</button>`; }).join('') : '')
       + `<button type="button" data-pick="close">close</button>`,
       Object.fromEntries([...ks.map(k => ['k:' + k.id, () => drawTool(k.id)]), ...list.map(d => ['x:' + d.id, () => { cancel(d.id); palette(); }]),
         ['words', () => fromWords(document.getElementById('tfMarkWords')?.value)], ['enter', el => fromWords(el.value)], ['close', () => { B().pick(null); B().useTool(null); ghost(null); }], ['cancel', () => { B().pick(null); B().useTool(null); ghost(null); }]]));
+    if (armed) drawTool(armed.id, true); else B().useTool(null);
     setTimeout(() => document.getElementById('tfMarkWords')?.focus(), 30);
   }
-  function drawTool(kindId) {
+  let lastKind = null;
+  function drawTool(kindId, quiet = false) {
     const kind = KINDS.get(kindId), shape = kind.shape, pts = [];
+    if (!quiet) lastKind = kindId;
     const how = { ring: 'drag a rectangle to wall it in', line: 'drag a rectangle', rect: 'drag over the area', posts: 'click each post, then Mark it', path: 'click the route’s turns, then Mark it', cells: 'drag over the area' }[shape];
-    B().pick(`<span style="color:${esc(kind.color)}">■</span><span>${esc(kind.label)}: ${how}</span><button type="button" data-pick="done" ${shape === 'posts' || shape === 'path' ? '' : 'hidden'}>Mark it</button><button type="button" data-pick="back">back</button>`,
+    if (!quiet) B().pick(`<span style="color:${esc(kind.color)}">■</span><span>${esc(kind.label)}: ${how}</span><button type="button" data-pick="done" ${shape === 'posts' || shape === 'path' ? '' : 'hidden'}>Mark it</button><button type="button" data-pick="back">back</button>`,
       { done: () => { if (pts.length) confirm({ kind: kindId, cells: shape === 'path' ? routeCells(pts) : pts.slice(), plan: null, text: `${kind.label} (${pts.length} ${shape === 'path' ? 'turns' : 'posts'})` }); }, back: () => { B().useTool(null); ghost(null); palette(); }, cancel: () => { B().useTool(null); ghost(null); B().pick(null); } });
     let start = null;
     const cellsFor = (a, b) => shape === 'ring' ? ringOf(a, b) : rectOf(a, b);
@@ -416,6 +422,7 @@
   }
   async function fromWords(text) {
     text = String(text || '').trim(); if (!text) return;
+    B().useTool(null);
     if (CFG.words) { try { if (await CFG.words(text)) return; } catch (e) { console.warn('[designate] words', e); } }
     B().pick(`<span>Planning “${esc(text.slice(0, 60))}”…</span>`, {});
     const r = await planWords(text);

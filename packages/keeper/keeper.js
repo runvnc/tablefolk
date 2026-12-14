@@ -1313,6 +1313,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   }
   const hooks = { urgent, options };
   function start() {
+    // the pointer finds a rock's top face (powers.js cellAt): marking digs the rock you see under the mouse
+    W.tablefolkCellTop = Object.assign((x, z) => isRock(x, z) ? wallH : 0, { get max() { return wallH; } });
     on = true;
     const scn = W.tablefolkScenario?.active?.scn || {};
     roomDraw.clear(); R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; payDemand = null; traps.length = 0; prisoners.clear(); chamber.clear(); secretsUsed.clear(); tortureLog.length = 0; hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
@@ -1368,7 +1370,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
       rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = floorMesh = null; mentor.dispose();
       try { W.tablefolkSky?.setWorld?.({ underground: false, fogNear: 6, fogFar: 140 }); } catch {}
-      W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false);
+      W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false); delete W.tablefolkCellTop;
       if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;
     },
   };

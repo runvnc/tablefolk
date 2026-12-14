@@ -96,8 +96,13 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     const r = canvas()?.getBoundingClientRect(), px = ev && r ? ev.clientX - r.left : sc.pointerX, py = ev && r ? ev.clientY - r.top : sc.pointerY;
     const ray = sc.createPickingRay(px, py, BABYLON.Matrix.Identity(), cam);
     const y = state.terrainTopY ?? 0; if (Math.abs(ray.direction.y) < 1e-6) return null;
+    const bx = WORLD.halfW - 1, bz = WORLD.halfH - 1;
+    // squares with a raised top (window.tablefolkCellTop(x, z) -> its height, e.g. the Keeper's rock at 1.5): the face
+    // the player sees under the pointer, not the floor below it (a square or more further back under a tilted camera)
+    const top = window.tablefolkCellTop;
+    if (typeof top === 'function') { const h = +top.max || 0; if (h > 0) { const t = (y + h - ray.origin.y) / ray.direction.y; if (t >= 0) { const p = ray.origin.add(ray.direction.scale(t)), x = Math.round(p.x), z = Math.round(p.z); try { if (Math.abs(x) <= bx && Math.abs(z) <= bz && top(x, z) >= h - .01) return { x, z }; } catch {} } } }
     const t = (y - ray.origin.y) / ray.direction.y; if (t < 0) return null;
-    const p = ray.origin.add(ray.direction.scale(t)), bx = WORLD.halfW - 1, bz = WORLD.halfH - 1;
+    const p = ray.origin.add(ray.direction.scale(t));
     const x = Math.round(p.x), z = Math.round(p.z); if (Math.abs(x) > bx || Math.abs(z) > bz) return null;
     return { x, z };
   }

@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-14
 
+- Mark works with the mouse at once: pressing Mark arms the last kind drawn (else the first), so a drag on the map marks it; the bar says so. Before, a drag after pressing Mark did nothing until a kind was picked.
+- The pointer finds raised squares' tops (`window.tablefolkCellTop(x, z)`, set by the Keeper for its rock): a drag over the rock you see marks that rock, not the floor a square behind it.
+- The Headmaster speaks in the library's cold, menacing voice (`pack:villain_m`) by default.
 - The Keeper's Headmaster speaks his lines aloud when voices are on (a voice of his own, `keeper.voice`); he had been silent, calling a voice API that does not exist.
 - A world drawn without WebGPU (WebGL, 2D, ultra-low) still asks for the graphics adapter: skipping it told the voice picker "ZONOS3-Mini can't run here: no usable graphics adapter" on cards that run it.
 
