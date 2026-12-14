@@ -62,7 +62,11 @@ const r = await page.evaluate(async SECONDS => {
   let waves = 1, quietSince = 0;
   // frames and long tasks; blows by whom; the others' model turns
   const frames = []; let lastF = performance.now(), fOn = true;
-  const raf = () => { const n = performance.now(); frames.push(n - lastF); lastF = n; if (fOn) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  // jumps: a body that moved more than 0.9 squares in one frame (a walk snapped to its end), by whom
+  const lastPos = new Map(), jumps = {};
+  const raf = () => { const n = performance.now(); const dt = n - lastF; frames.push(dt); lastF = n;
+    for (const c of S.characters.concat(S.playerAvatar ? [S.playerAvatar] : [])) { if (!c?.root || c.defeated) continue; const p = c.root.position, q = lastPos.get(c); if (q && dt < 100 && Math.hypot(p.x - q.x, p.z - q.z) > .9) jumps[c.id] = (jumps[c.id] || 0) + 1; lastPos.set(c, { x: p.x, z: p.z }); }
+    if (fOn) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
   const longs = []; let po; try { po = new PerformanceObserver(l => l.getEntries().forEach(e => longs.push([e.startTime, e.duration]))); po.observe({ type: 'longtask', buffered: false }); } catch {}
   // what ran in the slow frames (Long Animation Frames: the scripts by file and function)
   const loafs = []; let lo; try { lo = new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 200) loafs.push({ at: Math.round(e.startTime), ms: Math.round(e.duration), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), scripts: (e.scripts || []).filter(x => x.duration > 30).sort((a, b) => b.duration - a.duration).slice(0, 3).map(x => `${Math.round(x.duration)}ms ${x.invoker || ''} ${(x.sourceFunctionName || '?')}@${String(x.sourceURL || '').split('/').pop().split('?')[0]}:${x.sourceCharPosition ?? ''}`) }); })); lo.observe({ type: 'long-animation-frame', buffered: false }); } catch {}
@@ -112,7 +116,7 @@ const r = await page.evaluate(async SECONDS => {
   out.hpLost = (hp0 ?? 0) - (S.player?.hp ?? 0); out.blows = blows;
   out.spans = spans.slice(0, 12); out.longList = longs.filter(x => x[1] > 200).map(x => [Math.round(x[0] - tStart0), Math.round(x[1])]).slice(0, 12); 
   out.slowFrames = loafs.map(x => ({ ...x, at: Math.round(x.at - tStart0) })).slice(0, 10);
-  out.modelTurns = turns.length; out.firstTurnMs = turns[0]?.t ?? null; out.turnSample = turns.slice(0, 6);
+  out.jumps = jumps; out.modelTurns = turns.length; out.firstTurnMs = turns[0]?.t ?? null; out.turnSample = turns.slice(0, 6);
   if (heldSince != null) { out.longestHeld = Math.max(out.longestHeld, performance.now() - heldSince); out.heldTotal += performance.now() - heldSince; }
   out.hpEnd = S.player?.hp; out.wolvesDown = S.characters.filter(c => c.defeated && (c._threat || /wolf/i.test(c.charModel || ''))).length;
   out.seconds = Math.round((performance.now() - t0) / 1000); out.waves = waves;

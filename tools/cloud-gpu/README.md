@@ -36,3 +36,16 @@ rents the cheapest fitting card in the US or Canada (~$0.07/h), sets up Chrome a
 working tree (uncommitted edits included); a watchdog on the laptop destroys it after the hours given
 (default 4). `sync` after edits, `tunnel` (9231 → its Chrome, 8031 → its game), `down` when done. Only
 `OPENROUTER_API_KEY` is copied to the box's `.env`; tests set the browser's own key themselves.
+
+A second box (`PLAYBOX=<name>`, its own state, `PLAYBOX_CDP`/`PLAYBOX_GAME` for its tunnel's ports) for a
+local AI server beside the game, e.g. Strata with Qwen 4 35B A3B at 3 bits on a 24 GB card (2026-12-13):
+
+    PLAYBOX=strata PLAYBOX_DISK=150 PLAYBOX_QUERY='gpu_ram>=24 cpu_ram>=60 disk_space>=150 inet_down>500 gpu_name in [RTX_3090,RTX_4090]' play-box.sh up 4
+    # on the box: Strata's control package from its GitHub releases (strata-feed.json names it), then
+    #   python3.12 get-pip.py   (its bundled Python had no pip)
+    #   python3.12 setup.py --family qwen4-35b-a3b --model UD-IQ3_XXS --context 32768 --yes --no-start --no-browser
+    # add "http://localhost:8000" to cors_origins (and "effort": "low") in strata-<model>.json, start run-<model>.sh
+    PLAYBOX=strata PLAYBOX_CDP=9241 PLAYBOX_GAME=8041 play-box.sh tunnel
+    CDP_PORT=9241 node tools/browser-test/fight-freeze-test.mjs --brain=local --llm-model=qwen4-35b-a3b-ud-iq3_xxs
+
+This is for testing on a rented machine only: the game never installs or recommends a back end (CLAUDE.md).

@@ -46,6 +46,8 @@ up)
   [ "$S" = running ] || { echo "not running after 30 min: play-box.sh down, and try again"; exit 1; }
   sleep 15
   timeout 420 ssh "${SSHO[@]}" -p "$P" root@"$H" 'bash -s' < "$HERE/remote-setup.sh" 2>&1 | tail -6
+  # the image's Chrome cannot compile Bonsai 2's kernels: the current one (README step 2)
+  timeout 300 ssh "${SSHO[@]}" -p "$P" root@"$H" 'bash -s' < "$HERE/chrome-up.sh" 2>&1 | tail -2
   "$0" sync
   ;;
 sync)
