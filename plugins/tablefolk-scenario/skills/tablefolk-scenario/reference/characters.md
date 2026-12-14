@@ -491,7 +491,9 @@ ZONOS3-Mini and Pocket-TTS clone from it, Breeze TTS from it and its `text`
 (without `text` Breeze designs a voice from the `description`). `zonos` is
 ZONOS3-Mini's speaker embedding (192 numbers), made by the builder when
 ZONOS3-Mini is downloaded in that browser, else by the game the first time
-the voice speaks. A world's voice wins over a library voice of the same id;
+the voice speaks (which first downloads ZONOS3-Mini's 45 MB voice encoder:
+put the embedding in the world to spare players that; maintainers make one
+with `node tools/browser-test/zonos-web-test.mjs --sample <served path>`). A world's voice wins over a library voice of the same id;
 a subworld uses its parent's voices. The builder also keeps **my voices** in
 the browser (offered in every world; a world gets a copy) and lists the
 voices made in the game's Voice pane.

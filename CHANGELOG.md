@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-14
 
+- The Keeper's diggers are kobolds (the kobold body); the creature a treasury draws is a gnoll now (greedy, tougher).
+- The dungeon heart is an anatomical heart (`packages/keeper/models/heart.glb`: a FLUX 2 Pro picture made 3D by Meshy 6 on fal, 520 KB compressed) that squeezes on each beat and glows with it; the old sphere only while it loads.
+- The Headmaster's voice carries its ZONOS3-Mini embedding (`zonos` in the world's voice, made with `zonos-web-test.mjs --sample`): no 45 MB voice encoder download and no cloning before his first line. Measured on a rented RTX card: lines spoken in full, about 1.3 s to make each.
 - The Headmaster has a voice of his own in the Keeper's Lair (`voices: headmaster`, an 11 s sneering British villain made with ElevenLabs v4 on fal and rated by Gemini for menace and for cloning), prepared as the realm starts.
 - Voices: the 30 s "no sound" limit starts after a library or world voice's sample is ready (up to 90 s of its own); a slow line no longer rules an engine out for the whole tab: a reload tries ZONOS3-Mini again (crashes, lost devices and memory still count for the session).
 - Mark works with the mouse at once: pressing Mark arms the last kind drawn (else the first), so a drag on the map marks it; the bar says so. Before, a drag after pressing Mark did nothing until a kind was picked.
