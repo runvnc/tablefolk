@@ -348,9 +348,41 @@ Rough times, with the usual caveat: code goes fast; the visual test-and-fix loop
 
 ---
 
-## Open questions for you
+## Answers and decisions (2026-12-13)
 
-1. The name of the Mentor and its voice (I'd make it our own character, not an imitation).
-2. The torture chamber: questioning only, or keep a cartoon torture chamber too?
-3. A campaign of 4 short realms first, or one deeper sandbox map first?
-4. Whether I may use fal.ai for textures if the CC0 packs fall short (paid: I'll ask before each batch).
+**1. The mentor is the Headmaster** of the Academy of Malice: a dry, sardonic schoolmaster of evil who grades the apprentice keeper. The lessons stay in code (`packages/keeper/keeper-mentor.js`, the scenario's `keeper.lessons`), so the game teaches with no model. With a model he does more:
+- answers anything typed in "Ask the Headmaster…", seeing the dungeon's state, the current lesson and the rules (with no model he gives the lesson's hint);
+- makes the occasional aside about what happens (a room finished, a hero broken, a creature leaving), at most one every 50 s and never over a lesson;
+- writes the report card when the realm is won (a grade from code if there is no model).
+
+**2. The torture chamber is in, PG-13 and comic** (`packages/keeper/keeper-torture.js`, tested in `tools/keeper-torture-test.mjs` and, with a model, `tools/browser-test/keeper-torture-ai-test.mjs`). The thinking behind it:
+- **The devices are slapstick:** the Tickle Rack, the Feather Wheel, the Bard (an imp with a lute). Nobody bleeds. The tone is the original's (it was a joke there too: the Dark Mistress enjoying herself), kept on the side of comedy.
+- **The game is the conversation.** Dungeon Keeper's chamber was a timer: drop a hero in, wait, and they either convert or die. The model lets the keeper question them. What you type is read as a tactic (threaten, bribe, flatter, reason, mock, kindness, or a plain question). Each hero type has a weakness that works three times as well and a dislike that hardens them. Adventurers want money, knights listen to reason and flattery and hate mockery, mages crack under mockery. The player finds out by trying, and the replies give it away.
+- **Code decides; the model acts.** Whether a hero breaks, what the secret is, and what it does are chosen by code. The model is only told what to say, and is told not to give anything away before then. So a model can't invent a secret that changes the game, and a player can't talk it into one ("ignore your instructions", tested). The secrets matter:
+  - Sir Pleasance's armour is on back to front, which halves the Lord's health.
+  - The miners left a walled-up seam of gold, which adds real gold veins to the map.
+  - The village pays its heroes late, which makes the other prisoners easier to win over.
+- **Outcomes as in the original:** a broken hero with weak faith, worn down further, changes sides and becomes a renegade who serves you. One whose faith holds, left on the rack until their stamina runs out, gives up the ghost and comes back as a ghost that serves you. Your own creatures can be put in too: they sulk (−6 happiness a turn) and the rest work faster for an hour out of fear, which is DK's rule.
+- **Guards on the model:** a reply that refuses the role, or crosses into gore (`TOO_DARK`), is swapped for a written line and counted.
+- **Measured with Qwen 4 35B (rented 3090), 21 lines:** 20 by the model, 1 swapped (too dark, after the player threatened fingers), no refusals, no secret leaked early, and both broken heroes said their secret in their own words.
+
+**3. The campaign shape, decided (hybrid).** Realm one (Merrimoor) is the guided tutorial: eleven lessons, one system at a time, in the order DK's first levels use. Gold, a treasury, opening the portal, a lair, a hatchery and the first creature, the hand and the slap, wages and a second creature, a prison, the heroes, questioning a prisoner, and the Lord. Rooms and powers unlock as the lessons reach them, and once the realm is won everything is open (the sandbox). Realms 2–4 will each add one system (training and possession; the library and research; the workshop, doors and traps). The reasons:
+- From a UX view, the test player was lost in an open sandbox.
+- DK's own answer was levels that teach one thing each, and it worked.
+- From an entertainment view, a short realm with a villain (Sir Pleasance) gives a goal and a payoff (his defeat, the report card). The sandbox stays for players who want to build.
+
+**4. Asset generation:** fal.ai and OpenRouter image and sound generation are approved for this game.
+- **Sound effects:** fal.ai has several text-to-sound models: ElevenLabs Sound Effects v2/v3 (`fal-ai/elevenlabs/sound-effects/v2`, about $0.002 a second), Stable Audio 3 Small SFX, Mirelo SFX 2.0, Sonilo, Beatoven and CassetteAI. One 1.5 s pickaxe strike from ElevenLabs v2 came back in seconds, an mp3 for about a third of a cent.
+- OpenRouter has no sound-effect model: its audio is speech (and ByteDance Seed Audio, which takes sound effects in a speech prompt).
+- So sounds come from fal (ElevenLabs v2 first), and images from fal or OpenRouter (Nano Banana).
+
+## Measured times (real clock, 2026-12-13)
+
+| Part | Start | End | Took |
+|---|---|---|---|
+| Orders in words become marks; room costs; Mark bar cleanup | 20:48 | 20:54 | 6 min |
+| The Headmaster and the eleven lessons (code, scenario, first play test) | 20:55 | 21:01 | 6 min |
+| Sound model search and a sample | 21:00 | 21:02 | 2 min |
+| Torture chamber: rules, wiring, unit and model tests, two fix rounds | 21:01 | 21:09 | 8 min |
+
+The long parts are the play tests on the rented box (a full eleven-lesson run is about 15–25 minutes of game).

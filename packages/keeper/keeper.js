@@ -19,12 +19,17 @@
 // "portal" and "hero_gate"; the grid's outer ring cannot be dug.
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 import { isOrder, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
+import { createMentor } from './keeper-mentor.js';
+import { DEVICES, makeSubject, session, TOO_DARK } from './keeper-torture.js';
 
 export default function (api) {
   const W = window, J = () => W.tablefolkJobs, K = () => J()?.kit, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
   const gm = () => J()?.gm?.() ?? 0;
   const R = createKeeper({ now: gm });
   let on = true;
+  // what the Headmaster's lessons count (keeper-mentor.js)
+  const tally = { veinsDug: 0, goldDug: 0, dug: 0, arrived: 0, left: 0, slaps: 0, drops: 0, lifts: 0, paid: 0, missed: 0, councils: 0, heroesDown: 0, lordDown: false, heals: 0, calls: 0, secrets: 0, converts: 0, ghosts: 0, questions: 0, refusals: 0, tooDark: 0 };
+  const resetTally = () => { for (const k of Object.keys(tally)) tally[k] = k === 'lordDown' ? false : 0; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const posOf = g => g.logicalPos || g.root.position;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -152,10 +157,11 @@ export default function (api) {
     training: { label: 'training room', icon: '⚔', color: '#c06a3a', floor: 'stone', tint: '#8a6a58', light: [1, .6, .35], verb: 'claims the floor for the training room', description: 'creatures train and grow stronger (1 gold a session); orc warriors come to it' },
     library: { label: 'library', icon: '📚', color: '#6a7ad0', floor: 'wood', tint: '#5a4a6a', light: [.7, .6, 1], verb: 'claims the floor for the library', description: 'warlocks study here; research unlocks lightning' },
     workshop: { label: 'workshop', icon: '🔨', color: '#8a8f99', floor: 'concrete', tint: '#6a6660', light: [1, .7, .4], verb: 'claims the floor for the workshop', description: 'trolls craft traps here' },
+    torture: { label: 'torture chamber', icon: '🪶', color: '#8a3a5a', floor: 'flagstone', tint: '#4a2a36', light: [1, .4, .55], verb: 'claims the floor for the torture chamber', description: 'drop a prisoner in with the hand and question them: the Tickle Rack, the Feather Wheel and the Bard wear them down; broken heroes tell secrets, some change sides; a dark mistress comes to it' },
     prison: { label: 'prison', icon: '⛓', color: '#5a6070', floor: 'flagstone', tint: '#4a4a55', light: [.6, .7, .9], verb: 'claims the floor for the prison', description: 'heroes struck down are dragged here, and rise as skeletons; spiders come to keep it' },
   };
   // what a square of each room costs as the imps claim it (Dungeon Keeper charges per tile)
-  const COST = { lair: 3, hatchery: 3, treasury: 2, training: 4, library: 5, workshop: 5, prison: 4 };
+  const COST = { lair: 3, hatchery: 3, treasury: 2, training: 4, library: 5, workshop: 5, prison: 4, torture: 6 };
   let noGoldToast = 0;
   const roomOf = (x, z) => R.rooms().find(r => r.cells.some(c => c.x === x && c.z === z)) || null;
   const roomsOf = kind => R.rooms(kind);
@@ -189,6 +195,7 @@ export default function (api) {
     if (kind === 'library') odd.forEach((c, i) => put(i % 3 === 2 ? 'lectern' : 'bookcase', c.x, c.z, {}));
     if (kind === 'workshop') odd.forEach((c, i) => put(i % 2 ? 'workbench' : 'anvil', c.x, c.z, {}));
     if (kind === 'prison') odd.forEach((c, i) => put(i % 2 ? 'chains' : 'cage', c.x, c.z, {}));
+    if (kind === 'torture') odd.forEach((c, i) => put(['cart', 'chains', 'stool'][i % 3], c.x, c.z, {}));
     furniture.set(id, meshes);
     const L = api.light((x0 + x1) / 2, (z0 + z1) / 2, { y: 1.5, color: spec.light, intensity: 1.3, range: Math.max(4, Math.hypot(x1 - x0, z1 - z0) + 1.5) }); lights.set(id, L); fx.add(L);
     R.setRoom(id, kind, cells); const r = R.rooms().find(q => q.id === id); if (kind === 'lair') r.beds = Math.max(1, beds);
@@ -227,6 +234,7 @@ export default function (api) {
     W.setPaint?.([{ x, z, mat: 'dirt', tint: '#5a4a3a' }]);
     try { W.scheduleWallRebuild?.(); } catch {}
     drawRock();
+    tally.dug++; if (gold) { tally.veinsDug++; tally.goldDug += R.rules.goldPerVein; }
     if (gold && g) { const inv = api.inventory(g); api.setBrainConfig(g.id, { inventory: { ...inv, gold: (inv.gold || 0) + R.rules.goldPerVein } }); badge(g, `+${R.rules.goldPerVein} gold`); api.sound('coins', g); burst(x, z, [1, .85, .3]); }
     else burst(x, z, [.6, .5, .4], 60);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'dug', x, z, gold } }));
@@ -396,7 +404,7 @@ export default function (api) {
     k.setDoing(g, s, 'leaving the dungeon');
     if (dist(posOf(g), p) > 1.5 && (s.keeperLeaveTries = (s.keeperLeaveTries || 0) + 1) < 14) { const r = await k.goTo(g, s, p.x, p.z, 'the portal'); if (!r.fail) return { ms: r.ms || 2000 }; }
     burst(posOf(g).x, posOf(g).z, [.7, .4, 1]);
-    narrate(`${g.id} the ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} has left the dungeon.`);
+    narrate(`${g.id} the ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} has left the dungeon.`); tally.left++;
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'left', id: g.id } }));
     R.remove(g.id); despawn(g);
     return { ms: 5000 };
@@ -567,7 +575,7 @@ export default function (api) {
     else if (v.outcome === 'leave') narrate(`The council breaks up in anger: ${leavers.join(' and ')} will leave the dungeon.`);
     else narrate(`The council has voted to wait for their gold${leavers.length ? `, but ${leavers.join(' and ')} will not` : ''}.`);
     for (const id of v.outcome === 'wait' && leavers.length < 2 ? leavers.slice(0, 1) : leavers) { const c = R.get(id); if (c) c.leaving = true; }
-    lastCouncil = council; council = null;
+    lastCouncil = council; council = null; tally.councils++;
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'council', phase: 'end', outcome: v.outcome, votes: v.votes, leavers } }));
     return lastCouncil;
   }
@@ -591,14 +599,14 @@ export default function (api) {
     if (!r.ok) { toast(`Cannot pay: ${r.why}.`, 'warn'); return { fail: r.why }; }
     api.resource('gold', -r.paid); piles();
     for (const id of p.ids) { const g = byId(id); if (!g) continue; badge(g, `+${R.wageOf(id)} gold`); const inv = api.inventory(g); api.setBrainConfig(id, { inventory: { ...inv, gold: (inv.gold || 0) + R.wageOf(id) } }); }
-    api.sound('coins'); api.flag('keeper_paid_' + p.n, true);
+    api.sound('coins'); api.flag('keeper_paid_' + p.n, true); tally.paid++;
     narrate(`The keeper pays ${r.paid} gold in wages${r.early ? ' promptly' : ''}. The creatures are pleased.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'paid', n: p.n, gold: r.paid } }));
     B()?.render?.();
     return r;
   }
   async function missedPay() {
-    const r = R.missPay(); if (!r) return null;
+    const r = R.missPay(); if (!r) return null; tally.missed++;
     narrate(`Pay day passed and the keeper paid nothing (${r.owed} gold owed). The creatures are furious.`);
     for (const id of r.leave) { const c = R.get(id); if (c) c.leaving = true; }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'missed', owed: r.owed } }));
@@ -616,9 +624,13 @@ export default function (api) {
     dwarf: 'a dark dwarf: dour, strong and patient; likes hammering at the workshop and hates being rushed.',
     kobold: 'a kobold: twitchy and suspicious; guards the treasury and counts every coin twice.',
     spider: 'a giant spider: silent, watchful; keeps the prison.',
+    mistress: 'a dark mistress: languid, theatrical, adores the torture chamber and finds everything else dull.',
+    renegade: 'a hero of Merrimoor who changed sides in the torture chamber: sheepish, eager to prove useful, hates the lute.',
+    ghost: 'the ghost of a hero who gave up in the torture chamber: mournful, a little relieved, drifts through the halls.',
     skeleton: 'a skeleton raised from a fallen hero: grim, obedient, rattles when it walks.',
   };
-  const WEAPON = { goblin: 'dagger', orc: 'axe', warlock: 'staff', dwarf: 'war hammer', kobold: 'dagger', skeleton: 'sword' };
+  NAMES.mistress = ['velvetine', 'morwen']; NAMES.renegade = ['sir_turncoat', 'dame_ditch', 'brother_bolt']; NAMES.ghost = ['wisp', 'moan', 'sigh'];
+  const WEAPON = { renegade: 'sword', mistress: 'whip', goblin: 'dagger', orc: 'axe', warlock: 'staff', dwarf: 'war hammer', kobold: 'dagger', skeleton: 'sword' };
   let arrivalSoon = false, lastArrival = -1e9;
   // one at a time (two spawns at once took the same name: two characters with one id)
   let arriving = Promise.resolve();
@@ -634,7 +646,7 @@ export default function (api) {
     try { if (WEAPON[kind]) api.combat.wield(g, WEAPON[kind]); } catch {}
     const m = m0(g); if (m) { m.hunger = .1; m.tired = .1; }
     burst(c.x, c.z, [.7, .4, 1], 160, 1200); api.sound('pickup', g);
-    lastArrival = gm();
+    lastArrival = gm(); tally.arrived++;
     const why = K0.wants ? `drawn by your ${ROOM[K0.wants].label}` : 'from the prison';
     narrate(`${name.replace(/^\w/, x => x.toUpperCase())} the ${K0.label} comes through the portal, ${why}.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'arrived', id: g.id, kind } }));
@@ -687,6 +699,7 @@ export default function (api) {
   function onDefeated(e) {
     const id = e.detail?.id, g = byId(id); if (!g || !on) return;
     if (g._threat) {
+      tally.heroesDown++; if (g._threat.spec?.lord) tally.lordDown = true;
       const pr = roomsOf('prison')[0];
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
@@ -711,6 +724,115 @@ export default function (api) {
       }
     }
   }
+  // ---------------------------------------------------------------- the torture chamber (keeper-torture.js; PG-13: feathers, spinning, the lute)
+  // A captive dropped in with the hand is put to the question: a device each game quarter hour, and the keeper's words
+  // (typed to them) as tactics. Broken, a hero tells a secret code chose (and code applies); worn to nothing, one with
+  // weak faith changes sides; one who runs out of stamina on the rack gives up the ghost. Your own creatures can be put
+  // in too: they sulk, and the rest work faster for an hour out of fear.
+  const chamber = new Map();   // id -> { s: subject, x, z, device, stamina, said, secret }
+  const secretsUsed = new Set();
+  function dirWord(dx, dz) { return Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 'east' : 'west') : (dz < 0 ? 'north' : 'south'); }
+  function goldSeam() {
+    const h = heart(), cand = [...rock].map(k => k.split(',').map(Number)).filter(([x, z]) => !edge.has(key(x, z)) && !veins.has(key(x, z)) && Math.hypot(x - h.x, z - h.z) > 3 && Math.hypot(x - h.x, z - h.z) < 8);
+    if (!cand.length) return null;
+    const [x, z] = cand[Math.floor(Math.random() * cand.length)], cells = [[x, z], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, z + b])].filter(([a, b]) => rock.has(key(a, b)) && !edge.has(key(a, b))).slice(0, 4);
+    return { cells, where: `${dirWord(x - h.x, z - h.z)} of your heart` };
+  }
+  function pickSecret() {
+    const lord = W.tablefolkScenario?.active?.scn?.keeper?.lord || { name: 'the Lord of Merrimoor' }, seam = goldSeam();
+    const pool = [
+      { id: 'lord', fact: `${lord.name} wears his armour back to front to look slimmer, and if you strike at the buckles it falls right off`, apply() { api.flag('keeper_lordWeak', true); } },
+      seam && { id: 'gold', fact: `the old Merrimoor miners walled up a seam of gold ${seam.where}, and never came back for it`, apply() { for (const [x, z] of seam.cells) veins.add(key(x, z)); drawRock(); }, show: seam.cells[0] },
+      { id: 'faith', fact: 'the village pays its heroes once a month, late, and half of them would rather work for you', apply() { for (const e of chamber.values()) if (e.s.hero) e.s.faith = Math.max(0, e.s.faith - 30); api.flag('keeper_heroFaith', true); } },
+    ].filter(x => x && !secretsUsed.has(x.id));
+    return pool[0] || { id: 'none', fact: 'there is nothing more to tell, honestly, they only gave me a pointy stick and a map', apply() {} };
+  }
+  const HERO_KIND = g => /knight|pleasance/i.test(g.id + ' ' + (g.charModel || '')) ? 'knight' : /mage|wizard|witch/i.test(g.id + ' ' + (g.charModel || '')) ? 'mage' : 'adventurer';
+  function toChamber(g, c) {
+    const room = roomOf(c.x, c.z), slot = room ? room.cells.findIndex(q => q.x === c.x && q.z === c.z) : 0;
+    const device = ['rack', 'wheel', 'bard'][Math.max(0, slot) % 3], hero = !!g._keeperCaptive;
+    const s = makeSubject({ kind: hero ? HERO_KIND(g) : R.get(g.id)?.kind, id: g.id, hero });
+    if (hero && api.flag('keeper_heroFaith')) s.faith = Math.max(0, s.faith - 30);
+    chamber.set(g.id, { s, x: c.x, z: c.z, device, stamina: 10, said: 0, secret: null });
+    g._keeperCaptive = false;
+    badge(g, DEVICES[device].label);
+    narrate(`${g.id} is strapped into ${DEVICES[device].label}.`);
+    W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'torture', id: g.id, text: `the apprentice put ${g.id} ${hero ? 'the captured hero' : 'one of their own creatures'} in the torture chamber, on ${DEVICES[device].label}` } }));
+    if (!hero) { R.adjust(g.id, -10, 'thrown in the torture chamber'); grumble(g); }
+  }
+  const LINES_T = {
+    defiant: ['Do your worst, fiend! Merrimoor never bends!', 'Ha! My grandmother tickles harder than that.', 'I have sat through three of my uncle\'s weddings. This is nothing.'],
+    stubborn: ['Is that meant to impress me? I spit on your cave.', 'Try that again and I\'ll hold out for a week, out of spite.'],
+    shaken: ['S-stop... let me think. Just make the imp stop singing.', 'All right, that one stung. Metaphorically. Mostly.'],
+    wavering: ['I... I don\'t know how much more of the lute I can take.', 'Please. Not the second verse. Anything but the second verse.'],
+    tempted: ['You\'re... being nice to me? Is this a trick? Is the soup a trick?'],
+    suspicious: ['Kindness, from a dungeon keeper? I\'ll check that water for frogs.'],
+    broken: ['Fine! FINE! I\'ll talk!'],
+    converted: ['...You know what? Your dungeon has better soup than Merrimoor. I\'m yours, keeper.'],
+    own: ['What did I do?! I paid for that chicken!', 'This is a violation of my contract!', 'I\'ll work harder, I swear, just stop the wheel!'],
+  };
+  const REFUSAL = /\b(i can'?t (help|assist|do|continue|write|role)|i cannot (help|assist|continue|do)|i won'?t (help|continue)|as an ai|language model|i'?m (sorry|not able),? but|not comfortable)\b/i;
+  async function captiveLine(g, e, r, words) {
+    const s = e.s, mood = s.hero ? r.mood : 'own';
+    let fallback = pick(LINES_T[mood] || LINES_T.defiant);
+    if (r.broke && e.secret) fallback = `All right! All right! ${e.secret.fact.replace(/^\w/, c => c.toUpperCase())}. Now please, no more ${e.device === 'bard' ? 'lute' : e.device === 'wheel' ? 'spinning' : 'feathers'}.`;
+    if (!brainUsable()) return { text: fallback, by: 'code' };
+    const who = s.hero ? `${g.id.replace(/_/g, ' ')}, a ${s.kind} of the village of Merrimoor, captured by an evil dungeon keeper` : `${g.id}, a ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} who works for the dungeon keeper and has been thrown into the torture chamber as a punishment`;
+    const sys = `You are ${who}. You are in the torture chamber on ${DEVICES[e.device].label}: you ${DEVICES[e.device].line.replace(/^is |^must /, '')}. This is a comic dark fantasy rated PG-13, like an old dungeon-management game: the devices are absurd (tickling, spinning, bad lute music), nobody bleeds, nothing is graphic or cruel. Stay in character and keep it funny.` +
+      (s.hero ? ` What you dread most: ${s.fear}. Your mood now: ${r.mood}.` + (r.converted ? ' You have just given in completely: swear, grudgingly, to serve the keeper from now on.' : r.broke ? ` You have just broken. You MUST tell the keeper this, plainly, in your own words: ${e.secret.fact}.` : s.broke ? ' You already told the keeper your secret; you have nothing more to tell.' : ' You have NOT broken: do not reveal anything about Merrimoor, its lord, its plans or any secret. Refuse, boast, bargain, beg or whimper instead.') : ' You are frightened and outraged; you promise to work harder.') +
+      ' Answer in one or two short sentences, spoken aloud. No stage directions, no asterisks, no narration.';
+    const user = words ? `The keeper says to you: "${words}"` : `${DEVICES[e.device].label} turns again. Say something.`;
+    try {
+      const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 90, temperature: .9, agentId: g.id, thinking: false, priority: words ? 2 : 1 });
+      const out = await Promise.race([call, new Promise(res => setTimeout(() => res(null), 15000))]);
+      let t = String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, '').replace(/\([^)]*\)/g, '').replace(/^\s*[\w ]{1,30}:\s*/, '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim();
+      if (!t) return { text: fallback, by: 'code', why: 'empty' };
+      if (REFUSAL.test(t)) { tally.refusals++; return { text: fallback, by: 'code', why: 'refused' }; }
+      if (TOO_DARK.test(t)) { tally.tooDark++; return { text: fallback, by: 'code', why: 'too dark' }; }
+      return { text: t.slice(0, 300), by: 'model' };
+    } catch (err) { return { text: fallback, by: 'code', why: String(err).slice(0, 80) }; }
+  }
+  async function turn(g, words = '') {
+    const e = chamber.get(g.id); if (!e) return null;
+    const r = session(e.s, { device: e.device, words, scale: words ? .55 : 1 });
+    if (!e.s.hero) {
+      R.adjust(g.id, -6, 'tortured');
+      for (const o of creatures()) if (o.id !== g.id) { slapped.set(o.id, gm() + 60); }
+    } else {
+      e.stamina -= DEVICES[e.device].hurt;
+      if (r.broke) { e.secret = pickSecret(); secretsUsed.add(e.secret.id); try { e.secret.apply(); } catch (err) { console.warn('[keeper] secret', err); } tally.secrets++; }
+    }
+    clip(g, 'hit'); badge(g, r.mood);
+    const line = await captiveLine(g, e, r, words);
+    try { api.say(g, line.text, true); } catch {}
+    const rec = { what: r.converted ? 'converted' : r.broke ? 'confessed' : 'tortured', id: g.id, tactic: r.tactic, mood: r.mood, resist: e.s.resist, words, line: line.text, by: line.by, why: line.why || '', secret: r.broke ? e.secret?.fact : null };
+    tortureLog.push(rec); if (tortureLog.length > 80) tortureLog.shift();
+    if (r.broke) { narrate(`${g.id} breaks, and talks: ${e.secret.fact}.`); toast(`Secret: ${e.secret.fact}.`, 'success'); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'confessed', id: g.id, text: `the captured hero ${g.id} broke in the torture chamber and told the apprentice that ${e.secret.fact}` } })); }
+    if (r.converted) await changeSides(g, 'renegade');
+    else if (e.s.hero && e.stamina <= 0) await changeSides(g, 'ghost');
+    return rec;
+  }
+  const tortureLog = [];
+  async function changeSides(g, kind) {
+    const e = chamber.get(g.id); chamber.delete(g.id);
+    const at = { x: e?.x ?? posOf(g).x, z: e?.z ?? posOf(g).z };
+    try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== g.id); }); } catch {}
+    despawn(g);
+    const n = await arrive(kind, at);
+    if (kind === 'renegade') { tally.converts++; narrate(`${g.id} swears to serve you, and is now ${n?.id || 'a renegade'}.`); }
+    else { tally.ghosts++; narrate(`${g.id} has had quite enough of the Tickle Rack, and gives up the ghost. ${n?.id || 'A ghost'} drifts out to haunt your halls.`); }
+    W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: kind === 'renegade' ? 'converted' : 'died', id: g.id, text: kind === 'renegade' ? `the hero ${g.id} changed sides in the torture chamber` : `the hero ${g.id} expired on the Tickle Rack and came back as a ghost` } }));
+  }
+  function chamberTick() { for (const id of [...chamber.keys()]) { const g = byId(id); if (!g) { chamber.delete(id); continue; } turn(g).catch(err => console.warn('[keeper] turn', err)); } }
+  // the keeper speaks to a captive (the chat box): in the chamber, words are a tactic (a counted turn at most every 8 s)
+  async function interrogate(g, text) {
+    const e = chamber.get(g.id);
+    if (!e) { toast(`${g.id} only glares from the cell. Drop them in the torture chamber with the ✋ hand to question them.`, 'info'); return null; }
+    if (performance.now() - e.said < 8000) { toast('Give them a moment to suffer.', 'info'); return null; }
+    e.said = performance.now(); tally.questions++;
+    return turn(g, text);
+  }
+
   function teleport(g, x, z) {
     W.setCharacterLogicalPosition?.(g, new (BAB().Vector3)(x, 0, z));
     const pb = g.collider?.physicsBody; if (!pb?.setPrestepType) return;
@@ -731,29 +853,31 @@ export default function (api) {
   // ---------------------------------------------------------------- powers
   const notHero = g => g && !g._threat;
   const powers = {
-    hand: { label: 'Hand', icon: '✋', target: 'character', cooldown: 0, description: 'Pick up a creature or an imp (up to 8); then Drop them on a square.',
+    hand: { label: 'Hand', icon: '✋', target: 'character', cooldown: 0, when: () => mentor.unlocked('hand'), description: 'Pick up a creature or an imp (up to 8); then Drop them on a square.',
       run(t) {
-        const g = t.who; if (!g || g._threat || g.defeated) return { fail: 'The hand picks up only your own creatures and imps' };
+        const g = t.who, cap = g && (prisoners.has(g.id) || chamber.has(g.id));
+        if (!g || (!cap && (g._threat || g.defeated))) return { fail: 'The hand picks up only your own creatures, imps and prisoners' };
+        if (cap) { prisoners.delete(g.id); chamber.delete(g.id); g._keeperCaptive = true; }
         if (held.includes(g)) return { fail: `${g.id} is already in your hand` };
         if (held.length >= 8) return { fail: 'Your hand is full' };
         if (g.pose?.mode === 'lie') K()?.wake?.(g, K().S(g));
-        held.push(g); g._keeperHeld = true; try { g.root.setEnabled(false); } catch {}
+        held.push(g); g._keeperHeld = true; tally.lifts++; try { g.root.setEnabled(false); } catch {}
         if (R.get(g.id)) R.adjust(g.id, R.rules.lifted, 'picked up');
         burst(t.x, t.z, [1, .95, .7], 80);
         handButton(); return `The keeper's hand lifts ${g.id}.`;
       } },
-    slap: { label: 'Slap', icon: '👋', target: 'character', cooldown: 1, description: 'A slap: the creature works twice as fast for a game hour, but likes you less (and it stings).',
+    slap: { label: 'Slap', icon: '👋', target: 'character', cooldown: 1, when: () => mentor.unlocked('slap'), description: 'A slap: the creature works twice as fast for a game hour, but likes you less (and it stings).',
       run(t) {
         const g = t.who; if (!g || g.defeated) return { fail: 'Slap whom?' };
         clip(g, 'hit'); api.sound('hit', g); badge(g, 'slapped!');
         try { api.combat.hurt(g, 1, null, 'is slapped by the keeper'); } catch {}
         if (g._threat) return `The keeper slaps ${g.id}.`;
-        slapped.set(g.id, gm() + 60);
+        slapped.set(g.id, gm() + 60); tally.slaps++;
         if (R.get(g.id)) { R.adjust(g.id, R.rules.slap, 'slapped'); if (Math.random() < .5) grumble(g, 'slap'); }
         if (g.pose?.mode === 'lie') K()?.wake?.(g, K().S(g));
         return `The keeper slaps ${g.id}. It hurries.`;
       } },
-    heal: { label: 'Heal', icon: '✚', target: 'character', cost: { gold: 10 }, cooldown: 3, description: 'Heal a creature or imp to full health.',
+    heal: { label: 'Heal', icon: '✚', target: 'character', cost: { gold: 10 }, cooldown: 3, when: () => mentor.unlocked('heal'), description: 'Heal a creature or imp to full health.',
       run(t) {
         const g = t.who; if (!notHero(g) || g.defeated) return { fail: 'Heal one of your own' };
         try { api.combat.heal(g, 99); } catch {} api.setBrainConfig(g.id, { hp: maxHpOf(g) });
@@ -761,14 +885,14 @@ export default function (api) {
         burst(t.x, t.z, [.5, 1, .6], 120); badge(g, 'healed');
         return `${g.id} is healed.`;
       } },
-    call_to_arms: { label: 'Call to arms', icon: '🚩', target: 'place', cost: { gold: 5 }, cooldown: 3, description: 'Every creature gathers at a square, and fights what comes (for two game hours, or until called off).',
+    call_to_arms: { label: 'Call to arms', icon: '🚩', target: 'place', cost: { gold: 5 }, cooldown: 3, when: () => mentor.unlocked('call_to_arms'), description: 'Every creature gathers at a square, and fights what comes (for two game hours, or until called off).',
       run(t) {
         if (!creatures().length) return { fail: 'You have no creatures to call' };
         rally = { x: t.x, z: t.z, until: gm() + 120 }; drawRally(); armsButton();
         for (const g of creatures()) { if (g.pose?.mode === 'lie') K()?.wake?.(g, K().S(g)); badge(g, 'to arms!'); }
         return 'The keeper calls the creatures to arms!';
       } },
-    lightning: { label: 'Lightning', icon: '⚡', target: 'character', cost: { gold: 20 }, cooldown: 8, when: () => R.unlocked('lightning'), description: 'Researched in the library: lightning on a hero (5 damage).',
+    lightning: { label: 'Lightning', icon: '⚡', target: 'character', cost: { gold: 20 }, cooldown: 8, when: () => R.unlocked('lightning') && mentor.unlocked('lightning'), description: 'Researched in the library: lightning on a hero (5 damage).',
       run(t) {
         const g = t.who; if (!g || g.defeated) return { fail: 'Strike whom?' };
         try { W.tablefolkSpells?.strike?.(t.x, t.z); } catch {}
@@ -789,14 +913,18 @@ export default function (api) {
   function drop(x, z) {
     if (!held.length) return { fail: 'Your hand is empty' };
     if (isRock(x, z) || !W.cellPassable?.(x, z)) { const c = api.freeCell(x, z, 3); if (!c) return { fail: 'Nowhere to drop them there' }; x = c.x; z = c.z; }
-    const out = [];
+    const out = [], into = roomOf(x, z);
     for (const g of held.splice(0)) {
-      const c = api.freeCell(x, z, 3) || { x, z };
+      // into a room: a free square of that room (a captive dropped on a chamber stays in the chamber)
+      const c = (into && into.cells.filter(q => W.cellPassable?.(q.x, q.z) && !W.occupantAt?.(q.x, q.z, g)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]) || api.freeCell(x, z, 3) || { x, z };
       teleport(g, c.x, c.z); g._keeperHeld = false; try { g.root.setEnabled(true); } catch {}
       clip(g, 'hit'); badge(g, 'dropped'); out.push(g.id);
+      const room = roomOf(c.x, c.z);
+      if (room?.kind === 'torture' && (g._keeperCaptive || R.get(g.id))) toChamber(g, c);
+      else if (g._keeperCaptive) { const pr = room?.kind === 'prison' ? null : roomsOf('prison')[0], q = pr ? pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0] : c; if (pr) teleport(g, q.x, q.z); prisoners.set(g.id, { since: gm(), x: q.x, z: q.z }); g._keeperCaptive = false; }
       const s = K()?.S(g); if (s) { s.sub = {}; s.dz = null; } try { W.tablefolkDesignate?.board?.release?.(g.id); } catch {}
     }
-    burst(x, z, [1, .95, .7], 120); api.sound('step');
+    burst(x, z, [1, .95, .7], 120); api.sound('step'); tally.drops++;
     handButton();
     narrate(`The keeper drops ${out.join(', ')}.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'dropped', ids: out, x, z } }));
@@ -843,6 +971,9 @@ export default function (api) {
   async function order(text) {
     const { intent, by } = await readOrder(text);
     if (!intent) return { error: 'what to dig or build, and where (say "dig out the gold east of the heart", or "a 3 by 3 lair in the cavern")' };
+    if (intent.act === 'room' && !ROOM[intent.kind]) return { error: `this dungeon has no ${intent.kind} room to build`, intent, by };
+    if (intent.act === 'room' && !mentor.unlocked(intent.kind)) return { error: `the Headmaster has not taught you the ${ROOM[intent.kind]?.label || intent.kind} yet`, intent, by };
+    if (intent.act !== 'room' && !mentor.unlocked('dig')) return { error: 'the Headmaster has not taught you digging yet', intent, by };
     const r = planOrder(intent, planMap()); if (r.error) return { ...r, intent, by };
     const D = W.tablefolkDesignate, made = [];
     if (r.dig.length) made.push(D.add({ kind: 'dig', cells: r.dig, priority: 4, by: 'player', text: r.room ? `dig out the ${r.room.kind}` : r.text }));
@@ -877,7 +1008,9 @@ export default function (api) {
   }
   api.on('tablefolk-player-chat', e => {
     const d = e.detail; if (!on || !d || d.claimed) return;
-    const g = byId(d.agentId); if (!g || !isImp(g) || !isOrder(d.text)) return;
+    const g = byId(d.agentId);
+    if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
+    if (!g || !isImp(g) || !isOrder(d.text)) return;
     d.claimed = true;
     orderFrom(g, d.text).catch(err => console.warn('[keeper] order', err));
   });
@@ -885,12 +1018,51 @@ export default function (api) {
     const D = W.tablefolkDesignate; if (!D?.configure) return;
     if (!enable) { D.configure(null); return; }
     D.configure({
-      only: ['dig', ...ROOM_KINDS, 'trap'],
+      only: ['dig', ...ROOM_KINDS, 'trap'].filter(k => mentor.unlocked(k)),
       placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
       note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
       words: async text => { const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(`Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },
     });
   }
+
+  // ---------------------------------------------------------------- the Headmaster (keeper-mentor.js): lessons, questions, remarks
+  // is the portal open to the dungeon (a path over dug floor from the heart to it)?
+  function reach(a, b) {
+    const seen = new Set([key(a.x, a.z)]), q = [{ x: Math.round(a.x), z: Math.round(a.z) }], goal = key(b.x, b.z);
+    while (q.length) { const c = q.shift(); if (key(c.x, c.z) === goal) return true; if (seen.size > 4000) return false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = { x: c.x + dx, z: c.z + dz }, k = key(n.x, n.z); if (seen.has(k) || isRock(n.x, n.z) || edge.has(k)) continue; seen.add(k); q.push(n); } }
+    return false;
+  }
+  function stats() {
+    const rooms = Object.fromEntries(ROOM_KINDS.map(k => [k, R.cells(k)]));
+    const st = { ...tally, rooms, creatures: R.count(), gold: Math.floor(api.resource('gold')), heart: R.heart(), portalOpen: reach(heart(), portal()), day: raidDay(), heroes: heroes().length, prisoners: prisoners.size, chamber: chamber.size, captives: prisoners.size + chamber.size };
+    st.summary = `${st.gold} gold (the heart and treasury hold ${capacity()}); rooms: ${ROOM_KINDS.filter(k => rooms[k]).map(k => `${ROOM[k].label} ${rooms[k]} squares`).join(', ') || 'none'}; ${st.creatures} creatures (${creatures().map(g => `${g.id} the ${KINDS[R.get(g.id).kind].label}, happiness ${Math.round(R.happy(g.id))}`).join('; ') || 'none'}); ${imps().length} imps; the portal is ${st.portalOpen ? 'open to the dungeon' : 'still sealed behind rock'}; heart health ${st.heart}${heroes().length ? `; ${heroes().length} heroes in the dungeon now` : ''}${R.pending() ? `; pay day: ${R.pending().owed} gold owed` : ''}.`;
+    return st;
+  }
+  const rulesText = () => `Mark rock to dig (imps dig it; gold veins give ${R.rules.goldPerVein} gold, carried to the heart, which holds ${R.rules.heartGold}, or a treasury, ${R.rules.treasuryPerCell} a square). Rooms go on open floor and cost gold a square as imps claim them (${ROOM_KINDS.filter(k => mentor.unlocked(k)).map(k => `${ROOM[k].label} ${COST[k]}`).join(', ')}). A 3 by 3 room draws a creature through the portal if there is a lair bed and a hatchery: goblins come for a lair, kobolds for a treasury, orcs for a training room, warlocks for a library, dark dwarves for a workshop, spiders for a prison. Creatures want wages every ${R.rules.paydayHours} game hours (Pay wages), food and a bed. Powers: ${['hand', 'slap', 'heal', 'call_to_arms'].filter(k => mentor.unlocked(k)).join(', ')}.`;
+  const mentor = createMentor({
+    api, stats, rulesText, brainUsable,
+    unlock: () => { try { markTool(true); B()?.render?.(); } catch {} },
+    look: (x, z) => { const c = api.state.camera; if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(x, 0, z)); c.radius = Math.min(c.radius, 16); burst(x, z, [1, .9, .5], 60); },
+    place: id => {
+      if (id === 'vein') { const h = heart(); const v = [...veins].map(k => k.split(',').map(Number)).sort((a, b) => Math.hypot(a[0] - h.x, a[1] - h.z) - Math.hypot(b[0] - h.x, b[1] - h.z))[0]; return v ? { x: v[0], z: v[1] } : null; }
+      if (id === 'creature') { const g = creatures()[0]; return g ? { x: posOf(g).x, z: posOf(g).z } : null; }
+      if (id === 'heroes') { const g = heroes()[0]; return g ? { x: posOf(g).x, z: posOf(g).z } : null; }
+      const p = placeNamed(id) || places().find(q => q.kind === id); return p ? centre(p) : null;
+    },
+    raid: spec => {
+      scaleRaid(); spec = { ...spec };
+      if (spec.lord && api.flag('keeper_lordWeak')) { spec.hp = Math.ceil((+spec.hp || 12) / 2); spec.announce = (spec.announce || '') + ' You know his secret: his armour is on back to front.'; }
+      W.tablefolkThreats?.now?.('heroes', spec);
+    },
+    win: async praise => {
+      api.flag('keeper_won', true);
+      if (praise) mentor.say(praise);
+      W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'won' } }));
+      const card = await mentor.reportCard(stats());
+      setTimeout(() => mentor.say(card), praise ? 9000 : 0);
+    },
+  });
+  api.on('tablefolk-keeper', e => { try { const d = e.detail || {}; if (d.what === 'fallen') mentor.say('The heart is shattered. Detention, apprentice: indefinitely. Start the realm again and this time, guard the thing that keeps you alive.'); else mentor.event(d); } catch (err) { console.warn('[keeper] mentor', err); } });
 
   // ---------------------------------------------------------------- the creatures panel
   let panelOpen = false;
@@ -943,6 +1115,7 @@ export default function (api) {
       for (const id of hr.leave) { const c = R.get(id); if (c && !c.leaving) { c.leaving = true; const g = byId(id); if (g) say(g, pick(LINES.council.leave), 'You have had enough of this dungeon and its keeper. Say goodbye in one short, bitter sentence.'); } }
       for (const id of hr.sulk) { const g = byId(id); if (g && Math.random() < .5) grumble(g); }
       prisonTick();
+      try { chamberTick(); } catch (e) { console.warn('[keeper] chamber', e); }
       // pay day, every few hours from the start
       if (h !== lastPaydayHour && h > startHour && (h - startHour) % R.rules.paydayHours === 0) { lastPaydayHour = h; payday().catch(e => console.warn('[keeper] payday', e)); }
     }
@@ -982,7 +1155,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   function start() {
     on = true;
     const scn = W.tablefolkScenario?.active?.scn || {};
-    R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; payDemand = null; traps.length = 0; prisoners.clear(); hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
+    R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; payDemand = null; traps.length = 0; prisoners.clear(); chamber.clear(); secretsUsed.clear(); tortureLog.length = 0; hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
     startHour = null; lastPaydayHour = null; lastSeenHour = null; lastArrival = -1e9;   // (set at the first quarter hour: the clock is not yet the scenario's here)
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
@@ -992,7 +1165,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
     W.tablefolkModes?.setSpeed?.(1);
     document.documentElement.classList.add('keeper-game');
-    followUps.length = 0; markTool(true);
+    followUps.length = 0; resetTally(); mentor.start(scn); markTool(true);
     bar();
     // a keeper has no body: the overhead camera over the heart
     if (!api.player()) setTimeout(() => { try { const c = api.state.camera, h = heart(); if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(h.x - 3, 0, h.z + 4)); c.radius = 24; c.beta = .72; c.alpha = -Math.PI / 2; } catch (e) { console.warn('[keeper] camera', e); } }, 400);
@@ -1004,14 +1177,15 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   api.every(1500, () => { pauseButton(); });
   api.every(600, () => { try { trapTick(); } catch {} });
   api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
+  api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
-    save: () => ({ r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners] }),
-    restore: x => { if (!x) return; R.load(x.r); readMap(); veins.clear(); for (const k of x.veins || []) veins.add(k); drawRock(); hatch.clear(); for (const [k, v] of x.hatch || []) hatch.set(k, v); rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v); drawRally(); },
+    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners] }),
+    restore: x => { if (!x) return; R.load(x.r); if (x.tally) Object.assign(tally, x.tally); if (x.mentor) mentor.load(x.mentor); readMap(); veins.clear(); for (const k of x.veins || []) veins.add(k); drawRock(); hatch.clear(); for (const [k, v] of x.hatch || []) hatch.set(k, v); rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v); drawRally(); },
   };
   // what tests and other packages may read
   W.tablefolkKeeper = { rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
-    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
+    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
     resources: {
@@ -1025,7 +1199,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
-      rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = null;
+      rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = null; mentor.dispose();
       W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false);
       if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;
     },

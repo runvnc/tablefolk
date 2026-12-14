@@ -1,8 +1,8 @@
 {
  "v": 1,
  "title": "The Keeper's Lair",
- "subtitle": "You are the dungeon's keeper. Dig, build rooms, pay your creatures, smash the heroes.",
- "intro": "Your dungeon is a heart in the rock and three imps. Mark rock to dig (▦ Mark, dig): the glittering squares are gold, and the imps carry it to the heart or a treasury. Mark rooms on open floor (lair, hatchery, treasury, training room, library, workshop, prison): a finished room big enough draws a creature through the portal. Every 8 hours is pay day: 💰 Pay wages, or face a creature council. Heroes come in from the south gate at night. Powers: ✋ the hand (pick up, then 👇 drop), 👋 slap, ✚ heal, 🚩 call to arms, and ⚡ lightning once the library has researched it. ⏸ and ×2 control time.",
+ "subtitle": "Realm one: Merrimoor. The Headmaster of the Academy of Malice will see you now.",
+ "intro": "You are an apprentice dungeon keeper with no body: only gold, imps and a hand from above. The Headmaster teaches one lesson at a time at the top of the screen; ask him anything there. Click an imp and tell it what to dig, or use ▦ Mark.",
  "live": true,
  "pace": "busy",
  "time": "08:00",
@@ -33,8 +33,8 @@
   "#############^^^^^:::::::::::##",
   "####g########^^^^^##:::::::::##",
   "####g########^^^^^##:::::::::##",
-  "###########g###:###g:::::::::##",
-  "##########gg###:###g:::::::::##",
+  "###########g#######g:::::::::##",
+  "##########gg#######g:::::::::##",
   "#############:::::##:::::::::##",
   "#############:::::##:::::::::##",
   "#############:::::##:::::::::##",
@@ -180,14 +180,10 @@
    "description": "the creatures who serve the keeper for wages"
   }
  },
- "threats": [
-  {
-   "kind": "heroes"
-  }
- ],
+ "threats": [],
  "resources": {
   "gold": {
-   "start": 80
+   "start": 100
   }
  },
  "allowed": [
@@ -211,24 +207,195 @@
    "model": "imp",
    "hostile": false,
    "job": "keeper_imp",
-   "in": "heart",
-   "personality": "An imp: a small red digger that serves the keeper without wages."
+   "personality": "An imp: a small red digger that serves the keeper without wages.",
+   "at": [
+    1,
+    -5
+   ]
   },
   {
    "id": "imp2",
    "model": "imp",
    "hostile": false,
    "job": "keeper_imp",
-   "in": "heart",
-   "personality": "An imp: a small red digger that serves the keeper without wages."
+   "personality": "An imp: a small red digger that serves the keeper without wages.",
+   "at": [
+    -1,
+    -5
+   ]
   },
   {
    "id": "imp3",
    "model": "imp",
    "hostile": false,
    "job": "keeper_imp",
-   "in": "heart",
-   "personality": "An imp: a small red digger that serves the keeper without wages."
+   "personality": "An imp: a small red digger that serves the keeper without wages.",
+   "at": [
+    0,
+    -4
+   ]
   }
- ]
+ ],
+ "keeper": {
+  "realm": "Merrimoor",
+  "unlocked": [
+   "dig"
+  ],
+  "lessons": [
+   {
+    "id": "gold",
+    "show": "vein",
+    "say": "Ah. The new apprentice. I am the Headmaster, and this damp hole is your examination. Lesson one: gold, the only thing your future servants love. Your imps are standing about like ornaments. Click one and tell it to dig out the gold east of the heart, or mark the glittering rock yourself with ▦ Mark, then dig.",
+    "goal": "Dig out 2 squares of gold ({veinsDug}/2)",
+    "done": "veinsDug >= 2",
+    "hint": "Still nothing? Click an imp (the little red ones by the heart), and in the box at the bottom type: dig out the gold east of the heart.",
+    "praise": "Adequate. The imps carry the gold to your heart, which holds a pitiful 100."
+   },
+   {
+    "id": "treasury",
+    "unlock": [
+     "treasury"
+    ],
+    "show": "cavern",
+    "say": "Lesson two: a treasury. Gold that does not fit in the heart is simply lost, and I deduct marks for waste. Mark a treasury of at least 3 by 3 on open floor: the cavern to the east has room. It costs 2 gold a square, paid as your imps claim it. Or tell an imp: a 3 by 3 treasury in the cavern.",
+    "goal": "Build a treasury of 9 squares ({rooms.treasury}/9)",
+    "done": "rooms.treasury >= 9",
+    "hint": "▦ Mark, then treasury, then drag over the open floor of the cavern. Or say it to an imp.",
+    "praise": "A vault. How bourgeois. Every square of it holds 40 more gold."
+   },
+   {
+    "id": "portal",
+    "show": "portal",
+    "say": "Lesson three. A dungeon without servants is a cellar. The portal lies south of your heart, sealed behind rock. Dig through to it: creatures only come through a portal that opens into your dungeon. Tell an imp: dig a tunnel to the portal.",
+    "goal": "Open the way to the portal",
+    "done": "portalOpen",
+    "hint": "The portal is the purple ring south of the heart. Two squares of rock stand between them. Mark them for digging, or tell an imp: dig a tunnel to the portal.",
+    "praise": "There. Can you smell it? Ambition, and wet goblin."
+   },
+   {
+    "id": "lair",
+    "unlock": [
+     "lair"
+    ],
+    "show": "cavern",
+    "say": "Creatures want a bed before they want you. Mark a lair, 3 by 3 at least; each creature takes a bed. Lairs cost 3 gold a square.",
+    "goal": "Build a lair of 9 squares ({rooms.lair}/9)",
+    "done": "rooms.lair >= 9",
+    "hint": "▦ Mark, lair, and drag over 3 by 3 squares of open floor. Or tell an imp: a 3 by 3 lair in the cavern.",
+    "praise": "Beds. Lumpy ones, I hope."
+   },
+   {
+    "id": "hatchery",
+    "unlock": [
+     "hatchery"
+    ],
+    "show": "cavern",
+    "say": "And food. A hatchery, 3 by 3. Nothing that comes through that portal should starve; it eats your reputation. When the lair and the hatchery stand, your first creature will come.",
+    "goal": "Build a hatchery, then wait for a creature ({creatures}/1)",
+    "done": "creatures >= 1",
+    "hint": "A 3 by 3 hatchery on open floor, then wait: a goblin comes through the portal once there is a bed and food.",
+    "praise": "Your first servant. Try not to lose it."
+   },
+   {
+    "id": "hand",
+    "unlock": [
+     "hand",
+     "slap"
+    ],
+    "show": "creature",
+    "say": "Lesson six: management. Pick a creature or an imp up with ✋ Hand and put it down elsewhere with 👇 Drop. Then slap an imp with 👋 Slap: frightened imps dig twice as fast. Slapped creatures sulk, so ration it. And they talk back: click one and speak to it.",
+    "goal": "Pick someone up and drop them ({drops}/1), and slap an imp ({slaps}/1)",
+    "done": "drops >= 1 && slaps >= 1",
+    "hint": "Press ✋ Hand, click a creature; then 👇 Drop and click a square. Then 👋 Slap and click an imp.",
+    "praise": "Good. Fear is a management style."
+   },
+   {
+    "id": "grow",
+    "unlock": [
+     "heal"
+    ],
+    "show": "cavern",
+    "say": "Creatures work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a council, which is as tedious as it sounds. Now attract a second creature: more beds in the lair, or a bigger treasury draws a kobold.",
+    "goal": "Have 2 creatures ({creatures}/2)",
+    "done": "creatures >= 2",
+    "hint": "A kobold comes to a treasury of 9 squares or more, with a bed free. Make the lair bigger for more beds.",
+    "praise": "Two. A gang. I am almost proud."
+   },
+   {
+    "id": "prison",
+    "unlock": [
+     "prison"
+    ],
+    "show": "cavern",
+    "say": "Heroes will come soon; Merrimoor always sends someone. A dead hero is worth 15 gold. A captured one is worth a great deal more. Build a prison, 3 by 3: heroes your creatures strike down are dragged there instead of buried. Prisons cost 4 gold a square.",
+    "goal": "Build a prison of 9 squares ({rooms.prison}/9)",
+    "done": "rooms.prison >= 9",
+    "hint": "▦ Mark, prison, 3 by 3 on open floor. Or tell an imp: a 3 by 3 prison in the cavern. Dig more gold if you are short.",
+    "praise": "Cells. Damp ones. Splendid."
+   },
+   {
+    "id": "heroes",
+    "unlock": [
+     "call_to_arms"
+    ],
+    "show": "portal",
+    "start": {
+     "raid": {
+      "count": 2,
+      "who": [
+       "adventurer",
+       "knight"
+      ],
+      "hp": 6,
+      "announce": "Do-gooders from Merrimoor have found the tunnel to the portal! They march on your heart."
+     }
+    },
+    "say": "Heroes. Do-gooders from the village of Merrimoor have smelled your gold and come down the tunnel past the portal. Your creatures fight on their own; 🚩 Call to arms gathers them where you point. Strike them down and they are dragged to your prison.",
+    "goal": "Strike down the heroes ({heroesDown}/2)",
+    "done": "heroesDown >= 2",
+    "hint": "Use 🚩 Call to arms on a square between the portal and the heart: every creature gathers there and fights. ✚ Heal keeps them standing.",
+    "praise": "Two heroes fewer. Merrimoor will notice."
+   },
+   {
+    "id": "question",
+    "unlock": [
+     "torture"
+    ],
+    "show": "prison",
+    "skip": "captives == 0",
+    "skipSay": "No prisoners? Your creatures were thorough. A pity; I had a lesson about feathers.",
+    "say": "Now, a prisoner is a book that has not been read yet. Build a torture chamber, 3 by 3, at 6 gold a square. Pick your prisoner up with ✋ Hand and drop them in it. The Tickle Rack, the Feather Wheel and the Bard will do the rest, but you may also speak to them: click them and type. Threats, bribes, flattery, reason; each hero cracks differently. Find out what Sir Pleasance is hiding.",
+    "goal": "Make a prisoner talk ({secrets}/1)",
+    "done": "secrets >= 1",
+    "hint": "A 3 by 3 torture chamber, then ✋ Hand on the prisoner in the prison, 👇 Drop inside the chamber. Click them and talk: try a bribe, or reason with them.",
+    "hintAfter": 200,
+    "praise": "There. Everyone talks eventually; the trick is listening."
+   },
+   {
+    "id": "lord",
+    "after": 40,
+    "show": "heroes",
+    "start": {
+     "raid": {
+      "count": 1,
+      "who": [
+       "knight"
+      ],
+      "name": "sir_pleasance",
+      "hp": 24,
+      "lord": true,
+      "announce": "Sir Pleasance, the Lord of Merrimoor, rides down into the dungeon himself!"
+     }
+    },
+    "say": "And here he is: Sir Pleasance, the Lord of Merrimoor, in polished armour and a terrible moustache. Strike him down and the realm is yours. Gather everything you have.",
+    "goal": "Defeat Sir Pleasance, the Lord of Merrimoor",
+    "done": "lordDown",
+    "hint": "Call to arms near the heart, heal your creatures as they fight, and slap the lazy ones.",
+    "praise": "The Lord of Merrimoor is dead, and his moustache with him. The realm is yours."
+   }
+  ],
+  "lord": {
+   "name": "Sir Pleasance"
+  }
+ }
 }

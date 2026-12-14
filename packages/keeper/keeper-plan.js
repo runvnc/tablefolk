@@ -29,7 +29,9 @@ const norm = s => String(s || '').toLowerCase().replace(/[’']/g, "'");
 export function isOrder(text) {
   const t = norm(text);
   if (/\?\s*$/.test(t) && !/\b(can|could|would|will) you\b/.test(t)) return false;   // a question, not an order
-  return DIG.test(t) || (BUILD.test(t) && Object.values(ROOM_WORDS).some(re => re.test(t)));
+  const room = Object.values(ROOM_WORDS).some(re => re.test(t));
+  // a room with a size or a place and no verb ("a 3 by 3 treasury in the cavern") is an order too
+  return DIG.test(t) || (room && (BUILD.test(t) || /\b\d{1,2}\s*(?:x|by|×|\*)\s*\d{1,2}\b|\b(in|next to|near|by|beside|east|west|north|south) (of )?the\b/.test(t)));
 }
 // which room kind the words ask to build: the first room word that is not the anchor ("a library next to the treasury")
 function roomKind(t) {

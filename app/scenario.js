@@ -1018,6 +1018,8 @@
       customPacks: Array.isArray(s.customPacks) ? s.customPacks.filter(p => p && typeof p === 'object' && p.items && typeof p.items === 'object').slice(0, 16) : [],
       // packages.js: tablefolk.json packages (items, skills, roles, workflows, code)
       packages: Array.isArray(s.packages) ? s.packages.filter(u => typeof u === 'string' && u).slice(0, 16) : [],
+      // the Keeper game's realm: its lessons and what starts unlocked (packages/keeper/keeper-mentor.js)
+      keeper: s.keeper && typeof s.keeper === 'object' && !Array.isArray(s.keeper) ? s.keeper : null,
       // bodies.js: the ids of the bodies its packs and packages bring (a hint for checks that cannot fetch them: the world builder, scenario_link.py)
       bodies: Array.isArray(s.bodies) ? s.bodies.map(String).filter(id => /^[a-z][a-z0-9_]{0,31}$/.test(id)).slice(0, 32) : [],
       // mind.js: world facts characters may know, needs (hunger) on or off, the whole mind on or off
