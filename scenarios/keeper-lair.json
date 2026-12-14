@@ -160,6 +160,81 @@
    "type": "bone",
    "x": -5,
    "z": 7
+  },
+  {
+   "type": "torch",
+   "x": -13,
+   "z": -7
+  },
+  {
+   "type": "torch",
+   "x": -13,
+   "z": -1
+  },
+  {
+   "type": "torch",
+   "x": -5,
+   "z": -7
+  },
+  {
+   "type": "crystals",
+   "x": -13,
+   "z": 1
+  },
+  {
+   "type": "mushroom_cluster",
+   "x": -5,
+   "z": 1
+  },
+  {
+   "type": "mossy_rock",
+   "x": -12,
+   "z": 1
+  },
+  {
+   "type": "skull",
+   "x": -13,
+   "z": -4
+  },
+  {
+   "type": "mushroom_cluster",
+   "x": -13,
+   "z": -2
+  },
+  {
+   "type": "torch",
+   "x": -9,
+   "z": 1
+  },
+  {
+   "type": "torch",
+   "x": -6,
+   "z": 6
+  },
+  {
+   "type": "torch",
+   "x": -8,
+   "z": 9
+  },
+  {
+   "type": "skull",
+   "x": -5,
+   "z": 9
+  },
+  {
+   "type": "crystals",
+   "x": 2,
+   "z": 0
+  },
+  {
+   "type": "torch",
+   "x": -2,
+   "z": 1
+  },
+  {
+   "type": "torch",
+   "x": 2,
+   "z": -1
   }
  ],
  "groups": {

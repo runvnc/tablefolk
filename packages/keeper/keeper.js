@@ -93,8 +93,12 @@ export default function (api) {
     for (let i = 0; i < n; i++) { const [col, r] = spots[i % spots.length]; c.fillStyle = col; c.globalAlpha = .25 + Math.random() * .5; c.beginPath(); c.arc(Math.random() * 128, Math.random() * 128, Math.random() * r + .5, 0, 7); c.fill(); }
     c.globalAlpha = 1; t.update(); t.wrapU = t.wrapV = 1; return t;
   }
+  // painted textures (packages/keeper/tex, made with FLUX and tiled): an atlas, the wall face left and the top right
+  const TEX = n => new URL(`./tex/${n}.jpg`, import.meta.url).href;
+  function atlasTex(n) { const t = new (BAB().Texture)(TEX(n), api.scene, false, true); t.wrapU = t.wrapV = 1; t.anisotropicFilteringLevel = 8; return t; }
   function blockMesh(name, tex, color, emissive) {
-    const m = BAB().MeshBuilder.CreateBox(name, { width: 1.002, depth: 1.002, height: 1 }, api.scene);
+    const V4 = BAB().Vector4, atlas = !(tex instanceof (BAB().DynamicTexture)), sideUV = new V4(0, 0, .5, 1), topUV = new V4(.5, 0, 1, 1);
+    const m = BAB().MeshBuilder.CreateBox(name, { width: 1.002, depth: 1.002, height: 1, ...(atlas ? { faceUV: [sideUV, sideUV, sideUV, sideUV, topUV, topUV], wrap: true } : {}) }, api.scene);
     const mat = new (BAB().StandardMaterial)(name + '_mat', api.scene);
     mat.diffuseTexture = tex; mat.diffuseColor = new (BAB().Color3)(...color); mat.specularColor = new (BAB().Color3)(.05, .05, .05);
     if (emissive) mat.emissiveColor = new (BAB().Color3)(...emissive);
@@ -107,9 +111,10 @@ export default function (api) {
     // over the walls the game draws for the rock (walls.js: 1.1 x the scenario's wallHeight, and a cap course)
     wallH = 1.1 * (api.state.wallHeightScale || 1) + .1;
     try { const k = W.tablefolkDesignate?.kinds?.().find(k => k.id === 'dig'); if (k) k.h = wallH + .2; } catch {}
-    rockMesh ||= blockMesh('keeper_rock', noiseTex('keeper_rock_tex', '#4b3f36', [['#2e2722', 5], ['#6a5a4c', 3], ['#3b322b', 8]]), [1, 1, 1]);
-    goldMesh ||= blockMesh('keeper_gold', noiseTex('keeper_gold_tex', '#4a3d30', [['#f2c84b', 4], ['#ffe9a0', 2], ['#2e2620', 6]], 700), [1, 1, 1], [.22, .16, .03]);
-    edgeMesh ||= blockMesh('keeper_edge', noiseTex('keeper_edge_tex', '#24201d', [['#141210', 6], ['#33302c', 4]]), [1, 1, 1]);
+    rockMesh ||= blockMesh('keeper_rock', atlasTex('rock'), [.72, .66, .6]);
+    goldMesh ||= blockMesh('keeper_gold', atlasTex('gold'), [.9, .85, .8], [.1, .07, .01]);
+    edgeMesh ||= blockMesh('keeper_edge', atlasTex('edge'), [.8, .8, .9]);
+    drawFloor();
     const top = api.state.terrainTopY ?? 0, h = wallH + .06, groups = { r: [], g: [], e: [] };
     for (const k of rock) { const [x, z] = k.split(',').map(Number); (edge.has(k) ? groups.e : veins.has(k) ? groups.g : groups.r).push([x, z]); }
     for (const [m, list] of [[rockMesh, groups.r], [goldMesh, groups.g], [edgeMesh, groups.e]]) {
@@ -118,23 +123,97 @@ export default function (api) {
       m.thinInstanceSetBuffer('matrix', buf, 16, false); m.thinInstanceCount = list.length; m.isVisible = list.length > 0;
     }
   }
-  // the dungeon heart: a pulsing red orb; the portal: a turning purple ring
+  // the keeper's floor: every dug square that is not a room, in the dungeon's flagstones (claimed ground)
+  let floorMesh = null;
+  function drawFloor() {
+    if (!api.scene) return;
+    if (!floorMesh) {
+      floorMesh = BAB().MeshBuilder.CreateGround('keeper_floor', { width: 1.002, height: 1.002 }, api.scene);
+      const mat = new (BAB().StandardMaterial)('keeper_floor_mat', api.scene); const t = new (BAB().Texture)(TEX('claimed'), api.scene, false, true); t.anisotropicFilteringLevel = 8;
+      mat.diffuseTexture = t; mat.specularColor = new (BAB().Color3)(.08, .06, .06); mat.diffuseColor = new (BAB().Color3)(.95, .88, .85);
+      floorMesh.material = mat; floorMesh.isPickable = false; floorMesh.alwaysSelectAsActiveMesh = true; floorMesh.receiveShadows = true;
+      floorMesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16); fx.add(floorMesh); fx.add(mat); fx.add(t);
+    }
+    const top = (api.state.terrainTopY ?? 0) + .012, list = [];
+    const scnGrid = W.tablefolkScenario?.active?.scn?.grid || [];
+    for (const [x, z] of floorCells()) if (!roomOf(x, z)) list.push([x, z]);
+    const buf = new Float32Array(Math.max(1, list.length) * 16);
+    list.forEach(([x, z], i) => BAB().Matrix.Compose(new (BAB().Vector3)(1, 1, 1), BAB().Quaternion.RotationAxis(BAB().Vector3.Up(), ((x * 7 + z * 13) & 3) * Math.PI / 2), new (BAB().Vector3)(x, top, z)).copyToArray(buf, i * 16));
+    floorMesh.thinInstanceSetBuffer('matrix', buf, 16, false); floorMesh.thinInstanceCount = list.length;
+  }
+  // the open squares of the board: inside the map, not rock (dug squares are not rock any more)
+  function floorCells() {
+    const out = [], b = boardBounds();
+    for (let x = b.x0; x <= b.x1; x++) for (let z = b.z0; z <= b.z1; z++) if (!rock.has(key(x, z)) && !edge.has(key(x, z))) out.push([x, z]);
+    return out;
+  }
+  function boardBounds() {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const k of rock) { const [x, z] = k.split(',').map(Number); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    return { x0, x1, z0, z1 };
+  }
+  // the dungeon heart: a beating crimson heart on a stone dais between four horns; the portal: a ring of standing
+  // stones around a turning violet vortex (both drawn here: no model download)
   let heartOrb = null, portalRing = null, heartLight = null, portalLight = null;
+  function veinTex(name, base, vein, glow) {
+    const t = new (BAB().DynamicTexture)(name, { width: 256, height: 256 }, api.scene, true), c = t.getContext();
+    const g = c.createRadialGradient(128, 128, 10, 128, 128, 180); g.addColorStop(0, glow); g.addColorStop(1, base); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = vein; c.lineCap = 'round';
+    for (let i = 0; i < 26; i++) { let x = Math.random() * 256, y = Math.random() * 256; c.lineWidth = 1 + Math.random() * 3.5; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - .5) * 60; y += (Math.random() - .5) * 60; c.lineTo(x, y); } c.stroke(); }
+    t.update(); return t;
+  }
   function drawHeartAndPortal() {
-    const top = api.state.terrainTopY ?? 0, h = heart(), p = portal(), V = BAB().Vector3, C3 = BAB().Color3;
-    heartOrb = BAB().MeshBuilder.CreateSphere('keeper_heart', { diameter: .9, segments: 16 }, api.scene); heartOrb.position = new V(h.x, top + 1.1, h.z);
-    const hm = new (BAB().StandardMaterial)('keeper_heart_mat', api.scene); hm.emissiveColor = new C3(.9, .12, .1); hm.diffuseColor = new C3(.5, .05, .05); heartOrb.material = hm; heartOrb.isPickable = false;
-    portalRing = BAB().MeshBuilder.CreateTorus('keeper_portal', { diameter: 1.7, thickness: .16, tessellation: 32 }, api.scene); portalRing.position = new V(p.x, top + .1, p.z);
-    const pm = new (BAB().StandardMaterial)('keeper_portal_mat', api.scene); pm.emissiveColor = new C3(.55, .2, .95); pm.diffuseColor = new C3(.2, .05, .4); pm.alpha = .85; portalRing.material = pm; portalRing.isPickable = false;
-    heartLight = api.light(h.x, h.z, { y: 1.6, color: [1, .35, .25], intensity: 2.2, range: 7 });
-    portalLight = api.light(p.x, p.z, { y: 1.2, color: [.7, .4, 1], intensity: 1.6, range: 5 });
-    const obs = api.scene.onBeforeRenderObservable.add(() => {
-      const t = performance.now() / 1000, hp = R.heart() / R.rules.heartHp;
-      if (heartOrb && !heartOrb.isDisposed()) { const s = 1 + .08 * Math.sin(t * (2.2 + (1 - hp) * 4)); heartOrb.scaling.setAll(s * (.6 + .4 * hp)); hm.emissiveColor.r = .5 + .4 * hp; }
-      if (portalRing && !portalRing.isDisposed()) { portalRing.rotation.y = t * .8; portalRing.position.y = top + .1 + .05 * Math.sin(t * 1.7); }
+    const top = api.state.terrainTopY ?? 0, h = heart(), p = portal(), V = BAB().Vector3, C3 = BAB().Color3, MB = BAB().MeshBuilder, S = api.scene;
+    const stone = new (BAB().StandardMaterial)('keeper_dais_mat', S); const st = atlasTex('edge'); st.uScale = .5; stone.diffuseTexture = st; stone.specularColor = new C3(.1, .1, .12); stone.diffuseColor = new C3(.75, .7, .72);
+    const horn = new (BAB().StandardMaterial)('keeper_horn_mat', S); horn.diffuseColor = new C3(.07, .06, .06); horn.specularColor = new C3(.25, .22, .22); horn.specularPower = 60;
+    const parts = [];
+    // the dais: two octagonal steps
+    const d1 = MB.CreateCylinder('keeper_dais1', { diameter: 2.7, height: .22, tessellation: 8 }, S); d1.position = new V(h.x, top + .11, h.z);
+    const d2 = MB.CreateCylinder('keeper_dais2', { diameter: 1.9, height: .2, tessellation: 8 }, S); d2.position = new V(h.x, top + .32, h.z);
+    for (const d of [d1, d2]) { d.material = stone; parts.push(d); }
+    // four curved horns leaning in over the heart
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2, path = [];
+      for (let k = 0; k <= 12; k++) { const u = k / 12; path.push(new V(h.x + Math.cos(a) * (1.05 - .55 * u * u), top + .3 + u * 2.1, h.z + Math.sin(a) * (1.05 - .55 * u * u))); }
+      const tube = MB.CreateTube('keeper_horn' + i, { path, radiusFunction: (j) => .17 * (1 - j / 13) + .015, tessellation: 10, cap: 1 }, S); tube.material = horn; parts.push(tube);
+    }
+    // the heart itself: a lumpy, veined sphere
+    heartOrb = MB.CreateSphere('keeper_heart', { diameter: 1, segments: 24 }, S); heartOrb.position = new V(h.x, top + 1.35, h.z);
+    const pos = heartOrb.getVerticesData('position'); for (let i = 0; i < pos.length; i += 3) { const n = 1 + .07 * Math.sin(pos[i] * 9) * Math.cos(pos[i + 1] * 7 + pos[i + 2] * 5); pos[i] *= n; pos[i + 1] *= n * 1.12; pos[i + 2] *= n; } heartOrb.updateVerticesData('position', pos); heartOrb.createNormals?.(true);
+    const hm = new (BAB().StandardMaterial)('keeper_heart_mat', S); hm.diffuseTexture = veinTex('keeper_heart_tex', '#5a0608', '#1a0204', '#ff4a2a'); hm.emissiveTexture = hm.diffuseTexture; hm.emissiveColor = new C3(.9, .25, .2); hm.specularColor = new C3(.15, .08, .08); hm.specularPower = 12;
+    heartOrb.material = hm; heartOrb.isPickable = false; parts.push(heartOrb);
+    // the portal: a low stone ring, six standing stones, the vortex
+    portalRing = MB.CreateDisc('keeper_portal', { radius: 1.25, tessellation: 48 }, S); portalRing.rotation.x = Math.PI / 2; portalRing.position = new V(p.x, top + .06, p.z);
+    const pm = new (BAB().StandardMaterial)('keeper_portal_mat', S); const sw = new (BAB().DynamicTexture)('keeper_swirl', { width: 256, height: 256 }, S, true), c = sw.getContext();
+    const g = c.createRadialGradient(128, 128, 4, 128, 128, 128); g.addColorStop(0, 'rgba(255,220,255,1)'); g.addColorStop(.3, 'rgba(170,70,255,.95)'); g.addColorStop(.85, 'rgba(60,10,120,.75)'); g.addColorStop(1, 'rgba(20,0,40,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = 'rgba(255,200,255,.55)'; c.lineWidth = 3; for (let k = 0; k < 7; k++) { c.beginPath(); for (let a = 0; a < 9; a += .05) { const r = 6 + a * 13; const x = 128 + Math.cos(a + k * .9) * r, y = 128 + Math.sin(a + k * .9) * r; a ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+    sw.hasAlpha = true; sw.update(); pm.diffuseTexture = sw; pm.emissiveTexture = sw; pm.useAlphaFromDiffuseTexture = true; pm.emissiveColor = new C3(.9, .6, 1); pm.disableLighting = true; pm.backFaceCulling = false;
+    portalRing.material = pm; portalRing.isPickable = false; parts.push(portalRing);
+    const rim = MB.CreateTorus('keeper_portal_rim', { diameter: 2.7, thickness: .28, tessellation: 40 }, S); rim.position = new V(p.x, top + .1, p.z); rim.scaling.y = .5; rim.material = stone; parts.push(rim);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .3, m = MB.CreateBox('keeper_menhir' + i, { width: .32, depth: .28, height: 1.25 + (i % 2) * .35 }, S); m.position = new V(p.x + Math.cos(a) * 1.6, top + .62 + (i % 2) * .17, p.z + Math.sin(a) * 1.6); m.rotation.y = -a; m.rotation.z = .08 * (i % 2 ? 1 : -1); m.material = stone; parts.push(m); }
+    for (const m of parts) { m.isPickable = false; try { api.state.shadowGen?.addShadowCaster?.(m); } catch {} }
+    heartLight = api.light(h.x, h.z, { y: 1.8, color: [1, .3, .2], intensity: 2.6, range: 8 });
+    portalLight = api.light(p.x, p.z, { y: 1.0, color: [.7, .35, 1], intensity: 2, range: 6 });
+    const obs = S.onBeforeRenderObservable.add(() => {
+      const t = performance.now() / 1000, hp = R.heart() / R.rules.heartHp, rate = 1.3 + (1 - hp) * 2.5;
+      // a heartbeat: two quick pulses, a rest
+      const ph = (t * rate) % 1, beat = Math.exp(-Math.pow((ph - .1) / .05, 2)) + .6 * Math.exp(-Math.pow((ph - .28) / .05, 2));
+      if (heartOrb && !heartOrb.isDisposed()) { heartOrb.scaling.setAll((.75 + .25 * hp) * (1 + .09 * beat)); hm.emissiveColor.r = .45 + .5 * hp + .3 * beat; heartOrb.rotation.y = t * .15; }
+      if (heartLight) heartLight.intensity = 2.2 + 1.2 * beat;
+      if (portalRing && !portalRing.isDisposed()) portalRing.rotation.y = t * 1.1;
     });
-    for (const x of [heartOrb, hm, portalRing, pm, heartLight, portalLight]) fx.add(x);
-    fx.add({ dispose: () => api.scene.onBeforeRenderObservable.remove(obs) });
+    // the keeper's cursor light (Dungeon Keeper's): a warm pool that follows the pointer over the dungeon
+    const cursor = api.light(h.x, h.z, { y: 2.4, color: [1, .78, .5], intensity: 1.6, range: 6.5 });
+    const follow = S.onBeforeRenderObservable.add(() => {
+      const cam = S.activeCamera; if (!cam || !cursor) return;
+      const ray = S.createPickingRay(S.pointerX, S.pointerY, BAB().Matrix.Identity(), cam); if (Math.abs(ray.direction.y) < 1e-3) return;
+      const k = (top + wallH - ray.origin.y) / ray.direction.y; if (k < 0) return;
+      const x = ray.origin.x + ray.direction.x * k, z = ray.origin.z + ray.direction.z * k, P = cursor.position;
+      P.x += (x - P.x) * .35; P.z += (z - P.z) * .35; P.y = top + wallH + 1.2;
+    });
+    fx.add(cursor); fx.add({ dispose: () => S.onBeforeRenderObservable.remove(follow) });
+    for (const x of [...parts, hm, pm, stone, horn, heartLight, portalLight]) fx.add(x);
+    fx.add({ dispose: () => S.onBeforeRenderObservable.remove(obs) });
   }
   // a puff of light (arrivals, digging, the hand)
   function burst(x, z, color = [1, .8, .3], n = 120, ms = 900) {
@@ -198,7 +277,7 @@ export default function (api) {
     if (kind === 'torture') odd.forEach((c, i) => put(['cart', 'chains', 'stool'][i % 3], c.x, c.z, {}));
     furniture.set(id, meshes);
     const L = api.light((x0 + x1) / 2, (z0 + z1) / 2, { y: 1.5, color: spec.light, intensity: 1.3, range: Math.max(4, Math.hypot(x1 - x0, z1 - z0) + 1.5) }); lights.set(id, L); fx.add(L);
-    R.setRoom(id, kind, cells); const r = R.rooms().find(q => q.id === id); if (kind === 'lair') r.beds = Math.max(1, beds);
+    R.setRoom(id, kind, cells); drawFloor(); const r = R.rooms().find(q => q.id === id); if (kind === 'lair') r.beds = Math.max(1, beds);
     if (kind === 'treasury') piles();
     if (!quiet) {
       const k = Object.values(KINDS).find(k => k.wants === kind), big = k && cells.length >= k.minSize;
@@ -1038,7 +1117,7 @@ export default function (api) {
     st.summary = `${st.gold} gold (the heart and treasury hold ${capacity()}); rooms: ${ROOM_KINDS.filter(k => rooms[k]).map(k => `${ROOM[k].label} ${rooms[k]} squares`).join(', ') || 'none'}; ${st.creatures} creatures (${creatures().map(g => `${g.id} the ${KINDS[R.get(g.id).kind].label}, happiness ${Math.round(R.happy(g.id))}`).join('; ') || 'none'}); ${imps().length} imps; the portal is ${st.portalOpen ? 'open to the dungeon' : 'still sealed behind rock'}; heart health ${st.heart}${heroes().length ? `; ${heroes().length} heroes in the dungeon now` : ''}${R.pending() ? `; pay day: ${R.pending().owed} gold owed` : ''}.`;
     return st;
   }
-  const rulesText = () => `Mark rock to dig (imps dig it; gold veins give ${R.rules.goldPerVein} gold, carried to the heart, which holds ${R.rules.heartGold}, or a treasury, ${R.rules.treasuryPerCell} a square). Rooms go on open floor and cost gold a square as imps claim them (${ROOM_KINDS.filter(k => mentor.unlocked(k)).map(k => `${ROOM[k].label} ${COST[k]}`).join(', ')}). A 3 by 3 room draws a creature through the portal if there is a lair bed and a hatchery: goblins come for a lair, kobolds for a treasury, orcs for a training room, warlocks for a library, dark dwarves for a workshop, spiders for a prison. Creatures want wages every ${R.rules.paydayHours} game hours (Pay wages), food and a bed. Powers: ${['hand', 'slap', 'heal', 'call_to_arms'].filter(k => mentor.unlocked(k)).join(', ')}.`;
+  const rulesText = () => `Mark rock to dig (imps dig it; gold veins give ${R.rules.goldPerVein} gold, carried to the heart, which holds ${R.rules.heartGold}, or a treasury, ${R.rules.treasuryPerCell} a square). Rooms go on open floor and cost gold a square as imps claim them (${ROOM_KINDS.filter(k => mentor.unlocked(k)).map(k => `${ROOM[k].label} ${COST[k]}`).join(', ')}). A 3 by 3 room draws a creature through the portal if there is a lair bed and a hatchery: goblins come for a lair, kobolds for a treasury, orcs for a training room, warlocks for a library, dark dwarves for a workshop, spiders for a prison. Only imps dig, carry gold and claim rooms; creatures never dig: goblins and orcs fight and train, warlocks research in the library, dark dwarves make traps in the workshop, kobolds guard the treasury, spiders keep the prison, a dark mistress runs the torture chamber. Creatures want wages every ${R.rules.paydayHours} game hours (Pay wages), food and a bed. Powers: ${['hand', 'slap', 'heal', 'call_to_arms'].filter(k => mentor.unlocked(k)).join(', ')}.`;
   const mentor = createMentor({
     api, stats, rulesText, brainUsable,
     unlock: () => { try { markTool(true); B()?.render?.(); } catch {} },
@@ -1160,6 +1239,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
     readMap(); drawRock(); drawHeartAndPortal();
+    // underground: no sun or sky; the rooms, torches and the heart light the dungeon (sky.js)
+    try { W.tablefolkSky?.setWorld?.({ underground: true, fogNear: 40, fogFar: 120 }); } catch {}
     for (const g of api.state.characters) if (/^imp/.test(g.charModel || '') || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || '')) g._keeperImp = true;
     // rooms the scenario starts with: "flags": { "keeper_rooms": [{ "kind": "lair", "x0": .., "x1": .., "z0": .., "z1": .. }] }
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
@@ -1199,7 +1280,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
-      rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = null; mentor.dispose();
+      rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = floorMesh = null; mentor.dispose();
+      try { W.tablefolkSky?.setWorld?.({ underground: false, fogNear: 6, fogFar: 140 }); } catch {}
       W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false);
       if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;
     },
