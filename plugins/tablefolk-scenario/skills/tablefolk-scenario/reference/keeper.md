@@ -14,7 +14,7 @@ through the power bar at the bottom left:
 
 - **⏸ Pause / ▶ Go on** and **×1 / ×2 / ×4** (time, as in the God game).
 - **👹 Creatures**: everyone in your service (kind, level, wage, a happiness
-  bar, on strike or leaving, what it is doing; 👁 looks at it), the imps, and a
+  bar, on strike or leaving, what it is doing; 👁 looks at it), the kobolds, and a
   line for the dungeon: the rooms and their sizes, gold and how much the heart
   and treasury hold, the wages a pay day, the next pay day (or what is owed),
   research, traps ready, the heart's health.
@@ -34,17 +34,17 @@ Every wall of the map is rock, drawn as solid blocks (the walls the game keeps
 for paths and sight are inside them). The grid letter `g` (with `"legend":
 { "g": "wall" }`) is a **gold vein**, drawn glittering; the grid's outer ring
 is the edge of the world, drawn darker, and cannot be marked. Mark **dig** over
-rock (the Mark tool leaves out what is not rock and the edge); the imps take
+rock (the Mark tool leaves out what is not rock and the edge); the kobolds take
 the squares nearest first, but only ones with an open side to stand on (the
 kind's `ready`), so a deep tunnel is dug from the mouth in. Rock takes three
-blows, a vein four; a vein gives the imp 30 gold, which it carries to the
+blows, a vein four; a vein gives the kobold 30 gold, which it carries to the
 nearest treasury square, else to the heart. The heart holds 100 gold, every
 treasury square 40 more; gold that does not fit is lost (a toast says so).
 
 ## Rooms
 
 Mark a room over open floor (dug squares, the cavern; not rock, another room,
-the heart, the portal or the gate). The imps claim it square by square (its
+the heart, the portal or the gate). The kobolds claim it square by square (its
 floor laid); when the last square is done the room is a place (`lair`,
 `hatchery 2`...), lit, and furnished on every other square so the paths stay
 open:
@@ -53,24 +53,24 @@ open:
 |---|---|---|---|
 | lair | beds (two squares long) down every other column | a bed for each creature; no free bed, no newcomers | goblins (9) |
 | hatchery | crates and barrels of food | a meal for every 2 squares, one back an hour for every 3 squares | (needed by all) |
-| treasury | gold piles as it fills | 40 gold a square | kobolds (9) |
+| treasury | gold piles as it fills | 40 gold a square | gnolls (9) |
 | training room | dummies | training: a session every game hour at a dummy, 1 gold and 1 xp; levels 2-5 at 4, 10, 18, 30 xp (+3 health, +25% wage each) | orc warriors (9) |
 | library | bookcases, lecterns | research: a session every 45 game minutes, 2 points per level; 20 unlocks ⚡ Lightning | warlocks (9) |
 | workshop | anvils, workbenches | crafting: a session every game hour, 1 point per level; a trap every 6 | dark dwarves (9) |
 | prison | cages, chains | a hero struck down is dragged here (one per square) and rises as a skeleton in your service two game hours later | spiders (6) |
 | torture chamber | chains; a device beside each captive | questioning prisoners (below) | a dark mistress (9) |
 
-Rooms cost gold a square as the imps claim them (lair 3, hatchery 3, treasury 2,
-training 4, library 5, workshop 5, prison 4, torture 6); short of gold, the imps
+Rooms cost gold a square as the kobolds claim them (lair 3, hatchery 3, treasury 2,
+training 4, library 5, workshop 5, prison 4, torture 6); short of gold, the kobolds
 wait and a toast says so.
 
 ## Orders in words
 
-Type to an imp (or into the Mark box) what to dig or build: "dig out the gold
+Type to a kobold (or into the Mark box) what to dig or build: "dig out the gold
 east of the heart", "a 3 by 3 library next to the lair", "dig a tunnel to the
 portal", "a big treasury west of the heart". Code reads it first
 (`packages/keeper/keeper-plan.js`), and a model only when code can't. The plan
-becomes marks; the imp says what it marked, or asks where. Tunnels and rooms
+becomes marks; the kobold says what it marked, or asks where. Tunnels and rooms
 start only from ground joined to the heart.
 
 ## The Headmaster: lessons
@@ -123,9 +123,9 @@ down each game quarter hour.
 They come through the **portal** (a turning purple ring) when a room big
 enough for their kind is finished, a bed is free in a lair and there is a
 hatchery: at once after the room is done, then at most one a game hour, the
-first a goblin, then the specialists (orc, warlock, dark dwarf, kobold, spider), then more goblins. Each
+first a goblin, then the specialists (orc, warlock, dark dwarf, gnoll, spider), then more goblins. Each
 kind's limit is one per its room's size (9 squares: one, 18: two) up to 3
-goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 kobolds, 2 spiders.
+goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 gnolls, 2 spiders.
 
 | kind | body | wage | health | work |
 |---|---|---|---|---|
@@ -133,7 +133,7 @@ goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 kobolds, 2 spiders.
 | orc warrior | orc | 8 | 14 | trains |
 | warlock | cultist | 10 | 9 | studies in the library |
 | dark dwarf | dwarf | 7 | 14 | crafts in the workshop |
-| kobold | kobold | 6 | 8 | guards the treasury |
+| gnoll | gnoll | 6 | 8 | guards the treasury |
 | spider | spider | 3 | 8 | keeps the prison |
 | skeleton | skeleton | 2 | 10 | trains |
 
@@ -142,7 +142,7 @@ first (each to its own square: bodies never stack in a one-square tunnel); then 
 (it musters at the heart, then goes for the nearest with the others and strikes: code closes in itself, since the
 core's fighters wait for a line of sight a tunnel's corner hides); on strike, it
 sulks in the lair; hungry (0.55), it eats in the hatchery; tired (0.7), it
-sleeps in a lair bed until rested; else its work. Imps are always on rails (in a raid they flee: see Heroes):
+sleeps in a lair bed until rested; else its work. Kobolds are always on rails (in a raid they flee: see Heroes):
 gold in hand to the treasury, then marked work (digging, claiming, traps),
 else back to the heart. Above rails (a brain loaded; the scenario's
 `creatures` group is `"guided"`) only the urgent needs (hunger 0.85,
@@ -199,22 +199,22 @@ raid is on.
 - **The creatures muster at the heart** and go in together: once most of them (60%) stand there, or a hero comes
   within 5 squares of the heart, they all fall on the nearest hero (the charge holds for the rest of the raid).
   A creature a hero reaches on its way fights back. A call to arms overrides the muster (they fight at the flag).
-- **The imps flee**: behind the heart while the heroes are far from it, else to the open square farthest from
+- **The kobolds flee**: behind the heart while the heroes are far from it, else to the open square farthest from
   them; one a hero catches strikes back.
-- **Heroes** go for the creatures within 6.5 squares (imps only when no creature is near, or one is in reach),
+- **Heroes** go for the creatures within 6.5 squares (kobolds only when no creature is near, or one is in reach),
   else for the heart, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
 
 A spike trap does 5 to the first hero on it. A hero struck down goes to the prison if there is room, else the
-imps take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids with no game;
+kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids with no game;
 `tools/browser-test/keeper-raid-test.mjs` measures them in the game.
 
 ## The powers
 
 | power | cost | target | what it does |
 |---|---|---|---|
-| ✋ Hand | free | a creature or imp | lifts it out of the world (up to 8 held, -2 happiness); 👇 Drop puts them down around a square |
-| 👋 Slap | free | anyone | 1 damage; a creature or imp works about twice as fast for a game hour, a creature -6 happiness (and may say so) |
-| ✚ Heal | 10 | a creature or imp | full health, +3 happiness |
+| ✋ Hand | free | a creature or kobold | lifts it out of the world (up to 8 held, -2 happiness); 👇 Drop puts them down around a square |
+| 👋 Slap | free | anyone | 1 damage; a creature or kobold works about twice as fast for a game hour, a creature -6 happiness (and may say so) |
+| ✚ Heal | 10 | a creature or kobold | full health, +3 happiness |
 | 🚩 Call to arms | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the heart), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |
 
@@ -224,8 +224,8 @@ Possession is not built.
 
 - `"packages": ["keeper"]`, a grid of rock (`#`) with open floor (`:` `^`),
   gold veins `g` with `"legend": { "g": "wall" }`, `"places"` named `heart`,
-  `portal` and `hero_gate` (an exact layout keeps its places), imps as agents
-  (`"model": "imp", "hostile": false, "job": "keeper_imp"`), a group
+  `portal` and `hero_gate` (an exact layout keeps its places), kobolds as agents
+  (`"model": "kobold", "hostile": false, "job": "keeper_imp"`), a group
   `creatures` (its `"autonomy"` is theirs) and `"threats": [{ "kind": "heroes" }]`.
 - `"flags": { "keeper_rooms": [{ "kind": "lair", "x0": -13, "x1": -9, "z0": -7, "z1": -2 }] }`:
   rooms finished at the start.

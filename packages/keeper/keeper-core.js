@@ -41,7 +41,7 @@ export const KINDS = {
   orc:      { body: 'orc',      label: 'orc warrior', wants: 'training', minSize: 9, limit: 2, wage: 8,  hp: 14, dmg: 3, work: 'train',    temper: 'gruff' },
   warlock:  { body: 'cultist',  label: 'warlock',     wants: 'library',  minSize: 9, limit: 2, wage: 10, hp: 9,  dmg: 2, work: 'research', temper: 'plain' },
   dwarf:    { body: 'dwarf',    label: 'dark dwarf',  wants: 'workshop', minSize: 9, limit: 2, wage: 7,  hp: 14, dmg: 4, work: 'craft',    temper: 'gruff' },
-  kobold:   { body: 'kobold',   label: 'kobold',      wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 8,  dmg: 2, work: 'guard',    temper: 'timid' },
+  gnoll:    { body: 'gnoll',    label: 'gnoll',       wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 12, dmg: 3, work: 'guard',    temper: 'greedy' },
   spider:   { body: 'spider',   label: 'spider',      wants: 'prison',   minSize: 9, limit: 2, wage: 3,  hp: 8,  dmg: 2, work: 'guard',    temper: 'plain' },
   mistress: { body: 'vampire',  label: 'dark mistress', wants: 'torture', minSize: 9, limit: 1, wage: 9, hp: 11, dmg: 3, work: 'guard',  temper: 'plain' },
   // won over in the torture chamber, or given up the ghost there (keeper-torture.js): never drawn by a room
@@ -50,7 +50,7 @@ export const KINDS = {
   skeleton: { body: 'skeleton', label: 'skeleton',    wants: null,       minSize: 0, limit: 9, wage: 2,  hp: 10, dmg: 3, work: 'train',    temper: 'plain' },
 };
 // who comes first when several rooms would draw someone (after a first goblin): the specialists, then goblins
-export const ARRIVAL_ORDER = ['orc', 'warlock', 'dwarf', 'mistress', 'kobold', 'spider', 'goblin'];
+export const ARRIVAL_ORDER = ['orc', 'warlock', 'dwarf', 'mistress', 'gnoll', 'spider', 'goblin'];
 export const ROOM_KINDS = ['lair', 'hatchery', 'treasury', 'training', 'library', 'workshop', 'prison', 'torture'];
 
 // ---- hero raids: how strong a party comes, and how the creatures meet it (tools/keeper-raid-sim.mjs measures both)

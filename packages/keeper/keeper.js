@@ -1,6 +1,6 @@
 // keeper.js: the Dungeon Keeper game (packages/keeper; the rules are keeper-core.js, the scenario
 // scenarios/keeper-lair.json). The player is the dungeon's keeper with no body: an overhead camera, the
-// power bar, time controls, gold and the heart on the HUD. Imps dig marked rock (gold from veins) and claim
+// power bar, time controls, gold and the heart on the HUD. Kobolds dig marked rock (gold from veins) and claim
 // rooms; a finished room big enough draws a creature that wants it through the portal; creatures eat in the
 // hatchery, sleep in the lair, train, study, craft and guard by code, want their wages every pay day (a demand
 // made of the keeper) and argue at a council when they are not paid; heroes come in from the gate and the
@@ -13,7 +13,7 @@
 //   bar           Creatures (the list: mood, level, wage, what they do; rooms, research, traps), Pay wages,
 //                 Drop (while the hand holds someone), Call off (a call to arms), Pause / Speed
 //   threats       heroes (packages' threat kind, sized by keeper-core heroParty; their turn: for the creatures near, else
-//                 the heart); in a raid creatures muster at the heart and go in together, imps flee
+//                 the heart); in a raid creatures muster at the heart and go in together, kobolds flee
 //   cards         keeper_creature (mood, wage, pay day, what it wants)
 // Map conventions: walls are rock; the scenario's grid letter "g" (legend: wall) marks gold veins; places "heart",
 // "portal" and "hero_gate"; the grid's outer ring cannot be dug.
@@ -48,7 +48,7 @@ export default function (api) {
   const words = g => brainUsable() && aboveRails(g);
   const isImp = g => !!g && (g._keeperImp || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || ''));
   const creature = g => g && R.get(g.id);
-  const imps = () => api.state.characters.filter(c => !c.defeated && isImp(c));
+  const kobolds = () => api.state.characters.filter(c => !c.defeated && isImp(c));
   const creatures = () => api.state.characters.filter(c => !c.defeated && R.get(c.id) && !R.get(c.id).leaving);
   const heroes = () => (W.tablefolkThreats?.active?.() || []).filter(c => !c.defeated);
   const hpOf = g => api.getBrainConfig(g.id)?.hp ?? 10, maxHpOf = g => api.getBrainConfig(g.id)?.maxHp ?? 10;
@@ -186,6 +186,21 @@ export default function (api) {
     const pos = heartOrb.getVerticesData('position'); for (let i = 0; i < pos.length; i += 3) { const n = 1 + .07 * Math.sin(pos[i] * 9) * Math.cos(pos[i + 1] * 7 + pos[i + 2] * 5); pos[i] *= n; pos[i + 1] *= n * 1.12; pos[i + 2] *= n; } heartOrb.updateVerticesData('position', pos); heartOrb.createNormals?.(true);
     const hm = new (BAB().StandardMaterial)('keeper_heart_mat', S); hm.diffuseTexture = veinTex('keeper_heart_tex', '#5a0608', '#1a0204', '#ff4a2a'); hm.emissiveTexture = hm.diffuseTexture; hm.emissiveColor = new C3(.9, .25, .2); hm.specularColor = new C3(.15, .08, .08); hm.specularPower = 12;
     heartOrb.material = hm; heartOrb.isPickable = false; parts.push(heartOrb);
+    // the real heart: an anatomical model (models/heart.glb: FLUX 2 Pro picture, Meshy 6 on fal, 2026-12-14) in place of the
+    // sphere once it loads; the sphere stays if it cannot
+    const orb0 = heartOrb; let heartMats = [];
+    (async () => {
+      try {
+        const r = await BAB().SceneLoader.ImportMeshAsync(null, new URL('./models/', import.meta.url).href, 'heart.glb', S);
+        if (!on || orb0.isDisposed()) { r.meshes.forEach(m => m.dispose()); return; }
+        const node = new (BAB().TransformNode)('keeper_heart_model', S), root = r.meshes[0];
+        root.parent = node; const { min, max } = root.getHierarchyBoundingVectors(true), size = max.subtract(min), k = 1.15 / Math.max(size.x, size.y, size.z);
+        root.scaling.scaleInPlace(k); root.position = new V(-(min.x + max.x) / 2 * k, -(min.y + max.y) / 2 * k, -(min.z + max.z) / 2 * k);
+        node.position = orb0.position.clone(); node.position.y += .05;
+        for (const m of r.meshes) { m.isPickable = false; if (m.material) { heartMats.push(m.material); m.material.emissiveColor = new C3(.25, .02, .02); } parts.push(m); }
+        parts.push(node); orb0.dispose(); heartOrb = node;
+      } catch (e) { console.warn('[keeper] heart model', e); }
+    })();
     // the portal: a low stone ring, six standing stones, the vortex
     portalRing = MB.CreateDisc('keeper_portal', { radius: 1.25, tessellation: 48 }, S); portalRing.rotation.x = Math.PI / 2; portalRing.position = new V(p.x, top + .06, p.z);
     const pm = new (BAB().StandardMaterial)('keeper_portal_mat', S); const sw = new (BAB().DynamicTexture)('keeper_swirl', { width: 256, height: 256 }, S, true), c = sw.getContext();
@@ -202,7 +217,12 @@ export default function (api) {
       const t = performance.now() / 1000, hp = R.heart() / R.rules.heartHp, rate = 1.3 + (1 - hp) * 2.5;
       // a heartbeat: two quick pulses, a rest
       const ph = (t * rate) % 1, beat = Math.exp(-Math.pow((ph - .1) / .05, 2)) + .6 * Math.exp(-Math.pow((ph - .28) / .05, 2));
-      if (heartOrb && !heartOrb.isDisposed()) { heartOrb.scaling.setAll((.75 + .25 * hp) * (1 + .09 * beat)); hm.emissiveColor.r = .45 + .5 * hp + .3 * beat; heartOrb.rotation.y = t * .15; }
+      if (heartOrb && !heartOrb.isDisposed()) {
+        // a squeeze, not a balloon: wider and shorter on the beat, a little lift; weaker and faster as it is hurt
+        const sz = .75 + .25 * hp; heartOrb.scaling.set(sz * (1 + .08 * beat), sz * (1 - .05 * beat), sz * (1 + .08 * beat));
+        heartOrb.rotation.y = t * .15; hm.emissiveColor.r = .45 + .5 * hp + .3 * beat;
+        for (const m of heartMats) if (m.emissiveColor) m.emissiveColor.r = .12 + .35 * beat * (.5 + .5 * hp);
+      }
       if (heartLight) heartLight.intensity = 2.2 + 1.2 * beat;
       if (portalRing && !portalRing.isDisposed()) portalRing.rotation.y = t * 1.1;
     });
@@ -236,14 +256,14 @@ export default function (api) {
   const ROOM = {
     lair: { label: 'lair', icon: '🛏', color: '#b0563e', floor: 'carpet', tint: '#6e2f2a', light: [1, .55, .35], verb: 'claims the floor for a lair', description: 'beds for your creatures; goblins come to a lair' },
     hatchery: { label: 'hatchery', icon: '🍗', color: '#d6b04a', floor: 'dirt', tint: '#b8963e', light: [1, .8, .45], verb: 'claims the floor for the hatchery', description: 'food for your creatures (it breeds back each hour)' },
-    treasury: { label: 'treasury', icon: '💰', color: '#f0d050', floor: 'tile', tint: '#a88a2a', light: [1, .85, .4], verb: 'claims the floor for the treasury', description: 'where the gold is kept (40 gold a square); kobolds come to guard it' },
+    treasury: { label: 'treasury', icon: '💰', color: '#f0d050', floor: 'tile', tint: '#a88a2a', light: [1, .85, .4], verb: 'claims the floor for the treasury', description: 'where the gold is kept (40 gold a square); gnolls come to guard it' },
     training: { label: 'training room', icon: '⚔', color: '#c06a3a', floor: 'stone', tint: '#8a6a58', light: [1, .6, .35], verb: 'claims the floor for the training room', description: 'creatures train and grow stronger (1 gold a session); orc warriors come to it' },
     library: { label: 'library', icon: '📚', color: '#6a7ad0', floor: 'wood', tint: '#5a4a6a', light: [.7, .6, 1], verb: 'claims the floor for the library', description: 'warlocks study here; research unlocks lightning' },
     workshop: { label: 'workshop', icon: '🔨', color: '#8a8f99', floor: 'concrete', tint: '#6a6660', light: [1, .7, .4], verb: 'claims the floor for the workshop', description: 'trolls craft traps here' },
     torture: { label: 'torture chamber', icon: '🪶', color: '#8a3a5a', floor: 'flagstone', tint: '#4a2a36', light: [1, .4, .55], verb: 'claims the floor for the torture chamber', description: 'drop a prisoner in with the hand and question them: the Tickle Rack, the Feather Wheel and the Bard wear them down; broken heroes tell secrets, some change sides; a dark mistress comes to it' },
     prison: { label: 'prison', icon: '⛓', color: '#5a6070', floor: 'flagstone', tint: '#4a4a55', light: [.6, .7, .9], verb: 'claims the floor for the prison', description: 'heroes struck down are dragged here, and rise as skeletons; spiders come to keep it' },
   };
-  // what a square of each room costs as the imps claim it (Dungeon Keeper charges per tile)
+  // what a square of each room costs as the kobolds claim it (Dungeon Keeper charges per tile)
   const COST = { lair: 3, hatchery: 3, treasury: 2, training: 4, library: 5, workshop: 5, prison: 4, torture: 6 };
   let noGoldToast = 0;
   const roomOf = (x, z) => R.rooms().find(r => r.cells.some(c => c.x === x && c.z === z)) || null;
@@ -337,7 +357,7 @@ export default function (api) {
 
   // ---------------------------------------------------------------- designations: digging, rooms, traps
   const near1 = (g, c) => dist(posOf(g), c) <= 1.6;
-  const digging = new Map();   // imp id -> { k, hits }
+  const digging = new Map();   // kobold id -> { k, hits }
   const slapped = new Map();   // id -> until (game minute)
   const quick = (g, ms) => (slapped.get(g.id) || 0) > gm() ? Math.round(ms * .45) : ms;
   async function goNear(g, ctx, c, label) { const st = standFor(g, c.x, c.z) || c; const r = await ctx.goTo(st.x, st.z, label); if (r.fail) return r; return r.done ? null : { busy: true, ms: r.ms || 1500 }; }
@@ -391,7 +411,7 @@ export default function (api) {
     const s = ROOM[kind];
     designations[kind] = {
       label: s.label, shape: 'rect', color: s.color, ground: 'floor', jobs: ['keeper_imp'], maxWorkers: 3, description: s.description,
-      // a square is taken up only when its gold is there: short of gold, the imps dig instead of standing about
+      // a square is taken up only when its gold is there: short of gold, the kobolds dig instead of standing about
       ready: () => { const cost = COST[kind] || 0; if (!cost || api.resource('gold') >= cost) return true; if (performance.now() - noGoldToast > 20000) { noGoldToast = performance.now(); toast(`Not enough gold to claim the ${s.label} (${cost} gold a square). Dig out more gold.`, 'warn'); } return false; },
       accept: (x, z) => isRock(x, z) ? 'rock (dig it first)' : roomOf(x, z) ? 'already a room' : ['heart', 'portal', 'hero_gate'].some(id => inPlace(placeNamed(id), x, z)) ? 'the heart, the portal or the gate' : true,
       async run(g, c, ctx) {
@@ -414,7 +434,7 @@ export default function (api) {
   }
   const traps = [];
 
-  // ---------------------------------------------------------------- the imps (on rails always: they are the keeper's hands)
+  // ---------------------------------------------------------------- the kobolds (on rails always: they are the keeper's hands)
   async function impWork(g, s, j) {
     const k = K();
     // gold in hand: to the treasury (else the heart)
@@ -565,7 +585,7 @@ export default function (api) {
     if (R.happy(g.id) < R.rules.complainBelow && Math.random() < .06) grumble(g);
     return work(g, s, c);
   }
-  // ---- a raid: the creatures muster at the heart and go in together; the imps flee
+  // ---- a raid: the creatures muster at the heart and go in together; the kobolds flee
   // (the charge holds for the rest of the raid once given: the group spreads as it fights)
   function charged(foe) {
     const gr = foe?._threat?.group; if (!gr) return true;
@@ -587,7 +607,7 @@ export default function (api) {
     if (dist(posOf(g), kk.musterAt) > 1.2 && dist(posOf(g), h) > RAID.musterRadius - .4) { const r = await k.goTo(g, s, kk.musterAt.x, kk.musterAt.z, 'the heart'); if (r.fail) kk.musterAt = null; return { ms: Math.min(2000, r.ms || 1500) }; }
     return { ms: 900 };
   }
-  // an imp in a raid: away from the heroes (behind the heart while they are far from it, else the open square
+  // a kobold in a raid: away from the heroes (behind the heart while they are far from it, else the open square
   // farthest from them); one a hero has caught strikes back
   async function flee(g, s) {
     const k = K(), raid = heroes(), p = posOf(g), kk = (s.keeper ||= {});
@@ -733,13 +753,13 @@ export default function (api) {
   }
 
   // ---------------------------------------------------------------- arrivals
-  const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix'], orc: ['gorza', 'thrak', 'urga'], warlock: ['morvane', 'ilsabet', 'quill'], dwarf: ['durin', 'grimbo'], kobold: ['yip', 'skree', 'tik'], spider: ['skitter', 'webb'], skeleton: ['rattle', 'bones', 'clatter', 'marrow'] };
+  const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix'], orc: ['gorza', 'thrak', 'urga'], warlock: ['morvane', 'ilsabet', 'quill'], dwarf: ['durin', 'grimbo'], gnoll: ['yip', 'skree', 'tik'], spider: ['skitter', 'webb'], skeleton: ['rattle', 'bones', 'clatter', 'marrow'] };
   const PERSON = {
     goblin: 'a goblin: cheerful, greedy and quick to complain; loves the hatchery and gold.',
     orc: 'an orc warrior: proud, gruff, lives to fight and train; despises slackers and late wages.',
     warlock: 'a warlock: cold, clever, ambitious; studies forbidden books and expects to be paid well for it.',
     dwarf: 'a dark dwarf: dour, strong and patient; likes hammering at the workshop and hates being rushed.',
-    kobold: 'a kobold: twitchy and suspicious; guards the treasury and counts every coin twice.',
+    gnoll: 'a gnoll: twitchy and suspicious; guards the treasury and counts every coin twice.',
     spider: 'a giant spider: silent, watchful; keeps the prison.',
     mistress: 'a dark mistress: languid, theatrical, adores the torture chamber and finds everything else dull.',
     renegade: 'a hero of Merrimoor who changed sides in the torture chamber: sheepish, eager to prove useful, hates the lute.',
@@ -747,7 +767,7 @@ export default function (api) {
     skeleton: 'a skeleton raised from a fallen hero: grim, obedient, rattles when it walks.',
   };
   NAMES.mistress = ['velvetine', 'morwen']; NAMES.renegade = ['sir_turncoat', 'dame_ditch', 'brother_bolt']; NAMES.ghost = ['wisp', 'moan', 'sigh'];
-  const WEAPON = { renegade: 'sword', mistress: 'whip', goblin: 'dagger', orc: 'axe', warlock: 'staff', dwarf: 'war hammer', kobold: 'dagger', skeleton: 'sword' };
+  const WEAPON = { renegade: 'sword', mistress: 'whip', goblin: 'dagger', orc: 'axe', warlock: 'staff', dwarf: 'war hammer', gnoll: 'dagger', skeleton: 'sword' };
   let arrivalSoon = false, lastArrival = -1e9;
   // one at a time (two spawns at once took the same name: two characters with one id)
   let arriving = Promise.resolve();
@@ -800,10 +820,10 @@ export default function (api) {
   }
   async function heroTurn0(c, ctx) {
     if (!c._keeperArmed) { c._keeperArmed = true; const w = /knight|guard/.test(c.charModel) ? 'sword' : /mage|wizard/.test(c.charModel) ? 'staff' : 'dagger'; if (w) try { api.give(c, w, 1); api.combat.wield(c, w); } catch {} }
-    // creatures near: fight them; imps only when there is no creature near (or one is in reach: they flee)
+    // creatures near: fight them; kobolds only when there is no creature near (or one is in reach: they flee)
     const by = (a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)), mine = o => !o.defeated && !o._threat && !held.includes(o);
     const crs = creatures().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 6.5);
-    const prey = crs.length ? crs.concat(imps().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : imps().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4).sort(by);
+    const prey = crs.length ? crs.concat(kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4).sort(by);
     // (no waiting here: live.js runs one turn at a time, and a hero's 0.9 s held up every creature's turn)
     if (prey.length) { await closeAndStrike(c, prey[0], (x, z) => ctx.walkTo(x, z)); return true; }
     // else for the heart
@@ -827,7 +847,7 @@ export default function (api) {
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
         setTimeout(() => { try { teleport(g, c.x, c.z); prisoners.set(g.id, { since: gm(), x: c.x, z: c.z }); badge(g, 'imprisoned'); narrate(`${g.id} is dragged off to the prison.`); } catch {} }, 1500);
-      } else { deposit(15); narrate(`${g.id} falls; the imps take 15 gold from the body.`); piles(); }
+      } else { deposit(15); narrate(`${g.id} falls; the kobolds take 15 gold from the body.`); piles(); }
       for (const o of creatures()) if (dist(posOf(o), posOf(g)) < 6) R.adjust(o.id, R.rules.victory / 2, 'struck down a hero');
       return;
     }
@@ -919,7 +939,7 @@ export default function (api) {
   const LINES_T = {
     defiant: ['Do your worst, fiend! Merrimoor never bends!', 'Ha! My grandmother tickles harder than that.', 'I have sat through three of my uncle\'s weddings. This is nothing.'],
     stubborn: ['Is that meant to impress me? I spit on your cave.', 'Try that again and I\'ll hold out for a week, out of spite.'],
-    shaken: ['S-stop... let me think. Just make the imp stop singing.', 'All right, that one stung. Metaphorically. Mostly.'],
+    shaken: ['S-stop... let me think. Just make the kobold stop singing.', 'All right, that one stung. Metaphorically. Mostly.'],
     wavering: ['I... I don\'t know how much more of the lute I can take.', 'Please. Not the second verse. Anything but the second verse.'],
     tempted: ['You\'re... being nice to me? Is this a trick? Is the soup a trick?'],
     suspicious: ['Kindness, from a dungeon keeper? I\'ll check that water for frogs.'],
@@ -1009,10 +1029,10 @@ export default function (api) {
   // ---------------------------------------------------------------- powers
   const notHero = g => g && !g._threat;
   const powers = {
-    hand: { label: 'Hand', icon: '✋', target: 'character', cooldown: 0, when: () => mentor.unlocked('hand'), description: 'Pick up a creature or an imp (up to 8); then Drop them on a square.',
+    hand: { label: 'Hand', icon: '✋', target: 'character', cooldown: 0, when: () => mentor.unlocked('hand'), description: 'Pick up a creature or a kobold (up to 8); then Drop them on a square.',
       run(t) {
         const g = t.who, cap = g && (prisoners.has(g.id) || chamber.has(g.id));
-        if (!g || (!cap && (g._threat || g.defeated))) return { fail: 'The hand picks up only your own creatures, imps and prisoners' };
+        if (!g || (!cap && (g._threat || g.defeated))) return { fail: 'The hand picks up only your own creatures, kobolds and prisoners' };
         if (cap) { prisoners.delete(g.id); try { chamber.get(g.id)?.mesh?.dispose(); } catch {} chamber.delete(g.id); g._keeperCaptive = true; }
         if (held.includes(g)) return { fail: `${g.id} is already in your hand` };
         if (held.length >= 8) return { fail: 'Your hand is full' };
@@ -1033,7 +1053,7 @@ export default function (api) {
         if (g.pose?.mode === 'lie') K()?.wake?.(g, K().S(g));
         return `The keeper slaps ${g.id}. It hurries.`;
       } },
-    heal: { label: 'Heal', icon: '✚', target: 'character', cost: { gold: 10 }, cooldown: 3, when: () => mentor.unlocked('heal'), description: 'Heal a creature or imp to full health.',
+    heal: { label: 'Heal', icon: '✚', target: 'character', cost: { gold: 10 }, cooldown: 3, when: () => mentor.unlocked('heal'), description: 'Heal a creature or kobold to full health.',
       run(t) {
         const g = t.who; if (!notHero(g) || g.defeated) return { fail: 'Heal one of your own' };
         try { api.combat.heal(g, 99); } catch {} api.setBrainConfig(g.id, { hp: maxHpOf(g) });
@@ -1094,8 +1114,8 @@ export default function (api) {
   function handButton() { try { B()?.set?.('keeper:drop', { label: `Drop (${held.length})` }); B()?.render?.(); } catch {} }
   function armsButton() { try { B()?.render?.(); } catch {} }
 
-  // ---------------------------------------------------------------- orders in words (keeper-plan.js): to an imp, or the Mark tool's box
-  // An order always becomes marks the imps carry out (or the reason it cannot): an imp never promises work
+  // ---------------------------------------------------------------- orders in words (keeper-plan.js): to a kobold, or the Mark tool's box
+  // An order always becomes marks the kobolds carry out (or the reason it cannot): a kobold never promises work
   // nothing will do. Code reads the words first; a model only reads what code could not.
   const FIXED = ['heart', 'portal', 'hero_gate'];
   function planMap() {
@@ -1109,7 +1129,7 @@ export default function (api) {
       bounds: { x0, x1, z0, z1 },
       places: places().filter(p => p.x0 != null).map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 })),
       isRock, isVein: (x, z) => veins.has(key(x, z)), isEdge: (x, z) => edge.has(key(x, z)) || x <= x0 || x >= x1 || z <= z0 || z >= z1,
-      // (a square to dig from must be one an imp can stand on: not the heart's crystals or a torch stand)
+      // (a square to dig from must be one a kobold can stand on: not the heart's crystals or a torch stand)
       isOpen: (x, z) => ours.has(key(x, z)) && !!W.cellPassable?.(x, z),
       isFloor: (x, z) => ours.has(key(x, z)) && !roomOf(x, z) && !fixed(x, z) && !!W.cellPassable?.(x, z),
     };
@@ -1195,10 +1215,10 @@ export default function (api) {
   function stats() {
     const rooms = Object.fromEntries(ROOM_KINDS.map(k => [k, R.cells(k)]));
     const st = { ...tally, rooms, creatures: R.count(), gold: Math.floor(api.resource('gold')), heart: R.heart(), portalOpen: reach(heart(), portal()), day: raidDay(), heroes: heroes().length, prisoners: prisoners.size, chamber: chamber.size, captives: prisoners.size + chamber.size };
-    st.summary = `${st.gold} gold (the heart and treasury hold ${capacity()}); rooms: ${ROOM_KINDS.filter(k => rooms[k]).map(k => `${ROOM[k].label} ${rooms[k]} squares`).join(', ') || 'none'}; ${st.creatures} creatures (${creatures().map(g => `${g.id} the ${KINDS[R.get(g.id).kind].label}, happiness ${Math.round(R.happy(g.id))}`).join('; ') || 'none'}); ${imps().length} imps; the portal is ${st.portalOpen ? 'open to the dungeon' : 'still sealed behind rock'}; heart health ${st.heart}${heroes().length ? `; ${heroes().length} heroes in the dungeon now` : ''}${R.pending() ? `; pay day: ${R.pending().owed} gold owed` : ''}.`;
+    st.summary = `${st.gold} gold (the heart and treasury hold ${capacity()}); rooms: ${ROOM_KINDS.filter(k => rooms[k]).map(k => `${ROOM[k].label} ${rooms[k]} squares`).join(', ') || 'none'}; ${st.creatures} creatures (${creatures().map(g => `${g.id} the ${KINDS[R.get(g.id).kind].label}, happiness ${Math.round(R.happy(g.id))}`).join('; ') || 'none'}); ${kobolds().length} kobolds; the portal is ${st.portalOpen ? 'open to the dungeon' : 'still sealed behind rock'}; heart health ${st.heart}${heroes().length ? `; ${heroes().length} heroes in the dungeon now` : ''}${R.pending() ? `; pay day: ${R.pending().owed} gold owed` : ''}.`;
     return st;
   }
-  const rulesText = () => `Mark rock to dig (imps dig it; gold veins give ${R.rules.goldPerVein} gold, carried to the heart, which holds ${R.rules.heartGold}, or a treasury, ${R.rules.treasuryPerCell} a square). Rooms go on open floor and cost gold a square as imps claim them (${ROOM_KINDS.filter(k => mentor.unlocked(k)).map(k => `${ROOM[k].label} ${COST[k]}`).join(', ')}). A 3 by 3 room draws a creature through the portal if there is a lair bed and a hatchery: goblins come for a lair, kobolds for a treasury, orcs for a training room, warlocks for a library, dark dwarves for a workshop, spiders for a prison. Only imps dig, carry gold and claim rooms; creatures never dig: goblins and orcs fight and train, warlocks research in the library, dark dwarves make traps in the workshop, kobolds guard the treasury, spiders keep the prison, a dark mistress runs the torture chamber. Creatures want wages every ${R.rules.paydayHours} game hours (Pay wages), food and a bed. Powers: ${['hand', 'slap', 'heal', 'call_to_arms'].filter(k => mentor.unlocked(k)).join(', ')}.`;
+  const rulesText = () => `Mark rock to dig (kobolds dig it; gold veins give ${R.rules.goldPerVein} gold, carried to the heart, which holds ${R.rules.heartGold}, or a treasury, ${R.rules.treasuryPerCell} a square). Rooms go on open floor and cost gold a square as kobolds claim them (${ROOM_KINDS.filter(k => mentor.unlocked(k)).map(k => `${ROOM[k].label} ${COST[k]}`).join(', ')}). A 3 by 3 room draws a creature through the portal if there is a lair bed and a hatchery: goblins come for a lair, gnolls for a treasury, orcs for a training room, warlocks for a library, dark dwarves for a workshop, spiders for a prison. Only kobolds dig, carry gold and claim rooms; creatures never dig: goblins and orcs fight and train, warlocks research in the library, dark dwarves make traps in the workshop, gnolls guard the treasury, spiders keep the prison, a dark mistress runs the torture chamber. Creatures want wages every ${R.rules.paydayHours} game hours (Pay wages), food and a bed. Powers: ${['hand', 'slap', 'heal', 'call_to_arms'].filter(k => mentor.unlocked(k)).join(', ')}.`;
   const mentor = createMentor({ voice: () => W.tablefolkScenario?.active?.scn?.keeper?.voice,
     api, stats, rulesText, brainUsable,
     unlock: () => { try { markTool(true); B()?.render?.(); } catch {} },
@@ -1229,10 +1249,10 @@ export default function (api) {
   function showPanel() {
     panelOpen = true;
     const on2 = { close: () => { panelOpen = false; B().pick(null); }, cancel: () => { panelOpen = false; B().pick(null); } };
-    const rows = creatures().concat(imps()).map(g => {
+    const rows = creatures().concat(kobolds()).map(g => {
       const c = R.get(g.id), h = c ? Math.round(c.happy) : null, s = g._job?.doing || '';
       on2['l:' + g.id] = () => look(g);
-      return `<div class="kp"><button type="button" data-pick="l:${esc(g.id)}" title="look">👁</button><b>${esc(g.id)}</b> <i>${esc(c ? KINDS[c.kind].label + ' · level ' + c.level + ' · wage ' + R.wageOf(g.id) : 'imp')}</i>`
+      return `<div class="kp"><button type="button" data-pick="l:${esc(g.id)}" title="look">👁</button><b>${esc(g.id)}</b> <i>${esc(c ? KINDS[c.kind].label + ' · level ' + c.level + ' · wage ' + R.wageOf(g.id) : 'kobold')}</i>`
         + (c ? ` <span class="bar"><span style="width:${h}%;background:${h >= 60 ? '#7fc46a' : h >= 35 ? '#d8b04a' : '#d0584a'}"></span></span> ${h}${R.striking(g.id) ? ' <b style="color:#e0704a">on strike</b>' : ''}${c.leaving ? ' <b style="color:#e0704a">leaving</b>' : ''}` : '')
         + ` <small>${esc(held.includes(g) ? 'in your hand' : s)}</small></div>`;
     }).join('');
@@ -1326,7 +1346,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     readMap(); drawRock(); drawHeartAndPortal();
     // underground: no sun or sky; the rooms, torches and the heart light the dungeon (sky.js)
     try { W.tablefolkSky?.setWorld?.({ underground: true, fogNear: 40, fogFar: 120 }); } catch {}
-    for (const g of api.state.characters) if (/^imp/.test(g.charModel || '') || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || '')) g._keeperImp = true;
+    for (const g of api.state.characters) if (/^kobold/.test(g.charModel || '') || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || '')) g._keeperImp = true;
     // rooms the scenario starts with: "flags": { "keeper_rooms": [{ "kind": "lair", "x0": .., "x1": .., "z0": .., "z1": .. }] }
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
     W.tablefolkModes?.setSpeed?.(1);

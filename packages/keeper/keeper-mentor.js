@@ -72,7 +72,7 @@ export function createMentor(ctx) {
     history.push({ at: Date.now(), text }); if (history.length > 60) history.shift();
     try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {}
     try { if (!quiet) W.tablefolkSfx?.play?.(W.tablefolkSfx?.has?.('keeper_bell') ? 'keeper_bell' : 'chime'); } catch {}
-    // spoken, when the game's voices are on: the same speech engine as the imps, in the Headmaster's own voice
+    // spoken, when the game's voices are on: the same speech engine as the kobolds, in the Headmaster's own voice
     // (the scenario's keeper.voice, else Javert's; the old call went to a voice API that does not exist, and he was silent)
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
     clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
@@ -143,7 +143,7 @@ export function createMentor(ctx) {
   async function ask(q) {
     mount();
     root.querySelector('.kText').innerHTML = `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false;
-    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🚩 Call to arms, 💰 Pay wages; they can also type orders to an imp, like "dig out the gold east of the heart").`, 160);
+    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🚩 Call to arms, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the heart").`, 160);
     const l = cur();
     say(t || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have won this realm. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));

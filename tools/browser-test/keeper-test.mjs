@@ -1,8 +1,8 @@
 // keeper-test.mjs: the Dungeon Keeper game (packages/keeper, scenarios/keeper-lair.json) with no model
 // (?art=1&model=none: live.js waits for a brain there, so the test runs everyone's turns itself: drive()).
 // Checks: no avatar, the overhead camera; the bar and the HUD; the rock and its gold veins drawn; the Mark tool
-// (dig, by dragging); imps dig marked rock (gold from the veins, carried to the heart / the treasury); every room
-// claimed and furnished; creatures drawn by them through the portal (goblin, orc, warlock, dark dwarf, kobold,
+// (dig, by dragging); kobolds dig marked rock (gold from the veins, carried to the heart / the treasury); every room
+// claimed and furnished; creatures drawn by them through the portal (goblin, orc, warlock, dark dwarf, gnoll,
 // spider); eating in the hatchery, sleeping in the lair, training, research, the workshop's traps; a pay day
 // paid (the demand made of the keeper, met) and one missed (the council, its vote); a hero raid repelled (a call
 // to arms, the fight, a hero to the prison); every power (hand + drop, slap, heal, call to arms, lightning);
@@ -53,7 +53,7 @@ await check('no avatar; the overhead camera over the heart', () => ev(() => { co
 await check('the bar: time, Creatures, Mark, Orders, the powers', () => ev(() => { const t = [...document.querySelectorAll('#powerBar button')].map(b => b.textContent); const want = ['Creatures', 'Mark', 'Orders', 'Hand', 'Slap', 'Heal', 'Call to arms', '×1']; return [want.every(w => t.some(x => x.includes(w))) && !t.some(x => /Lightning|Pay wages|Drop/.test(x)), t.join(' | ')]; }));
 await check('the HUD: gold and the heart', () => ev(() => { const h = document.getElementById('resourceHud').textContent; return [/Gold/.test(h) && /Heart/.test(h) && tablefolkResources.get('gold') === 80, h]; }));
 await check('the rock is drawn as blocks, gold veins glitter', () => ev(() => { const r = state.scene.getMeshByName('keeper_rock'), g = state.scene.getMeshByName('keeper_gold'); return [r?.thinInstanceCount > 300 && g?.thinInstanceCount >= 10 && tablefolkKeeper.veins().size >= 10, `rock ${r?.thinInstanceCount}, gold ${g?.thinInstanceCount}, veins ${tablefolkKeeper.veins().size}`]; }));
-await check('three imps, on rails', () => ev(() => { const im = state.characters.filter(c => c.charModel === 'imp'); return [im.length === 3 && im.every(c => tablefolkJobs.jobOf(c)?.id === 'keeper_imp'), im.map(c => c.id + ':' + tablefolkJobs.jobOf(c)?.id).join(' ')]; }));
+await check('three kobolds, on rails', () => ev(() => { const im = state.characters.filter(c => c.charModel === 'kobold'); return [im.length === 3 && im.every(c => tablefolkJobs.jobOf(c)?.id === 'keeper_imp'), im.map(c => c.id + ':' + tablefolkJobs.jobOf(c)?.id).join(' ')]; }));
 await look(-4, -3, 26, .7); await shot('k01-start'); await pageShot('k01-start-page');
 
 // ---- the treasury first (the heart holds only 60 gold), then digging for gold
@@ -73,9 +73,9 @@ await page.click('#tfPickBar button.go');
 await check('marked: a dig designation of the 10 rock squares', () => ev(() => { const d = tablefolkDesignate.list().find(x => x.kind === 'dig'); return [!!d && d.cells.length === 10 && d.cells.every(c => tablefolkKeeper.isRock(c.x, c.z)), d ? d.cells.map(c => c.x + ',' + c.z).join(' ') : 'none']; }));
 const g0 = await ev(() => tablefolkResources.get('gold'));
 let t0 = Date.now();
-await drive("tablefolkDesignate.list().filter(d => d.kind === 'dig').every(d => d.status === 'done') && tablefolkDesignate.list().find(d => d.kind === 'treasury')?.status === 'done' && state.characters.filter(c => c.charModel === 'imp').every(c => !(charInventory(c).gold > 0))", 240);
+await drive("tablefolkDesignate.list().filter(d => d.kind === 'dig').every(d => d.status === 'done') && tablefolkDesignate.list().find(d => d.kind === 'treasury')?.status === 'done' && state.characters.filter(c => c.charModel === 'kobold').every(c => !(charInventory(c).gold > 0))", 240);
 console.log(`     (${Math.round((Date.now() - t0) / 1000)} s)`);
-await check('the imps dug it out: no rock left there, the tunnel floor', () => ev(() => { const d = tablefolkDesignate.list().find(x => x.kind === 'dig'); return [d.status === 'done' && d.cells.every(c => !tablefolkKeeper.isRock(c.x, c.z) && cellPassable(c.x, c.z)), d.status + ' ' + tablefolkDesignate.board.progress(d).done + '/' + d.cells.length]; }));
+await check('the kobolds dug it out: no rock left there, the tunnel floor', () => ev(() => { const d = tablefolkDesignate.list().find(x => x.kind === 'dig'); return [d.status === 'done' && d.cells.every(c => !tablefolkKeeper.isRock(c.x, c.z) && cellPassable(c.x, c.z)), d.status + ' ' + tablefolkDesignate.board.progress(d).done + '/' + d.cells.length]; }));
 await check('the treasury was claimed and is a place with gold piles', () => ev(() => { const p = tablefolkJobs.places.placeNamed('treasury'); return [!!p && tablefolkKeeper.rules.cells('treasury') === 12 && tablefolkKeeper.capacity() === 100 + 12 * 40, `place ${!!p}, ${tablefolkKeeper.rules.cells('treasury')} squares, capacity ${tablefolkKeeper.capacity()}`]; }));
 await check('gold from the 5 vein squares (150) carried to the treasury', () => ev(g0 => [tablefolkResources.get('gold') === g0 + 150 && __k.filter(e => e.what === 'dug' && e.gold).length === 5, `${g0} -> ${tablefolkResources.get('gold')}; dug ${__k.filter(e => e.what === 'dug').length} (${__k.filter(e => e.what === 'dug' && e.gold).length} gold)`], g0));
 await look(-3, -6, 16, .6); await shot('k03-dug');
@@ -102,7 +102,7 @@ if (await ev(() => tablefolkKeeper.rules.freeBeds() <= 0 && !tablefolkKeeper.rul
   await check('a creature set on leaving walked out through the portal, and was gone', () => ev(id => [!state.characters.some(c => c.id === id) && !tablefolkKeeper.rules.get(id) && __k.some(e => e.what === 'left' && e.id === id), id + ' ' + __narr.filter(t => /left the dungeon/.test(t)).join(' / ')], leaver));
   for (let i = 0; i < 3; i++) { const k = await ev(() => tablefolkKeeper.attract(), null, 8000); if (!k) break; console.log('     arriving:', k, await ev(async k => (await tablefolkKeeper.arrive(k))?.id, k, 10000)); }
 }
-await check('each room drew its kind: goblin (lair), orc (training), warlock (library), dwarf (workshop), kobold (treasury), spider (prison)', () => ev(() => { const kinds = new Set(tablefolkKeeper.rules.list().map(c => c.kind)); return [['goblin', 'orc', 'warlock', 'dwarf', 'kobold', 'spider'].every(k => kinds.has(k)), [...kinds].join(', ') + `; ${tablefolkKeeper.rules.count()} creatures, ${tablefolkKeeper.rules.beds()} beds`]; }));
+await check('each room drew its kind: goblin (lair), orc (training), warlock (library), dwarf (workshop), gnoll (treasury), spider (prison)', () => ev(() => { const kinds = new Set(tablefolkKeeper.rules.list().map(c => c.kind)); return [['goblin', 'orc', 'warlock', 'dwarf', 'gnoll', 'spider'].every(k => kinds.has(k)), [...kinds].join(', ') + `; ${tablefolkKeeper.rules.count()} creatures, ${tablefolkKeeper.rules.beds()} beds`]; }));
 await check('they are characters with the creature job, a weapon, the card', () => ev(() => { const g = state.characters.find(c => tablefolkKeeper.rules.get(c.id)?.kind === 'orc'); const l = [...tablefolkMind.cardLines(g), ...tablefolkSkills.cardLines(g)]; return [tablefolkJobs.jobOf(g)?.id === 'keeper_creature' && !!tablefolk.getBrainConfig(g.id).wielding && l.some(x => /orc warrior/.test(x) && /wage/.test(x)), g.id + ': ' + l.filter(x => /wage|keeper/.test(x)).join(' / ')]; }));
 await drive('false', 25);
 await look(-7, -3, 15, .6); await shot('k05-creatures');
@@ -183,12 +183,12 @@ await ev(() => tablefolkKeeper.callOff());
 
 // ---- the panel, a trap set, save
 await page.click('#powerBar button:has-text("Creatures")'); await page.waitForTimeout(400);
-await check('the creatures panel: mood, level, wage, rooms, research', () => ev(() => { const t = document.getElementById('tfPickBar').textContent; return [/level/.test(t) && /wage/.test(t) && /treasury/.test(t) && /research/.test(t) && /imp/.test(t), t.slice(0, 300)]; }));
+await check('the creatures panel: mood, level, wage, rooms, research', () => ev(() => { const t = document.getElementById('tfPickBar').textContent; return [/level/.test(t) && /wage/.test(t) && /treasury/.test(t) && /research/.test(t) && /kobold/.test(t), t.slice(0, 300)]; }));
 await pageShot('k11-panel');
 await page.click('#tfPickBar button:has-text("close")');
 await ev(() => { tablefolkKeeper.rules.data(); for (let i = 0; i < 12 && tablefolkKeeper.rules.traps() < 1; i++) tablefolkKeeper.rules.craft((tablefolkKeeper.rules.list().find(c => c.kind === 'dwarf') || tablefolkKeeper.rules.list()[0]).id); tablefolkDesignate.add({ kind: 'trap', cells: [{ x: 0, z: 4 }], by: 'test' }); });
 await drive("tablefolkKeeper.traps().length > 0", 60);
-await check('a trap made in the workshop set by an imp', () => ev(() => [tablefolkKeeper.traps().length === 1 && getObjects().some(o => o.type === 'bear_trap'), JSON.stringify(tablefolkKeeper.traps().map(t => [t.x, t.z]))]));
+await check('a trap made in the workshop set by a kobold', () => ev(() => [tablefolkKeeper.traps().length === 1 && getObjects().some(o => o.type === 'bear_trap'), JSON.stringify(tablefolkKeeper.traps().map(t => [t.x, t.z]))]));
 await check('save keeps the keeper’s state', () => ev(() => { const s = tablefolkSaveHooks.keeper.save(); return [s.r.C.length === tablefolkKeeper.rules.count() + tablefolkKeeper.rules.list().filter(c => c.leaving).length && s.r.rooms.length === 7, `${s.r.C.length} creatures, ${s.r.rooms.length} rooms`]; }));
 await look(-4, -3, 26, .62); await shot('k12-end');
 await check('no page errors', () => [!errs.length, errs.slice(0, 3).join(' / ')]);

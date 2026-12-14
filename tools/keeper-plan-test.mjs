@@ -17,8 +17,8 @@ let fails = 0;
 const ok = (name, cond, info = '') => { if (!cond) fails++; console.log(cond ? 'ok  ' : 'FAIL', name, info ? '- ' + info : ''); };
 const P = t => parseOrder(t, { places });
 
-ok('orders are orders', ['dig out the gold east of the heart', 'imp1, dig out the gold just east of the heart, and then build me a treasury there', 'build a library', 'make a 3 by 3 library next to the treasury', 'tunnel to the portal', 'mine the gold'].every(isOrder));
-ok('questions and chatter are not', !['what are you doing?', 'hello imp', 'how much gold do we have?', 'good work'].some(isOrder));
+ok('orders are orders', ['dig out the gold east of the heart', 'kobold1, dig out the gold just east of the heart, and then build me a treasury there', 'build a library', 'make a 3 by 3 library next to the treasury', 'tunnel to the portal', 'mine the gold'].every(isOrder));
+ok('questions and chatter are not', !['what are you doing?', 'hello kobold', 'how much gold do we have?', 'good work'].some(isOrder));
 let i = P('dig out the gold east of the heart');
 ok('gold east of the heart', i?.act === 'gold' && i.near === 'heart' && i.side === 'e', JSON.stringify(i));
 let r = plan(i, map);

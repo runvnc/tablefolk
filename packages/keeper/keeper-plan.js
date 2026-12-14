@@ -86,7 +86,7 @@ export function parseOrder(text, { places = [] } = {}) {
 // a model reads what code could not: the same intent as JSON
 export function modelPrompt(text, places) {
   return [
-    { role: 'system', content: 'You turn a dungeon keeper\'s order to the imps into JSON. Answer with one JSON object only.' },
+    { role: 'system', content: 'You turn a dungeon keeper\'s order to the kobolds into JSON. Answer with one JSON object only.' },
     { role: 'user', content: `Places in the dungeon:\n${places.map(p => `- ${p.id}${p.kind && p.kind !== p.id ? ` (${p.kind})` : ''}`).join('\n')}\n\nRoom kinds: ${Object.keys(ROOM_WORDS).join(', ')}.\nDirections: north, south, east, west.\n\nOrder: "${String(text).slice(0, 300)}"\n\nAnswer with one of:\n{"act":"gold","near":"<place>","side":"<direction or null>"}  (dig out gold veins)\n{"act":"dig","near":"<place>","side":"<direction>","w":3,"h":3}  (dig out an area of rock)\n{"act":"tunnel","to":"<place>"}  (dig a passage to a place)\n{"act":"room","kind":"<room kind>","w":3,"h":3,"near":"<place or null>","side":"<direction or null>"}\n{"act":"none"}  (not an order for digging or building)` },
   ];
 }

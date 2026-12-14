@@ -25,12 +25,12 @@ if (!ready) { console.log('the brain did not load in 4 minutes'); await b.close(
 await ev(() => { window.__says = []; addEventListener('tablefolk-say', e => __says.push({ who: e.detail.agentId, text: e.detail.text, at: Date.now() })); });
 const ROOMS = { treasury: [-8, -5, -4, -2], lair: [-13, -9, -7, -2], hatchery: [-8, -5, -7, -5], training: [-13, -11, -1, 1], library: [-10, -8, -1, 1], workshop: [-7, -5, -1, 1] };
 await ev(R0 => { const c = (x0, x1, z0, z1) => { const o = []; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) o.push({ x, z }); return o; }; for (const [k, r] of Object.entries(R0)) tablefolkKeeper.makeRoom(k, c(...r), { quiet: true }); tablefolkResources.set('gold', 20); }, ROOMS);
-for (const k of ['goblin', 'orc', 'warlock', 'dwarf', 'kobold']) await ev(async k => (await tablefolkKeeper.arrive(k))?.id, k);
+for (const k of ['goblin', 'orc', 'warlock', 'dwarf', 'gnoll']) await ev(async k => (await tablefolkKeeper.arrive(k))?.id, k);
 console.log('creatures:', await ev(() => tablefolkKeeper.rules.list().map(c => `${c.id} (${c.kind}) above rails: ${tablefolkAgency.level(state.characters.find(g => g.id === c.id))}`).join(', ')));
 
 // complaints: each grievance in turn (wages missed, an empty hatchery, slaps), at happiness 40
 console.log('\n== complaints ==');
-const grievances = [['goblin', 'hungry with nothing in the hatchery'], ['orc', 'slapped'], ['warlock', 'no bed to sleep in'], ['dwarf', 'slapped'], ['kobold', 'hungry with nothing in the hatchery']];
+const grievances = [['goblin', 'hungry with nothing in the hatchery'], ['orc', 'slapped'], ['warlock', 'no bed to sleep in'], ['dwarf', 'slapped'], ['gnoll', 'hungry with nothing in the hatchery']];
 for (const [kind, why] of grievances) {
   const r = await ev(async ({ kind, why }) => { const R = tablefolkKeeper.rules, c = R.list().find(x => x.kind === kind), g = state.characters.find(x => x.id === c.id); c.happy = 40; R.adjust(c.id, -1, why); const n = __says.length, t = performance.now(); await tablefolkKeeper.grumble(g); const s = __says.slice(n).find(x => x.who === c.id); return { id: c.id, why, text: s?.text || '(nothing)', ms: Math.round(performance.now() - t) }; }, { kind, why });
   console.log(`${r.id} [${r.why}] (${r.ms} ms): ${r.text}`);

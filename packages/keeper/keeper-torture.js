@@ -10,7 +10,7 @@
 export const DEVICES = {
   rack: { label: 'the Tickle Rack', wear: 9, hurt: 1, line: 'is stretched on the Tickle Rack and tickled with goose feathers' },
   wheel: { label: 'the Feather Wheel', wear: 7, hurt: 0, line: 'spins on the Feather Wheel until the room swims' },
-  bard: { label: 'the Bard', wear: 12, hurt: 0, line: 'must listen to an imp play the lute and sing its own ballads' },
+  bard: { label: 'the Bard', wear: 12, hurt: 0, line: 'must listen to a kobold play the lute and sing its own ballads' },
 };
 export const TACTICS = {
   threaten: /\b(or (else|i('?ll| will))|i('?ll| will) (make|have|feed|throw|drop|let)|you('?ll| will) (regret|suffer|wish)|threat\w*|more of (that|this)|again\b|the (rack|wheel|bard|lute)|another (song|verse|turn|spin)|talk or|last chance)\b/i,

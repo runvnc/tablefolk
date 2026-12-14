@@ -1,9 +1,9 @@
 // keeper-raid-test.mjs: hero raids on a built Keeper dungeon, in the game with no model (?art=1&model=none), to
 // measure the raid's balance (tools/keeper-raid-sim.mjs is the same question with no game). Each trial loads
 // scenarios/keeper-lair.json, makes every room at once, brings a scripted set of creatures (levels as given), sets
-// the imps digging, lets everyone go about their work, then the heroes come (tablefolkThreats.now) and everyone's
+// the kobolds digging, lets everyone go about their work, then the heroes come (tablefolkThreats.now) and everyone's
 // turns run (as keeper-test.mjs drives them) until the raid is over. Prints per trial: the party, heroes struck down
-// and fled, creatures and imps left, the heart; then the totals.
+// and fled, creatures and kobolds left, the heart; then the totals.
 //   HEADLESS=1 ./launch-chrome.sh "about:blank"; node keeper-raid-test.mjs [--base=http://localhost:8007] [--n=3]
 //     [--build=reasonable|well|starting] [--day=1] [--rally=0|1] [--shots=dir]
 import { chromium } from 'playwright-core';
@@ -11,8 +11,8 @@ const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)
 const BASE = arg('base', 'http://localhost:8000'), N = +arg('n', 3), BUILD = arg('build', 'reasonable'), DAY = +arg('day', 1), RALLY = arg('rally', '0') === '1', SHOTS = arg('shots', '');
 const BUILDS = {
   starting: [['goblin', 1], ['goblin', 1]],
-  reasonable: [['goblin', 1], ['orc', 1], ['warlock', 1], ['dwarf', 1], ['kobold', 1]],
-  well: [['goblin', 2], ['goblin', 1], ['orc', 2], ['orc', 1], ['warlock', 1], ['dwarf', 1], ['kobold', 1]],
+  reasonable: [['goblin', 1], ['orc', 1], ['warlock', 1], ['dwarf', 1], ['gnoll', 1]],
+  well: [['goblin', 2], ['goblin', 1], ['orc', 2], ['orc', 1], ['warlock', 1], ['dwarf', 1], ['gnoll', 1]],
 };
 const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_PORT || 9223));
 const page = b.contexts()[0].pages()[0] || await b.contexts()[0].newPage();
@@ -42,7 +42,7 @@ for (let t = 1; t <= N; t++) {
   await page.waitForTimeout(3000);
   await ev(({ ROOMS, cells }) => { const c = (x0, x1, z0, z1) => { const o = []; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) o.push({ x, z }); return o; }; for (const [k, r] of Object.entries(ROOMS)) tablefolkKeeper.makeRoom(k, c(...r), { quiet: true }); tablefolkResources.set('gold', 500); }, { ROOMS });
   for (const [kind, level] of BUILDS[BUILD]) await ev(async ({ kind, level }) => { const g = await tablefolkKeeper.arrive(kind); const c = tablefolkKeeper.rules.get(g.id); c.level = level; c.xp = tablefolkKeeper.rules.rules.xpLevels[level - 1]; const hp = tablefolk.getBrainConfig(g.id).maxHp + 3 * (level - 1); tablefolk.setBrainConfig(g.id, { maxHp: hp, hp }); }, { kind, level });
-  // the imps dig (the gold west of the heart, the rock by the gate's tunnel), the day, everyone about their work
+  // the kobolds dig (the gold west of the heart, the rock by the gate's tunnel), the day, everyone about their work
   await ev(({ cells, day }) => { tablefolkDesignate.add({ kind: 'dig', cells: [{ x: 2, z: -9 }, { x: 3, z: -9 }, { x: 4, z: -9 }, { x: 3, z: -7 }, { x: 4, z: -7 }, { x: 5, z: -7 }, { x: 1, z: 3 }, { x: 1, z: 4 }, { x: -1, z: 3 }], priority: 5, by: 'test' }); if (day > 1) { const k = tablefolkJobs.kit; try { tablefolkKeeper.__day = day; } catch {} } for (const c of state.characters) { const m = tablefolkMind.mindOf(c); if (m) { m.hunger = 0; m.tired = 0; } } }, { day: DAY });
   await ev(() => tablefolkLive.start());
   await drive('false', 25);
@@ -52,12 +52,12 @@ for (let t = 1; t <= N; t++) {
   const t0 = Date.now();
   await drive('tablefolkThreats.active().length === 0 || tablefolkKeeper.rules.heart() <= 0', 150);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/raid-${BUILD}-${t}.png` });
-  const r = await ev(() => { const H = state.characters.filter(c => c._threat); return { heroes: H.length, down: H.filter(c => c.defeated).length, left: tablefolkThreats.active().length, creatures: tablefolkKeeper.rules.count(), imps: state.characters.filter(c => c.charModel === 'imp' && !c.defeated).length, heart: tablefolkKeeper.rules.heart(), blows: JSON.stringify(window.__blows), doing: state.characters.filter(c => !c._threat && !c.defeated).map(c => c.id + ': ' + (c._job?.doing || '')).join('; ') }; });
+  const r = await ev(() => { const H = state.characters.filter(c => c._threat); return { heroes: H.length, down: H.filter(c => c.defeated).length, left: tablefolkThreats.active().length, creatures: tablefolkKeeper.rules.count(), kobolds: state.characters.filter(c => c.charModel === 'kobold' && !c.defeated).length, heart: tablefolkKeeper.rules.heart(), blows: JSON.stringify(window.__blows), doing: state.characters.filter(c => !c._threat && !c.defeated).map(c => c.id + ': ' + (c._job?.doing || '')).join('; ') }; });
   r.secs = Math.round((Date.now() - t0) / 1000); r.party = party; all.push(r);
-  console.log(`trial ${t}: party ${party} | heroes down ${r.down}/${r.heroes}${r.left ? `, ${r.left} still in` : ''} | creatures ${r.creatures}/${BUILDS[BUILD].length} | imps ${r.imps}/3 | heart ${r.heart} | ${r.secs} s | blows ${r.blows}`);
+  console.log(`trial ${t}: party ${party} | heroes down ${r.down}/${r.heroes}${r.left ? `, ${r.left} still in` : ''} | creatures ${r.creatures}/${BUILDS[BUILD].length} | kobolds ${r.kobolds}/3 | heart ${r.heart} | ${r.secs} s | blows ${r.blows}`);
   console.log('     ', r.doing.slice(0, 300));
 }
 const avg = f => (all.reduce((a, r) => a + f(r), 0) / all.length).toFixed(1);
-console.log(`\n${BUILD}, day ${DAY}${RALLY ? ', call to arms at the heart' : ''}: won ${all.filter(r => r.down + 0 >= 0 && r.left === 0 && r.heart > 0).length}/${all.length}; heroes down ${avg(r => r.down)}/${avg(r => r.heroes)}; creatures left ${avg(r => r.creatures)}/${BUILDS[BUILD].length}; imps left ${avg(r => r.imps)}/3; heart ${avg(r => r.heart)}`);
+console.log(`\n${BUILD}, day ${DAY}${RALLY ? ', call to arms at the heart' : ''}: won ${all.filter(r => r.down + 0 >= 0 && r.left === 0 && r.heart > 0).length}/${all.length}; heroes down ${avg(r => r.down)}/${avg(r => r.heroes)}; creatures left ${avg(r => r.creatures)}/${BUILDS[BUILD].length}; kobolds left ${avg(r => r.kobolds)}/3; heart ${avg(r => r.heart)}`);
 if (errs.length) console.log('page errors:', errs.slice(0, 3).join(' / '));
 await b.close().catch(() => {});

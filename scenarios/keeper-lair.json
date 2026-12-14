@@ -2,7 +2,7 @@
  "v": 1,
  "title": "The Keeper's Lair",
  "subtitle": "Realm one: Merrimoor. The Headmaster of the Academy of Malice will see you now.",
- "intro": "You are an apprentice dungeon keeper with no body: only gold, imps and a hand from above. The Headmaster teaches one lesson at a time at the top of the screen; ask him anything there. Click an imp and tell it what to dig, or use ▦ Mark.",
+ "intro": "You are an apprentice dungeon keeper with no body: only gold, kobolds and a hand from above. The Headmaster teaches one lesson at a time at the top of the screen; ask him anything there. Click a kobold and tell it what to dig, or use ▦ Mark.",
  "live": true,
  "pace": "busy",
  "time": "08:00",
@@ -233,12 +233,12 @@
   }
  ],
  "groups": {
-  "imps": {
-   "name": "the imps",
+  "kobolds": {
+   "name": "the kobolds",
    "members": [
-    "imp1",
-    "imp2",
-    "imp3"
+    "kobold1",
+    "kobold2",
+    "kobold3"
    ],
    "autonomy": "rails",
    "description": "the keeper's diggers"
@@ -273,33 +273,33 @@
  ],
  "agents": [
   {
-   "id": "imp1",
-   "model": "imp",
+   "id": "kobold1",
+   "model": "kobold",
    "hostile": false,
    "job": "keeper_imp",
-   "personality": "An imp: a small red digger that serves the keeper without wages.",
+   "personality": "A kobold: a small scaly digger that serves the keeper without wages, yapping as it works.",
    "at": [
     1,
     -5
    ]
   },
   {
-   "id": "imp2",
-   "model": "imp",
+   "id": "kobold2",
+   "model": "kobold",
    "hostile": false,
    "job": "keeper_imp",
-   "personality": "An imp: a small red digger that serves the keeper without wages.",
+   "personality": "A kobold: a small scaly digger that serves the keeper without wages, yapping as it works.",
    "at": [
     -1,
     -5
    ]
   },
   {
-   "id": "imp3",
-   "model": "imp",
+   "id": "kobold3",
+   "model": "kobold",
    "hostile": false,
    "job": "keeper_imp",
-   "personality": "An imp: a small red digger that serves the keeper without wages.",
+   "personality": "A kobold: a small scaly digger that serves the keeper without wages, yapping as it works.",
    "at": [
     0,
     -4
@@ -315,11 +315,11 @@
    {
     "id": "gold",
     "show": "vein",
-    "say": "Ah. The new apprentice. I am the Headmaster, and this damp hole is your examination. Lesson one: gold, the only thing your future servants love. Your imps are standing about like ornaments. Click one and tell it to dig out the gold east of the heart, or mark the glittering rock yourself with ▦ Mark, then dig.",
+    "say": "Ah. The new apprentice. I am the Headmaster, and this damp hole is your examination. Lesson one: gold, the only thing your future servants love. Your kobolds are standing about like ornaments. Click one and tell it to dig out the gold east of the heart, or mark the glittering rock yourself with ▦ Mark, then dig.",
     "goal": "Dig out 2 squares of gold ({veinsDug}/2)",
     "done": "veinsDug >= 2",
-    "hint": "Still nothing? Click an imp (the little red ones by the heart), and in the box at the bottom type: dig out the gold east of the heart.",
-    "praise": "Adequate. The imps carry the gold to your heart, which holds a pitiful 100."
+    "hint": "Still nothing? Click a kobold (the small scaly ones by the heart), and in the box at the bottom type: dig out the gold east of the heart.",
+    "praise": "Adequate. The kobolds carry the gold to your heart, which holds a pitiful 100."
    },
    {
     "id": "treasury",
@@ -327,19 +327,19 @@
      "treasury"
     ],
     "show": "cavern",
-    "say": "Lesson two: a treasury. Gold that does not fit in the heart is simply lost, and I deduct marks for waste. Mark a treasury of at least 3 by 3 on open floor: the cavern to the east has room. It costs 2 gold a square, paid as your imps claim it. Or tell an imp: a 3 by 3 treasury in the cavern.",
+    "say": "Lesson two: a treasury. Gold that does not fit in the heart is simply lost, and I deduct marks for waste. Mark a treasury of at least 3 by 3 on open floor: the cavern to the east has room. It costs 2 gold a square, paid as your kobolds claim it. Or tell a kobold: a 3 by 3 treasury in the cavern.",
     "goal": "Build a treasury of 9 squares ({rooms.treasury}/9)",
     "done": "rooms.treasury >= 9",
-    "hint": "▦ Mark, then treasury, then drag over the open floor of the cavern. Or say it to an imp.",
+    "hint": "▦ Mark, then treasury, then drag over the open floor of the cavern. Or say it to a kobold.",
     "praise": "A vault. How bourgeois. Every square of it holds 40 more gold."
    },
    {
     "id": "portal",
     "show": "portal",
-    "say": "Lesson three. A dungeon without servants is a cellar. The portal lies south of your heart, sealed behind rock. Dig through to it: creatures only come through a portal that opens into your dungeon. Tell an imp: dig a tunnel to the portal.",
+    "say": "Lesson three. A dungeon without servants is a cellar. The portal lies south of your heart, sealed behind rock. Dig through to it: creatures only come through a portal that opens into your dungeon. Tell a kobold: dig a tunnel to the portal.",
     "goal": "Open the way to the portal",
     "done": "portalOpen",
-    "hint": "The portal is the purple ring south of the heart. Two squares of rock stand between them. Mark them for digging, or tell an imp: dig a tunnel to the portal.",
+    "hint": "The portal is the purple ring south of the heart. Two squares of rock stand between them. Mark them for digging, or tell a kobold: dig a tunnel to the portal.",
     "praise": "There. Can you smell it? Ambition, and wet goblin."
    },
    {
@@ -351,7 +351,7 @@
     "say": "Creatures want a bed before they want you. Mark a lair, 3 by 3 at least; each creature takes a bed. Lairs cost 3 gold a square.",
     "goal": "Build a lair of 9 squares ({rooms.lair}/9)",
     "done": "rooms.lair >= 9",
-    "hint": "▦ Mark, lair, and drag over 3 by 3 squares of open floor. Or tell an imp: a 3 by 3 lair in the cavern.",
+    "hint": "▦ Mark, lair, and drag over 3 by 3 squares of open floor. Or tell a kobold: a 3 by 3 lair in the cavern.",
     "praise": "Beds. Lumpy ones, I hope."
    },
    {
@@ -373,10 +373,10 @@
      "slap"
     ],
     "show": "creature",
-    "say": "Lesson six: management. Pick a creature or an imp up with ✋ Hand and put it down elsewhere with 👇 Drop. Then slap an imp with 👋 Slap: frightened imps dig twice as fast. Slapped creatures sulk, so ration it. And they talk back: click one and speak to it.",
-    "goal": "Pick someone up and drop them ({drops}/1), and slap an imp ({slaps}/1)",
+    "say": "Lesson six: management. Pick a creature or a kobold up with ✋ Hand and put it down elsewhere with 👇 Drop. Then slap a kobold with 👋 Slap: frightened kobolds dig twice as fast. Slapped creatures sulk, so ration it. And they talk back: click one and speak to it.",
+    "goal": "Pick someone up and drop them ({drops}/1), and slap a kobold ({slaps}/1)",
     "done": "drops >= 1 && slaps >= 1",
-    "hint": "Press ✋ Hand, click a creature; then 👇 Drop and click a square. Then 👋 Slap and click an imp.",
+    "hint": "Press ✋ Hand, click a creature; then 👇 Drop and click a square. Then 👋 Slap and click a kobold.",
     "praise": "Good. Fear is a management style."
    },
    {
@@ -385,10 +385,10 @@
      "heal"
     ],
     "show": "cavern",
-    "say": "Creatures work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a council, which is as tedious as it sounds. Now attract a second creature: more beds in the lair, or a bigger treasury draws a kobold.",
+    "say": "Creatures work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a council, which is as tedious as it sounds. Now attract a second creature: more beds in the lair, or a bigger treasury draws a gnoll.",
     "goal": "Have 2 creatures ({creatures}/2)",
     "done": "creatures >= 2",
-    "hint": "A kobold comes to a treasury of 9 squares or more, with a bed free. Make the lair bigger for more beds.",
+    "hint": "A gnoll comes to a treasury of 9 squares or more, with a bed free. Make the lair bigger for more beds.",
     "praise": "Two. A gang. I am almost proud."
    },
    {
@@ -400,7 +400,7 @@
     "say": "Heroes will come soon; Merrimoor always sends someone. A dead hero is worth 15 gold. A captured one is worth a great deal more. Build a prison, 3 by 3: heroes your creatures strike down are dragged there instead of buried. Prisons cost 4 gold a square.",
     "goal": "Build a prison of 9 squares ({rooms.prison}/9)",
     "done": "rooms.prison >= 9",
-    "hint": "▦ Mark, prison, 3 by 3 on open floor. Or tell an imp: a 3 by 3 prison in the cavern. Dig more gold if you are short.",
+    "hint": "▦ Mark, prison, 3 by 3 on open floor. Or tell a kobold: a 3 by 3 prison in the cavern. Dig more gold if you are short.",
     "praise": "Cells. Damp ones. Splendid."
    },
    {

@@ -72,8 +72,8 @@ ok('the heart takes damage, never below 0', R.heart(-30) === 70 && R.heart(-200)
 const d = R.data(), R2 = createKeeper({ now }); R2.load(d);
 ok('save and load', R2.count() === R.count() && R2.researchPoints() === R.researchPoints() && R2.heart() === 0);
 // raids: the party grows with the dungeon and the day; the creatures go in together
-const few = heroParty({ day: 1, creatures: [{ kind: 'goblin' }, { kind: 'goblin' }] }), five = heroParty({ day: 1, creatures: ['goblin', 'orc', 'warlock', 'dwarf', 'kobold'].map(kind => ({ kind })) });
-const late = heroParty({ day: 6, creatures: ['goblin', 'orc', 'warlock', 'dwarf', 'kobold'].map(kind => ({ kind })) });
+const few = heroParty({ day: 1, creatures: [{ kind: 'goblin' }, { kind: 'goblin' }] }), five = heroParty({ day: 1, creatures: ['goblin', 'orc', 'warlock', 'dwarf', 'gnoll'].map(kind => ({ kind })) });
+const late = heroParty({ day: 6, creatures: ['goblin', 'orc', 'warlock', 'dwarf', 'gnoll'].map(kind => ({ kind })) });
 ok('heroes: at least two against a small dungeon, more against a bigger one, stronger as the days pass', few.heroes.length === RAID.minHeroes && five.heroes.length > few.heroes.length && late.hp > five.hp && late.heroes.length <= RAID.maxHeroes, `${few.heroes.length}, ${five.heroes.length} (${five.hp} hp), day 6: ${late.heroes.length} (${late.hp} hp)`);
 ok('heroes: a knight, an adventurer, a mage in turn', five.heroes.slice(0, 3).map(h => h.kind).join() === 'knight,adventurer,mage');
 ok('muster: not while only 1 of 5 stands at the heart', !musterReady({ atMuster: 1, total: 5 }));
