@@ -58,6 +58,8 @@ const r = await page.evaluate(async SECONDS => {
   const frames = []; let lastF = performance.now(), fOn = true;
   const raf = () => { const n = performance.now(); frames.push(n - lastF); lastF = n; if (fOn) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
   const longs = []; let po; try { po = new PerformanceObserver(l => l.getEntries().forEach(e => longs.push([e.startTime, e.duration]))); po.observe({ type: 'longtask', buffered: false }); } catch {}
+  // what ran in the slow frames (Long Animation Frames: the scripts by file and function)
+  const loafs = []; let lo; try { lo = new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 200) loafs.push({ at: Math.round(e.startTime), ms: Math.round(e.duration), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), scripts: (e.scripts || []).filter(x => x.duration > 30).sort((a, b) => b.duration - a.duration).slice(0, 3).map(x => `${Math.round(x.duration)}ms ${x.invoker || ''} ${(x.sourceFunctionName || '?')}@${String(x.sourceURL || '').split('/').pop().split('?')[0]}:${x.sourceCharPosition ?? ''}`) }); })); lo.observe({ type: 'long-animation-frame', buffered: false }); } catch {}
   const blows = {}, C = window.tablefolkCombat, atk0 = C.attack;
   C.attack = (g, t) => { const id = g === S.playerAvatar ? 'player' : g.id; blows[id] = (blows[id] || 0) + 1; return atk0(g, t); };
   const spans = []; const time = (o, k, name) => { const f = o?.[k]; if (typeof f !== 'function') return; o[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); const end = () => { const d = performance.now() - t; if (d > 150) spans.push([name, Math.round(t - tStart0), Math.round(d)]); }; if (r?.then) r.then(end, end); else end(); return r; }; };
@@ -96,13 +98,14 @@ const r = await page.evaluate(async SECONDS => {
     if (playerStep(dir)) out.steps++; else { out.stepsRefused++; (out.refusedWhy ||= {})[why] = (out.refusedWhy[why] || 0) + 1; }
     await sleep(120);
   }
-  clearInterval(sampler); fOn = false; po?.disconnect(); C.attack = atk0;
+  clearInterval(sampler); fOn = false; po?.disconnect(); lo?.disconnect(); C.attack = atk0;
   const sorted = frames.slice(5).sort((a, b) => a - b), pct = p => Math.round(sorted[Math.floor(sorted.length * p)] || 0);
   out.frames = { n: sorted.length, p50: pct(.5), p95: pct(.95), worst: Math.round(sorted.at(-1) || 0), hitches100: sorted.filter(x => x > 100).length, hitches250: sorted.filter(x => x > 250).length };
   out.longTasks = { n: longs.length, worst: Math.round(Math.max(0, ...longs.map(x => x[1]))), total: Math.round(longs.reduce((a, b) => a + b[1], 0)) };
   const sg = swingGaps.sort((a, b) => a - b); out.swingGap = sg.length ? { median: Math.round(sg[sg.length >> 1]), worst: Math.round(sg.at(-1)) } : null;
   out.hpLost = (hp0 ?? 0) - (S.player?.hp ?? 0); out.blows = blows;
   out.spans = spans.slice(0, 12); out.longList = longs.filter(x => x[1] > 200).map(x => [Math.round(x[0] - tStart0), Math.round(x[1])]).slice(0, 12); 
+  out.slowFrames = loafs.map(x => ({ ...x, at: Math.round(x.at - tStart0) })).slice(0, 10);
   out.modelTurns = turns.length; out.firstTurnMs = turns[0]?.t ?? null; out.turnSample = turns.slice(0, 6);
   if (heldSince != null) { out.longestHeld = Math.max(out.longestHeld, performance.now() - heldSince); out.heldTotal += performance.now() - heldSince; }
   out.hpEnd = S.player?.hp; out.wolvesDown = S.characters.filter(c => c.defeated && (c._threat || /wolf/i.test(c.charModel || ''))).length;

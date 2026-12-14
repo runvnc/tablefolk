@@ -77,7 +77,7 @@
     ['books.js?v=20261211p'],
     ['book-reader.js?v=20261206b'],
     ['debug-panel.js?v=20261206c'],
-    ['mind.js?v=20261206a'],
+    ['mind.js?v=20261213a'],
     ['uses.js?v=20261211s'],
     ['roles.js?v=20261120c'],
     ['play.js?v=20261213a'],

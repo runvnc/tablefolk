@@ -345,7 +345,14 @@
   // ambitious character looks on its own when someone new comes into view,
   // or every 12 of its turns, so what it sees becomes memory without the
   // model having to think of look(). One picture at a time.
-  let glancing = false;
+  // (a glance renders the character's view and reads the canvas back on the main thread: 0.1-1.5 s with WebGPU,
+  // the whole game stopped. 2026-12-13, measured on a rented RTX 3060, a fight with OpenRouter: a 1.47 s freeze.
+  // So: never in a fight, never while the player is walking or acting, at most one every 15 s among everyone)
+  let glancing = false, lastGlanceAt = -1e9, playerActedAt = -1e9;
+  addEventListener('tablefolk-player-turn', () => { playerActedAt = performance.now(); });
+  const fightNear = g => { const pl = state.playerAvatar, pp = pl && (pl.logicalPos || pl.root.position);
+    return state.characters.some(c => !c.defeated && (c._threat || window.tablefolkPlay?.isHostile?.(c)) && [g, pl].some(o => { const a = o && (o.logicalPos || o.root?.position), b = c.logicalPos || c.root.position; return a && Math.hypot(a.x - b.x, a.z - b.z) <= 10; })) || !!(pp && pl.turnMove); };
+  const glanceCalm = g => performance.now() - playerActedAt > 1500 && !fightNear(g);
   function maybeGlance(g) {
     const V = window.tablefolkVision, m = mindOf(g);
     if (glancing || planning || reflecting || !V?.available?.() || tier(g) === 'basic' || state.glances === false || getBrainConfig(g.id).defeated) return;
@@ -355,8 +362,9 @@
     const fresh = seen.filter(id => !(m.seenIds || []).includes(id));
     m.seenIds = seen;
     if (!fresh.length && m.turn - (m.lastGlance ?? -99) < 12) return;
-    m.lastGlance = m.turn; glancing = true;
-    setTimeout(() => Promise.resolve(V.lookFor(g)).catch(e => console.warn('[mind] glance', e)).finally(() => { glancing = false; }), 300);
+    if (performance.now() - lastGlanceAt < 15000 || !glanceCalm(g)) return;
+    m.lastGlance = m.turn; glancing = true; lastGlanceAt = performance.now();
+    setTimeout(() => { if (!glanceCalm(g)) { glancing = false; return; } Promise.resolve(V.lookFor(g)).catch(e => console.warn('[mind] glance', e)).finally(() => { glancing = false; }); }, 300);
   }
 
   // how a memory reads on the card: what it was told or thought is marked as such
