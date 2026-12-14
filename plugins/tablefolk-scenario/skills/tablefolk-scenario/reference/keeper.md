@@ -58,6 +58,65 @@ open:
 | library | bookcases, lecterns | research: a session every 45 game minutes, 2 points per level; 20 unlocks ⚡ Lightning | warlocks (9) |
 | workshop | anvils, workbenches | crafting: a session every game hour, 1 point per level; a trap every 6 | dark dwarves (9) |
 | prison | cages, chains | a hero struck down is dragged here (one per square) and rises as a skeleton in your service two game hours later | spiders (6) |
+| torture chamber | chains; a device beside each captive | questioning prisoners (below) | a dark mistress (9) |
+
+Rooms cost gold a square as the imps claim them (lair 3, hatchery 3, treasury 2,
+training 4, library 5, workshop 5, prison 4, torture 6); short of gold, the imps
+wait and a toast says so.
+
+## Orders in words
+
+Type to an imp (or into the Mark box) what to dig or build: "dig out the gold
+east of the heart", "a 3 by 3 library next to the lair", "dig a tunnel to the
+portal", "a big treasury west of the heart". Code reads it first
+(`packages/keeper/keeper-plan.js`), and a model only when code can't. The plan
+becomes marks; the imp says what it marked, or asks where. Tunnels and rooms
+start only from ground joined to the heart.
+
+## The Headmaster: lessons
+
+`"keeper": { "realm": "Merrimoor", "unlocked": ["dig"], "lord": { "name": "Sir Pleasance" }, "lessons": [...] }`
+turns a realm into a guided one (`packages/keeper/keeper-mentor.js`). The
+Headmaster of the Academy of Malice gives one lesson at a time. The lesson line
+is at the top (click it to read the lesson again), with his message at the
+bottom and "👁 Show me". Rooms and powers unlock as lessons name them, and all
+of them unlock when the last lesson is done. A lesson:
+
+- `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord).
+- `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
+- Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
+
+With a model, he also answers "Ask the Headmaster…", seeing the dungeon, the
+lesson and the rules. He makes an aside about events, at most one a minute,
+and writes a report card when the realm is won. With no model, the lessons
+and hints still run, and a question gets the lesson's hint.
+
+## The torture chamber
+
+PG-13 and comic: the devices are the Tickle Rack, the Feather Wheel and the
+Bard. Lift a prisoner with ✋ and drop them in the chamber. A device wears them
+down each game quarter hour.
+
+- **Questioning.** Type to the captive: your words are a tactic (threaten,
+  bribe, flatter, reason, mock, kindness, or a plain question). Each kind of hero
+  has a weakness that works three times as well and a dislike that hardens them
+  (adventurers: bribes, they hate flattery; knights: reason or flattery, they hate
+  mockery; mages: mockery or reason, they hate threats). A spoken turn counts
+  for about half a device turn, at most one every 8 seconds.
+- **Breaking.** Broken, a hero tells a secret that code chose and code
+  applies: the Lord's armour is on back to front (the Lord comes at half
+  health), a walled-up seam of gold (gold veins appear), or the village pays
+  its heroes late (prisoners are easier to win over). The model only puts it
+  into words. It is told not to give anything away before the code says the
+  hero broke.
+- **Afterwards.** A broken hero with weak faith, worn down further, changes
+  sides as a renegade. One whose stamina runs out on the rack gives up the ghost
+  and serves you as a ghost.
+- **Your own creatures.** They can go in too: they lose happiness, and the
+  rest work faster for an hour out of fear.
+- **Guards.** A model's line that refuses the role or turns gory is replaced by
+  a written one.
 
 ## Creatures
 
@@ -171,10 +230,17 @@ Possession is not built.
 - `"flags": { "keeper_rooms": [{ "kind": "lair", "x0": -13, "x1": -9, "z0": -7, "z1": -2 }] }`:
   rooms finished at the start.
 - `"resources": { "gold": { "start": 80 } }`; `"wallHeight": 1.5` for low rock.
-- Events: `tablefolk-keeper` `{ what: 'dug' | 'room' | 'arrived' | 'left' | 'payday' | 'paid' | 'missed' | 'council' | 'research' | 'dropped' | 'fallen', ... }`.
+- Events: `tablefolk-keeper` `{ what: 'dug' | 'room' | 'arrived' | 'left' | 'payday' | 'paid' | 'missed' | 'council' | 'research' | 'dropped' | 'fallen' | 'order' | 'asked' | 'torture' | 'confessed' | 'converted' | 'died' | 'won', ... }`.
 - `window.tablefolkKeeper` (tests): `rules` (the keeper-core state), `isRock`,
   `veins()`, `makeRoom(kind, cells)`, `payday()`, `payWages()`, `missedPay()`,
   `holdCouncil()`, `lastCouncil()`, `arrive(kind)`, `attract()`, `drop(x, z)`,
   `held()`, `rally()`, `callOff()`, `hatch()`, `capacity()`, `traps()`,
-  `prisoners()`, `prisonTick()`, `showPanel()`, `quarter()`.
+  `prisoners()`, `prisonTick()`, `showPanel()`, `quarter()`, `order(text)`,
+  `planMap()`, `mentor` (`index()`, `lesson()`, `done()`, `ask(q)`, `history()`),
+  `stats()`, `tally`, `chamber`, `turn(g, words)`, `interrogate(g, words)`,
+  `tortureLog`.
+- Tests: `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
+  `tools/keeper-torture-test.mjs` (Node); `tools/browser-test/keeper-lessons-test.mjs`
+  (realm one played through), `tools/browser-test/keeper-torture-ai-test.mjs`
+  (the chamber with a model).
 - The numbers are `RULES` and `KINDS` in `packages/keeper/keeper-core.js`.
