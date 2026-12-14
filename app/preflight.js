@@ -93,7 +93,7 @@
     ['modes-core.js?v=20261203a'],
     ['modes.js?v=20261213c'],
     ['plan-core.js?v=20261127f'],
-    ['orders-core.js?v=20261127c'],
+    ['orders-core.js?v=20261213a'],
     ['weather.js?v=20261127b'],
     ['powers.js?v=20261203a'],
     ['designate.js?v=20261213a'],

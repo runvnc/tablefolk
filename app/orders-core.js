@@ -96,7 +96,12 @@
       const id = typeof worker === 'string' ? worker : worker.id, h = claimOf(id); byWorker.delete(id); if (!h) return null;
       const c = h.cell; c.by = null;
       if (h.d.standing) { c.st = 'open'; c.served = now(); }
-      else { c.st = 'done'; c.doneAt = now(); }
+      else {
+        c.st = 'done'; c.doneAt = now();
+        // the ground changed: squares next to this one that were given up as out of reach (a tunnel's far end,
+        // before its near end was dug) get a fresh start, in every designation
+        for (const d of all) if (d.status === 'open' || d.status === 'failed') for (const o of d.cells) if (o.st === 'blocked' && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) === 1) { o.st = 'open'; o.fails = 0; o.until = 0; d.status = 'open'; }
+      }
       settle(h.d); return h;
     }
     function cancel(id) {
