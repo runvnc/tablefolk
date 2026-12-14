@@ -16,7 +16,16 @@ const shot = async n => { if (SHOTS) { await page.screenshot({ path: `${SHOTS}/$
 const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
 const lesson = () => ev(() => ({ i: tablefolkKeeper.mentor.index(), id: tablefolkKeeper.mentor.lesson()?.id, done: tablefolkKeeper.mentor.done(), obj: document.querySelector('#kMentor .kObj')?.textContent, msg: document.querySelector('#kMentor .kMsg:not([hidden]) .kText')?.textContent || '' }));
 const until = async (id, ms = 180000) => { const end = Date.now() + ms; while (Date.now() < end) { const l = await lesson(); if (l.id === id || (id === 'won' && l.done)) return l; await page.waitForTimeout(1000); } return lesson(); };
-const tell = async (who, text) => { await ev(([w, t]) => { const g = state.characters.find(c => c.id === w); tablefolk.selectCharacter(g); document.getElementById('chatTo').value = w; document.getElementById('chatInput').value = t; }, [who, text]); await page.click('#chatSend'); await page.waitForTimeout(1500); return ev(() => (window.__says || []).slice(-2).join(' | ')); };
+// (the chat box's Send is wired a few seconds after load: a line sent earlier is dropped, so try again until the imp answers)
+const tell = async (who, text) => {
+  for (let i = 0; i < 4; i++) {
+    const n0 = await ev(() => (window.__says || []).length);
+    await ev(([w, t]) => { const g = state.characters.find(c => c.id === w); tablefolk.selectCharacter(g); document.getElementById('chatTo').value = w; document.getElementById('chatInput').value = t; }, [who, text]);
+    await page.click('#chatSend');
+    for (let k = 0; k < 8; k++) { await page.waitForTimeout(500); if (await ev(n => (window.__says || []).length > n, n0)) return ev(() => (window.__says || []).slice(-2).join(' | ')); }
+  }
+  return ev(() => (window.__says || []).slice(-2).join(' | '));
+};
 
 await page.addInitScript(() => { try { localStorage.setItem('tablefolkTtsEnabled', '0'); } catch {} });
 await page.goto(`${BASE}/app/?t=${Date.now()}&intro=0${NOMODEL ? '&model=none' : ''}&scenario=/scenarios/keeper-lair.json`);
@@ -55,12 +64,14 @@ l = await until('hatchery', 150000); ok(`lesson 5 (hatchery) after ${secs()} s`,
 said = await tell('imp1', 'build a 3 by 3 hatchery next to the lair');
 ok('hatchery ordered', /hatchery/i.test(said), said);
 // gold may run short: the lesson's own lesson; dig more if it does
+// a player pays on pay day (lesson 7 says so)
+const pay = setInterval(() => ev(() => { if (tablefolkKeeper.rules.pending?.()) tablefolkKeeper.payWages(); }).catch(() => {}), 3000);
 const dig = setInterval(() => ev(() => { if (tablefolkResources.get('gold') < 30 && !tablefolkDesignate.list().some(d => d.kind === 'dig' && d.status === 'open')) tablefolkKeeper.order('dig out the gold'); }).catch(() => {}), 8000);
 await ev(() => tablefolkModes?.setSpeed?.(4));
 l = await until('hand', 240000); ok(`lesson 6 (hand and slap) after ${secs()} s`, l.id === 'hand', l.obj);
 await ev(() => tablefolkModes?.setSpeed?.(1));
 await shot('L6-hand');
-const pw = await ev(async () => { const g = state.characters.find(c => !c._threat && tablefolkKeeper.rules.get(c.id)); const imp = state.characters.find(c => c.id === 'imp2'); const p = g.logicalPos || g.root.position; const a = await tablefolkPowers.use('hand', { who: g, x: Math.round(p.x), z: Math.round(p.z) }); const d = tablefolkKeeper.drop(Math.round(p.x) + 1, Math.round(p.z)); const ip = imp.logicalPos || imp.root.position; const s = await tablefolkPowers.use('slap', { who: imp, x: Math.round(ip.x), z: Math.round(ip.z) }); return JSON.stringify([a, d, s]).slice(0, 300); });
+const pw = await ev(async () => { const g = state.characters.find(c => !c._threat && tablefolkKeeper.rules.get(c.id)) || state.characters.find(c => c._keeperImp); const imp = state.characters.find(c => c.id === 'imp2'); const p = g.logicalPos || g.root.position; const a = await tablefolkPowers.use('hand', { who: g, x: Math.round(p.x), z: Math.round(p.z) }); const d = tablefolkKeeper.drop(Math.round(p.x) + 1, Math.round(p.z)); const ip = imp.logicalPos || imp.root.position; const s = await tablefolkPowers.use('slap', { who: imp, x: Math.round(ip.x), z: Math.round(ip.z) }); return JSON.stringify([a, d, s]).slice(0, 300); });
 l = await until('grow', 20000); ok('lesson 7 (two creatures) after the hand and a slap', l.id === 'grow', l.obj + ' ' + pw);
 await ev(() => tablefolkModes?.setSpeed?.(4));
 l = await until('prison', 300000); ok(`lesson 8 (prison) after ${secs()} s`, l.id === 'prison', l.obj);
@@ -84,7 +95,7 @@ if (l.id === 'question') {
 l = await until('lord', 240000); ok(`lesson 11 (the Lord) after ${secs()} s`, l.id === 'lord', l.obj);
 await page.waitForTimeout(45000); await shot('L11-lord');
 l = await until('won', 300000); ok(`the realm is won after ${secs()} s`, l.done, l.obj);
-clearInterval(dig);
+clearInterval(dig); clearInterval(pay);
 await page.waitForTimeout(25000);
 const card = await ev(() => document.querySelector('#kMentor .kMsg:not([hidden]) .kText')?.textContent || '');
 ok('the report card', /grade|[A-F]\b/i.test(card), card.slice(0, 400));

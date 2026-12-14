@@ -78,10 +78,14 @@ export default function (api) {
   const isRock = (x, z) => rock.has(key(x, z));
   const openSide = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !isRock(x + dx, z + dz) && W.cellPassable?.(x + dx, z + dz));
   // what the hand of a builder can stand beside to dig a square
+  // where to stand to work a square: beside it, and somewhere the worker can walk to (the nearest side as the crow
+  // flies was once inside the sealed portal chamber, and the tunnel's far end failed for good)
   function standFor(g, x, z) {
-    const p = posOf(g);
-    return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: x + dx, z: z + dz })).filter(c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g))
-      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null;
+    const p = posOf(g), from = new (BAB().Vector3)(Math.round(p.x), 0, Math.round(p.z));
+    const cand = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: x + dx, z: z + dz })).filter(c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g))
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    for (const c of cand) { if (Math.round(p.x) === c.x && Math.round(p.z) === c.z) return c; try { const r = W.findRoute?.(from, new (BAB().Vector3)(c.x, 0, c.z)); if (!W.findRoute || r?.length) return c; } catch { return c; } }
+    return null;
   }
 
   // ---------------------------------------------------------------- what you see: rock blocks, gold, the heart, the portal
@@ -521,7 +525,8 @@ export default function (api) {
     R.remove(g.id); despawn(g);
     return { ms: 5000 };
   }
-  function despawn(g) { try { W.disposeCharacter?.(g); } catch {} api.state.characters = api.state.characters.filter(x => x !== g); try { api.state.brainConfigs.delete(g.id); W.refreshAgentSelect?.(); } catch {} }
+  // (the package api's despawn: the keeper's own left a prisoner turned skeleton standing, back on its feet, in the prison)
+  function despawn(g) { api.despawn(g); }
   async function urgent(g, s, j) {
     if (!on) return null;
     if (held.includes(g)) return { ms: 1500 };
