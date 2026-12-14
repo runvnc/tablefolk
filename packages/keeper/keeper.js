@@ -387,6 +387,8 @@ export default function (api) {
     const s = ROOM[kind];
     designations[kind] = {
       label: s.label, shape: 'rect', color: s.color, ground: 'floor', jobs: ['keeper_imp'], maxWorkers: 3, description: s.description,
+      // a square is taken up only when its gold is there: short of gold, the imps dig instead of standing about
+      ready: () => { const cost = COST[kind] || 0; if (!cost || api.resource('gold') >= cost) return true; if (performance.now() - noGoldToast > 20000) { noGoldToast = performance.now(); toast(`Not enough gold to claim the ${s.label} (${cost} gold a square). Dig out more gold.`, 'warn'); } return false; },
       accept: (x, z) => isRock(x, z) ? 'rock (dig it first)' : roomOf(x, z) ? 'already a room' : ['heart', 'portal', 'hero_gate'].some(id => inPlace(placeNamed(id), x, z)) ? 'the heart, the portal or the gate' : true,
       async run(g, c, ctx) {
         if (roomOf(c.x, c.z)) return { done: true, ms: 200 };
@@ -1096,7 +1098,8 @@ export default function (api) {
       bounds: { x0, x1, z0, z1 },
       places: places().filter(p => p.x0 != null).map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 })),
       isRock, isVein: (x, z) => veins.has(key(x, z)), isEdge: (x, z) => edge.has(key(x, z)) || x <= x0 || x >= x1 || z <= z0 || z >= z1,
-      isOpen: (x, z) => ours.has(key(x, z)) && (fixed(x, z) || !!W.cellPassable?.(x, z)),
+      // (a square to dig from must be one an imp can stand on: not the heart's crystals or a torch stand)
+      isOpen: (x, z) => ours.has(key(x, z)) && !!W.cellPassable?.(x, z),
       isFloor: (x, z) => ours.has(key(x, z)) && !roomOf(x, z) && !fixed(x, z) && !!W.cellPassable?.(x, z),
     };
   }
