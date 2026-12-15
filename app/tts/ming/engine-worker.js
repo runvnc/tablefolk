@@ -10,8 +10,12 @@
 // here, so the page never hears of them (a worker may start workers).
 import { startRuntime, loadParts, fetchOk, describe } from './dist/host/loader.js';
 import { ComputePool, SPAWN_COMPUTE } from './host/compute.js';
+import { MIRROR, firstReachable, sourceLabel } from '../../../libs/models/index.js';
 
-const MODEL = 'https://huggingface.co/fusorlabs/ming-3.0-tts-0.5b-web/resolve/main/';
+const REV = '62588575d91dceb33822fe1e3925e748393c6b3e';
+const HF_BASE = `https://huggingface.co/fusorlabs/ming-3.0-tts-0.5b-web/resolve/${REV}/`;
+// Tablefolk's R2 mirror of the same files (Hugging Face's layout, SHA-256 checked; tools/r2-copy/ming.json)
+const MIRROR_BASE = `${MIRROR}ming/hf/fusorlabs/ming-3.0-tts-0.5b-web/resolve/${REV}/`;
 const IN_RATE = 44100, OUT_RATE = 24000;
 const pool = new ComputePool(m => post({ type: 'error', fatal: true, error: 'Ming: a compute thread crashed: ' + m }));
 // the runtime's own postMessage to its parent: the compute pool's spawn requests stay in this worker
@@ -23,7 +27,13 @@ const status = (text, state = 'loading') => post({ type: 'status', status: text,
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
 async function load(data = {}) {
-  const t0 = performance.now(), base = data.model || MODEL;
+  const t0 = performance.now();
+  let base = data.model || HF_BASE;
+  if (!data.model && data.mirror !== false) {
+    base = await firstReachable([MIRROR_BASE + 'manifest.json', HF_BASE + 'manifest.json']).then(u => u.replace(/manifest\.json$/, ''));
+    if (base === HF_BASE) post({ type: 'note', area: 'voice', text: 'Ming: the Tablefolk mirror did not answer within 8 s: from Hugging Face' });
+  }
+  post({ type: 'note', area: 'voice', text: `Ming's files come from ${sourceLabel(base)} (${new URL(base).host})` });
   if (!self.crossOriginIsolated) post({ type: 'note', area: 'voice', text: 'Ming: the page is not cross-origin isolated, so it runs on one thread (slower than speech)' });
   status('Starting Ming…');
   const manifestText = await (await fetchOk(new URL('manifest.json', base))).text();

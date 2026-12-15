@@ -1,0 +1,3 @@
+[
+  { "repo": "fusorlabs/ming-3.0-tts-0.5b-web", "rev": "62588575d91dceb33822fe1e3925e748393c6b3e", "dest": "ming/hf/", "include": "^(manifest\\.json|tokenizer\\.json|parts/\\d+\\.bin)$" }
+]
