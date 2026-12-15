@@ -1,6 +1,7 @@
 // Ming-3.0-tts-0.5B as a Tablefolk voice engine (pocket-tts-manager.js 'ming-web'): the ming-wasm runtime
-// (fusor-ai, MIT; dist/) on the CPU, streaming. It cannot clone a sample: every voice is a description of the
-// voice and its delivery (Ming's FREEFORM task), which the manager sends as `instruction` with each line.
+// (fusor-ai, MIT; dist/, rebuilt with a cloning patch) on the CPU, streaming. Every line has a description of the
+// voice and its delivery (Ming's FREEFORM task, the manager's `instruction`); a world voice with "ming" data
+// (`clone`) is also cloned from its sample, whose latents and speaker row were made once offline.
 //
 // Speaks the manager's worker protocol (as libs/voice/zonos-web-worker.js does):
 //   in:  load, generate { text, voice, instruction }, stop, set_audio_port, encode_voice / voice_embedding (no-ops)
@@ -65,14 +66,29 @@ function resampler() {
   };
 }
 
-async function generate({ text, voice, instruction }) {
+// a cloned voice ({text, latents, speaker}: base64 little-endian float32, made offline by tools/ming-voices/)
+// as the runtime's request field `reference` (a fusor-ai patch: tools/ming-voices/fusor-ai-clone.patch)
+const references = new Map();
+function referenceFor(clone) {
+  if (!clone?.latents || !clone?.text) return undefined;
+  let r = references.get(clone.latents);
+  if (!r) {
+    const floats = b64 => { const b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return Array.from(new Float32Array(u.buffer)); };
+    r = { text: String(clone.text), latents: floats(clone.latents), speaker: clone.speaker ? floats(clone.speaker) : undefined };
+    references.set(clone.latents, r);
+  }
+  return r;
+}
+
+async function generate({ text, voice, instruction, clone }) {
   text = String(text || '').trim();
   if (!text) { post({ type: 'stream_ended' }); return; }
   const me = { stopped: false }; current = me;
   const desc = String(instruction || '').trim() || 'A warm, natural speaking voice.';
   const t0 = performance.now();
   port?.postMessage({ type: 'reset' }); post({ type: 'generation_started', data: { time: t0, sourceSampleRate: OUT_RATE } });
-  rt.start(JSON.stringify({ text, voice: { freeform: desc }, language: 'English', seed: hash(voice || desc) % 1e9, preset: 'quality' }));
+  const reference = referenceFor(clone);
+  rt.start(JSON.stringify({ text, voice: { freeform: desc }, language: 'English', seed: hash(voice || desc) % 1e9, preset: 'quality', reference }));
   const rs = resampler(); let samples = 0, first = null;
   for (;;) {
     if (me.stopped) { rt.cancel(); break; }

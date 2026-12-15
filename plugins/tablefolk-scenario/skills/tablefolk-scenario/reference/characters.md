@@ -487,9 +487,14 @@ a file or a recording, 3 to 12 seconds of one person):
 ```
 
 A voice can carry `"instruct"`: how it sounds and speaks, in words, for the
-Ming voice engine, which cannot copy a sample ("A deep, cold, cultured British
-male villain: sneering, contemptuous and menacing, speaking slowly"); without
-it Ming uses the gender and `description`. The character's mood is added.
+Ming voice engine ("A deep, cold, cultured British male villain: sneering,
+contemptuous and menacing, speaking slowly"); without it Ming uses the gender
+and `description`. The character's mood is added. Ming in the browser cannot
+turn a sample into a voice itself: a voice it should clone carries `"ming"`
+(the sample's transcript, latents and speaker row), made once from `sample` and
+`text` by the maintainers' `tools/ming-voices/` on a rented machine. With it,
+Ming copies the sample and `instruct` steers the delivery; without it, Ming
+only describes.
 
 A voice can also carry `"rate": 1.15` (plays it faster and higher, up to 2) and
 `"growl": [38, 0.55]` (a fast flutter of its loudness: Hz, depth), applied as

@@ -22,7 +22,7 @@ for (const [who, voice, text] of [['kobold2', 'pack:headmaster', 'Another appren
     const T = tablefolkTTS, dest = T.audioCtx.createMediaStreamDestination(); T.gain.connect(dest);
     const rec = new MediaRecorder(dest.stream, { mimeType: 'audio/webm;codecs=opus' }), parts = []; rec.ondataavailable = e => parts.push(e.data); rec.start();
     const ag = state.characters.find(c => c.id === who); let en = null, sent = null; const z = e => { if (e.detail?.agent === ag) en = e.detail; }; T.addEventListener('speechend', z);
-    const wp = T.worker.postMessage.bind(T.worker); T.worker.postMessage = (m, x) => { if (m?.type === 'generate') sent = m.data.instruction; return wp(m, x); };
+    const wp = T.worker.postMessage.bind(T.worker); T.worker.postMessage = (m, x) => { if (m?.type === 'generate') sent = (m.data.clone ? '[cloned, ' + m.data.clone.frames + ' frames] ' : '[described] ') + m.data.instruction; return wp(m, x); };
     const t = performance.now(); T.speak(ag, text, voice);
     for (let i = 0; i < 900 && !en; i++) await new Promise(r => setTimeout(r, 100));
     await new Promise(r => setTimeout(r, 300)); rec.stop(); await new Promise(r => rec.onstop = r); T.gain.disconnect(dest); T.removeEventListener('speechend', z); T.worker.postMessage = wp;

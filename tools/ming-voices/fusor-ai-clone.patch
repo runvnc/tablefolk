@@ -1,0 +1,204 @@
+diff --git a/models/ming/cli/src/main.rs b/models/ming/cli/src/main.rs
+index 1bce843..5b14bbe 100644
+--- a/models/ming/cli/src/main.rs
++++ b/models/ming/cli/src/main.rs
+@@ -112,6 +112,7 @@ fn main() -> Result<()> {
+                 seed,
+                 language: None,
+                 max_frames: None,
++                reference: None,
+             };
+             say(&mut engine, request, &out)?;
+         }
+diff --git a/models/ming/model/src/prompt.rs b/models/ming/model/src/prompt.rs
+index b3f9c83..e1446e0 100644
+--- a/models/ming/model/src/prompt.rs
++++ b/models/ming/model/src/prompt.rs
+@@ -115,8 +115,10 @@ pub struct Prompter {
+ 
+ pub struct Prompt {
+     pub ids: Vec<u32>,
+-    /// The row whose embedding is the (zero) speaker embedding.
++    /// The row whose embedding is the speaker embedding (zero without a reference).
+     pub speaker_row: usize,
++    /// The first of the reference's latent rows (`ids.len()` minus their count), if any.
++    pub latent_row: Option<usize>,
+ }
+ 
+ impl Prompter {
+@@ -135,6 +137,20 @@ impl Prompter {
+         text: &str,
+         voice: &Voice,
+         language: Option<&Language>,
++    ) -> Result<Prompt, Error> {
++        self.build_with(text, voice, language, None)
++    }
++
++    /// `reference`: a cloned voice's transcript and its number of latent frames
++    /// (`prompt_contract.build_input_ids` with `prompt_text` and `prompt_latent_steps`): the
++    /// transcript goes before the text, and one row per frame after `<audio>`, which the
++    /// session fills with the projected latents.
++    pub fn build_with(
++        &self,
++        text: &str,
++        voice: &Voice,
++        language: Option<&Language>,
++        reference: Option<(&str, usize)>,
+     ) -> Result<Prompt, Error> {
+         let mut ids = Vec::new();
+         let target = language.map(|language| format!("Target language: {}.\n", language.name()));
+@@ -146,14 +162,29 @@ impl Prompter {
+         }
+         let speaker_row = ids.len();
+         let instruction = instruction(voice);
+-        let pieces = [SPEAKER_EMBEDDING, SPEAKER_END, TEXT_PREFIX, text]
++        let transcript = reference.map_or("", |(transcript, _)| transcript);
++        let pieces = [SPEAKER_EMBEDDING, SPEAKER_END, TEXT_PREFIX, transcript, text]
+             .into_iter()
++            .filter(|piece| !piece.is_empty())
+             .chain(TURN_END)
+             .chain([instruction.as_str(), INSTRUCTION_END, AUDIO]);
+         for piece in pieces {
+             self.encode(piece, &mut ids)?;
+         }
+-        Ok(Prompt { ids, speaker_row })
++        let latent_row = match reference {
++            Some((_, frames)) if frames > 0 => {
++                let row = ids.len();
++                // placeholders: every one of these rows is overwritten
++                ids.extend(std::iter::repeat_n(0, frames));
++                Some(row)
++            }
++            _ => None,
++        };
++        Ok(Prompt {
++            ids,
++            speaker_row,
++            latent_row,
++        })
+     }
+ }
+ 
+diff --git a/models/ming/model/src/session.rs b/models/ming/model/src/session.rs
+index f728a63..411a994 100644
+--- a/models/ming/model/src/session.rs
++++ b/models/ming/model/src/session.rs
+@@ -40,6 +40,22 @@ pub struct Request {
+     /// Target language line ("English", "German", …); omitted for the built-in voices.
+     pub language: Option<String>,
+     pub max_frames: Option<usize>,
++    /// A cloned voice (the reference's `prompt_wav` and `prompt_text`, prepared once offline).
++    #[serde(default)]
++    pub reference: Option<Reference>,
++}
++
++/// A voice sample, prepared by the reference implementation: what this runtime leaves out (the
++/// VAE encoder, CAM++ and the speaker projection) has already run.
++#[derive(Debug, Clone, Deserialize)]
++pub struct Reference {
++    /// The sample's transcript.
++    pub text: String,
++    /// The sample's VAE latents, `frames × 64`, in order.
++    pub latents: Vec<f32>,
++    /// `spk_head(CAM++(sample))`, `HIDDEN` values; zero when absent.
++    #[serde(default)]
++    pub speaker: Option<Vec<f32>>,
+ }
+ 
+ #[derive(Debug, Clone, Serialize)]
+@@ -129,6 +145,18 @@ impl Engine {
+             }
+             (Voice::Design(_) | Voice::Freeform(_), _) => Segmentation::Whole,
+         };
++        if let Some(reference) = &request.reference {
++            if reference.latents.is_empty() || reference.latents.len() % LATENT != 0 {
++                return Err(Error::Request(format!(
++                    "the reference's latents must be frames × {LATENT} values"
++                )));
++            }
++            if reference.speaker.as_ref().is_some_and(|row| row.len() != HIDDEN) {
++                return Err(Error::Request(format!(
++                    "the reference's speaker row must hold {HIDDEN} values"
++                )));
++            }
++        }
+         let fragments = text::fragments(&request.text, segmentation);
+         if fragments.is_empty() {
+             return Err(Error::Request("the text has nothing to say".into()));
+@@ -208,16 +236,23 @@ impl Engine {
+     }
+ 
+     fn begin_fragment(&mut self, job: &Job) -> Result<Frame, Error> {
+-        let prompt = self.prompter.build(
++        let reference = job.request.reference.as_ref();
++        let prompt = self.prompter.build_with(
+             &job.fragments[job.fragment],
+             &job.request.voice,
+             job.language.as_ref(),
++            reference.map(|r| (r.text.as_str(), r.latents.len() / LATENT)),
+         )?;
+         if prompt.ids.len() >= LLM_CAPACITY {
+             return Err(Error::Request("the text fragment is too long".into()));
+         }
+         self.vocoder.reset();
+-        let z = self.prefill(&prompt);
++        let z = self.prefill_with(&prompt, reference);
++        // the first frame's history: the reference's last latent (`history_patch_size` 1)
++        let history = reference.map_or_else(
++            || vec![0.0; LATENT],
++            |r| r.latents[r.latents.len() - LATENT..].to_vec(),
++        );
+         let budget = job
+             .request
+             .max_frames
+@@ -228,7 +263,7 @@ impl Engine {
+             position: prompt.ids.len(),
+             budget,
+             z,
+-            history: vec![0.0; LATENT],
++            history,
+         })
+     }
+ 
+@@ -238,6 +273,23 @@ impl Engine {
+ 
+     /// Runs the prompt through the LLM from position 0; returns `z` of its last position.
+     pub fn prefill(&mut self, prompt: &Prompt) -> Vec<f32> {
++        self.prefill_with(prompt, None)
++    }
++
++    /// `prefill` with a reference's speaker row and its latents (through the aggregator) in
++    /// the rows the prompt reserved for them.
++    pub fn prefill_with(&mut self, prompt: &Prompt, reference: Option<&Reference>) -> Vec<f32> {
++        let projected: Vec<f32> = match (reference, prompt.latent_row) {
++            (Some(reference), Some(_)) => reference
++                .latents
++                .as_chunks::<LATENT>()
++                .0
++                .iter()
++                .flat_map(|latent| self.aggregate(latent))
++                .collect(),
++            _ => Vec::new(),
++        };
++        let speaker = reference.and_then(|r| r.speaker.as_deref());
+         let embeddings = self.model.llm.embeddings();
+         for first in (0..prompt.ids.len()).step_by(PREFILL_ROWS) {
+             let rows = (prompt.ids.len() - first).min(PREFILL_ROWS);
+@@ -250,7 +302,16 @@ impl Engine {
+             {
+                 let position = first + offset;
+                 if position == prompt.speaker_row {
+-                    row.fill(0.0);
++                    match speaker {
++                        Some(speaker) => row.copy_from_slice(speaker),
++                        None => row.fill(0.0),
++                    }
++                } else if let Some(latent) = prompt
++                    .latent_row
++                    .and_then(|first| position.checked_sub(first))
++                    .filter(|_| !projected.is_empty())
++                {
++                    row.copy_from_slice(&projected[latent * HIDDEN..(latent + 1) * HIDDEN]);
+                 } else {
+                     embeddings.dequantize_row(prompt.ids[position] as usize, row);
+                 }

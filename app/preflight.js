@@ -44,7 +44,7 @@
     ['loading.js?v=20261210b'],
     ['world-file.js?v=20261206a'],
     ['tts/voice-sample.js?v=20261115b'],
-    ['tts/pocket-tts-manager.js?v=20261215c'],
+    ['tts/pocket-tts-manager.js?v=20261215d'],
     ['tts/tts-ui.js?v=20261215a'],
     ['load-status.js?v=20261202a'],
     ['look.js?v=20261120a'],
