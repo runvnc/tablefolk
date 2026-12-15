@@ -4,6 +4,12 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-15
+
+- Keeper: a capable brain reads every order to a kobold (and the Mark box's words) itself: the whole dungeon as a map, where the kobold stands and faces, the marks made, the last things said to it. It names the work in words that code turns into squares ("4 squares behind me", "the gold near me", "a 3 by 3 treasury east of the heart") or gives exact squares, and writes the kobold's reply; a follow-up ("no, the other wall") within two minutes goes to it too. When nothing comes of an order the kobold says why instead of promising. It goes by the brain's own level, not the kobolds' (their group is on rails, so a strong model had never read an order). `tools/browser-test/keeper-orders-ai-test.mjs`, measured with Gemma 4 26B on OpenRouter: 1-2 s an order.
+- Homes: when the player walks into someone's house, the one who lives there is told at once, by day too ("[event] ... has walked into your home without being invited"), so a model reacts on its next turn; its prompt says "your own home" and who is inside with it. On rails, a daytime "visitor" line (the night's "intruder" line and temper tick stay). Before, only a canned line at night, which above rails was the model's to say and the model was never told.
+- Ming-3.0-tts-0.5B's browser runtime (ming-wasm, MIT, CPU, streaming) is in `app/tts/ming/`, with a test page (`tools/browser-test/ming-web-test.*`); not a voice engine yet.
+
 ## 2026-12-14
 
 - Keeper: the Headmaster no longer says each new lesson twice (once alone, then again after the praise).

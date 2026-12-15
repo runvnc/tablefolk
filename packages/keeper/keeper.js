@@ -46,6 +46,9 @@ export default function (api) {
   const brainUsable = () => { try { return !!W.tablefolk?.brainReady?.() && W.tablefolkBrainInfo?.()?.engine !== 'none' && !new URLSearchParams(location.search).has('art') && !!W.tablefolkLLM && W.tablefolkScenario?.active?.scn?.brain !== 'none'; } catch { return false; } };
   const aboveRails = g => (W.tablefolkAgency?.level?.(g) || 'rails') !== 'rails';
   const words = g => brainUsable() && aboveRails(g);
+  // can the brain read orders against a map? the brain's own level (the player's setting, else Auto's), not the kobolds':
+  // their group is on rails on purpose (code digs and hauls), and that kept a strong model from ever reading an order
+  const brainReads = () => { try { if (!brainUsable()) return false; const A = W.tablefolkAgency, set = A?.setting?.(); if (set && set !== 'auto') return set !== 'rails'; return (A?.brainDefault?.()?.level || 'rails') !== 'rails'; } catch { return false; } };
   const isImp = g => !!g && (g._keeperImp || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || ''));
   const creature = g => g && R.get(g.id);
   const kobolds = () => api.state.characters.filter(c => !c.defeated && isImp(c));
@@ -1282,23 +1285,59 @@ Rules: only rock (# $ *) can be dug, never X. Kobolds reach rock only from open 
 ${past.length ? 'Said before:\n' + past.map(p => `keeper: "${p.order}" / you: "${p.reply}"`).join('\n') + '\n' : ''}
 The keeper says: "${String(text).slice(0, 400)}"
 
-Answer with JSON: {"reply": "what you say back, one or two short sentences, an eager kobold", "dig": [[column, row], ...], "room": {"kind": "<room kind>", "cells": [[column, row], ...]} or null, "only_me": true if you should do it yourself (the order was about where you are), else false}
-If the order cannot be done or is not clear, give an empty "dig", "room": null, and say why or ask in "reply".`;
+Answer with one JSON object: {"reply": "what you say back, one or two short sentences, an eager kobold", "work": <one of the below, or null>, "only_me": true when the order is about where you are (you do it yourself), else false}
+Work you can name in words (the squares are found for you; best when the order is about directions or places):
+  {"act": "from_me", "dir": "ahead" | "behind" | "left" | "right" | "north" | "south" | "east" | "west", "n": <squares long>, "w": <squares wide, 1 for a tunnel>}   rock from where you stand
+  {"act": "gold", "near": "me" | "<place>", "side": "<direction or null>"}   the gold veins nearest there
+  {"act": "tunnel", "to": "<place>"}   a passage through the rock to a place
+  {"act": "dig", "near": "me" | "<place>", "side": "<direction>", "w": 3, "h": 3}   an area of rock beside a place
+  {"act": "room", "kind": "<room kind>", "w": 3, "h": 3, "near": "me" | "<place> or null", "side": "<direction or null>"}
+Or exact squares, when the order points at particular squares on the map: {"act": "squares", "dig": [[column, row], ...], "room": {"kind": "<room kind>", "cells": [[column, row], ...]} or null}
+Places: ${planMap().places.map(p => p.id).join(', ')}.
+If the order cannot be done or is not clear, "work": null, and say why or ask in "reply". Never say you will do work you did not give in "work".`;
     W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g?.id || 'player', kind: 'order' } }));
     const ask = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 700, temperature: .2, agentId: g?.id || 'plan', thinking: false, priority: 3 });
     const out = await Promise.race([ask, new Promise(r => setTimeout(() => r(null), 30000))]).catch(e => { console.warn('[keeper] model order', e); return null; });
     const raw = out?.choices?.[0]?.message?.content || '', m = raw.match(/\{[\s\S]*\}/);
     let o = null; try { o = m && JSON.parse(m[0]); } catch {}
-    if (!o) { console.warn('[keeper] model order: no JSON', raw.slice(0, 200)); return null; }
+    if (!o) { console.warn('[keeper] model order: no JSON', out ? raw.slice(0, 200) : '(no answer in 30 s)', out?.choices?.[0]?.finish_reason || ''); return null; }
     const cellsOf = a => (Array.isArray(a) ? a : []).filter(c => Array.isArray(c) && c.length >= 2 && isFinite(c[0]) && isFinite(c[1])).map(c => B.toCell(+c[0], +c[1]));
-    const seen = new Set(), dig = cellsOf(o.dig).filter(c => { const k = key(c.x, c.z); if (seen.has(k) || !isRock(c.x, c.z) || edge.has(k) || B.pm.isEdge(c.x, c.z) || !mentor.unlocked('dig')) return false; seen.add(k); return true; });
-    let room = null, why = '';
-    if (o.room && ROOM[o.room.kind]) {
-      if (!mentor.unlocked(o.room.kind)) why = `the Headmaster has not taught you the ${ROOM[o.room.kind].label} yet`;
-      else { const rc = cellsOf(o.room.cells).filter(c => !roomOf(c.x, c.z) && (seen.has(key(c.x, c.z)) || B.pm.isFloor(c.x, c.z))); if (rc.length) room = { kind: o.room.kind, cells: rc }; }
+    const okRock = c => isRock(c.x, c.z) && !edge.has(key(c.x, c.z)) && !B.pm.isEdge(c.x, c.z);
+    const w0 = o.work && typeof o.work === 'object' ? o.work : (o.dig || o.room ? { act: 'squares', dig: o.dig, room: o.room } : null);
+    let dig = [], room = null, why = '';
+    const p = g ? posOf(g) : null, cx = p ? Math.round(p.x) : 0, cz = p ? Math.round(p.z) : 0;
+    const face = g?.dir && (Math.round(g.dir.x) || Math.round(g.dir.z)) ? [Math.sign(Math.round(g.dir.x)), Math.sign(Math.round(g.dir.z))] : [0, -1];
+    if (w0 && !mentor.unlocked('dig') && w0.act !== 'room') why = 'the Headmaster has not taught you digging yet';
+    else if (w0?.act === 'squares') {
+      const seen = new Set(); dig = cellsOf(w0.dig).filter(c => { const k = key(c.x, c.z); if (seen.has(k) || !okRock(c)) return false; seen.add(k); return true; });
+      if (w0.room && ROOM[w0.room.kind]) { if (!mentor.unlocked(w0.room.kind)) why = `the Headmaster has not taught you the ${ROOM[w0.room.kind].label} yet`; else { const rc = cellsOf(w0.room.cells).filter(c => !roomOf(c.x, c.z) && (seen.has(key(c.x, c.z)) || B.pm.isFloor(c.x, c.z))); if (rc.length) room = { kind: w0.room.kind, cells: rc }; } }
+    } else if (w0?.act === 'from_me' && g) {
+      // ahead / behind / left / right turn with the way it faces (north is -z, east -x on this board)
+      const ABS = { north: [0, -1], south: [0, 1], east: [-1, 0], west: [1, 0] }, dir = String(w0.dir || 'ahead').toLowerCase();
+      const d = ABS[dir] || (dir === 'behind' ? [-face[0], -face[1]] : dir === 'left' ? [-face[1], face[0]] : dir === 'right' ? [face[1], -face[0]] : face);
+      const n = Math.max(1, Math.min(12, Math.round(+w0.n || 3))), wd = Math.max(1, Math.min(5, Math.round(+w0.w || 1))), side = [-d[1], d[0]];
+      const offs = Array.from({ length: wd }, (_, i) => i - Math.floor((wd - 1) / 2));
+      for (let i = 1, gap = 0; i <= n + 4 && dig.length < n * wd; i++) {
+        let any = false;
+        for (const o2 of offs) { const c = { x: cx + d[0] * i + side[0] * o2, z: cz + d[1] * i + side[1] * o2 }; if (okRock(c)) { dig.push(c); any = true; } }
+        if (!any) { if (dig.length || ++gap > 2) break; }   // (open floor first, up to 2 squares, then the rock)
+      }
+      if (!dig.length) why = `there's no rock ${dir === 'ahead' || dir === 'behind' || dir === 'left' || dir === 'right' ? dir + ' of me' : 'to the ' + dir} here`;
+    } else if (w0 && ['gold', 'tunnel', 'dig', 'room'].includes(w0.act)) {
+      // code's planner (keeper-plan.js), with "me" as a place: where the kobold stands
+      const intent = orderModel(JSON.stringify(w0));
+      if (!intent) why = 'that is no order I can follow';
+      else if (intent.act === 'room' && !ROOM[intent.kind]) why = `there is no ${intent.kind} room`;
+      else if (intent.act === 'room' && !mentor.unlocked(intent.kind)) why = `the Headmaster has not taught you the ${ROOM[intent.kind].label} yet`;
+      else {
+        const map = planMap(); if (g) map.places = [...map.places, { id: 'me', kind: 'me', x0: cx, x1: cx, z0: cz, z1: cz }];
+        if ((intent.near === 'me' || intent.to === 'me') && !g) intent.near = 'heart';
+        const r = planOrder(intent, map);
+        if (r.error) why = r.error; else { dig = r.dig || []; room = r.room || null; }
+      }
     }
     const reply = String(o.reply || '').replace(/\s+/g, ' ').trim().slice(0, 240);
-    return { dig, room, reply, onlyMe: !!o.only_me && !!g, why, asked: (Array.isArray(o.dig) ? o.dig.length : 0) + (o.room?.cells?.length || 0) };
+    return { dig, room, reply, onlyMe: !!g && (!!o.only_me || w0?.act === 'from_me' || w0?.near === 'me'), why, asked: !!w0 };
   }
   // the model's squares -> marks (the same as code's orders: a room on rock waits for its digging)
   function applyModelOrder(g, text, r) {
@@ -1316,15 +1355,14 @@ If the order cannot be done or is not clear, give an empty "dig", "room": null, 
   const D2 = () => W.tablefolkDesignate;
   async function orderFrom(g, text) {
     badge(g, '…');
-    if (words(g)) {
+    if (brainReads()) {
       const r = await modelOrder(g, text).catch(e => { console.warn('[keeper] model order', e); return null; });
       if (r) {
         let reply = r.reply, done = null;
         if (r.dig.length || r.room) {
           try { done = applyModelOrder(g, text, r); } catch (e) { reply = `Can't, keeper: ${e.message || e}.`; }
           if (done) { try { D2().board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {} }
-        } else if (r.why) reply = `${reply ? reply + ' ' : ''}(${r.why}.)`;
-        else if (r.asked && !reply) reply = 'Where, keeper? That is no rock I can dig.';
+        } else if (r.asked) reply = `Where, keeper? ${(r.why || 'I can find no rock for that').replace(/^./, c => c.toUpperCase())}.`;   // (it meant to work, and nothing came of it: no promise)
         api.say(g, reply || (done ? 'Yes, keeper!' : 'Where, keeper?'), true);
         const past = told.get(g.id) || []; past.push({ order: String(text).slice(0, 160), reply: (reply || '').slice(0, 160), at: Date.now() }); told.set(g.id, past.slice(-4));
         return done ? { ...done, by: 'model' } : { error: reply || 'not understood', by: 'model' };
@@ -1355,7 +1393,7 @@ If the order cannot be done or is not clear, give an empty "dig", "room": null, 
     const g = byId(d.agentId);
     if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
     // (a strong model also gets what follows an order to the same kobold within two minutes: "no, the other wall")
-    const followOn = g && words(g) && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);
+    const followOn = g && brainReads() && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);
     if (!g || !isImp(g) || !(isOrder(d.text) || followOn)) return;
     d.claimed = true;
     orderFrom(g, d.text).catch(err => console.warn('[keeper] order', err));
@@ -1368,7 +1406,7 @@ If the order cannot be done or is not clear, give an empty "dig", "room": null, 
       placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
       note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
       words: async text => {
-        if (brainUsable() && aboveRails(null)) { const m = await modelOrder(null, text).catch(() => null);
+        if (brainReads()) { const m = await modelOrder(null, text).catch(() => null);
           if (m && (m.dig.length || m.room)) { const r = applyModelOrder(null, text, m); toast(`Marked: ${r.text}.${costLine(r)}${m.reply ? ' ' + m.reply : ''}`, 'success'); B()?.pick?.(null); return true; }
           if (m) { toast(`Cannot mark that: ${m.why || m.reply || 'not understood'}.`, 'warn'); return true; } }
         const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(`Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },
@@ -1545,7 +1583,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     restore: x => { if (!x) return; R.load(x.r); if (x.tally) Object.assign(tally, x.tally); if (x.mentor) mentor.load(x.mentor); readMap(); veins.clear(); for (const k of x.veins || []) veins.add(k); drawRock(); hatch.clear(); for (const [k, v] of x.hatch || []) hatch.set(k, v); rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v); drawRally(); },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { heartbeat: () => lastBeat, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { heartbeat: () => lastBeat, modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
