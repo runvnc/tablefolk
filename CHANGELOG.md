@@ -10,7 +10,12 @@ skill (internals); `git log` has every commit.
 - Keeper: a drag with Mark marks the squares at once (no "Mark it" bar to miss; `configure({ instant: true })` in designate.js), and ✕ on the bar takes a mark back. The Headmaster's message rises above the Mark and power bars instead of covering them.
 - Keeper: "dig here", "dig the wall in front of you", "this rock", "next to you" dig from where the kobold stands (the way it faces, else the rock beside it; a named side or "4 deep" are read), urgent and for that kobold; a kobold given any order drops its old work for it.
 - Keeper: the heart beats aloud: a synthesized lub-dub on each pulse, placed at the heart, faint at the usual height and strong zoomed in close.
-- Keeper: the kobolds have a voice of their own (`voices: kobold`, a raspy yapping minion designed with MiniMax voice design on fal, picked by Gemini from six for sounding like a creature).
+- Keeper: the kobolds have a voice of their own (`voices: kobold`, a raspy yapping minion designed with MiniMax voice design on fal, picked by Gemini from six for sounding like a creature; its ZONOS3-Mini embedding is in the world, so no encoder download before a kobold speaks). Heard in the game, cloned by ZONOS3-Mini, Gemini rated it 8/10 as a creature.
+- The orbit and zoom pivot is the drawn surface under the pointer: it had picked only pickable meshes, and in many worlds (the Keeper's rock and floor) that was the invisible ground plane, so the pivot sat in front of or behind what you aimed at. Raised squares are found by stepping the ray through their height (their top, or their side). The wheel reuses the pivot while the pointer stays still. `window.tablefolkPivotAt(x, y)` for tests.
+- A living world no longer pauses while the Mark tool is out when marks are made at once (`instant`): the Keeper's dungeon goes on while you mark.
+- Voices: library and world voices are prepared one at a time. Two at once (the Headmaster prepared at the start while a kobold spoke) lost one of the worker's answers, and that line waited 90 s, then spoke in a default voice.
+- A world voice can be sped up and given a growl (`rate`, `growl: [Hz, depth]`), applied in the speech worklet as it plays.
+- `tools/browser-test/keeper-ui-test.mjs`: the lesson told once, one drag marking, the message off the bars, "dig here", the heartbeat's loudness, and the pivot on rock and floor.
 
 - The Keeper's diggers are kobolds (the kobold body); the creature a treasury draws is a gnoll now (greedy, tougher).
 - The dungeon heart is an anatomical heart (`packages/keeper/models/heart.glb`: a FLUX 2 Pro picture made 3D by Meshy 6 on fal, 520 KB compressed) that squeezes on each beat and glows with it; the old sphere only while it loads.

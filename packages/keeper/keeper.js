@@ -90,7 +90,7 @@ export default function (api) {
 
   // ---------------------------------------------------------------- what you see: rock blocks, gold, the heart, the portal
   const fx = new Set();
-  let rockMesh = null, goldMesh = null, edgeMesh = null, wallH = 1.5;
+  let rockMesh = null, goldMesh = null, edgeMesh = null, wallH = 1.5, lastBeat = null;
   function noiseTex(name, base, spots, n = 900) {
     const t = new (BAB().DynamicTexture)(name, { width: 128, height: 128 }, api.scene, true), c = t.getContext();
     c.fillStyle = base; c.fillRect(0, 0, 128, 128);
@@ -235,10 +235,13 @@ export default function (api) {
     // heart and loud only up close: by the camera's distance to it, barely there at the usual height (about 25 m),
     // plain at 8 m, strong when zoomed onto it; panned by which side of the view it is on
     function thump(at, strength, hp) {
-      const A = W.tablefolkSfx?.context?.(), cam = S.activeCamera; if (!A || !cam) return;
-      const { ctx, master } = A, cp = cam.globalPosition || cam.position, dx = at.x - cp.x, dy = (wallH * .5) - cp.y, dz = at.z - cp.z;
+      const cam = S.activeCamera; if (!cam) return;
+      const cp = cam.globalPosition || cam.position, dx = at.x - cp.x, dy = (wallH * .5) - cp.y, dz = at.z - cp.z;
       const d = Math.max(.5, Math.hypot(dx, dy, dz)), vol = Math.min(.9, .55 * Math.pow(7 / d, 2)) * strength;
-      if (vol < .004) return;
+      const A = W.tablefolkSfx?.context?.();
+      lastBeat = { at: performance.now(), d: +d.toFixed(1), vol: +vol.toFixed(4), strength, played: !!A && vol >= .004 };   // tests read it (tablefolkKeeper.heartbeat())
+      if (!A || vol < .004) return;
+      const { ctx, master } = A;
       let pan = 0; try { const r = cam.getDirection(new (BAB().Vector3)(1, 0, 0)); pan = Math.max(-1, Math.min(1, (dx * r.x + dz * r.z) / Math.max(1, Math.hypot(dx, dz)))) * Math.min(1, 6 / d + .3); } catch {}
       const t = ctx.currentTime + .01, out = ctx.createGain(), sp = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       out.gain.value = vol; if (sp) { sp.pan.value = pan; out.connect(sp); sp.connect(master); } else out.connect(master);
@@ -1441,7 +1444,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     restore: x => { if (!x) return; R.load(x.r); if (x.tally) Object.assign(tally, x.tally); if (x.mentor) mentor.load(x.mentor); readMap(); veins.clear(); for (const k of x.veins || []) veins.add(k); drawRock(); hatch.clear(); for (const [k, v] of x.hatch || []) hatch.set(k, v); rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v); drawRally(); },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { heartbeat: () => lastBeat, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {

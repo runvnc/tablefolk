@@ -32,6 +32,14 @@ class PocketPCMProcessor extends AudioWorkletProcessor {
     // (heard on a laptop's built-in speakers, 2026-11-07).
     this.keepAlive = opts.keepAlive !== false;
     this.seed = 22222;
+    // playback rate (set-rate): above 1 the voice is read faster, higher and quicker together, a small creature's
+    // (a world voice's "rate", 2026-12-14: the Keeper's kobolds); read with linear interpolation between samples
+    this.rate = 1;
+    this.frac = 0;
+    // growl (set-rate's growl: [Hz, depth]): a fast flutter of the loudness, a monster's rasp (the kobolds' 38 Hz, .55)
+    this.growlHz = 0;
+    this.growlDepth = 0;
+    this.growlPhase = 0;
 
     this.port.onmessage = (e) => {
       const m = e.data || {};
@@ -50,7 +58,14 @@ class PocketPCMProcessor extends AudioWorkletProcessor {
       else if (m.type === 'stream-ended') this.streamEnded = true;
       else if (m.type === 'set-min-buffer') this.minBufferSamples = m.samples | 0;
       else if (m.type === 'keep-alive') this.keepAlive = !!m.on;
+      else if (m.type === 'set-rate') { this.rate = Math.max(.5, Math.min(2, +m.rate || 1)); this.frac = 0; const g = Array.isArray(m.growl) ? m.growl : []; this.growlHz = Math.max(0, Math.min(200, +g[0] || 0)); this.growlDepth = Math.max(0, Math.min(1, +g[1] || 0)); }
     };
+  }
+
+  growl() {
+    if (!this.growlDepth) return 1;
+    this.growlPhase += this.growlHz / sampleRate; if (this.growlPhase >= 1) this.growlPhase -= 1;
+    return 1 - this.growlDepth * (.5 + .5 * Math.sin(2 * Math.PI * this.growlPhase));
   }
 
   // the keep-alive floor: tiny white noise
@@ -101,6 +116,26 @@ class PocketPCMProcessor extends AudioWorkletProcessor {
         this.report();
         return true;
       }
+    }
+
+    if (this.rate !== 1 || this.growlDepth > 0) {
+      for (let i = 0; i < out.length; i++) {
+        if (this.buffered > 1) {
+          const a = this.ring[this.readPos], b = this.ring[(this.readPos + 1) % this.bufferSize];
+          out[i] = (a + (b - a) * this.frac) * this.growl();
+          this.frac += this.rate;
+          while (this.frac >= 1 && this.buffered > 0) { this.frac -= 1; this.readPos = (this.readPos + 1) % this.bufferSize; this.buffered--; this.samplesPlayed++; }
+        } else if (this.buffered === 1 && this.streamEnded) {
+          out[i] = this.ring[this.readPos]; this.readPos = (this.readPos + 1) % this.bufferSize; this.buffered--; this.samplesPlayed++;
+        } else {
+          out[i] = this.floor();
+          if (!this.streamEnded) this.underruns++;
+          this.started = false;
+        }
+      }
+      this.report();
+      if (this.audioPort && this.buffered < this.targetBufferSamples) this.audioPort.postMessage({ type: 'capacity', buffered: this.buffered });
+      return true;
     }
 
     for (let i = 0; i < out.length; i++) {

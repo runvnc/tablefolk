@@ -486,6 +486,11 @@ a file or a recording, 3 to 12 seconds of one person):
 "agents": [{ "id": "brann", "ttsVoiceId": "pack:old_captain", ... }]
 ```
 
+A voice can also carry `"rate": 1.15` (plays it faster and higher, up to 2) and
+`"growl": [38, 0.55]` (a fast flutter of its loudness: Hz, depth), applied as
+it plays, for creatures. Clone a creature's sample first: the Keeper's kobold
+sounded more like one plain than with these.
+
 `sample` is a short clip as a data URL (Ogg Opus, about 35 KB for 12 s);
 ZONOS3-Mini and Pocket-TTS clone from it, Breeze TTS from it and its `text`
 (without `text` Breeze designs a voice from the `description`). `zonos` is

@@ -482,5 +482,5 @@
   window.tablefolkJobs?.addWork?.((g, s, j) => workFor(g, s, j));
 
   window.tablefolkDesignate = { add, addPlan, cancel, list: () => board.list(), get: id => board.get(id), setPriority: (id, p) => { const d = board.setPriority(id, p); draw(); return d; }, kinds: () => [...KINDS.values()], registerKind, resetPackaged,
-    workFor, options, planWords, showPlan, gameMap, ghost, openTool, mayDo, board, draw, configure };
+    workFor, options, planWords, showPlan, gameMap, ghost, openTool, mayDo, board, draw, configure, instant: () => !!CFG.instant };
 })();

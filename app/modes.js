@@ -533,6 +533,9 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     if (textBox(a) && (now - lastKeyAt < 4000 || (String(a.value || a.textContent || '').trim() && now - lastKeyAt < 20000))) return 'type';
     if (window.tablefolkMenu?.active) return 'choose from a menu';
     const B = window.tablefolkBar, t = B?.tool?.();
+    // (a world whose marks are made at once, the Keeper's, goes on while the Mark tool is out: it stayed armed, the
+    // world stood still, and the player's marks lit up with no kobold moving, 2026-12-14)
+    if (t?.mark && window.tablefolkDesignate?.instant?.()) return '';
     if (t) return t.power ? 'use a power' : t.mark ? 'mark work' : 'use a tool';
     const strip = document.getElementById('tfPickBar'); if (strip && !strip.hidden) return 'give an order';
     for (const [r] of holds) return r;

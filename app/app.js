@@ -404,14 +404,36 @@ window.tablefolkHoldRender=(on,text='')=>{
 // ground's plane when the pick misses: the sea), or null (the sky). Not the
 // target's height: the target moves with each zoom, and the plane with it
 // drifted up into the air over many notches.
+// What is drawn, not what is pickable (2026-12-14): the terrain, rock, walls and props are mostly not pickable, and
+// the one pickable thing under most of the view was spawn_pick_plane, an invisible plane at the ground, so the
+// pivot fell to the ground below and behind the surface pointed at (a long-standing "orbit misses the point" bug).
+// Invisible helpers (alpha 0, the pick and physics planes, the sky) are skipped; raised squares
+// (window.tablefolkCellTop, the Keeper's rock) count at their top, as in powers.js.
+const PIVOT_SKIP=/^(spawn_pick_plane|physics_ground|hd_sky|lamp_pool)|sky|_collider$/i;
+const drawnMesh=m=>m.isEnabled() && m.isVisible && m.visibility>.05 && !m.infiniteDistance && !PIVOT_SKIP.test(m.name) && (m.material?.alpha??1)>.05 && !m.metadata?.noPivot;
 function pivotUnderPointer(camera,x,y){
   const sc=state.scene; if(!sc) return null;
-  const hit=sc.pick(x,y,m=>m.isPickable && m.isEnabled() && m.isVisible && m.visibility>0,false,camera);
-  if(hit?.hit && hit.pickedPoint) return hit.pickedPoint.clone();
   const ray=sc.createPickingRay(x,y,BABYLON.Matrix.Identity(),camera);
-  const dy=ray.direction.y, t=Math.abs(dy)>1e-4?((state.terrainTopY??0)-ray.origin.y)/dy:-1;
+  let best=null;
+  const hit=sc.pickWithRay(ray,drawnMesh,false); if(hit?.hit && hit.pickedPoint) best={p:hit.pickedPoint.clone(),d:hit.distance};
+  const top=window.tablefolkCellTop, h=typeof top==='function' ? +top.max||0 : 0, y0=state.terrainTopY??0, dy=ray.direction.y;
+  // (raised squares: walk the ray from where it comes down through their top height to the floor, in small steps,
+  // and stop in the first square it is inside: their top, or their side when it enters one from the side)
+  if(h>0 && dy<-1e-4){ const t0=Math.max(0,(y0+h-ray.origin.y)/dy), t1=(y0-ray.origin.y)/dy, step=.08;
+    try{ for(let t=t0;t<=t1 && (!best || t<best.d);t+=step){ const p=ray.origin.add(ray.direction.scale(t)), ht=+top(Math.round(p.x),Math.round(p.z))||0; if(ht>0 && p.y<=y0+ht+1e-3){ best={p,d:t}; break; } } }catch{} }
+  if(best) return best.p;
+  const t=Math.abs(dy)>1e-4?(y0-ray.origin.y)/dy:-1;
   return t>0 && t<camera.maxZ ? ray.origin.add(ray.direction.scale(t)) : null;
 }
+// The wheel's pivot: a zoom keeps that point under the pointer, so while the pointer stays put the last one still
+// holds (the pick through every drawn mesh can take tens of ms in a busy village: once per stillness, not per notch)
+let wheelPivotMemo=null;
+function wheelPivot(camera){
+  const x=state.scene.pointerX, y=state.scene.pointerY, now=performance.now(), m=wheelPivotMemo;
+  if(m && m.camera===camera && Math.abs(m.x-x)<3 && Math.abs(m.y-y)<3 && now-m.t<1500){ m.t=now; return m.p?.clone()||null; }
+  const p=pivotUnderPointer(camera,x,y); wheelPivotMemo={camera,x,y,t:now,p:p?.clone()||null}; return p;
+}
+window.tablefolkPivotAt=(x,y)=>state.scene?.activeCamera ? pivotUnderPointer(state.scene.activeCamera,x,y) : null;   // tests: the orbit / zoom pivot at a canvas point (CSS px)
 // The eye from the angles (camera.position is only updated when a frame is drawn).
 function arcEye(c){ const sb=Math.sin(c.beta); return c.target.add(new BABYLON.Vector3(c.radius*Math.cos(c.alpha)*sb,c.radius*Math.cos(c.beta),c.radius*Math.sin(c.alpha)*sb)); }
 // Move the target along the line of sight to the depth of p: the view does
@@ -496,7 +518,7 @@ function setupMouseWheelZoom(camera){
     // pivot is kept as an offset from you (followOffset), so it still follows
     // you; zooming back out past where you started drops the offset.
     if(state.cameraMode==='follow'){
-      const p=factor<1?pivotUnderPointer(camera,state.scene.pointerX,state.scene.pointerY):null;
+      const p=factor<1?wheelPivot(camera):null;
       if(factor<1 && !state.zoomHome) state.zoomHome={follow:true,radius:camera.radius};
       if(p && retargetToDepth(camera,p)){
         const dist=BABYLON.Vector3.Distance(arcEye(camera),p);
@@ -521,7 +543,7 @@ function setupMouseWheelZoom(camera){
     // then eye and target scale about the point, so it stays exactly under
     // the pointer down to ZOOM_NEAR from it.
     const near=camera.lowerRadiusLimit||.25, far=camera.upperRadiusLimit||60;
-    const p=pivotUnderPointer(camera,state.scene.pointerX,state.scene.pointerY);
+    const p=wheelPivot(camera);
     if(p && retargetToDepth(camera,p)){
       const dist=BABYLON.Vector3.Distance(arcEye(camera),p);
       let k=clamp(dist*factor,Math.min(ZOOM_NEAR,dist),Infinity)/dist;
