@@ -180,6 +180,17 @@ today: a Pocket-TTS model with a better voice than ZONOS3-Mini for this.
 Gemini is one judge: listen before deciding (`research/tts-survey-2026-12/`
 holds the clips, the scripts and the model cards; gitignored).
 
+Ming in the browser (2026-12-15): ming-wasm (fusor-ai, MIT; `app/tts/ming/`,
+`tools/browser-test/ming-web-test.*`) runs it on the CPU, streaming, 850 MB
+(4-bit) from `fusorlabs/ming-3.0-tts-0.5b-web`. It has no cloning (built-in
+voice names or a description only). A description of the villain alone ranked
+4th of 7 (20 points: above VelvetVoice, Chatterbox and ZONOS3-Mini, best of all
+on the plain line), against 41 for Ming cloning the sample. On a rented EPYC
+(13 CPUs' quota, 2.6 GHz): first audio 0.8-0.9 s, 1.5x slower than real time
+whatever the threads or preset; its authors measure 2x faster than real time
+on an M4 Pro. Cloning needs the runtime to take a projected speaker row and the
+sample's audio latents (made once per voice in PyTorch) and a rebuild.
+
 ## 2. Why the ASCII map didn't help E2B
 
 The perception used to be a north-up ASCII map of the board plus a list of
