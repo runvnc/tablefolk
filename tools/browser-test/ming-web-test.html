@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Ming in the browser</title>
+<script type="module">
+// Ming-3.0-tts-0.5B on the CPU (ming-wasm, app/tts/ming): window.ming.load(), window.ming.say(request) -> { pcm (44.1 kHz), first, ms, frames }
+const MODEL = 'https://huggingface.co/fusorlabs/ming-3.0-tts-0.5b-web/resolve/main/';
+let w = null, on = null;
+const post = m => w.postMessage(m);
+window.ming = {
+  load: (threads = Math.min(8, navigator.hardwareConcurrency || 4)) => new Promise((res, rej) => {
+    w = new Worker(new URL('/app/tts/ming/worker.js', location.href), { type: 'module' });
+    const info = {};
+    w.onmessage = ({ data: d }) => { if (on) return on(d); if (d.type === 'build') Object.assign(info, d); if (d.type === 'progress') window.mingProgress = d; if (d.type === 'warning') console.warn('ming', d.message); if (d.type === 'ready') res({ ...info, ms: d.ms, voices: d.voices, threads: d.threads, network: d.network, cache: d.cache }); if (d.type === 'error') rej(new Error(d.message)); };
+    post({ type: 'load', modelUrl: MODEL, threads });
+  }),
+  say: request => new Promise((res, rej) => {
+    const parts = []; let first = null; const t0 = performance.now(); let frames = 0;
+    on = d => { if (d.type === 'audio') { first ??= performance.now() - t0; parts.push(d.samples); } if (d.type === 'frame') frames++; if (d.type === 'error') { on = null; rej(new Error(d.message)); } if (d.type === 'done') { on = null; const n = parts.reduce((a, p) => a + p.length, 0), pcm = new Float32Array(n); let o = 0; for (const p of parts) { pcm.set(p, o); o += p.length; } res({ pcm, first, ms: performance.now() - t0, frames, seconds: n / 44100 }); } };
+    post({ type: 'generate', request });
+  }),
+};
+window.mingReady = true;
+</script>

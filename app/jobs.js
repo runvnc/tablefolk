@@ -343,22 +343,34 @@
     }
   });
   const handlesAny = () => !!K()?.running;
-  // the player in someone's home at night, uninvited: the one who lives there objects
-  // (a line, a temper tick), once a night each; news for the village
+  // the player in someone's home: the one who lives there notices (2026-12-15: it never did by day, and above rails
+  // never at all, since the canned line is the model's to say and the model was not told). Once a visit each:
+  //  - its mind is told ([event] in its pending chat, which a model reacts to on its next turn): by day "walked in",
+  //    at night "walked in uninvited at night" and a temper tick;
+  //  - on rails the line is code's: by day a wary "visitor" line, at night the "intruder" line.
+  const visit = { here: null, at: 0 };
   setInterval(() => {
     try {
-      const pl = state.playerAvatar; if (!pl || pl.defeated || !handlesAny() || !window.tablefolkLive?.on) return;
-      const h = K()?.hour(); if (h == null || !(h >= 21 || h < 5)) return;
-      const pp = posOf(pl), here = places().find(p => p.kind === 'house' && inPlace(p, pp.x, pp.z)); if (!here) return;
-      const night = Math.floor((gm() + 360) / 1440);
+      const pl = state.playerAvatar; if (!pl || pl.defeated || !handlesAny()) return;
+      const pp = posOf(pl), here = places().find(p => p.kind === 'house' && inPlace(p, pp.x, pp.z)) || null;
+      if (here !== visit.here) { visit.here = here; visit.at = performance.now(); visit.told = new Set(); }
+      if (!here || performance.now() - visit.at < 1500) return;   // (a step through the doorway and out is no visit)
+      const h = K()?.hour(), night = h != null && (h >= 21 || h < 5), nightNo = Math.floor((gm() + 360) / 1440);
       for (const g of state.characters) {
-        const s = g._job; if (!s || s.home !== here || g.defeated || s.intruderNight === night) continue;
-        if (!inPlace(here, posOf(g).x, posOf(g).z) || dist(posOf(g), pp) > 7) continue;
-        s.intruderNight = night;
-        if (g.pose?.mode === 'lie') { try { U().standUp(g); } catch {} }
-        C()?.say(g, 'intruder', {}, { to: pl, force: true });
-        M()?.insult?.(g, 'player', `${pname()} came into your home uninvited at night`, pname());
-        addNews('', `${pname()} came into ${g.id}'s house uninvited at night`, 'player');
+        const s = g._job; if (!s || s.home !== here || g === pl || g.defeated || visit.told.has(g.id)) continue;
+        if (!inPlace(here, posOf(g).x, posOf(g).z) || dist(posOf(g), pp) > 9) continue;
+        const asleep = g.pose?.mode === 'lie';
+        if (asleep && !night) continue;
+        visit.told.add(g.id);
+        if (night && s.intruderNight === nightNo) continue;
+        if (night) s.intruderNight = nightNo;
+        if (asleep) { try { U().standUp(g); } catch {} }
+        const cfg = W().getBrainConfig(g.id) || {};
+        const ev = night ? `[event] ${pname()} has walked into your home uninvited, in the middle of the night${asleep ? ', and woken you' : ''}. They are inside your house with you.`
+          : `[event] ${pname()} has walked into your home without being invited and is standing inside your house with you.`;
+        W().setBrainConfig(g.id, { pendingChat: (cfg.pendingChat || []).concat([ev]).slice(-5) });
+        C()?.say(g, night ? 'intruder' : 'visitor', {}, { to: pl, force: true });   // (above rails chatter leaves it to the model)
+        if (night) { M()?.insult?.(g, 'player', `${pname()} came into your home uninvited at night`, pname()); addNews('', `${pname()} came into ${g.id}'s house uninvited at night`, 'player'); }
       }
     } catch (e) { console.warn('[jobs] intruder', e); }
   }, 1000);

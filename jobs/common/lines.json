@@ -270,5 +270,22 @@
     "timid": [
       "Th-that's mine, {name}..."
     ]
+  },
+  "visitor": {
+    "any": [
+      "Can I help you, {name}? This is my home.",
+      "{name}? You're in my house. What do you want?",
+      "Er, {name}, this is my home, you know.",
+      "Did I ask you in, {name}?"
+    ],
+    "timid": [
+      "Oh! {name}... this is my house. Is something wrong?"
+    ],
+    "gruff": [
+      "You're in my house, {name}. Say what you want, then out."
+    ],
+    "cheerful": [
+      "Oh, hello {name}! Come in, I suppose. What brings you to my home?"
+    ]
   }
 }

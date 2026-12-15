@@ -4,6 +4,21 @@ The user's requests, recorded as given, with status. Newest batch first.
 Nothing here is cancelled by a later batch; a later batch only changes priority.
 
 
+## Keeper, voices and village batch (2026-12-14 / 15)
+
+1. Keeper: a spatial heartbeat in time with the heart, faint at the usual zoom and loud close to it. (done)
+2. Keeper: each lesson's instructions were said twice. (done)
+3. Keeper: the Headmaster's box covered the Mark bar. (done: it moves above it)
+4. Keeper: marking was not intuitive (marked, then nothing happened). (done: a drag marks at once)
+5. Keeper: kobolds ignored "dig the wall in front of you" and went elsewhere. (done in code 2026-12-14; 2026-12-15: with a strong brain the model reads every order with the whole map, where the kobold stands and faces, and what was said before)
+6. Keeper: a non-human kobold voice. (done: a world voice, ZONOS3-Mini embedding)
+7. The orbit/zoom pivot missed the point aimed at. (done: it picked an invisible ground plane)
+8. A survey of open TTS models with emotion other than Breeze TTS 2, for live streamed free text. (done: Ming 3.0 TTS 0.5B first; vision-speech.md)
+9. Ming 3.0 TTS in the browser, in the game. (in progress)
+10. The building fade (parts of a building fade so the player stays visible inside) does not trigger reliably: sometimes not at all, depending on the camera or world rotation, and sometimes it lets you peek into buildings you are standing outside of.
+11. Z-fighting at the tops of some buildings' wall edges, and a little in some windows.
+12. Townsfolk never object when the player walks into their home. Do they know they are in their home, and that the player came in? (2026-12-15: they did not: the prompt said only "You are in: the house_3", and the canned complaint was night-only and silenced above rails. Now the resident is told at once, by day too, its prompt says "your own home" and who is inside it, and rails characters have a daytime line.)
+
 ## Devices, models and Breeze batch (2026-10-30)
 
 1. Does llmsizer know DGX Spark, RTX Spark, Apple M6? (DGX Spark yes; the others added by name in `hardware.js`)

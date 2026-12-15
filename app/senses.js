@@ -112,7 +112,9 @@
     const p0 = pos(g), here = placeAt(Math.round(p0.x), Math.round(p0.z));
     const others = places.filter(p => p !== here).map(p => ({ p, d: Math.hypot(p.center[0] - p0.x, p.center[1] - p0.z) })).sort((a, b) => a.d - b.d).slice(0, 6);
     return [
-      here ? `You are in: the ${placeName(here)}.` : 'You are outside, between places.',
+      here ? (g._job?.home === here ? `You are in: your own home (the ${placeName(here)}).` : `You are in: the ${placeName(here)}${(state.characters || []).find(c => c !== g && c._job?.home === here) ? `, ${(state.characters || []).find(c => c !== g && c._job?.home === here).id}'s home` : ''}.`) : 'You are outside, between places.',
+      // who is inside your home who does not live there (the player walking in by day was never mentioned, 2026-12-15)
+      ...(here && g._job?.home === here ? (() => { const v = (state.characters || []).filter(c => c !== g && !c.defeated && c._job?.home !== here && (() => { const q = pos(c); return q.x >= here.x0 - .5 && q.x <= here.x1 + .5 && q.z >= here.z0 - .5 && q.z <= here.z1 + .5; })()).map(c => c === state.playerAvatar ? (document.getElementById('chatName')?.value.trim() || 'the traveller') + ' (a stranger, not invited)' : c.id); return v.length ? [`Inside your home with you: ${v.join(', ')}.`] : []; })() : []),
       ...(others.length ? ['Places (walk(name) goes there): ' + others.map(({ p, d }) => `${p.id} ${Math.round(d)} steps ${compass(p.center[0] - p0.x, p.center[1] - p0.z)}`).join(', ') + '.'] : []),
     ];
   }
