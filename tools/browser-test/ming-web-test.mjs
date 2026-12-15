@@ -11,7 +11,7 @@ const voices = arg('voice') ? { v: JSON.parse(arg('voice')) } : {
 const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_PORT || 9223));
 const page = b.contexts()[0].pages()[0] || await b.contexts()[0].newPage();
 page.on('console', m => { if (/ming|error/i.test(m.text())) console.log('  console:', m.text().slice(0, 200)); });
-await page.goto(`http://localhost:${port}/tools/browser-test/ming-web-test.html?t=${Date.now()}`);
+await page.goto(`http://localhost:${port}/tools/browser-test/ming-web-test.html?t=${Date.now()}${arg('model') ? '&model=' + encodeURIComponent(arg('model')) : ''}`);
 await page.waitForFunction(() => window.mingReady, null, { timeout: 30000 });
 console.log('isolated', await page.evaluate(() => crossOriginIsolated), 'cores', await page.evaluate(() => navigator.hardwareConcurrency));
 const timer = setInterval(async () => { const p = await page.evaluate(() => window.mingProgress).catch(() => null); if (p) console.log(`  loading ${Math.round(p.done / 1e6)} / ${Math.round(p.total / 1e6)} MB`); }, 15000);

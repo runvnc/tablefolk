@@ -1,14 +1,18 @@
 <!doctype html><meta charset="utf-8"><title>Ming in the browser</title>
 <script type="module">
+import { ComputePool, SPAWN_COMPUTE } from '/app/tts/ming/host/compute.js';
+const pool = new ComputePool(m => console.error('ming compute thread crashed', m));
 // Ming-3.0-tts-0.5B on the CPU (ming-wasm, app/tts/ming): window.ming.load(), window.ming.say(request) -> { pcm (44.1 kHz), first, ms, frames }
-const MODEL = 'https://huggingface.co/fusorlabs/ming-3.0-tts-0.5b-web/resolve/main/';
+const MODEL = new URLSearchParams(location.search).get('model') ? new URL(new URLSearchParams(location.search).get('model'), location.href).href : 'https://huggingface.co/fusorlabs/ming-3.0-tts-0.5b-web/resolve/main/';
 let w = null, on = null;
 const post = m => w.postMessage(m);
 window.ming = {
   load: (threads = Math.min(8, navigator.hardwareConcurrency || 4)) => new Promise((res, rej) => {
     w = new Worker(new URL('/app/tts/ming/worker.js', location.href), { type: 'module' });
     const info = {};
-    w.onmessage = ({ data: d }) => { if (on) return on(d); if (d.type === 'build') Object.assign(info, d); if (d.type === 'progress') window.mingProgress = d; if (d.type === 'warning') console.warn('ming', d.message); if (d.type === 'ready') res({ ...info, ms: d.ms, voices: d.voices, threads: d.threads, network: d.network, cache: d.cache }); if (d.type === 'error') rej(new Error(d.message)); };
+    w.onerror = e => { console.error('ming worker error', e.message, e.filename, e.lineno); rej(new Error('worker: ' + e.message)); };
+    w.onmessageerror = e => console.error('ming message error', e);
+    w.onmessage = ({ data: d }) => { if (d?.type === SPAWN_COMPUTE) { pool.spawn(d); return; } if (d.type !== 'progress' && d.type !== 'audio' && d.type !== 'frame') console.log('ming msg', JSON.stringify(d).slice(0, 200)); if (on) return on(d); if (d.type === 'build') Object.assign(info, d); if (d.type === 'progress') window.mingProgress = d; if (d.type === 'warning') console.warn('ming', d.message); if (d.type === 'ready') res({ ...info, ms: d.ms, voices: d.voices, threads: d.threads, network: d.network, cache: d.cache }); if (d.type === 'error') rej(new Error(d.message)); };
     post({ type: 'load', modelUrl: MODEL, threads });
   }),
   say: request => new Promise((res, rej) => {
