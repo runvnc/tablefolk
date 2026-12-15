@@ -141,6 +141,45 @@ Ideas: push-to-talk on a held key (T); streaming partial text while speaking
 (Bark is not streaming; Nemotron streaming or LFM3 LiveASR would be); a voice
 activity detector to stop recording by itself.
 
+### Speech output: open models that speak with emotion (survey, 2026-12-14)
+
+The question: an open-weights voice, not Breeze TTS 2 (non-commercial), that
+speaks free text live, streamed, with a villain's menace (the Keeper's
+Headmaster). Sources: three months of the AI Search channel (descriptions
+and transcripts), model cards, `wildminder/awesome-ai-voice`.
+
+Method: four lines (a lesson, an angry line, a gloating line, and a plain
+instruction with no emotional words, the free-text case), each model given
+the Headmaster's 11 s ElevenLabs sample to clone, plus its own emotion
+control where it has one, on a rented RTX 3090 with each model's reference
+code. Gemini (`google/gemini-4-argon`) scored each clip alone (nearly all
+7/10: useless for choosing), then ranked the best take of every model side
+by side, line by line, twice with the order shuffled (8 rankings, 6 points
+for first). ZONOS3-Mini's clips were recorded in the game, loudness matched.
+
+| Model | Size, licence | Points (of 48) | Speed measured | Streams | In the browser |
+|---|---|---|---|---|---|
+| **Ming 3.0 TTS 0.5B** (Ant Group, Nov 2026), free-form instruction | Qwen2.5-0.5B + DiT head, **MIT** | **41** (37 with its emotion label) | 8-12 s per 6 s line (reference code, no flash-attn: slower than real time) | generates patch by patch: possible, not in the reference code | not yet: the same shape as Pocket-TTS (language model + flow head), GGUF/LiteRT builds exist |
+| IndexTTS 2.5 (Bilibili), clone | about 1.5B in 3 stages, Bilibili licence (commercial use allowed under large thresholds) | 32 | 5-8 s per 6.5 s line | sentence chunks only | no |
+| Qwen3-TTS 1.7B Base, clone | 1.7B (also 0.6B), Apache 2.0 | 26 | 11-15 s (HF code, not its streaming path) | yes (dual-track, built for it) | ONNX WebGPU ports exist |
+| VelvetVoice small, clone | 280 MB (mini 151 MB), Apache code, CC-BY-4.0 weights | 16 | 0.25 s per line | yes (Pocket-TTS's code) | yes: ONNX port, built on the Pocket-TTS code we already run |
+| ZONOS3-Mini (what the game uses), clone | Apache 2.0 | 8 | in the browser: first audio 0.9 s, 11-13x real time | yes | yes (built) |
+| Chatterbox, exaggeration 1.5 | 0.5B, MIT | 8 | 5 s per line | community forks | ONNX ports |
+
+Also heard: IndexTTS's emotion text or vector, Qwen3-TTS VoiceDesign and
+VelvetVoice's designed emotions all ranked below their own clones: the
+sample's menace carries more than any emotion control. Not tested: Fish
+Drama 3 (licence with a revenue cap), Higgs TTS 3 (non-commercial), AuK
+(needs a 3B encoder), LongCat-AudioDiT2 (3.5B), Libra-TTS, Audio8 (no
+emotion control). Duplex speech models (Sophon-Realtime, Haru 4B) are not TTS.
+
+Conclusions: Ming 3.0 TTS 0.5B is the one to bring to the browser (best
+heard, MIT, small, and built like Pocket-TTS, so a WebGPU port of the
+backbone plus its flow head is the work). VelvetVoice is the cheap step
+today: a Pocket-TTS model with a better voice than ZONOS3-Mini for this.
+Gemini is one judge: listen before deciding (`research/tts-survey-2026-12/`
+holds the clips, the scripts and the model cards; gitignored).
+
 ## 2. Why the ASCII map didn't help E2B
 
 The perception used to be a north-up ASCII map of the board plus a list of
