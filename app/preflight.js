@@ -70,7 +70,7 @@
     ['head-window.js?v=20261101f'],
     ['locks.js?v=20261024a'],
     ['fp-hands.js?v=20261206a'],
-    ['senses.js?v=20261215a'],
+    ['senses.js?v=20261215b'],
     ['sight.js?v=20261212c'],
     ['packages.js?v=20261212a'],
     ['embed.js?v=20261211p'],
