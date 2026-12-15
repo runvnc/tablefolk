@@ -31,12 +31,27 @@ export function createMentor(ctx) {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cur = () => lessons[at] || null;
   // ---- the panel: the objective line (always) and the Headmaster's message (until closed or 40 s)
-  let root = null, hideTimer = null;
+  let root = null, hideTimer = null, dodgeTimer = null;
+  // the message never covers the game's bottom bars (the Mark bar and the powers): it rises above any it would overlap
+  // (it sat on the Mark bar's "Mark it", 2026-12-14)
+  function dodge() {
+    const m = root?.querySelector('.kMsg'); if (!m || m.hidden) return;
+    if (matchMedia('(max-width:1100px)').matches) { m.style.bottom = ''; return; }   // the narrow layout: it hangs from the top
+    m.style.bottom = '';
+    let r = m.getBoundingClientRect(), lift = 0;
+    for (const id of ['tfPickBar', 'powerBar']) {
+      const b = document.getElementById(id); if (!b || b.hidden) continue;
+      const q = b.getBoundingClientRect(); if (!q.width || !q.height) continue;
+      if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) lift = Math.max(lift, innerHeight - q.top + 8);
+    }
+    if (lift) m.style.bottom = lift + 'px';
+  }
   function mount() {
     if (root) return;
     root = document.createElement('div'); root.id = 'kMentor';
     root.innerHTML = `<div class="kObj" title="The current lesson (click to read it again)"></div><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="close">✓</button></div></div></div>`;
     document.body.appendChild(root);
+    dodgeTimer = setInterval(dodge, 250);
     root.querySelector('.kObj').onclick = () => { const l = cur(); if (l) say(fillStats(l.say, ctx.stats()), { show: l.show }); };
     root.querySelector('[data-k="close"]').onclick = () => hideMsg();
     root.querySelector('[data-k="show"]').onclick = () => showMe(open?.show);
@@ -75,7 +90,7 @@ export function createMentor(ctx) {
     // spoken, when the game's voices are on: the same speech engine as the kobolds, in the Headmaster's own voice
     // (the scenario's keeper.voice, else Javert's; the old call went to a voice API that does not exist, and he was silent)
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
-    clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
+    dodge(); clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
   }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   function hideMsg() { if (root) root.querySelector('.kMsg').hidden = true; open = null; }
@@ -87,12 +102,14 @@ export function createMentor(ctx) {
     if (p) ctx.look(p.x, p.z);
   }
   // ---- lessons
-  function begin(i) {
+  // quiet: the caller says the lesson's words itself (with the last lesson's praise or skipSay before them);
+  // without it a finished lesson's next text was said twice, alone and then again after the praise
+  function begin(i, quiet = false) {
     at = i; const l = cur(); if (!l) return;
     startedAt = performance.now(); waitUntil = startedAt + (+l.after || 0) * 1000;
     if (l.unlock) for (const id of [].concat(l.unlock)) unlocked.add(id);
     ctx.unlock?.([...unlocked]);
-    if (!l.after) present(l);
+    if (!l.after && !quiet) present(l);
   }
   function present(l) {
     l._shown = true;
@@ -109,7 +126,7 @@ export function createMentor(ctx) {
     // "skip": a lesson that cannot be done now (no prisoner to question) is passed over with "skipSay"
     if (l.skip && !test(l.done, st) && test(l.skip, st) && performance.now() - startedAt > 4000) {
       if (at + 1 >= lessons.length) { done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(''); return; }
-      begin(at + 1); const n = cur();
+      begin(at + 1, true); const n = cur();
       say((l.skipSay ? fillStats(l.skipSay, st) + ' ' : '') + (n && !n.after ? fillStats(n.say, st) : ''), { show: n?.show });
       if (n && !n.after) { n._shown = true; if (n.start?.raid) try { ctx.raid(n.start.raid); } catch {} }
       objective(); return;
@@ -118,9 +135,9 @@ export function createMentor(ctx) {
       const praise = l.praise ? fillStats(l.praise, st) : '';
       // the realm won: every room and power is open (the sandbox after the lessons)
       if (at + 1 >= lessons.length) { done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(praise); return; }
-      begin(at + 1);
+      begin(at + 1, true);
       const n = cur();
-      if (praise && n && !n.after) say(praise + ' ' + fillStats(n.say, st), { show: n.show });
+      if (n && !n.after) say((praise ? praise + ' ' : '') + fillStats(n.say, st), { show: n.show });
       else if (praise) say(praise);
       if (n && !n.after) { n._shown = true; if (n.start?.raid) try { ctx.raid(n.start.raid); } catch {} objective(); }
     } else if (l.hint && performance.now() - startedAt > (l.hintAfter || 150) * 1000 && !l._hinted) { l._hinted = true; say(fillStats(l.hint, st), { show: l.show }); }
@@ -175,6 +192,6 @@ export function createMentor(ctx) {
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
     state: () => ({ at, done, unlocked: [...unlocked] }), load(x) { if (!x || !lessons.length) return; unlocked = new Set(x.unlocked || []); done = !!x.done; at = Math.min(x.at ?? 0, lessons.length - 1); for (let i = 0; i <= at; i++) lessons[i]._shown = i < at || true; objective(); ctx.unlock?.([...unlocked]); },
-    dispose() { clearTimeout(hideTimer); try { root?.remove(); } catch {} root = null; },
+    dispose() { clearTimeout(hideTimer); clearInterval(dodgeTimer); try { root?.remove(); } catch {} root = null; },
   };
 }

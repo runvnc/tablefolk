@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-14
 
+- Keeper: the Headmaster no longer says each new lesson twice (once alone, then again after the praise).
+- Keeper: a drag with Mark marks the squares at once (no "Mark it" bar to miss; `configure({ instant: true })` in designate.js), and ✕ on the bar takes a mark back. The Headmaster's message rises above the Mark and power bars instead of covering them.
+- Keeper: "dig here", "dig the wall in front of you", "this rock", "next to you" dig from where the kobold stands (the way it faces, else the rock beside it; a named side or "4 deep" are read), urgent and for that kobold; a kobold given any order drops its old work for it.
+- Keeper: the heart beats aloud: a synthesized lub-dub on each pulse, placed at the heart, faint at the usual height and strong zoomed in close.
+- Keeper: the kobolds have a voice of their own (`voices: kobold`, a raspy yapping minion designed with MiniMax voice design on fal, picked by Gemini from six for sounding like a creature).
+
 - The Keeper's diggers are kobolds (the kobold body); the creature a treasury draws is a gnoll now (greedy, tougher).
 - The dungeon heart is an anatomical heart (`packages/keeper/models/heart.glb`: a FLUX 2 Pro picture made 3D by Meshy 6 on fal, 520 KB compressed) that squeezes on each beat and glows with it; the old sphere only while it loads.
 - The Headmaster's voice carries its ZONOS3-Mini embedding (`zonos` in the world's voice, made with `zonos-web-test.mjs --sample`): no 45 MB voice encoder download and no cloning before his first line. Measured on a rented RTX card: lines spoken in full, about 1.3 s to make each.

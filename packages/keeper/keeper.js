@@ -213,6 +213,8 @@ export default function (api) {
     for (const m of parts) { m.isPickable = false; try { api.state.shadowGen?.addShadowCaster?.(m); } catch {} }
     heartLight = api.light(h.x, h.z, { y: 1.8, color: [1, .3, .2], intensity: 2.6, range: 8 });
     portalLight = api.light(p.x, p.z, { y: 1.0, color: [.7, .35, 1], intensity: 2, range: 6 });
+    let lastPh = null;
+    const crossed = (a, b, x) => a <= b ? a < x && x <= b : a < x || x <= b;
     const obs = S.onBeforeRenderObservable.add(() => {
       const t = performance.now() / 1000, hp = R.heart() / R.rules.heartHp, rate = 1.3 + (1 - hp) * 2.5;
       // a heartbeat: two quick pulses, a rest
@@ -224,8 +226,37 @@ export default function (api) {
         for (const m of heartMats) if (m.emissiveColor) m.emissiveColor.r = .12 + .35 * beat * (.5 + .5 * hp);
       }
       if (heartLight) heartLight.intensity = 2.2 + 1.2 * beat;
+      // the beat heard: lub on the first pulse, dub on the second, from the heart's own spot
+      if (lastPh != null && R.heart() > 0) { if (crossed(lastPh, ph, .1)) thump(h, 1, hp); else if (crossed(lastPh, ph, .28)) thump(h, .6, hp); }
+      lastPh = ph;
       if (portalRing && !portalRing.isDisposed()) portalRing.rotation.y = t * 1.1;
     });
+    // the heartbeat's sound (2026-12-14): a synthesized lub-dub on the effects' audio (muted with them), placed at the
+    // heart and loud only up close: by the camera's distance to it, barely there at the usual height (about 25 m),
+    // plain at 8 m, strong when zoomed onto it; panned by which side of the view it is on
+    function thump(at, strength, hp) {
+      const A = W.tablefolkSfx?.context?.(), cam = S.activeCamera; if (!A || !cam) return;
+      const { ctx, master } = A, cp = cam.globalPosition || cam.position, dx = at.x - cp.x, dy = (wallH * .5) - cp.y, dz = at.z - cp.z;
+      const d = Math.max(.5, Math.hypot(dx, dy, dz)), vol = Math.min(.9, .55 * Math.pow(7 / d, 2)) * strength;
+      if (vol < .004) return;
+      let pan = 0; try { const r = cam.getDirection(new (BAB().Vector3)(1, 0, 0)); pan = Math.max(-1, Math.min(1, (dx * r.x + dz * r.z) / Math.max(1, Math.hypot(dx, dz)))) * Math.min(1, 6 / d + .3); } catch {}
+      const t = ctx.currentTime + .01, out = ctx.createGain(), sp = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      out.gain.value = vol; if (sp) { sp.pan.value = pan; out.connect(sp); sp.connect(master); } else out.connect(master);
+      // the body: a falling low tone with its octave (small speakers carry the octave); the dub a little higher
+      const f0 = (strength < 1 ? 70 : 58) * (1 + (1 - hp) * .15);
+      for (const [mul, g0] of [[1, 1], [2, .45], [3.1, .12]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(f0 * mul * 1.35, t); o.frequency.exponentialRampToValueAtTime(f0 * mul, t + .07);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .26);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + .3);
+      }
+      // a soft wet thud on top (low-passed noise)
+      const n = ctx.createBufferSource(), b = ctx.createBuffer(1, Math.round(ctx.sampleRate * .12), ctx.sampleRate), a = b.getChannelData(0);
+      for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3);
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const ng = ctx.createGain(); ng.gain.value = .5;
+      n.buffer = b; n.connect(f); f.connect(ng); ng.connect(out); n.start(t);
+      setTimeout(() => { try { out.disconnect(); sp?.disconnect(); } catch {} }, 600);
+    }
     // the keeper's cursor light (Dungeon Keeper's): a warm pool that follows the pointer over the dungeon
     const cursor = api.light(h.x, h.z, { y: 2.4, color: [1, .78, .5], intensity: 1.6, range: 6.5 });
     const follow = S.onBeforeRenderObservable.add(() => {
@@ -1178,9 +1209,44 @@ export default function (api) {
   }
   const ORDER_OK = ['Right away, keeper: {t}.', 'Yes, keeper. {T}: marked, and we are on it.', 'Marked: {t}. Picks out, lads!', 'As you say, keeper: {t}.'];
   const costLine = r => r.room ? ` That is ${r.cost} gold for the ${r.room.kind}, paid as we claim it.` : '';
+  // "dig here", "dig the wall in front of you", "this rock", "next to you": the kobold's own spot, not a place in the
+  // dungeon (the words named no place, so they went to the heart, and the kobold ran off to other work, 2026-12-14)
+  const HERE = /\b(here|right there|in front of (you|ya|thee)|front of you|ahead( of you)?|before you|next to you|beside you|by you|where you('re| are)( standing)?|you('re| are) (standing|facing|looking)|(this|that|your) (wall|rock|stone|face|bit|spot)|(the )?wall (you|ya)|at your feet)\b/;
+  function hereOrder(g, text) {
+    const t = String(text).toLowerCase(); if (!HERE.test(t) || !/\b(dig|mine|tunnel|carve|hollow|break|clear|open|knock)\b/.test(t)) return null;
+    const p = posOf(g), cx = Math.round(p.x), cz = Math.round(p.z);
+    const SIDE = { north: [0, -1], south: [0, 1], east: [-1, 0], west: [1, 0] };
+    const named = (t.match(/\b(north|south|east|west)/) || [])[1];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]], face = g.dir ? [Math.sign(Math.round(g.dir.x)), Math.sign(Math.round(g.dir.z))] : null;
+    const rockAt = (x, z) => isRock(x, z) && !edge.has(key(x, z));
+    // the side to dig: a named one, else the way it faces when rock is there, else the nearest rock face beside it
+    let d = named ? SIDE[named] : null;
+    if (!d && face && (face[0] || face[1]) && rockAt(cx + face[0], cz + face[1])) d = face;
+    if (!d) d = dirs.find(([dx, dz]) => rockAt(cx + dx, cz + dz)) || null;
+    if (!d && face && (face[0] || face[1]) && rockAt(cx + 2 * face[0], cz + 2 * face[1])) d = face;
+    if (!d) return { error: "there's no rock beside me here. Point me at a wall" };
+    const n = Math.max(1, Math.min(9, +((t.match(/\b(\d)\s*(squares?|tiles?|deep|long|far)\b/) || [])[1]) || 3)), cells = [];
+    for (let i = 1, gap = 0; i <= n + 1 && cells.length < n; i++) { const x = cx + d[0] * i, z = cz + d[1] * i; if (edge.has(key(x, z))) break; if (isRock(x, z)) cells.push({ x, z }); else if (cells.length || ++gap > 1) break; }
+    if (!cells.length) return { error: "there's no rock that way" };
+    const side = Object.entries(SIDE).find(([, v]) => v[0] === d[0] && v[1] === d[1])[0];
+    return { cells, text: `dig ${cells.length} square${cells.length > 1 ? 's' : ''} ${side} from where ${g.name || g.id} stands` };
+  }
   async function orderFrom(g, text) {
     badge(g, '…');
+    const here = mentor.unlocked('dig') ? hereOrder(g, text) : null;
+    if (here?.error) { api.say(g, `Where, keeper? ${here.error.replace(/^./, c => c.toUpperCase())}.`, true); return here; }
+    if (here) {
+      const D = W.tablefolkDesignate;
+      let d; try { d = D.add({ kind: 'dig', cells: here.cells, priority: 5, by: 'player', text: here.text, who: [g.id] }); } catch (e) { api.say(g, `Can't, keeper: ${e.message || e}.`, true); return { error: String(e) }; }
+      // it drops what it was doing and takes this one now
+      try { D.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
+      api.say(g, pick(['Right here, keeper? Picks out!', 'This wall it is, keeper.', 'Digging right here, keeper!', 'As you say: this rock goes.']), true);
+      W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'order', text, intent: { act: 'here' }, by: 'code', made: [d.id] } }));
+      return { ...here, made: [d] };
+    }
     const r = await order(text);
+    // the kobold told drops its old work for the order (it ran around to another room's digging, 2026-12-14)
+    if (!r.error) try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     if (r.error) { api.say(g, `Where, keeper? I can't make that out: ${r.error}.`, true); return r; }
     const t = r.text || 'the work';
     api.say(g, fill(pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r), true);
@@ -1198,7 +1264,7 @@ export default function (api) {
     const D = W.tablefolkDesignate; if (!D?.configure) return;
     if (!enable) { D.configure(null); return; }
     D.configure({
-      only: ['dig', ...ROOM_KINDS, 'trap'].filter(k => mentor.unlocked(k)),
+      only: ['dig', ...ROOM_KINDS, 'trap'].filter(k => mentor.unlocked(k)), instant: true,
       placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
       note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
       words: async text => { const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(`Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },

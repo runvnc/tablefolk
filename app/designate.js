@@ -70,7 +70,7 @@
   function resetPackaged() { for (const [k, d] of [...KINDS]) if (d.from) KINDS.delete(k); CFG = {}; }
   // a game's own Mark tool (a package: the Keeper): only these kinds in the palette, its own words planner and
   // placeholder, a check before a mark is added (gold), and a note on the confirm bar (its cost)
-  //   configure({ only: ['dig', ...] | null, words: async text => true (handled) | false, placeholder, beforeAdd: spec -> null | 'why not', note: spec -> '' })
+  //   configure({ only: ['dig', ...] | null, words: async text => true (handled) | false, placeholder, beforeAdd: spec -> null | 'why not', note: spec -> '', instant: true (a drawn mark is made at once, no "Mark it" bar) })
   let CFG = {};
   function configure(c) { CFG = c ? { ...CFG, ...c } : {}; }
 
@@ -412,6 +412,15 @@
     // a package kind's own test of each square (accept(x, z) -> true or the reason it cannot be marked)
     if (typeof k.accept === 'function') { const why = {}; keep = keep.filter(c => { let r = true; try { r = k.accept(c.x, c.z); } catch { r = 'not here'; } if (r === true) return true; why[r || 'not here'] = (why[r || 'not here'] || 0) + 1; return false; }); if (Object.keys(why).length) warn.push('left out ' + Object.entries(why).map(([w, n]) => `${n} square${n > 1 ? 's' : ''}: ${w}`).join('; ')); }
     if (!keep.length) { toast(`Nothing to mark there: ${warn[0] || 'no open squares'}`, 'warn'); ghost(null); palette(); return; }
+    // CFG.instant (the Keeper): a drawn mark is made at once, with no "Mark it" bar to miss, and the tool stays armed
+    // for the next drag; the bar lists it with ✕ to take it back (a player dragged, saw the squares light up, missed
+    // the bar under the Headmaster's message, and nothing happened, 2026-12-14)
+    if (CFG.instant && !plan) {
+      let d; try { d = add({ kind, cells: keep, gate, plan, text, priority, by }); } catch (e) { if (e.refused) { toast(e.message, 'warn'); ghost(null); palette(); return; } throw e; }
+      ghost(null); lastKind = kind;
+      toast(`Marked: ${d.text || d.label}${CFG.note ? (CFG.note({ kind, cells: keep }) || '') : ''}${warn.length ? ' (' + warn.join('; ') + ')' : ''}. ✕ on the bar takes it back.`, 'success');
+      palette(); return;
+    }
     pending = { kind, cells: keep, gate, plan, text };
     ghost(keep, k.color, k.h || .12, gate);
     B().pick(`<span style="color:${esc(k.color)}">■</span><span>${esc(text || k.label)}</span><small>${keep.length} square${keep.length > 1 ? 's' : ''}${CFG.note ? esc(CFG.note({ kind, cells: keep }) || '') : ''}${warn.length ? ' · ' + esc(warn.join('; ')) : ''}</small>`
