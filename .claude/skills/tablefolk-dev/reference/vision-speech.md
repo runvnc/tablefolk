@@ -188,8 +188,15 @@ voice names or a description only). A description of the villain alone ranked
 on the plain line), against 41 for Ming cloning the sample. On a rented EPYC
 (13 CPUs' quota, 2.6 GHz): first audio 0.8-0.9 s, 1.5x slower than real time
 whatever the threads or preset; its authors measure 2x faster than real time
-on an M4 Pro. Cloning needs the runtime to take a projected speaker row and the
-sample's audio latents (made once per voice in PyTorch) and a rebuild.
+on an M4 Pro. Cloning (2026-12-15, `tools/ming-voices/`): the runtime is
+rebuilt with a patch so a request carries `reference` (the sample's transcript,
+its VAE latents through the aggregator after `<audio>`, `spk_head(CAM++)` in the
+speaker row), made once per voice in PyTorch and kept in the voice as `ming`;
+fusor-ai at ming-wasm's pinned commit reads bundle format 2 only, so the model
+is recompiled (`ming compile --profile mix`, 810 MB) and served from R2 only.
+Checked natively and in the Keeper: first sound about 2.5 s, 0.5x real time on
+a rented box; a line that nearly repeats the sample's words can make it re-speak
+the sample (2 of 6 takes).
 
 ## 2. Why the ASCII map didn't help E2B
 

@@ -7,7 +7,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const page = b.contexts()[0].pages()[0];
 page.on('console', m => { if (/ming|\[tts\]|voice/i.test(m.text()) && !/Downloading|Loading Ming/.test(m.text())) console.log('  console:', m.text().slice(0, 220)); });
 const errors = []; page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
-await page.addInitScript(m => { try { localStorage.setItem('tablefolkTtsEnabled', '1'); if (m) localStorage.setItem('tablefolkMingModel', m); localStorage.setItem('tablefolkMingReady', '1'); } catch {} }, arg('model', ''));
+await page.addInitScript(m => { try { localStorage.setItem('tablefolkTtsEnabled', '1'); if (m) localStorage.setItem('tablefolkMingModel', m); else localStorage.removeItem('tablefolkMingModel'); localStorage.setItem('tablefolkMingReady2', '1'); } catch {} }, arg('model', ''));
 await page.goto(`http://localhost:8000/app/?t=${Date.now()}&intro=0&model=none&scenario=/scenarios/keeper-lair.json`);
 await page.waitForFunction(() => window.tablefolkScenario?.active && window.tablefolkTTS && state.characters?.length >= 3, null, { timeout: 90000 });
 await page.mouse.click(5, 450); await page.waitForTimeout(1500);
@@ -17,7 +17,7 @@ await page.waitForFunction(() => tablefolkTTS.ready && tablefolkTTS.engine === '
 console.log('Ming ready in', ((Date.now() - t0) / 1000).toFixed(0), 's', JSON.stringify(await page.evaluate(() => ({ backend: tablefolkTTS.telemetry.backend }))));
 mkdirSync('tools/browser-test/results/ming-engine', { recursive: true });
 let fails = 0;
-for (const [who, voice, text] of [['kobold2', 'pack:headmaster', 'Another apprentice. How delightful. Now dig, before I lose my patience.'], ['kobold1', 'pack:kobold', 'Yes keeper! Digging right here, keeper, picks out!']]) {
+for (const [who, voice, text] of [[ 'kobold2', 'pack:headmaster', arg('hm', 'Another apprentice. How delightful. Now dig, before I lose my patience.') ], [ 'kobold1', 'pack:kobold', arg('kb', 'Yes keeper! Digging right here, keeper, picks out!') ]]) {
   const r = await page.evaluate(async ([who, voice, text]) => {
     const T = tablefolkTTS, dest = T.audioCtx.createMediaStreamDestination(); T.gain.connect(dest);
     const rec = new MediaRecorder(dest.stream, { mimeType: 'audio/webm;codecs=opus' }), parts = []; rec.ondataavailable = e => parts.push(e.data); rec.start();

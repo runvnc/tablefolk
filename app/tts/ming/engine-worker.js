@@ -11,12 +11,12 @@
 // here, so the page never hears of them (a worker may start workers).
 import { startRuntime, loadParts, fetchOk, describe } from './dist/host/loader.js';
 import { ComputePool, SPAWN_COMPUTE } from './host/compute.js';
-import { MIRROR, firstReachable, sourceLabel } from '../../../libs/models/index.js';
+import { MIRROR, sourceLabel } from '../../../libs/models/index.js';
 
-const REV = '62588575d91dceb33822fe1e3925e748393c6b3e';
-const HF_BASE = `https://huggingface.co/fusorlabs/ming-3.0-tts-0.5b-web/resolve/${REV}/`;
-// Tablefolk's R2 mirror of the same files (Hugging Face's layout, SHA-256 checked; tools/r2-copy/ming.json)
-const MIRROR_BASE = `${MIRROR}ming/hf/fusorlabs/ming-3.0-tts-0.5b-web/resolve/${REV}/`;
+// The model: Ming-3.0-tts-0.5B (inclusionAI, rev e5bd8da) compiled by fusor-ai's `ming compile --profile mix`
+// at the commit this runtime was built from (bundle format 2: fusorlabs' published bundle is format 1, for an
+// older runtime), so it is on Tablefolk's R2 mirror only, whatever the site (tools/ming-voices/README.md).
+const MODEL = `${MIRROR}ming/fusor/ming-3.0-tts-0.5b-e5bd8da-mix-f2/`;
 const IN_RATE = 44100, OUT_RATE = 24000;
 const pool = new ComputePool(m => post({ type: 'error', fatal: true, error: 'Ming: a compute thread crashed: ' + m }));
 // the runtime's own postMessage to its parent: the compute pool's spawn requests stay in this worker
@@ -29,22 +29,20 @@ const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul
 
 async function load(data = {}) {
   const t0 = performance.now();
-  let base = data.model || HF_BASE;
-  if (!data.model && data.mirror !== false) {
-    base = await firstReachable([MIRROR_BASE + 'manifest.json', HF_BASE + 'manifest.json']).then(u => u.replace(/manifest\.json$/, ''));
-    if (base === HF_BASE) post({ type: 'note', area: 'voice', text: 'Ming: the Tablefolk mirror did not answer within 8 s: from Hugging Face' });
-  }
+  const base = data.model || MODEL;
   post({ type: 'note', area: 'voice', text: `Ming's files come from ${sourceLabel(base)} (${new URL(base).host})` });
   if (!self.crossOriginIsolated) post({ type: 'note', area: 'voice', text: 'Ming: the page is not cross-origin isolated, so it runs on one thread (slower than speech)' });
   status('Starting Ming…');
   const manifestText = await (await fetchOk(new URL('manifest.json', base))).text();
+  // the format-1 bundle's parts (before 2026-12-15) cannot be read by this runtime: free their space
+  try { await (await navigator.storage.getDirectory()).removeEntry('ming-tts-parts', { recursive: true }); } catch {}
   const threads = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
   const started = await startRuntime({ distUrl: new URL('./dist/', import.meta.url), glueName: 'ming_runtime', threads, onWarning: m => post({ type: 'note', area: 'voice', text: 'Ming: ' + m }) });
   glue = started.glue; rt = new glue.Runtime(manifestText);
   let shown = 0;
-  await loadParts({ runtime: rt, manifest: JSON.parse(manifestText), baseUrl: base, cacheName: 'ming-tts-parts', onProgress: p => {
+  await loadParts({ runtime: rt, manifest: JSON.parse(manifestText), baseUrl: base, cacheName: 'ming-tts-parts-2', onProgress: p => {
     const pct = Math.floor(p.done / p.total * 100); if (pct === shown) return; shown = pct;
-    status(p.network ? `Downloading Ming (850 MB, once)… ${pct}% · ${Math.round(p.done / 1e6)} MB of ${Math.round(p.total / 1e6)} MB` : `Loading Ming… ${pct}%`);
+    status(p.network ? `Downloading Ming (810 MB, once)… ${pct}% · ${Math.round(p.done / 1e6)} MB of ${Math.round(p.total / 1e6)} MB` : `Loading Ming… ${pct}%`);
   } });
   post({ type: 'note', area: 'voice', text: `Ming: ${started.build.name}, ${rt.threads()} threads, ready in ${((performance.now() - t0) / 1000).toFixed(1)} s` });
   post({ type: 'runtime_info', data: { backend: `Ming 3.0 in this browser (CPU, ${started.build.name}, ${rt.threads()} threads)`, threads: rt.threads(), isolated: !!self.crossOriginIsolated } });

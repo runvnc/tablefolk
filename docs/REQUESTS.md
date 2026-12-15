@@ -14,7 +14,7 @@ Nothing here is cancelled by a later batch; a later batch only changes priority.
 6. Keeper: a non-human kobold voice. (done: a world voice, ZONOS3-Mini embedding)
 7. The orbit/zoom pivot missed the point aimed at. (done: it picked an invisible ground plane)
 8. A survey of open TTS models with emotion other than Breeze TTS 2, for live streamed free text. (done: Ming 3.0 TTS 0.5B first; vision-speech.md)
-9. Ming 3.0 TTS in the browser, in the game. (in progress)
+9. Ming 3.0 TTS in the browser, in the game. (done: an engine in the voice settings; cloning the world voices that carry `ming` data, the model on the R2 mirror)
 10. The building fade (parts of a building fade so the player stays visible inside) does not trigger reliably: sometimes not at all, depending on the camera or world rotation, and sometimes it lets you peek into buildings you are standing outside of.
 11. Z-fighting at the tops of some buildings' wall edges, and a little in some windows.
 12. Townsfolk never object when the player walks into their home. Do they know they are in their home, and that the player came in? (2026-12-15: they did not: the prompt said only "You are in: the house_3", and the canned complaint was night-only and silenced above rails. Now the resident is told at once, by day too, its prompt says "your own home" and who is inside it, and rails characters have a daytime line.)

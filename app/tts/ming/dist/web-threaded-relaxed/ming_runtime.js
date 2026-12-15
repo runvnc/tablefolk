@@ -46,7 +46,8 @@ export class Runtime {
         return this;
     }
     /**
-     * Discards what was written to part `part` (after a failed `end_part`), to write it again.
+     * Discards what was written to part `part` (after a failed `end_part`), to write it
+     * again.
      * @param {number} part
      */
     restart_part(part) {
@@ -299,7 +300,7 @@ function __wbg_get_imports(memory) {
             table.set(offset + 2, true);
             table.set(offset + 3, false);
         },
-        memory: memory || new WebAssembly.Memory({initial:28,maximum:32768,shared:true}),
+        memory: memory || new WebAssembly.Memory({initial:27,maximum:32768,shared:true}),
     };
     return {
         __proto__: null,

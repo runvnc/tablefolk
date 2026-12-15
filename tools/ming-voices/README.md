@@ -18,6 +18,21 @@ github.com/inclusionAI/Ming-3.0-tts. The free-form instruction (the voice's
 `instruct` and the speaker's mood) is still sent and steers the delivery: the
 clone with an instruction ranked first of seven in the TTS survey.
 
+**The model bundle.** fusor-ai at that commit reads bundle format 2, while
+`fusorlabs/ming-3.0-tts-0.5b-web` is format 1 (an older runtime), so the
+bundle is compiled from inclusionAI's checkpoint with fusor-ai's own compiler
+(`compile.sh`: `fetch-checkpoint.sh`, from ming-wasm, then `ming compile
+--profile mix`, 20 s, 811 MB) and put on R2 at
+`ming/fusor/ming-3.0-tts-0.5b-e5bd8da-mix-f2/` (`wrangler r2 object put`, the
+files' SHA-256 checked after the copy). There is no Hugging Face copy: every
+site takes it from R2. The CLI in the patch also takes `ming say ... --language
+English --reference ref.json --vocode out.wav` (a voice's data as plain arrays;
+`--vocode` decodes the sample's latents, which should say the transcript).
+
+A line that nearly repeats the sample's words ("Yes keeper! Digging..." for a
+sample of "Yes, keeper, digging, digging...") can make Ming re-speak the whole
+sample: pick samples whose words the character will not say often.
+
 On a rented box (`tools/cloud-gpu/play-box.sh`), with the patched fusor-ai at
 commit 33b1c20 (the one ming-wasm pins) in `/root/fusor-ai`:
 

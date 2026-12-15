@@ -43,7 +43,8 @@ export class Runtime {
         return this;
     }
     /**
-     * Discards what was written to part `part` (after a failed `end_part`), to write it again.
+     * Discards what was written to part `part` (after a failed `end_part`), to write it
+     * again.
      * @param {number} part
      */
     restart_part(part) {

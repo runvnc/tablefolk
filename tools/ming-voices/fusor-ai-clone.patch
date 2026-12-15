@@ -1,15 +1,67 @@
+diff --git a/models/ming/cli/Cargo.toml b/models/ming/cli/Cargo.toml
+index 917a355..970eb13 100644
+--- a/models/ming/cli/Cargo.toml
++++ b/models/ming/cli/Cargo.toml
+@@ -14,6 +14,7 @@ path = "src/main.rs"
+ doc = false
+ 
+ [dependencies]
++serde_json.workspace = true
+ ming = { workspace = true, features = ["threads"] }
+ ming-compile.workspace = true
+ harness.workspace = true
 diff --git a/models/ming/cli/src/main.rs b/models/ming/cli/src/main.rs
-index 1bce843..5b14bbe 100644
+index 1bce843..c29e03f 100644
 --- a/models/ming/cli/src/main.rs
 +++ b/models/ming/cli/src/main.rs
-@@ -112,6 +112,7 @@ fn main() -> Result<()> {
+@@ -56,6 +56,15 @@ enum Command {
+         preset: PresetArg,
+         #[arg(long)]
+         seed: Option<u64>,
++        /// The target language line ("English", …).
++        #[arg(long)]
++        language: Option<String>,
++        /// A cloned voice: JSON `{"text","latents":[frames × 64],"speaker":[896]}`.
++        #[arg(long)]
++        reference: Option<PathBuf>,
++        /// Also write the reference's latents, decoded, to this WAV file.
++        #[arg(long)]
++        vocode: Option<PathBuf>,
+     },
+     /// Compare every component with the golden tensors of the reference.
+     Parity { bundle: PathBuf, goldens: PathBuf },
+@@ -98,8 +107,11 @@ fn main() -> Result<()> {
+             freeform,
+             preset,
+             seed,
++            language,
++            reference,
++            vocode,
+         } => {
+-            let mut engine = harness::load(&bundle)?;
++            let mut engine: Engine = harness::load(&bundle)?;
+             let voice = match (design, freeform) {
+                 (Some(style), _) => Voice::Design(style),
+                 (_, Some(instruction)) => Voice::Freeform(instruction),
+@@ -110,9 +122,17 @@ fn main() -> Result<()> {
+                 voice,
+                 preset: preset.into(),
                  seed,
-                 language: None,
+-                language: None,
++                language,
                  max_frames: None,
-+                reference: None,
++                reference: match reference {
++                    Some(path) => Some(serde_json::from_slice(&std::fs::read(path)?)?),
++                    None => None,
++                },
              };
++            if let (Some(path), Some(r)) = (vocode, request.reference.as_ref()) {
++                let audio = engine.vocode(&r.latents);
++                std::fs::write(path, ming::wav::encode(&audio, SAMPLE_RATE))?;
++            }
              say(&mut engine, request, &out)?;
          }
+         Command::Parity { bundle, goldens } => parity::run(&mut harness::load(&bundle)?, &goldens)?,
 diff --git a/models/ming/model/src/prompt.rs b/models/ming/model/src/prompt.rs
 index b3f9c83..e1446e0 100644
 --- a/models/ming/model/src/prompt.rs
