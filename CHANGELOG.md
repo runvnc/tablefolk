@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-18
 
+- Fixed: on a first visit the game could drop itself from WebGPU to Retro 3D (640 x 360) on a card with plenty of memory: the memory probe ran while shaders were still compiling and read one slow 2.6 s step as "0.06 GB free" (seen on an empty RTX 3060 12 GB). It now waits for a quiet card and believes slowness only after three slow steps in a row. Found by the first QA run.
 - The welcome screen lists only The Keeper's Lair. The other eighteen worlds stay in `scenarios/` (links, docs and tests use them) and come back only after QA.
 
 ## 2026-12-15

@@ -184,7 +184,14 @@ async function measureLiveFreeVRAM(eng){
   if(eng._device){
     const dev=eng._device, bufs=[];
     const probeData=new Uint32Array(1024); // 4 KB touch per chunk
+    // A slow chunk means spilling only when the card is otherwise quick: on a first visit (no shader cache)
+    // the queue waits seconds for pipelines to compile, and one 2.6 s chunk read as "0.06 GB free" on an empty
+    // 12 GB card and dropped the game to Retro 3D (2026-12-18). So: wait for a quiet queue first, and believe
+    // slowness after three slow chunks in a row with an empty submit still quick.
+    const quiet=async()=>{ const q=performance.now(); dev.queue.submit([]); await dev.queue.onSubmittedWorkDone(); return performance.now()-q; };
+    let slowRun=0;
     try{
+      for(let calm=0;calm<3 && performance.now()-t0<15000;){ if(await quiet()<60) calm++; else calm=0; await new Promise(r=>setTimeout(r,100)); }
       for(let i=0;i<MAX_CHUNKS;i++){
         const ts=performance.now();
         dev.pushErrorScope('out-of-memory');
@@ -195,7 +202,8 @@ async function measureLiveFreeVRAM(eng){
         await dev.queue.onSubmittedWorkDone();
         const dt=performance.now()-ts;
         bufs.push(b); okChunks++;
-        if(dt>220){ hitLimit=true; limitWhy=`slow commit (${Math.round(dt)} ms, VRAM spilling)`; break; }
+        if(dt<=220) slowRun=0;
+        else if(await quiet()<60 && ++slowRun>=3){ okChunks-=slowRun-1; hitLimit=true; limitWhy=`slow commits (${Math.round(dt)} ms, VRAM spilling)`; break; }
       }
     }catch(e){ hitLimit=true; limitWhy=e?.message||'probe stopped'; }
     finally{ for(const b of bufs){ try{ b.destroy(); }catch{} } }

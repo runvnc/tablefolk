@@ -5,6 +5,7 @@
 #
 #   play-box.sh up [hours]   rent the cheapest fitting card (~$0.07/h), set it up, sync; it is destroyed
 #                            after <hours> (default 4) by a watchdog on the laptop, whatever happens here
+#   play-box.sh setup        Chrome, bun and the game on a box that is up (part of up)
 #   play-box.sh sync         copy the working tree's tracked and new files over, restart its server
 #   play-box.sh tunnel       ssh tunnel in the background: 9231 -> Chrome, 8031 -> the game (PLAYBOX_CDP, PLAYBOX_GAME)
 #   play-box.sh ssh [cmd]    a shell (or a command) on the box
@@ -44,7 +45,11 @@ up)
   echo $! > "$STATE/watchdog.pid"
   for i in $(seq 1 90); do read -r H P S < <(hostport); echo "$(date +%T) $S $H:$P"; [ "$S" = running ] && [ -n "$P" ] && break; sleep 20; done
   [ "$S" = running ] || { echo "not running after 30 min: play-box.sh down, and try again"; exit 1; }
-  sleep 15
+  "$0" setup
+  ;;
+setup)   # (also by itself, when "up" rented the box but a later step failed)
+  read -r H P _ < <(hostport)
+  for i in $(seq 1 30); do ssh "${SSHO[@]}" -o BatchMode=yes -p "$P" root@"$H" true 2>/dev/null && break; sleep 5; done   # "running" comes before sshd answers
   timeout 420 ssh "${SSHO[@]}" -p "$P" root@"$H" 'bash -s' < "$HERE/remote-setup.sh" 2>&1 | tail -6
   # the image's Chrome cannot compile Bonsai 2's kernels: the current one (README step 2)
   timeout 300 ssh "${SSHO[@]}" -p "$P" root@"$H" 'bash -s' < "$HERE/chrome-up.sh" 2>&1 | tail -2
