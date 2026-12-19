@@ -1100,7 +1100,7 @@
     text = String(text || '').replace(/^["']|["']$/g, '').trim();
     if (!text) return say(g, 'remember what?', false);
     addMemory(g, text, 2.5, 'note');
-    return say(g, `(${g.id} makes a mental note: ${text})`, false);
+    return say(g, `(${g.id.replace(/_/g, ' ')} makes a mental note: ${text})`, false);
   }
   const FEELS = { joy: /happy|glad|joy|cheer|delight|pleased|content/, fear: /scared|afraid|fear|nervous|anxious|worried|terrified/, anger: /angry|annoyed|mad|furious|irritat|cross/, sadness: /sad|down|unhappy|gloomy|miserable|grief|lonely/ };
   function feel(g, word) {
@@ -1110,7 +1110,7 @@
     if (k) m.mood[k] = Math.max(m.mood[k], .65);
     m.feel = { word, turn: m.turn };
     try { emitBadge(g, word); } catch {}
-    return say(g, `(${g.id} feels ${word})`, false);
+    return say(g, `(${g.id.replace(/_/g, ' ')} feels ${word})`, false);
   }
   function eat(g, item) {
     item = String(item || '').replace(/^["']|["']$/g, '').trim();

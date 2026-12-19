@@ -305,7 +305,7 @@ export function createPromises({ api, game }) {
   }
   function face(g, from) { try { const p = posOf(g), dx = p.x - from.x, dz = p.z - from.z; if (Math.abs(dx) + Math.abs(dz) > .3) W.setCharacterFacing?.(g, new (BAB().Vector3)(Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0, 0, Math.abs(dz) > Math.abs(dx) ? Math.sign(dz) : 0)); } catch {} }
   const foeNear = (raid, c, r) => raid.filter(h => dist(posOf(h), c) <= r).sort((a, b) => dist(posOf(a), c) - dist(posOf(b), c))[0] || null;
-  async function hit(g, s, foe, why) { doing(g, s, `fighting ${foe.id.replace(/_/g, ' ')}${why}`); return { ms: await strike(g, foe) }; }
+  async function hit(g, s, foe, why) { doing(g, s, `fighting ${foe.id.replace(/\d+$/, '').replace(/_/g, ' ')}${why}`); return { ms: await strike(g, foe) }; }
 
   async function stand(g, s, t, raid, ctx) {   // guard, follow, go and wait
     const label = t.who ? (t.who === 'me' ? 'where you look' : t.who) : placeLabel(t.place, ctx), moving = t.who && t.act !== 'go', text = describe(t, ctx, 'ing');

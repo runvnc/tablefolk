@@ -4455,7 +4455,7 @@ function emote(g,name,loop=false){
   const NEAR={smile:'laugh',grin:'laugh',giggle:'laugh',chuckle:'laugh',happy:'cheer',celebrate:'cheer',nod:'bow',greet:'wave',hello:'wave',bye:'wave',applaud:'clap',rest:'sit',yawn:'sleep',tired:'sleep',curtsy:'bow',inspect:'read',examine:'read',browse:'read',study:'read',scan:'read',point:'reach',touch:'reach',poke:'reach',glance:'look',peer:'look',gaze:'look'};
   if(!valid.includes(name)) name=NEAR[name]||name;
   // "frown" -> "(grub frowns)"; longer words as they are ("(grub: deep in thought)")
-  if(!valid.includes(name)){ const v=/^[a-z]+$/.test(name)?(/(s|sh|ch|x)$/.test(name)?(/s$/.test(name)?name:name+'es'):name+'s'):null; emitBadge(g,name); log(g.id+' '+(v||name)); return say(g,v?`(${g.id} ${v})`:`(${g.id}: ${name})`,false); }
+  if(!valid.includes(name)){ const v=/^[a-z]+$/.test(name)?(/(s|sh|ch|x)$/.test(name)?(/s$/.test(name)?name:name+'es'):name+'s'):null; emitBadge(g,name); log(g.id+' '+(v||name)); return say(g,v?`(${g.id.replace(/_/g," ")} ${v})`:`(${g.id.replace(/_/g," ")}: ${name})`,false); }
   log(g.id+' emotes: '+name);
   emitBadge(g,name);
   if(g._emoteTimeout) clearTimeout(g._emoteTimeout);
@@ -6713,7 +6713,7 @@ function openHistory(g){
   const card=HIST.card; if(!card || !g?._lines?.length) return;
   if(HIST.who!==g || card.hidden){
     HIST.who=g; HIST.pinned=false; card.textContent='';
-    const head=document.createElement('div'); head.className='sh-head'; head.textContent=g===state.playerAvatar?'you said':g.id+' said'; card.appendChild(head);
+    const head=document.createElement('div'); head.className='sh-head'; head.textContent=g===state.playerAvatar?'you said':(g._threat?g.id.replace(/\d+$/,''):g.id).replace(/_/g,' ')+' said'; card.appendChild(head);
     const list=document.createElement('div'); list.className='sh-list';
     const now=Date.now(), ago=t=>{ const s=Math.round((now-t)/1000); return s<60?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'; };
     g._lines.forEach((l,i)=>{

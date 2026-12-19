@@ -21,8 +21,13 @@ export const TACTICS = {
   kind: /\b(sorry|please|rest|water|food|blanket|kindly|friend|trust me|i understand|it'?s all right|calm)\b/i,
 };
 const ORDER = ['threaten', 'bribe', 'reason', 'mock', 'flatter', 'kind'];
+// an offer said outright is a bribe, whatever else is in the sentence and whatever is offered ("tell me where Sir Pleasance
+// is and you can have a pie"; QA 2026-12-19: a pie was nothing at all)
+const OFFER = /\b(you (can|could|may|shall|will|'?ll) (have|get|keep|eat)|(it|that)'?s (all )?yours|(is|are) (all )?yours|in (exchange|return)|i('?ll| will| can) (give|get|bring|buy|pay) you)\b(?! (a (good )?(slap|kick|beating|hiding|taste|reason)|nothing|no |what you deserve|worse|more of))/i;
 export function tacticOf(words) {
   const t = String(words || ''); if (!t.trim()) return null;
+  if (/\b(give|have|get) (you )?(a (good )?(slap|kick|beating|hiding)|what you deserve|worse)\b/i.test(t)) return 'threaten';
+  if (OFFER.test(t) && !/^\W*(or else|talk or)\b/i.test(t)) return 'bribe';
   const hits = ORDER.map(k => { const m = t.match(TACTICS[k]); return m ? { k, i: m.index } : null; }).filter(Boolean);
   if (hits.length) return hits.sort((a, b) => a.i - b.i)[0].k;
   return /\?\s*$|\b(where|when|who|what|how many|tell me)\b/i.test(t) ? 'ask' : null;

@@ -149,6 +149,9 @@
     if (r < .35) await wander(c);
     else if (r < .6) { const d = [[0, 1], [0, -1], [1, 0], [-1, 0]][Math.floor(Math.random() * 4)]; try { setCharacterFacing(c, new BABYLON.Vector3(d[0], 0, d[1])); } catch {} }
   }
+  // window.tablefolkPressing(c), set by a package: this one has code to run now, whatever was said to it (a creature with
+  // words waiting got no turn until everyone had been quiet a while: an orc stood out a whole fight, 2026-12-19)
+  const pressing = c => { try { return !!window.tablefolkPressing?.(c); } catch { return false; } };
   // the next one due: someone with something to answer first (after a short
   // pause), then whoever's time has come
   function due() {
@@ -166,9 +169,9 @@
     // (in the evening's social window in a gathering, tablefolkTalk.socialHour, a character's words to another wait half the quiet gap, whatever the tempo: the time for talk)
     const eve = c => !!window.tablefolkTalk?.socialHour?.(c.id);
     const pend = all.filter(c => reason(c) === 'pending' && now - lastSpeechAt >= (eve(c) && !fromPlayer(c) ? Math.max(1500, P0().quiet * 500) : Math.max(1500, P0().quiet * (fromPlayer(c) ? 333 : 1500) * tempo())));
-    if (pend.length && !brainless()) return pend.sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
+    if (pend.length && !brainless() && !all.some(c => nextAt.get(c) <= now && pressing(c))) return pend.sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
     // fighters don't wait for a quiet moment
-    const fight = all.filter(c => nextAt.get(c) <= now && fighting(c)).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
+    const fight = all.filter(c => nextAt.get(c) <= now && (fighting(c) || pressing(c))).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
     if (fight) return fight;
     // characters busy in code (jobs.js) need no quiet moment either
     const J = window.tablefolkJobs, busy = all.filter(c => nextAt.get(c) <= now && (J?.handles?.(c) || c._threat?.spec?.brisk) && !reason(c)).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
@@ -228,6 +231,8 @@
         }
         if (hostile && !mind) await monsterTurn(c);
         else if (P()?.isAnimal?.(c)) await animalTurn(c);
+        // a package says its code must act now (a raid in the Keeper): the words waiting for it keep
+        else if (jobbed && pressing(c)) { next = (await J.tick(c))?.ms ?? null; return next; }
         // pushed too far (mind.js tempers): a blow, or a step closer; its model
         // turn when something was said to it (the line before the fight)
         else if (why !== 'pending' && P()?.hostileTarget?.(c)) await monsterTurn(c);

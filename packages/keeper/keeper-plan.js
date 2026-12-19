@@ -52,7 +52,8 @@ function sizeOf(t) {
   if (/\b(small|little|tiny)\b/.test(t)) return { w: 2, h: 2 };
   return null;
 }
-function sideOf(t) { const m = t.match(/\b(north|south|east|west|up|down)(?:ward|wards|ern)?\b/); return m ? SIDES[m[1]] : null; }
+// ("dig up the gold to the east": that "up" is no side)
+function sideOf(t) { const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
 // the place the words name (its id, its kind, or "the heart"), the longest match
 function placeIn(t, places, not = null) {
   let best = null;

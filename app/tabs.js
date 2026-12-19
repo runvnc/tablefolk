@@ -45,7 +45,7 @@
   // world builder's play links); ?dev=1 still wins
   if (new URLSearchParams(location.search).has('play') && devParam !== '1') dev = false;
   window.TABLEFOLK_DEV = dev;
-  const allowed = name => { const b = document.querySelector(`#rail .rail-btn[data-tab="${name}"]`); return !!b && !b.classList.contains(dev ? 'user-only' : 'dev-only'); };
+  const allowed = name => { const b = document.querySelector(`#rail .rail-btn[data-tab="${name}"]`); return !!b && !b.classList.contains(dev ? 'user-only' : 'dev-only') && getComputedStyle(b).display !== 'none'; };   // (a button a game hides, the Adventurer's where the player has no body, is not opened by its key either)
   // the rail icon lit for a pane: in user mode Voice and Graphics belong to Settings (This device has its own)
   const railFor = name => !dev && (name === 'voice' || name === 'graphics') ? 'settings' : name;
 

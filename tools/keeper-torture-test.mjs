@@ -4,6 +4,8 @@ import { tacticOf, makeSubject, session, secretsFor, TOO_DARK } from '../package
 let fails = 0; const ok = (n, c, i = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', n, i ? '- ' + i : ''); };
 const seq = vals => { let i = 0; return () => vals[i++ % vals.length]; };
 const T = { 'Talk, or another turn on the rack.': 'threaten', 'I will give you gold if you tell me.': 'bribe', 'You are the bravest knight I have seen.': 'flatter', 'Why die for a lord who left you here?': 'reason', 'Pathetic. Look at that moustache.': 'mock', 'Here, have some water.': 'kind', 'When is the next raid?': 'ask', 'hmm': null };
+Object.assign(T, { 'Tell me where Sir Pleasance is hiding and you can have a warm bed and a pie.': 'bribe', 'The pie is here. Steak and ale, still warm. One little fact and it is yours.': 'bribe',
+  'I will give you a good kick, again and again': 'threaten', 'Whose sword is this?': 'ask' });
 for (const [w, t] of Object.entries(T)) ok(`tactic: "${w}" -> ${t}`, tacticOf(w) === t, String(tacticOf(w)));
 // the weakness breaks a hero far sooner than the dislike
 const runs = (weak, words) => { const s = makeSubject({ kind: 'adventurer', rand: seq([.5]) }); s.weak = weak; let n = 0; while (!s.broke && n < 40) { session(s, { words, rand: seq([.5]) }); n++; } return n; };
