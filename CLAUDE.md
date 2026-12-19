@@ -24,6 +24,9 @@ and everything users see: `plugins/tablefolk-scenario/skills/tablefolk-scenario/
   `?art=1` for visuals, never approve a model download, and always
   `node tools/browser-test/close.mjs` at the end: the user needs the GPU
   (RTX 2060, 6 GB).
+- **QA before "done"** (2026-12-18): a visual, animation, interface or gameplay change is done only with
+  evidence from the `tablefolk-qa` skill (`.claude/skills/tablefolk-qa/`): frames over time, measured checks or a
+  playthrough, on a rented box. Say what was not looked at.
 - **Secrets**: `.env` holds `OPENROUTER_API_KEY`, `FAL_API_KEY` and any
   other provider keys. Never print them.
 - **Ask first** before paid fal.ai calls, heavy local GPU work, model
