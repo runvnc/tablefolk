@@ -145,6 +145,13 @@ let _tfFallbackReloading = false;
 function triggerRetroFallback(why){
   if(_tfFallbackReloading) return;
   let already=false; try{ already=sessionStorage.getItem('tablefolk_oom_reloaded')==='1'; }catch{}
+  // The browser's graphics process can crash with plenty of memory free (seen 13 minutes into a game, 2 of 12 GB used):
+  // after a minute of good running, the first loss opens WebGPU again; a second one means Retro 3D.
+  let retried=true; try{ retried=sessionStorage.getItem('tablefolk_webgpu_retried')==='1'; }catch{}
+  if(!already && !retried && performance.now()>60000 && /lost|destroyed|unknown/i.test(String(why)) && !/memory/i.test(String(why))){
+    try{ sessionStorage.setItem('tablefolk_webgpu_retried','1'); _tfFallbackReloading=true; }catch{}
+    if(_tfFallbackReloading){ console.warn('[WebGPU] lost after', Math.round(performance.now()/1000), 's: opening it again:', why); location.reload(); return; }
+  }
   window._tfWebGPUFailedReason=why;
   recordGfxChoice('WebGPU OOM/lost', why, why);
   if(!already){

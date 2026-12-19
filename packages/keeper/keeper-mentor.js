@@ -95,7 +95,9 @@ export function createMentor(ctx) {
     // spoken, when the game's voices are on: the same speech engine as the kobolds, in the Headmaster's own voice
     // (the scenario's keeper.voice, else Javert's; the old call went to a voice API that does not exist, and he was silent)
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
-    dodge(); clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
+    dodge(); clearTimeout(hideTimer); const ms = Math.min(60000, 14000 + text.length * 70);
+    // the lesson stays up while the characters' model downloads: it was gone long before anyone could act on it
+    const later = () => { hideTimer = setTimeout(() => { if (W.tablefolk?.brainReady?.() || W.tablefolkBrainInfo?.()?.engine === 'none') hideMsg(); else later(); }, ms); }; later();
   }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   addEventListener('resize', () => dodge());

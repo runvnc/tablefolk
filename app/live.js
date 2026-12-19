@@ -166,7 +166,7 @@
     // (in the evening's social window in a gathering, tablefolkTalk.socialHour, a character's words to another wait half the quiet gap, whatever the tempo: the time for talk)
     const eve = c => !!window.tablefolkTalk?.socialHour?.(c.id);
     const pend = all.filter(c => reason(c) === 'pending' && now - lastSpeechAt >= (eve(c) && !fromPlayer(c) ? Math.max(1500, P0().quiet * 500) : Math.max(1500, P0().quiet * (fromPlayer(c) ? 333 : 1500) * tempo())));
-    if (pend.length) return pend.sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
+    if (pend.length && !brainless()) return pend.sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
     // fighters don't wait for a quiet moment
     const fight = all.filter(c => nextAt.get(c) <= now && fighting(c)).sort((a, b) => nextAt.get(a) - nextAt.get(b))[0];
     if (fight) return fight;
@@ -218,6 +218,14 @@
           if (c.anim === 'walk' && !c.turnMove) { c.anim = 'idle'; try { playRig(c, 'idle', true); } catch {} }
           return 1500;
         }
+        // no model yet: only what code can do (its words wait in pendingChat until the model is there)
+        if (brainless()) {
+          if (hostile || P()?.hostileTarget?.(c)) await monsterTurn(c);
+          else if (P()?.isAnimal?.(c)) await animalTurn(c);
+          else if (jobbed) next = (await J.tick(c))?.ms ?? null;
+          else await idle(c);
+          return next ?? 2500;
+        }
         if (hostile && !mind) await monsterTurn(c);
         else if (P()?.isAnimal?.(c)) await animalTurn(c);
         // pushed too far (mind.js tempers): a blow, or a step closer; its model
@@ -247,15 +255,19 @@
         if (!asyncTurn && now !== '[]' && now === pendBefore) { cfg.pendingChat = []; console.info('[live] cleared what', c.id, 'never took in'); } }
       return next;
   }
+  const LOADING = 'The characters work on their own; they talk once their brain has loaded.';
+  const brainless = () => !W()?.brainReady?.() && window.tablefolkBrainInfo?.()?.engine !== 'none';
   async function run() {
     const w = W();
     // The page loads the brain itself (asking first when it must download):
     // wait for that rather than start a second load, which cancelled the
     // pending download question
     // ("No model (a scripted world)": nothing to load; jobs, monsters and animals act in code, as in the Keeper's Lair)
-    while (on && !w?.brainReady?.() && window.tablefolkBrainInfo?.()?.engine !== 'none') { status('waiting for the characters\u2019 brain to load…'); await sleep(1000); }
+    // ...but the world does not stand still meanwhile: jobs, monsters and animals need no model, and a 2 GB download
+    // can take ten minutes of nothing happening (QA's first new player, 2026-12-19). What is said to them waits.
+    while (on && !w?.runAgentTurn) await sleep(300);
     if (!on) return;
-    status('');
+    status(brainless() ? LOADING : '');
     nextAt.clear();
     while (on) {
       // the player's own turn round goes first
@@ -267,7 +279,7 @@
       turns++; ticks++;
       c._waited = false;
       const next = await turnOf(c);
-      status('');
+      status(brainless() ? LOADING : '');
       schedule(c, false, next);
       // (a "wait" world's standing characters bring no events: the world waits for the player)
       if (!c._waited) try { window.tablefolkDirector?.tick?.(c); } catch (e) { console.warn('[director]', e); }

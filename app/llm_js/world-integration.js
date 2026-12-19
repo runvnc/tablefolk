@@ -179,9 +179,12 @@ function waitForDownloadConsent(modelLabel, modelSize) {
     pendingConsentResolve(false);
     pendingConsentResolve = null;
   }
+  // Already approved in this tab, and the page reloaded meanwhile (a graphics crash): the answer still holds.
+  const okKey = 'tablefolk_download_ok:' + modelLabel;
+  try { if (sessionStorage.getItem(okKey)) return Promise.resolve(true); } catch {}
   // Not over the welcome screen or a world's intro card: the visitor reads
   // the story and presses start first, then is asked about the download.
-  return askConsent(modelLabel, modelSize);
+  return askConsent(modelLabel, modelSize).then(ok => { try { if (ok) sessionStorage.setItem(okKey, '1'); } catch {} return ok; });
 }
 // The question ducks while something else has the screen (it may have been
 // asked before the welcome screen came up, and would sit on the intro card).

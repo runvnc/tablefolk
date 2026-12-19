@@ -800,3 +800,5 @@ body.user-mode #playerHp { font-size:11px; }
 
 /* the graphics badge: hidden from players while WebGPU runs well (app.js setGfxBadge; Settings, Graphics has the same switch) */
 body.user-mode.gfx-fine #tfGfxBadge { display:none !important; }
+/* the model's download line never covers the load button or pushes the controls off the bar (the card below says it all) */
+body.user-mode #topBar #brainStatus { max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }

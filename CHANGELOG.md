@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-18
 
+- **While the characters' model downloads, the world runs** (not yet played through): jobs, monsters and animals act in code, what is said to a character waits for its brain, the Headmaster's lesson stays up, and the download line no longer covers the top bar's buttons.
+- **After a graphics crash** (not yet tested): the first loss after a minute of good running opens WebGPU again instead of Retro 3D, and a download already approved in the tab is not asked about again.
+- QA: the frame copier uses each frame's texture once (it sent Chrome destroyed textures); `drive.mjs open --params=`.
 - World builder, your own server: when a local server crashes on the request (often out of memory while loading the model) the page said it "could not reach" the server and blamed CORS; it now checks, and says the server is running but failed with that model. The first model picked is one that can write, not an embedding or speech model (oMLX lists them all). Build's "what is missing" messages show beside the button. Detect also tries the kind of request a build makes (a POST, which needs the server's CORS permission first; reading the model list does not) and says so when builds would be refused.
 - The Keeper's Lair: the Headmaster's message no longer runs under the chat box (the first lesson could not be read at 1280 wide); the graphics badge no longer covers the top bar for players while WebGPU runs well (`?gfxbadge=1` or developer mode shows it).
 - `tools/qa/`: worlds filmed on a rented box, a blind video reviewer, measured checks (facing, sliding, feet, size, same-plane surfaces, floating props, covered or cut-off interface) and planted bugs to test them.

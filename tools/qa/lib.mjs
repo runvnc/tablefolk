@@ -67,7 +67,7 @@ export const mirror = page => page.evaluate(() => {
   lay(); setInterval(lay, 500);
   const free = []; let out = 0, n = 0, shown = 0;
   state.scene.getEngine().onEndFrameObservable.add(() => {
-    const t = g.tex, d = g.device; if (!t || out >= 3) return;
+    const t = g.tex, d = g.device; g.tex = null; if (!t || out >= 3) return;   // each frame's texture once: later it is destroyed
     const w = t.width, h = t.height, bpr = Math.ceil(w * 4 / 256) * 256, size = bpr * h, id = ++n;
     let b = free.pop(); if (b && b.size !== size) { b.destroy(); b = null; }
     b ||= d.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });

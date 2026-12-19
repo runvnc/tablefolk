@@ -53,7 +53,7 @@
     ['graphics-settings.js?v=20261218a'],
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
-    ['app.js?v=20261218c'],
+    ['app.js?v=20261219a'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261213a'],
@@ -82,7 +82,7 @@
     ['roles.js?v=20261120c'],
     ['play.js?v=20261213b'],
     ['animals.js?v=20261114c'],
-    ['live.js?v=20261213b'],
+    ['live.js?v=20261219a'],
     ['director.js?v=20261127a'],
     ['clock.js?v=20261127a'],
     ['jobs.js?v=20261215a'],
@@ -113,7 +113,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261213b', 'module'],
+    ['llm_js/world-integration.js?v=20261219a', 'module'],
   ];
 
   function browserSummary() {
