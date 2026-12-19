@@ -16,7 +16,9 @@
 //
 // 2.3.7 is deliberately left in place and untouched, so a failed experiment
 // here cannot break the working CPU engine.
-import { Wllama } from 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/index.js';
+// (fetched when a model of this kind is chosen: as an import at the top, a slow or absent CDN left every character mute,
+// whatever model they ran; QA 2026-12-19)
+const library = () => import('https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/index.js');
 import { MIRROR, sources, note, downloadTracker } from '../../models/index.js';
 
 // 3.x ships ONE wasm and takes { default: url }; the old
@@ -31,7 +33,7 @@ const HF_BASE = 'https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/main/';
 // fallback host is used as is; otherwise the mirror, then the fallback.
 async function cachedFromUrl(cfg, url) {
   try {
-    const cache = wllama?.cacheManager || new Wllama(WLLAMA3_WASM, { allowOffline: false }).cacheManager;
+    const cache = wllama?.cacheManager || new (await library()).Wllama(WLLAMA3_WASM, { allowOffline: false }).cacheManager;
     return await cache.getSize(await cache.getNameFromURL(url)) > 0;
   } catch { return false; }
 }
@@ -274,7 +276,7 @@ export async function loadModel(modelKey, onProgress, opts = {}) {
     const cached = pickedCached;
     let dl = null;
     const loadAt = async layers => {
-    const W = cfg.js ? (await import(cfg.js)).Wllama : Wllama;
+    const W = (await (cfg.js ? import(cfg.js) : library())).Wllama;
     wllama = new W(cfg.wasm ? { default: cfg.wasm } : WLLAMA3_WASM, { allowOffline: false });
     await wllama.loadModelFromUrl(modelUrl, {
       ...(cfg.loadOpts || {}),

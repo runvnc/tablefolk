@@ -114,7 +114,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219j', 'module'],
+    ['llm_js/world-integration.js?v=20261219l', 'module'],
   ];
 
   function browserSummary() {

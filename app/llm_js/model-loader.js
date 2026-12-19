@@ -2,7 +2,10 @@
 // Uses IndexedDB cache backend by default to avoid Cache API ERR_FAILED 200
 // issues with HuggingFace Xet/CAS CDN. Browser downloads directly from HF,
 // no server-side proxy needed.
-import * as webllm from "https://esm.run/@mlc-ai/web-llm";
+// (fetched when a model of this kind is chosen: as an import at the top, a slow or absent CDN left every character mute,
+// whatever model they ran; QA 2026-12-19)
+let webllm = null;
+const library = async () => webllm ||= await import("https://esm.run/@mlc-ai/web-llm");
 
 const MODEL_VARIANTS = {
   'qwen3.5-0.8b': {
@@ -99,6 +102,7 @@ export async function clearModelCache(modelKey) {
   const model = MODEL_VARIANTS[key];
   if (!model) return;
   const backend = getPreferredCacheBackend();
+  await library();
   const appConfig = webllm.prebuiltAppConfig;
   appConfig.cacheBackend = backend;
   if (model.custom) {
@@ -124,6 +128,7 @@ export async function hasModelCached(modelKey) {
   const model = MODEL_VARIANTS[key];
   if (!model) return false;
   const backend = getPreferredCacheBackend();
+  await library();
   const appConfig = webllm.prebuiltAppConfig;
   appConfig.cacheBackend = backend;
   const variant = getBestVariant(key);
@@ -185,6 +190,7 @@ export async function loadModel(modelKey, onProgress) {
 
 async function tryLoadVariant(variant, cacheBackend, onProgress) {
   onProgress?.(`Initializing WebLLM (${variant.variant}, ${cacheBackend})...`);
+  await library();
   const appConfig = webllm.prebuiltAppConfig;
   appConfig.cacheBackend = cacheBackend;
   if (cacheBackend === 'opfs') {

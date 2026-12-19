@@ -3,7 +3,10 @@
 // Uses @huggingface/transformers with WebGPU acceleration.
 // Defaults to q4 (4-bit weights, 32-bit activations) to avoid shader-f16 issues
 // on older GPUs like RTX 2060. Falls back to CPU if WebGPU fails.
-import * as transformers from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";   // the latest release (2026-10-27)
+// (fetched when a model of this kind is chosen: as an import at the top, a slow or absent CDN left every character mute,
+// whatever model they ran; QA 2026-12-19)
+let transformers = null;
+const library = async () => transformers ||= await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");   // the latest release (2026-10-27)
 
 const MODEL_CONFIG = {
   'lfm2.5-230m': {
@@ -122,6 +125,7 @@ export async function loadModel(modelKey, onProgress) {
   const dtype = cfg.dtype || (hasShaderF16 ? 'q4f16' : 'q4');
 
   onProgress?.('Loading Transformers.js v4...');
+  try { await library(); } catch (e) { loading = false; throw new Error(`Failed to load model: ${e.message}`); }
   onProgress?.(`Model: ${cfg.label} (dtype: ${dtype}${!hasShaderF16 ? ' [no shader-f16]' : ''})`);
 
   if (cfg.pipeline) {

@@ -1,7 +1,6 @@
 // Transformers.js v4 generation runner - wraps Gemma4ForConditionalGeneration
 // to provide a WebLLM-compatible chat.completions.create() interface.
 // This allows agent-brain.js and gpt-runner.js to work with both engines.
-import * as transformers from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 import { getCurrentModel } from './model-loader-tjs-v2.js';
 
 function stripThinkBlocks(text) {
@@ -141,6 +140,7 @@ export function createTJSEngine(model, processor) {
     let fullText = '';
 
     // Use TextStreamer for streaming output
+    const transformers = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");   // (here already: the loader fetched it)
     const streamer = new transformers.TextStreamer(tokenizer, {
       skip_prompt: true,
       skip_special_tokens: true,

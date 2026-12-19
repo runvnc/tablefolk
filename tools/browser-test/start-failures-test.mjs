@@ -1,5 +1,5 @@
 // start-failures-test.mjs: what a player sees when the graphics or the AI engine hang at start, each failure faked.
-//   OUT=<folder for pictures> CDP_PORT=9231 [ONLY=hang,nogl,worker,recover,lost,lostonce,lostdep,lostearly,none,real] node tools/browser-test/start-failures-test.mjs
+//   OUT=<folder for pictures> CDP_PORT=9231 [ONLY=hang,nogl,worker,recover,lost,lostonce,lostdep,lostearly,nocdn,none,real,kinds] node tools/browser-test/start-failures-test.mjs
 import { chromium } from 'playwright-core';
 const B='http://localhost:8000', O=process.env.OUT, b=await chromium.connectOverCDP('http://localhost:'+process.env.CDP_PORT);
 const only=process.env.ONLY?.split(',');
@@ -24,6 +24,10 @@ await t('lost',()=>run('lost',{wait:60,route:drop(/world-integration\.js/,99)}))
 await t('lostonce',()=>run('lostonce',{wait:60,route:drop(/world-integration\.js/,1)}));
 await t('lostdep',()=>run('lostdep',{wait:60,route:drop(/reply-clean\.js/,1)}));
 await t('lostearly',()=>run('lostearly',{wait:60,route:drop(/\/sky\.js/,99)}));
+// the outside AI libraries out of reach: the default model must start all the same
+await t('nocdn',()=>run('nocdn',{wait:400,model:'gemma4-e2b-litert',route:drop(/esm\.run|web-llm|huggingface\/transformers|@wllama/,9999)}));
+// MODELS=a,b: each loads (the library of its kind is fetched when it is chosen)
+for(const m of (process.env.MODELS||'').split(',').filter(Boolean)) await t('kinds',()=>run('kind-'+m,{wait:400,model:m}));
 await t('none',()=>run('none',{wait:90}));
 await t('real',()=>run('real',{wait:400,model:'gemma4-e2b-litert'}));
 process.exit(0);
