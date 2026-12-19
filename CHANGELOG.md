@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The Dragon Comes at Midnight: eight sounds replaced after a blind listening test (the crickets were an electric hum, the alarm bell a desk bell).
 - The Keeper's sounds, heard blind by a listening model (`tools/qa/listen.mjs`): the furnace's breath was an explosion, its wheeze a spray
   can, the bucket of water breaking glass, the pickaxe a faint click. New takes for those, the coins and the blow on the furnace.
 - A creature with words waiting for it no longer stands out a fight: `live.js` gave it no turn until everyone had been quiet a while. A
@@ -81,6 +82,7 @@ skill (internals); `git log` has every commit.
   mapping per drawn frame (Chrome, not the game: a bare page does it too) and die after about 17 minutes: restart them.
 
 - **The Keeper: creatures do what they say.** "I will guard the heart" was words only. What you ask of a creature (guard, follow, wait, patrol, fetch, train, rest, "if a hero comes, protect the heart", "stop that") becomes a task it carries out and goes back to after food and sleep; its answer follows from the task taken or refused. The promise shows under the creature and in the Creatures panel, with a button to call it off.
+- **The Dragon Comes at Midnight: evenings with something to do** (still not listed): at supper you stand up and choose to fight, to soak the houses or, once you have learned enough, to hatch the egg, and the people who agreed go and do it: hauling Auntie, buckets from the well, charcoal and bellows. Wheels stick, cows stand in the way, and a lucky guess no longer wins. Names, an arrow and one line say what to do next; menus show five choices at most; modelled Auntie and crate.
 - **The Dragon Comes at Midnight, a first playable version** (`scenarios/dragon-midnight.json`, not listed on /app): the same evening in a village again and again, until the dragon at the window is answered. Grey-box models; won and lost with no model, and won with Gemma 4 E2B loaded (`packages/dragon-midnight/README.md`).
 - **Typing to characters works before their model is there.** The chat box was wired only after the whole model download (never, when the question was left unanswered or the load failed). The Keeper's Lair also starts at once instead of waiting up to ten minutes for the model: lessons 1 and 2 by typed orders in under a minute with no model (rented RTX 3060).
 - **The Keeper: a kobold no longer promises and does nothing.** Gemma E2B answered orders with "I'll dig that right now!" and no work in its answer; code now reads the same words then (4 of 4 orders, two runs).

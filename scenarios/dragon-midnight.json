@@ -361,6 +361,31 @@
    "facing": "s"
   },
   {
+   "id": "corporal",
+   "model": "dog",
+   "at": [
+    4,
+    9
+   ],
+   "facing": "s"
+  },
+  {
+   "id": "hatchling",
+   "model": "wyrmling",
+   "scale": 0.55,
+   "at": [
+    18,
+    -14
+   ],
+   "facing": "s",
+   "hostile": false,
+   "allowed": [
+    "say"
+   ],
+   "style": "new",
+   "personality": "A dragon one minute old."
+  },
+  {
    "id": "marigold",
    "model": "red_dragon",
    "at": [

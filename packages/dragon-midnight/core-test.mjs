@@ -3,23 +3,32 @@ import assert from 'node:assert/strict';
 import * as C from './dragon-core.js';
 import * as T from './dragon-talk.js';
 const K = C.newKeep(); K.n = 2; K.preds = { tray: true, cow: true };
-const L = C.newLoop(2, K), jobs = [];
-const G = { L, K, player: { egg: false, crate: true }, aloneWith: () => true, learn: f => { K.facts[f] ||= 1; }, touch: () => 't', giveCrate() { L.crate = 'farthing'; }, assign: (i, j) => { L.jobs[i][j] = true; jobs.push(i + j); }, unassign: (i, j) => { L.jobs[i][j] = false; }, reveal() {}, count: () => 0 };
-const say = (id, iid) => { const i = T.items(id, G).find(x => x.id === iid); assert(i, `${id}: no ${iid} among ${T.items(id, G).map(x => x.id)}`); const r = i.run(); assert.equal(typeof r, 'string'); return r; };
-say('pike', 'haul'); assert(!L.jobs.pike.haul, 'a stranger is refused');
-say('pike', 'pred_tray'); say('pike', 'pred_cow'); L.done.tray = true; assert.deepEqual(C.cameTrue(L, 'tray'), ['pike']); L.done.cow = true; C.cameTrue(L, 'cow'); assert.equal(L.belief.pike, 2);
-say('pike', 'haul'); say('pike', 'aim'); assert(L.jobs.pike.haul && L.jobs.pike.aim); say('pike', 'midge'); assert(!L.pikeKnows);
-say('midge', 'count'); say('pike', 'midge'); assert(L.pikeKnows); say('pike', 'again'); assert(K.secrets.pike);
-say('midge', 'hodge'); say('hodge', 'hands'); assert(L.key.hodge); say('hodge', 'bolt'); say('hodge', 'haul');
-assert(C.haulRate(1) === 0 && C.haulRate(3) > C.haulRate(2)); for (const id of Object.keys(T.SHRUG)) { assert(T.opening(id, G)); for (const i of T.items(id, G)) assert(i.label && i.keywords); }
+let L = C.newLoop(2, K);
+const G = { get L() { return L; }, K, player: { egg: false, crate: true }, aloneWith: () => true, learn: f => { K.facts[f] ||= 1; }, touch: () => 't', giveCrate() { L.crate = 'farthing'; }, assign: (i, j) => { L.jobs[i][j] = true; }, reveal() {}, count: () => 0,
+  enlist: id => C.join(L, id, L.plan), plan: (p, by) => { C.setPlan(L, p); if (by) C.join(L, by, p); }, unplan: () => C.setPlan(L, null) };
+const has = (id, iid) => T.items(id, G).some(x => x.id === iid), shown = (id, iid) => T.items(id, G).slice(0, T.SHOWN).some(x => x.id === iid);
+const say = (id, iid) => { const i = T.items(id, G).find(x => x.id === iid); assert(i, `${id}: no ${iid} among ${T.items(id, G).map(x => x.id)}`); const r = i.run(); assert.equal(typeof r, 'string'); assert(!/undefined/.test(r), id + ' ' + iid); return r; };
+// a stranger is refused; two things that come true, and the Captain is not
+assert(!has('pike', 'plan_fight')); say('pike', 'pred_tray'); say('pike', 'pred_cow'); L.done.tray = true; assert.deepEqual(C.cameTrue(L, 'tray'), ['pike']); L.done.cow = true; C.cameTrue(L, 'cow'); assert.equal(L.belief.pike, 2);
+// supper: the Captain's word brings Rusk; Hodge has heard nothing yet
+assert.deepEqual(T.supperLines(L, K, 'fight').map(l => l.yes), [true, true, false, true]); assert(T.supperLines(C.newLoop(2, K), K, 'fight').filter(l => l.id !== 'midge').every(l => !l.yes));
+say('pike', 'plan_fight'); assert(L.jobs.pike.haul && L.jobs.pike.aim); assert(shown('rusk', 'join') && shown('midge', 'join')); say('midge', 'join'); assert(L.jobs.midge.hands); say('pike', 'midge'); assert(L.pikeKnows); say('pike', 'again'); assert(K.secrets.pike);
+say('rusk', 'join'); assert(!L.jobs.rusk.haul, 'not alone in the dark'); L.belief.rusk = 1; say('rusk', 'company'); say('rusk', 'join'); assert(L.jobs.rusk.haul);
+say('midge', 'hodge'); say('hodge', 'hands'); assert(L.key.hodge); say('hodge', 'join'); assert(L.jobs.hodge.bolt);
+// the way to the true ending cannot be walked into: it needs the egg, the white fire, and Hodge
+assert(!C.knowsHatch(K)); K.facts.egg = 1; say('hodge', 'hot'); assert(C.knowsHatch(K)); say('pike', 'change'); assert(!L.plan && has('pike', 'plan_hatch')); say('pike', 'plan_hatch'); say('hodge', 'join'); say('rusk', 'join'); assert(L.jobs.hodge.forge && L.jobs.rusk.bellows && L.jobs.pike.gate);
+const shy = C.newLoop(3, K); shy.belief.hodge = 3; assert(!C.willJoin(shy, 'hodge', 'hatch').yes, 'belief is not enough for the forge');
+for (const id of Object.keys(T.SHRUG)) { assert(T.opening(id, G)); for (const i of T.items(id, G)) assert(i.label && i.keywords); }
 // the next evening nobody remembers; the secret opens the door at once
-const L2 = C.newLoop(3, K); assert.equal(L2.belief.pike, 0); G.L = L2; say('pike', 'secret'); assert.equal(L2.belief.pike, 3);
-K.awake.rusk = true; assert.equal(C.newLoop(4, K).belief.rusk, 3);
+L = C.newLoop(3, K); assert.equal(L.belief.pike, 0); say('pike', 'secret'); assert.equal(L.belief.pike, 3); K.awake.rusk = true; assert.equal(C.newLoop(4, K).belief.rusk, 3);
+// the forge: two on the air is enough, one is not, and it needs charcoal
+const fire = (pumpers, sacks) => { const l = C.newLoop(5, K); l.forge.lit = true; let left = sacks; for (let m = 21 * 60 + 5; m < 23 * 60 + 50; m++) { if (l.forge.coal < 1 && left) { left--; l.forge.coal++; } C.forgeStep(l, 1, pumpers); l.egg.warm = Math.min(1, l.egg.warm + C.warmRate('forge', l.forge.heat, l.egg.warm)); } return l.egg.warm; };
+assert(fire(2, 9) >= .97, 'two pumping ' + fire(2, 9)); assert(fire(1, 9) < .97, 'one pumping ' + fire(1, 9)); assert(fire(2, 1) < .9, 'no charcoal ' + fire(2, 1)); let h = .12; for (let i = 0; i < 400; i++) h += C.warmRate('hearth', 0, h); assert(h < .65, 'a kitchen fire never hatches it');
 // endings
-const v = o => C.verdict({ ...C.newLoop(5, K), ...o }).end;
-assert.equal(v({}), 'burned'); assert.equal(v({ dead: true }), 'killed'); assert.equal(v({ given: { warm: .2 } }), 'cold'); assert.equal(v({ given: { warm: .8 } }), 'morning'); assert.equal(v({ given: { warm: .8 }, shots: [1] }), 'weapon'); assert.equal(v({ given: { warm: .8 }, burned: ['goose'] }), 'late');
-// two hours by the fire is enough from where it starts, and the day is long enough to do it
-assert(C.warmRate('hearth') * 121 >= C.WARM);
-for (const [t, a] of [['Marigold', 'name'], ['here, take it', 'here'], ['farthing has it', 'tell'], ['we will kill you', 'threat'], ['what do you want?', 'question'], ['please do not', 'plea'], ['no idea', 'deny'], ["I don't know", 'deny'], ["please don't kill us", 'plea']]) assert.equal(C.answer(t), a, t);
-for (const h of Object.values(C.HIDES)) assert(h.where);
+const v = o => C.verdict({ ...C.newLoop(5, K), ...o }), fireAll = { burned: ['goose'] };
+assert.equal(v(fireAll).end, 'burned'); assert.equal(v({}).end, 'stood'); assert.equal(v({ dead: true }).end, 'killed'); assert.equal(v({ given: { warm: .2 } }).end, 'cold'); assert.equal(v({ given: { warm: .6 } }).end, 'asleep'); assert(!v({ given: { warm: .6 } }).win); assert(v({ given: { warm: 1, forge: true, hatched: true } }).win); assert.equal(v({ given: { warm: .8 }, shots: [1] }).end, 'weapon');
+for (const o of [fireAll, {}, { dead: true }, { given: { warm: .2 } }, { given: { warm: .6 } }, { given: { warm: .7, forge: true }, forge: { lostCoal: 40 } }]) { const l = { ...C.newLoop(5, K), ...o }; assert(C.cause(l, C.verdict(l))); assert(C.lead({ ...K, reckonings: [] }, l, C.verdict(l))); }
+for (const p of [null, 'fight', 'water', 'hatch']) for (const m of [1085, 1150, 1205, 1290, 1400]) { const l = C.newLoop(4, K); if (p) C.setPlan(l, p); l.min = m; assert.equal(typeof C.next(K, l).text, 'string'); }
+for (const [t, a] of [['Marigold', 'name'], ['here, take it', 'here'], ['farthing has it', 'tell'], ['we will kill you', 'threat'], ['what do you want?', 'question'], ['please do not', 'plea'], ['no idea', 'deny'], ["I don't know", 'deny'], ["please don't kill us", 'plea'], ['in the forge, look', 'here']]) assert.equal(C.answer(t), a, t);
+for (const x of Object.values(C.HIDES)) assert(x.where);
 console.log('core: all assertions passed');
