@@ -11,7 +11,7 @@ export const ROOM_WORDS = {
   training: /\b(boxing (ring|club|room)|work ?out (room|place|area)|fitness (room|centre|center|suite)|training( rooms?| grounds?)?|gymnasiums?|gyms?|dojo|arena|drill ?(hall|room)?)\b/,
   library: /\b(librar(y|ies)|book rooms?|reading (rooms?|nook|corner|place)|study|studies|research( room)?|archives?|books?)\b/,
   workshop: /\b(workshops?|work ?rooms?|tool ?(sheds?|rooms?)|trap (rooms?|factory|shop)|tinker\w* (rooms?|shed|den|place)|forges?|smithy|smithies|crafting|factory)\b/,
-  prison: /\b(lost (and|&|n) found|cages?|slammer|lock ?ups?|holding (cells?|pens?|rooms?|area)|lost[ -]property( offices?| rooms?)?|prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
+  prison: /\b(lost (and|&|n) found|cages?|slammer|cell ?blocks?|lock ?ups?|holding (cells?|pens?|rooms?|area)|lost[ -]property( offices?| rooms?)?|prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
   torture: /\b((tickl\w+|interrogation|questioning|confession) (chambers?|rooms?|places?|parlou?rs?|dens?|booths?|cells?)|detentions?( rooms?| halls?| chambers?)?|torture( chamber| room)?|persuasion( chamber| room)?|interrogation( room)?|questioning room)\b/,
 };
 export const HEART = /\b(furnace|boiler|(dungeon )?heart)\b/;
@@ -73,7 +73,7 @@ export function spoken(text, name = '', max = 220) {
   let t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) return '';
   const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
   if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
-  t = t.replace(/^["“]|["”]$/g, '').trim();
+  t = t.replace(/^["“]|["”]$/g, '').trim().replace(/^[A-Z][a-z]+[!.:,] ["“](?=[A-Z])/, '');   // ('Yapping! "The old job was too boring!')
   const n = String(name).replace(/\d+$/, '').replace(/_/g, ' ').trim().replace(/[^a-z ]/gi, '');
   const tells = n && new RegExp(`^(?:the )?(?:${n}|${n.split(' ').pop()}|skeleton|goblin|kobold|he|she) (?:[a-z]+ly )?(?!is\\b|was\\b|has\\b|needs\\b|wants\\b|says no\\b)[a-z]+s\\b(?![^.!?]*\\b(?:i|me|my|you|your|boss)\\b)[^.!?]*[.!?]+\\s*`, 'i');
   if (tells) for (let i = 0; i < 2 && tells.test(t) && t.replace(tells, '').length > 8; i++) t = t.replace(tells, '');

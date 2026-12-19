@@ -18,7 +18,10 @@ skill (internals); `git log` has every commit.
   - Saved at once after an order, a payment, a hire, a promise, a room and the exam; marks given before a reload are no longer lost.
   - "You're free to go, and here's ten gold": the prisoner is paid and walks out by the front gate. The report card tells what happened.
   - Orders that cannot be kept as asked are answered before anything is marked: what fits, where, how many beds, and Yes / No. "Wherever it
-    fits" is a place; a custard moat is refused; "go and tell Grub a joke" is done, and Grub answers.
+    fits" is a place; a custard moat is refused; "go and tell Grub a joke" is done, and Grub answers. A building order given to the staff
+    reaches a kobold; landmarks are known in any adjectives, and common typing slips are read.
+  - In every world: a line may begin with part of a name ("Prudence, ..." for Prudence Pike), and words typed after the one you spoke to
+    has left go to somebody who is there (they went nowhere, with no sign of it).
   - At an interview a question promises nothing (Grub's own name was "good food"), and "no promises" takes them back, with the price.
   - An assembly holds its flag. A prisoner nobody collected, now a skeleton on the staff, is announced and remembers who they were.
   - The interview card keeps clear of the talk, the Headmaster waits while Staff or the Notice is open, tall speech bubbles stay on the page

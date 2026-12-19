@@ -139,7 +139,12 @@ function settle(all) {
 // a place or a room kind in an answer of a few words ("by the swirly thing", "a canteen")
 export const nearIn = (text, places) => { const m = settle(mentions(norm(text), places)).find(m => m.place || m.room && places.some(p => p.kind === m.room)); return m ? m.place || places.find(p => p.kind === m.room).id : null; };
 export const kindIn = text => settle(mentions(norm(text), [])).find(m => m.room)?.room || null;
+// the slips of a quick hand, and "more room by the stove": a space to dig
+const TYPOS = [[/\b(?:portl|protal|portla|potal|porta)\b/g, 'portal'], [/\b(?:tunel|tunnle|tunnell|tunl|tunne)\b/g, 'tunnel'], [/\b(?:furnce|furnance|furnase|furnac|funace)\b/g, 'furnace'], [/\bhart\b/g, 'heart'], [/\b(?:cavren|cavrn|caven|cavarn)\b/g, 'cavern'], [/\b(?:treasurey|tresury|treasary|tresure room)\b/g, 'treasury'], [/\b(?:libary|libray|librery)\b/g, 'library'], [/\b(?:dormatory|dormitry|dormitary|dormetory)\b/g, 'dormitory'], [/\b(?:cantean|canteeen|cantene|cateen)\b/g, 'canteen'], [/\b(?:biuld|buld|bulid|buidl)\b/g, 'build'],
+  [/\b(?:make|clear|open(?: up)?|give (?:me|us)|want|need)(?: (?:me|us|up))? (?:some |a bit |a |a lot )?(?:more|bigger|extra|free|larger)(?: (?:free|open))? (?:room|space|area)\b(?! for)/g, 'dig a space'], [/\b(?:the )?(rocks?|walls?|stone)\b(.{0,40}?)\bneeds? (?:clearing|digging(?: out)?|to go|removing|clearing out)\b/g, 'dig out the $1 $2'], [/\bloosen(?: up)?\b/g, 'dig out']];
 export function readOrder(text, { places = [] } = {}) {
+  text = TYPOS.reduce((t, [re, to]) => t.replace(re, to), norm(text));
+  if (/^\W*(?:your|his|her|their|that|this) [\w' -]{2,30} (?:is|are|looks?|was|were) (?!needed|wanted)[\w' -]+[.!]?$/.test(text) && !/\b(?:needs?|too small|full)\b/.test(text)) return { work: false, intent: null, sure: false, why: '' };   // ("your pickaxe is shiny")
   const none = { work: false, intent: null, sure: false, why: '' }, f = forbids(text);
   let t = f.rest.replace(/[“”"]/g, ' ').replace(/\b(?:rock|stone) face\b|\bbed ?rock\b(?=.*\b(?:near|next to|beside|by|around|behind)\b)/g, 'rock').replace(/\btrea?sury\b/g, 'treasury').replace(/\s+/g, ' ').trim(); if (!t) return none;
   if (/\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t) && DIG2.test(t) && !(/\bbed ?rock\b/.test(t) && /\b(?:near|next to|beside|by|around|behind) (?:the|that|our|my)\b/.test(t))) return { work: true, sure: true, intent: parseOrder(text, { places }), why: '' };

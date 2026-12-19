@@ -125,7 +125,8 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   how much, and Yes / No; nothing is marked before the yes. "Wherever it fits" is a place. A moat, a tower or anything with custard in it is refused.
 - **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"
   button: the marks go, and the gold paid comes back.
-- **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ..."). The
+- **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ...", "Prudence, ..." for Prudence Pike). An order for
+  picks given to one of the staff is passed on to the nearest kobold. The
   talk log over the chat box keeps the last lines, your own too (`keeper-talk.js`).
 
 ## Asking a creature: promises it keeps

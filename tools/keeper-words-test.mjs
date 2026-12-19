@@ -3,6 +3,7 @@
 // The sentences below were written to develop with; the set the result is reported on lives outside
 // (tools/browser-test/keeper-heldout.json: scored once, 2026-12-19, never tuned on; write new ones before claiming a better result).
 // tools/browser-test/keeper-dev2.json was such a set once (first score 28/35 rooms, 16/30 places, 29/30 tunnels, 40/40 talk); tuned on since.
+// keeper-dev3.json: the next one (first score, with Gemma 4 E2B: 33/35, 21/30, 28/30, 40/41); tuned on since.
 import fs from 'fs';
 import { readOrder } from '../packages/keeper/keeper-plan.js';
 export const PLACES = [{ id: 'furnace', kind: 'heart' }, { id: 'portal', kind: 'portal' }, { id: 'cavern', kind: 'cavern' }, { id: 'front_gate', kind: 'hero_gate' }, { id: 'notice_board', kind: 'board' }, { id: 'treasury', kind: 'treasury' }, { id: 'dormitory', kind: 'lair' }, { id: 'canteen', kind: 'hatchery' }];
