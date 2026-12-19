@@ -42,6 +42,8 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
     const g = await page.evaluate(() => ({ gpu: !!state.scene?.getEngine()._device, why: sessionStorage.getItem('tablefolk_fallback_why') || window.tablefolkGfxWhy }));
     if (!g.gpu) throw new Error('expected WebGPU, the game runs in a fallback: ' + g.why);
   }
+  // from here on a reload is the game's own doing, and a finding
+  page.on('load', async () => { const why = await page.evaluate(() => sessionStorage.getItem('tablefolk_fallback_why')).catch(() => '?'); problems.push({ kind: 'reload', text: 'the page RELOADED itself while playing; fallback reason: ' + why }); console.log('RELOADED', why); });
   await mirror(page);
   await sleep(4000);   // walls are rebuilt, models still arrive
   return problems;

@@ -73,6 +73,8 @@ function setGfxBadge(label, isUltra, errText = ''){
   const isRetro = !isCpu2D && (isUltra || !!window.TABLEFOLK_GFX?.ultralow);
   const activeKey = isCpu2D ? 'cpu2d' : isRetro ? 'retro3d' : 'webgpu';
   _gfxBadgeState = { label, isUltra, errText };
+  // players see it only when something is wrong or a fallback runs: it lay over the top bar (QA, 2026-12-18). ?gfxbadge=1 or developer mode: always
+  document.body.classList.toggle('gfx-fine', activeKey==='webgpu' && !errText && !/starting|lost/i.test(label) && !new URLSearchParams(location.search).has('gfxbadge'));
   let b=document.getElementById('tfGfxBadge');
   if(!b){
     b=document.createElement('div'); b.id='tfGfxBadge';

@@ -164,6 +164,11 @@
     const guess = [...PORTS, ...EXTRA_PORTS].find(p => p[0] === port && p[1]);
     return guess ? 'probably ' + guess[1] : 'OpenAI-compatible server';
   }
+  // the models that can write first: a list can start with an embedding, speech or picture model (oMLX lists them
+  // all, by name, with a model_type), and the first one is what gets picked
+  const NOT_CHAT = /embed|rerank|\bbge\b|bge-|whisper|parakeet|\btts\b|kokoro|\basr\b|\bocr\b|markitdown|stable-diffusion|\bflux\b|macos.?say/i;
+  const canChat = m => { const t = String(m.model_type || m.type || ''); return t ? /llm|vlm|chat|language/i.test(t) : !NOT_CHAT.test(m.id); };
+  const chatFirst = list => { const l = list.filter(m => m?.id); return [...l.filter(canChat), ...l.filter(m => !canChat(m))]; };
   async function isTablefolk(base) {
     try { const r = await fetch(new URL(base).origin + '/app/preflight.js', { signal: AbortSignal.timeout(1500), cache: 'no-store' }); return r.ok && /DEV FLAGS/.test(await r.text()); } catch { return false; }
   }
@@ -176,7 +181,7 @@
       if (r.status === 401 || r.status === 403) return { base, status: 'key', http: r.status };
       const d = r.ok ? await r.json().catch(() => null) : null;
       if (!d || !Array.isArray(d.data)) return { base, status: 'notopenai', http: r.status, tablefolk: await isTablefolk(base) };
-      return { base, status: 'ok', kind: kindOf(d, base, r.headers), models: d.data.map(m => m?.id).filter(Boolean) };
+      return { base, status: 'ok', kind: kindOf(d, base, r.headers), models: chatFirst(d.data).map(m => m.id) };
     } catch (e) {
       if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return { base, status: 'timeout' };
       // a page that is not cross-origin isolated can tell "refused this site" from "nothing there":
@@ -306,10 +311,20 @@
     const m = String(e?.message || e);
     if (e?.status === 401 || /401|unauthori[sz]ed|invalid.*key|no auth/i.test(m)) return cfg.provider === 'openrouter' ? 'OpenRouter did not accept the key: sign in again or paste a new one' : 'the server did not accept the key';
     if (e?.status === 402 || /402|credit|insufficient/i.test(m)) return 'the key has no credit left (openrouter.ai/settings/credits)';
-    if (e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(m)) return cfg.provider === 'custom'
+    if (/failed to fetch|networkerror|load failed/i.test(m) && !/dynamically imported/i.test(m)) return cfg.provider === 'custom'
       ? `could not reach ${cfg.baseURL}: is it running, and does it allow requests from ${location.origin} (CORS)?${isHosted() && hostKind((() => { try { return new URL(cfg.baseURL).hostname; } catch { return ''; } })()) !== 'public' ? ' Your browser must also allow this site to reach apps on this device (the Local server panel says how).' : ''}`
       : 'could not reach OpenRouter (offline?)';
     return m;
+  }
+  // ...and when a local server "could not be reached", whether that is so: a server that crashes on a request (often
+  // out of memory while loading the model) answers without CORS headers, and the browser reports it like no server at all
+  async function explainLive(e, cfg) {
+    const text = explain(e, cfg);
+    if (cfg.provider !== 'custom' || !/^could not reach/.test(text)) return text;
+    const r = await probe(cfg.baseURL, cfg.apiKey, 4000).catch(() => null);
+    if (r?.status === 'key') return `${cfg.baseURL} wants a key: type it under Key`;
+    if (r?.status !== 'ok') return text;
+    return `the server at ${cfg.baseURL} is running and lists its models, but it failed when asked to write with “${cfg.model}”. Often the model does not fit in memory or could not be loaded: look at the server's own window or log for the reason, or pick another (smaller) model.`;
   }
   function parseJSON(text) {
     const t = String(text), start = t.indexOf('{'); if (start < 0) throw new Error('no JSON object in the reply');
@@ -396,7 +411,7 @@
           }, (thought, tail) => {
             if (!chars && (lastT < 0 || thought - lastT > 80)) { lastT = thought; emit('progress', { stage: 'thinking', thought, preview: tail.slice(-220) }); }
           });
-        } catch (e) { throw new Error(explain(e, cfg)); }
+        } catch (e) { throw new Error(await explainLive(e, cfg)); }
         let scenario = null, problems = [];
         try { scenario = parseJSON(out.text); } catch (e) { problems = [e.message]; }
         if (scenario) {
@@ -431,7 +446,7 @@
     };
     let text, saw = !!image;
     try { text = await ask(saw); }
-    catch (e) { if (!saw) throw new Error(explain(e, cfg)); saw = false; text = await ask(false).catch(e2 => { throw new Error(explain(e2, cfg)); }); }
+    catch (e) { if (!saw) throw new Error(await explainLive(e, cfg)); saw = false; text = await ask(false).catch(async e2 => { throw new Error(await explainLive(e2, cfg)); }); }
     return { text, sawImage: saw, ms: Date.now() - t0, model: cfg.model };
   }
   // ---- agent mode (app/worldgen-agent.js): the model calls the builder's tools ----
@@ -456,7 +471,7 @@
     let fellBack = false;
     const watch = (ev, d) => {
       if (ev === 'failed' && !fellBack && (d.noTools || toolsRefused(d.error)) && (window.tfWorldAgent.session?.steps || 0) <= 1) { fellBack = true; window.tfWorldAgent.reset(); return json(); }
-      if (ev === 'failed') d = { ...d, error: explain({ message: d.error }, cfg) };
+      if (ev === 'failed') return explainLive({ message: d.error }, cfg).then(error => emit(ev, { ...d, error }));
       emit(ev, d);
     };
     const sameBackend = window.tfWorldAgent.session?.backend?.name === cfg.model && window.tfWorldAgent.session?.backend?.think === wantThink;

@@ -105,7 +105,7 @@ export default function (api) {
   function atlasTex(n) { const t = new (BAB().Texture)(TEX(n), api.scene, false, true); t.wrapU = t.wrapV = 1; t.anisotropicFilteringLevel = 8; return t; }
   function blockMesh(name, tex, color, emissive) {
     const V4 = BAB().Vector4, atlas = !(tex instanceof (BAB().DynamicTexture)), sideUV = new V4(0, 0, .5, 1), topUV = new V4(.5, 0, 1, 1);
-    const m = BAB().MeshBuilder.CreateBox(name, { width: 1.002, depth: 1.002, height: 1, ...(atlas ? { faceUV: [sideUV, sideUV, sideUV, sideUV, topUV, topUV], wrap: true } : {}) }, api.scene);
+    const m = BAB().MeshBuilder.CreateBox(name, { width: 1.008, depth: 1.008, height: 1, ...(atlas ? { faceUV: [sideUV, sideUV, sideUV, sideUV, topUV, topUV], wrap: true } : {}) }, api.scene);
     const mat = new (BAB().StandardMaterial)(name + '_mat', api.scene);
     mat.diffuseTexture = tex; mat.diffuseColor = new (BAB().Color3)(...color); mat.specularColor = new (BAB().Color3)(.05, .05, .05);
     if (emissive) mat.emissiveColor = new (BAB().Color3)(...emissive);

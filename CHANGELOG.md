@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-18
 
+- World builder, your own server: when a local server crashes on the request (often out of memory while loading the model) the page said it "could not reach" the server and blamed CORS; it now checks, and says the server is running but failed with that model. The first model picked is one that can write, not an embedding or speech model (oMLX lists them all). Build's "what is missing" messages show beside the button.
+- The Keeper's Lair: the Headmaster's message no longer runs under the chat box (the first lesson could not be read at 1280 wide); the graphics badge no longer covers the top bar for players while WebGPU runs well (`?gfxbadge=1` or developer mode shows it).
+- `tools/qa/`: worlds filmed on a rented box, a blind video reviewer, measured checks (facing, sliding, feet, size, same-plane surfaces, floating props, covered or cut-off interface) and planted bugs to test them.
 - Fixed: on a first visit the game could drop itself from WebGPU to Retro 3D (640 x 360) on a card with plenty of memory: the memory probe ran while shaders were still compiling and read one slow 2.6 s step as "0.06 GB free" (seen on an empty RTX 3060 12 GB). It now waits for a quiet card and believes slowness only after three slow steps in a row. Found by the first QA run.
 - The welcome screen lists only The Keeper's Lair. The other eighteen worlds stay in `scenarios/` (links, docs and tests use them) and come back only after QA.
 

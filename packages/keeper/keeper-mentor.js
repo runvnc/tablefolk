@@ -36,8 +36,13 @@ export function createMentor(ctx) {
   // (it sat on the Mark bar's "Mark it", 2026-12-14)
   function dodge() {
     const m = root?.querySelector('.kMsg'); if (!m || m.hidden) return;
-    if (matchMedia('(max-width:1100px)').matches) { m.style.bottom = ''; return; }   // the narrow layout: it hangs from the top
-    m.style.bottom = '';
+    if (matchMedia('(max-width:1100px)').matches) { m.style.cssText = ''; return; }   // the narrow layout: it hangs from the top
+    m.style.cssText = '';
+    // between the powers on the left and the chat box on the right: centred, it ran under the chat box and the
+    // first lesson could not be read (1280 wide; QA, 2026-12-18)
+    const L = (document.getElementById('powerBar')?.getBoundingClientRect().right || 0) + 12, D = document.getElementById('chatDock')?.getBoundingClientRect(), R = (D?.width ? D.left : innerWidth) - 12;
+    let c = m.getBoundingClientRect();
+    if (c.left < L || c.right > R) { const w = Math.min(c.width, R - L); m.style.boxSizing = 'border-box'; m.style.width = Math.max(340, w) + 'px'; m.style.left = Math.max(L, R - w) + w / 2 + 'px'; }
     let r = m.getBoundingClientRect(), lift = 0;
     for (const id of ['tfPickBar', 'powerBar']) {
       const b = document.getElementById(id); if (!b || b.hidden) continue;
@@ -93,6 +98,7 @@ export function createMentor(ctx) {
     dodge(); clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, Math.min(60000, 14000 + text.length * 70));
   }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
+  addEventListener('resize', () => dodge());
   function hideMsg() { if (root) root.querySelector('.kMsg').hidden = true; open = null; }
   function showMe(show) {
     if (!show) return;
