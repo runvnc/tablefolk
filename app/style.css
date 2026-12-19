@@ -554,6 +554,7 @@ html:fullscreen #ttBar { display:none; }
 #welcome header p { margin:0 0 20px; color:#cbbfa9; max-width:64ch; line-height:1.5; }
 #welcome kbd { font:700 12px ui-monospace,monospace; padding:1px 6px; border:1px solid #6b5b45; border-radius:5px; }
 #welcome .wl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }
+#welcome .wl-grid:has(> .wl-world:only-child) { grid-template-columns:minmax(0,460px); justify-content:center; }
 #welcome .wl-world { display:flex; flex-direction:column; gap:6px; text-align:left; padding:14px; border-radius:14px; border:1px solid rgba(255,220,160,.16); background:linear-gradient(180deg,rgba(255,220,160,.07),rgba(255,220,160,.02)); color:inherit; font:inherit; cursor:pointer; transition:transform .12s, border-color .12s, background .12s; }
 #welcome .wl-world:hover, #welcome .wl-world:focus-visible { transform:translateY(-2px); border-color:rgba(255,217,138,.6); background:linear-gradient(180deg,rgba(255,220,160,.13),rgba(255,220,160,.04)); outline:none; }
 #welcome .wl-who { display:flex; gap:0; height:76px; align-items:flex-end; overflow:hidden; margin:-4px -6px 0; }

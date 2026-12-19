@@ -111,7 +111,7 @@
     ['sections.js?v=20261121c'],
     ['registry.js?v=20261120b'],
     ['tabletop.js?v=20261127d'],
-    ['welcome.js?v=20261206a'],
+    ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
     ['llm_js/world-integration.js?v=20261213b', 'module'],
   ];

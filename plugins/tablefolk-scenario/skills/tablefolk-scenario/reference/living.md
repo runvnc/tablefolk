@@ -644,10 +644,9 @@ What characters can do with each other and the world (besides talking):
 ## Showcase worlds
 
 The welcome screen (`app/welcome.js`) lists `scenarios/showcase.json`:
-first the living worlds with work and a pressure (`hearthvale`,
-`frontier-outpost`, `harrow-keep`, `kettlemoor-hunt`, `deepdelve-camp`),
-then the one-room ones (`goblin-bakery`, `necromancer-interview`,
-`goblin-builders`, `dragon-tax-audit`, `haunted-tavern`). Entries are
+since 2026-12-18 only The Keeper's Lair (a world is listed once it has passed
+QA). The earlier worlds (`hearthvale`, `frontier-outpost`, `goblin-bakery`...)
+are still in `scenarios/` and their short links work. Entries are
 `{ "file", "title", "pitch", "who": [body names for the card], "tags" }`.
 
 `tools/browser-test/live-watch.mjs <scenario> [seconds]` plays one live with

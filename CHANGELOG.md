@@ -4,6 +4,10 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-18
+
+- The welcome screen lists only The Keeper's Lair. The other eighteen worlds stay in `scenarios/` (links, docs and tests use them) and come back only after QA.
+
 ## 2026-12-15
 
 - Keeper: a capable brain reads every order to a kobold (and the Mark box's words) itself: the whole dungeon as a map, where the kobold stands and faces, the marks made, the last things said to it. It names the work in words that code turns into squares ("4 squares behind me", "the gold near me", "a 3 by 3 treasury east of the heart") or gives exact squares, and writes the kobold's reply; a follow-up ("no, the other wall") within two minutes goes to it too. When nothing comes of an order the kobold says why instead of promising. It goes by the brain's own level, not the kobolds' (their group is on rails, so a strong model had never read an order). `tools/browser-test/keeper-orders-ai-test.mjs`, measured with Gemma 4 26B on OpenRouter: 1-2 s an order.

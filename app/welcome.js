@@ -55,7 +55,7 @@
       <button class="wl-x" data-close aria-label="close">×</button>
       <div class="wl-drop" aria-hidden="true"><b>Drop the world file to play it</b><span>a Tablefolk picture (.png), a .zip or a .json</span></div>
       <div class="wl-open"><button type="button" class="wl-open-btn" data-open-file>Open a world file: picture, .zip or .json</button><span class="wl-open-hint">or drop one on this screen</span><span class="wl-open-msg" role="status" aria-live="polite"></span></div>
-      <header><h1>Tablefolk</h1><p>Little worlds where the characters think for themselves, with a small AI running right in your browser. Pick one and press <kbd>P</kbd> for a living world, or walk in and talk to them.</p></header>
+      <header><h1>Tablefolk</h1><p>Little worlds where the characters think for themselves, with a small AI running right in your browser. Pick a world to start playing.</p></header>
       <div class="wl-grid">${items.map((w, i) => `<button class="wl-world" data-play="${i}">
         <span class="wl-who">${(w.who || []).slice(0, 3).map(n => `<img alt="" src="/app/assets/tiles/characters/${esc(n)}.png" onerror="this.remove()">`).join('')}</span>
         <b>${esc(w.title)}</b><span class="wl-pitch">${esc(w.pitch)}</span>
