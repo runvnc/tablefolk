@@ -1039,6 +1039,8 @@
       talk: s.talk === true ? true : null,
       tempers: s.tempers !== false, temper: ['short', 'normal', 'long'].includes(s.temper) ? s.temper : null,
       // clock.js: the time of day ("time": "08:00", "dayMinutes": 12 real minutes a day, 0 frozen; "clock": false: none)
+      // "lightHour": 8 keeps the light at that hour while the clock runs (a dungeon with pay days)
+      ...(s.lightHour != null && Number.isFinite(+s.lightHour) ? { lightHour: Math.max(0, Math.min(24, +s.lightHour)) } : {}),
       time: typeof s.time === 'string' && /^\d{1,2}:\d{2}$/.test(s.time) ? s.time : null, dayMinutes: Number.isFinite(+s.dayMinutes) && s.dayMinutes !== null && s.dayMinutes !== '' ? Math.max(0, Math.min(240, +s.dayMinutes)) : null, clock: s.clock === false ? false : null,
       // threats.js: raids, rats, bandits and package kinds on the clock; mind.js: "harsh": starving drains health
       threats: Array.isArray(s.threats) ? s.threats.filter(t => t && typeof t === 'object' && typeof t.kind === 'string').slice(0, 12).map(t => ({ ...t, kind: String(t.kind) })) : [], harsh: s.harsh === true,
@@ -1990,11 +1992,13 @@
     // count and buttons ("–" closes them again).
     const shut = active.collapsed !== false;
     el.classList.toggle('collapsed', shut);
-    if (shut) { el.innerHTML = `<button type="button" class="scn-expand" data-scn="expand" title="the goal, turns and options"><span class="scn-name">${esc(active.scn.title)}</span><span class="scn-q" aria-hidden="true">?</span></button>`; return; }
-    el.innerHTML = `<button type="button" class="scn-collapse" data-scn="collapse" title="hide">–</button><div class="scn-title">🎯 ${esc(active.scn.title)}</div>`
+    // only when something changed: rebuilt every 400 ms, the button under a finger was replaced between press and release
+    const show = html => { if (el._html !== html || !el.firstChild) { el._html = html; el.innerHTML = html; } };
+    if (shut) { show(`<button type="button" class="scn-expand" data-scn="expand" title="the goal, turns and options"><span class="scn-name">${esc(active.scn.title)}</span><span class="scn-q" aria-hidden="true">?</span></button>`); return; }
+    show(`<button type="button" class="scn-collapse" data-scn="collapse" title="hide">–</button><div class="scn-title">🎯 ${esc(active.scn.title)}</div>`
       + (g?.text ? `<div class="scn-goal">${esc(g.text)}</div>` : (active.scn.subtitle ? `<div class="scn-goal">${esc(active.scn.subtitle)}</div>` : ''))
       + `<div class="scn-meta">turn ${turns}${max ? ' / ' + max : ''} · you have ${W().getPlayer().gold || 0} gold</div>`
-      + `<div class="scn-actions">${active.scn.intro || g?.text ? '<button type="button" data-scn="intro">intro</button>' : ''}${world.id || journey.stack.length ? `<button type="button" data-scn="leave">↩ back to ${esc(journey.stack.at(-1)?.name || titleOf(parentOf(world.id)))}</button>` : ''}${sectioned() ? '<button type="button" data-scn="map">🗺 map</button>' : ''}<button type="button" data-scn="restart">restart</button><button type="button" data-scn="share">share link</button><button type="button" data-scn="exit">exit</button></div>`;
+      + `<div class="scn-actions">${active.scn.intro || g?.text ? '<button type="button" data-scn="intro">intro</button>' : ''}${world.id || journey.stack.length ? `<button type="button" data-scn="leave">↩ back to ${esc(journey.stack.at(-1)?.name || titleOf(parentOf(world.id)))}</button>` : ''}${sectioned() ? '<button type="button" data-scn="map">🗺 map</button>' : ''}<button type="button" data-scn="restart">restart</button><button type="button" data-scn="share">share link</button><button type="button" data-scn="exit">exit</button></div>`);
   }
   // The intro card doesn't block or blur the world; players can turn it off
   // (remembered) and bring it back with the banner's "intro" button.

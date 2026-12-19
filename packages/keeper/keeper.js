@@ -330,6 +330,11 @@ export default function (api) {
     const fb = new Float32Array(d.cells.length * 16);
     d.cells.forEach((c, i) => M.Compose(new V(1, 1, 1), Q.RotationAxis(V.Up(), ((c.x * 7 + c.z * 13) & 3) * Math.PI / 2), new V(c.x, top, c.z)).copyToArray(fb, i * 16));
     d.floor.thinInstanceSetBuffer('matrix', fb, 16, false); d.floor.thinInstanceCount = d.cells.length;
+    // the room's colour as each square's own colour: the material's is washed out to white in bright light
+    // (a treasury looked like bare floor except in a shadow)
+    const tint = C3.Lerp(new C3(1, 1, 1), C3.FromHexString(ROOM[kind].color), .6).scale(1.5), cb = new Float32Array(d.cells.length * 4);
+    for (let i = 0; i < d.cells.length; i++) cb.set([tint.r, tint.g, tint.b, 1], i * 4);
+    d.floor.thinInstanceSetBuffer('color', cb, 4, false);
     // the trim: every cell side that faces outside the room
     const has = new Set(d.cells.map(c => key(c.x, c.z))), edges = [];
     for (const c of d.cells) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has(key(c.x + dx, c.z + dz))) edges.push([c.x + dx * .45, c.z + dz * .45, dx !== 0]);
@@ -339,6 +344,7 @@ export default function (api) {
   }
   const hatch = new Map();   // room id -> { food, grow }
   let goldPiles = [];
+  const vault = new Set();   // the treasury's chest squares: no coins on them
   function roomName(kind) { const n = roomsOf(kind).length; return n ? `${kind} ${n + 1}` : kind; }
   function makeRoom(kind, cells, { quiet = false } = {}) {
     cells = cells.filter(c => !isRock(c.x, c.z) && !roomOf(c.x, c.z));
@@ -365,6 +371,8 @@ export default function (api) {
     if (kind === 'library') odd.forEach((c, i) => put(i % 3 === 2 ? 'lectern' : 'bookcase', c.x, c.z, {}));
     if (kind === 'workshop') odd.forEach((c, i) => put(i % 2 ? 'workbench' : 'anvil', c.x, c.z, {}));
     if (kind === 'prison') odd.forEach((c, i) => put(i % 2 ? 'chains' : 'cage', c.x, c.z, {}));
+    // (a treasury with nothing in it was an empty outline: gold lies in it only past what the heart holds)
+    if (kind === 'treasury') odd.slice(0, 1 + Math.floor(cells.length / 16)).forEach(c => { const m = put('chest', c.x, c.z, { gold: 0 }); if (m && meta(m)) meta(m).decor = true; vault.add(key(c.x, c.z)); });
     if (kind === 'torture') odd.forEach(c => put('chains', c.x, c.z, {}));
     furniture.set(id, meshes);
     const L = api.light((x0 + x1) / 2, (z0 + z1) / 2, { y: 2.2, color: spec.light, intensity: .85, range: Math.max(4, Math.hypot(x1 - x0, z1 - z0) + 1) }); lights.set(id, L); fx.add(L);
@@ -381,7 +389,7 @@ export default function (api) {
   // gold: the heart holds some, every treasury square 40 more; piles show what lies in the treasury
   const capacity = () => R.rules.heartGold + R.cells('treasury') * R.rules.treasuryPerCell;
   function piles() {
-    const cells = roomsOf('treasury').flatMap(r => r.cells), want = Math.min(cells.length, Math.ceil(Math.max(0, api.resource('gold') - R.rules.heartGold) / R.rules.treasuryPerCell));
+    const cells = roomsOf('treasury').flatMap(r => r.cells).filter(c => !vault.has(key(c.x, c.z))), want = Math.min(cells.length, Math.ceil(Math.max(0, api.resource('gold') - R.rules.heartGold) / R.rules.treasuryPerCell));
     while (goldPiles.length > want) { const m = goldPiles.pop(); try { W.tablefolk.disposeWorldObject(m); api.state.props = api.state.props.filter(x => x !== m); } catch {} }
     for (const c of cells.slice(goldPiles.length, want)) { const m = W.tablefolk?.makeObject?.('coin_pile', c.x, c.z, { gold: 0 }); if (m) { goldPiles.push(m); if (meta(m)) meta(m).decor = true; } }
   }
@@ -1353,14 +1361,21 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     return { text: label, made, cost: r.room ? (COST[r.room.kind] || 0) * r.room.cells.length : 0, room: r.room };
   }
   const D2 = () => W.tablefolkDesignate;
+  // does the model's answer do what the words ask? Small models promise and give no work ("I'll dig that right now!",
+  // Gemma E2B), or dig squares when a room was asked for ("a 3 by 3 treasury in the cavern": 9 squares of rock beside
+  // the heart, QA 2026-12-19). Code reads the words itself then.
+  function misread(r, text) {
+    if (!r || !isOrder(text)) return false;
+    if (!r.dig.length && !r.room) return !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
+    const want = parseOrder(text, { places: planMap().places });
+    return want?.act === 'room' && r.room?.kind !== want.kind;
+  }
   async function orderFrom(g, text) {
     badge(g, '…');
     if (brainReads()) {
       const r = await modelOrder(g, text).catch(e => { console.warn('[keeper] model order', e); return null; });
-      // a promise with no work in it ("I'll dig that treasure right now!", and nobody moved: QA's first player with
-      // Gemma E2B, twice): code reads the same words below, and says so when it cannot either
-      const empty = r && !r.dig.length && !r.room && isOrder(text) && !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
-      if (empty) console.warn('[keeper] the model promised without work, code reads it:', text, '/', r.reply);
+      const empty = misread(r, text);
+      if (empty) console.warn("[keeper] the model's answer does not do what was asked (promised without work, or no room), code reads it:", text, '/', r.reply);
       if (r && !empty) {
         let reply = r.reply, done = null;
         if (r.dig.length || r.room) {
@@ -1410,7 +1425,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
       note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
       words: async text => {
-        if (brainReads()) { const m = await modelOrder(null, text).catch(() => null);
+        if (brainReads()) { let m = await modelOrder(null, text).catch(() => null); if (misread(m, text)) m = null;
           if (m && (m.dig.length || m.room)) { const r = applyModelOrder(null, text, m); toast(`Marked: ${r.text}.${costLine(r)}${m.reply ? ' ' + m.reply : ''}`, 'success'); B()?.pick?.(null); return true; }
           if (m) { toast(`Cannot mark that: ${m.why || m.reply || 'not understood'}.`, 'warn'); return true; } }
         const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(`Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },

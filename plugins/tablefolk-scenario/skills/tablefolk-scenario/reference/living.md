@@ -140,6 +140,9 @@ top of the screen ("07:45 · day 2"). The light follows it: day, dusk
 (18-20), night, dawn (5-7). Dark worlds (dungeons, caves, `"dark": true`)
 keep their lighting; only the clock runs.
 
+`"lightHour": 8` keeps the light at that hour while the clock runs: for a
+dungeon or cave whose days still matter (pay days, routines).
+
 ## Busy by default: jobs and the day
 
 With the clock running, every character with a mind has a job and a day,

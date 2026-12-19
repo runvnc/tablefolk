@@ -5,6 +5,7 @@
  * stops when it is paused. Scenario fields (normalizeScenario):
  *   "time": "08:00"     the start (default 08:00; 21:00 when "lighting" is "night")
  *   "dayMinutes": 12    real minutes a game day takes (default 12); 0 freezes it
+ *   "lightHour": 8     the light stays at this hour while the clock runs (a dungeon)
  *   "clock": false      no clock at all (as before: night is the lighting)
  * ?dayMinutes=8 in the page address overrides it (tests). The clock is saved
  * with the world (app.js worldStateData) and shown in the HUD (#worldClock,
@@ -97,7 +98,8 @@
   }
   function quarter() {
     const c = state.clock; if (!c) return;
-    try { (window.tablefolk?.setTimeOfDay || setTimeOfDay)(c.min / 60); } catch (e) { console.warn('[clock] light', e); }
+    try { (window.tablefolk?.setTimeOfDay || setTimeOfDay)(scn()?.lightHour ?? c.min / 60); }   // "lightHour": the light stands still (a dungeon), the clock runs
+    catch (e) { console.warn('[clock] light', e); }
     try { window.dispatchEvent(new CustomEvent('tablefolk-clock', { detail: { min: c.min, day: c.day, hour: c.min / 60 } })); } catch {}
   }
   setInterval(tick, 250);

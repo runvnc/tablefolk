@@ -54,14 +54,16 @@ export function createMentor(ctx) {
   function mount() {
     if (root) return;
     root = document.createElement('div'); root.id = 'kMentor';
-    root.innerHTML = `<div class="kObj" title="The current lesson (click to read it again)"></div><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="close">✓</button></div></div></div>`;
+    root.innerHTML = `<div class="kObj" title="The current lesson (click to read it again)"></div><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="ask">Ask</button><button type="button" data-k="close" title="close (click the lesson at the top to read it again)" aria-label="close">✕</button></div></div></div>`;
     document.body.appendChild(root);
     dodgeTimer = setInterval(dodge, 250);
     root.querySelector('.kObj').onclick = () => { const l = cur(); if (l) say(fillStats(l.say, ctx.stats()), { show: l.show }); };
     root.querySelector('[data-k="close"]').onclick = () => hideMsg();
     root.querySelector('[data-k="show"]').onclick = () => showMe(open?.show);
     const inp = root.querySelector('input');
-    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && inp.value.trim()) { const q = inp.value.trim(); inp.value = ''; ask(q); } if (e.key === 'Escape') inp.blur(); });
+    const send = () => { const q = inp.value.trim(); if (!q) { inp.focus(); return; } inp.value = ''; ask(q); };
+    root.querySelector('[data-k="ask"]').onclick = send;
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') send(); if (e.key === 'Escape') inp.blur(); });
     if (!document.getElementById('kMentorCss')) {
       const css = document.createElement('style'); css.id = 'kMentorCss';
       css.textContent = `#kMentor{position:fixed;left:0;right:0;margin:0 auto;top:58px;z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(640px,calc(100vw - 24px))}
@@ -97,7 +99,9 @@ export function createMentor(ctx) {
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
     dodge(); clearTimeout(hideTimer); const ms = Math.min(60000, 14000 + text.length * 70);
     // the lesson stays up while the characters' model downloads: it was gone long before anyone could act on it
-    const later = () => { hideTimer = setTimeout(() => { if (W.tablefolk?.brainReady?.() || W.tablefolkBrainInfo?.()?.engine === 'none') hideMsg(); else later(); }, ms); }; later();
+    // (nor while the player is writing to him: it closed under the question and the keys became game controls)
+    const writing = () => { const i = root?.querySelector('input'); return !!i && (document.activeElement === i || !!i.value.trim()); };
+    const later = () => { hideTimer = setTimeout(() => { if (!writing() && (W.tablefolk?.brainReady?.() || W.tablefolkBrainInfo?.()?.engine === 'none')) hideMsg(); else later(); }, ms); }; later();
   }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   addEventListener('resize', () => dodge());
@@ -166,7 +170,7 @@ export function createMentor(ctx) {
     return `The apprentice's dungeon now: ${st.summary || ''}\nThe current lesson: ${l ? fillStats(l.goal, st) + (l.hint ? ' (how: ' + fillStats(l.hint, st) + ')' : '') : 'none: the realm is won'}.\nRules the apprentice can use: ${ctx.rulesText?.() || ''}`;
   }
   async function ask(q) {
-    mount();
+    mount(); clearTimeout(hideTimer);   // it stays while he thinks
     root.querySelector('.kText').innerHTML = `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false;
     const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🚩 Call to arms, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the heart").`, 160);
     const l = cur();

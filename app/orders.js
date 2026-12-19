@@ -70,7 +70,7 @@
     const d = o.do || {}, text = OC().describeOrder(o);
     console.info('[orders] fired:', text);
     if (d.alarm) { window.tablefolkSfx?.play?.('hit', state.playerAvatar ? posOf(state.playerAvatar) : null); try { window.tablefolkDirector?.narrate?.('The alarm sounds!'); } catch {} for (const c of state.characters) if (!c.defeated) { const cfg = getBrainConfig(c.id); if (cfg) cfg.pendingChat = (cfg.pendingChat || []).concat('[event] The alarm sounds: danger!').slice(-6); } }
-    if (d.wake) call(byId(d.wake), o);
+    for (const id of [].concat(d.wake || [])) call(byId(id), o);
     if (d.all === 'wake') for (const c of state.characters) call(c, o);
     if (d.all === 'home') { const k = K(); for (const c of state.characters) { if (c.defeated || !c._job || k.fighter(c, J().jobOf(c))) continue; c._job.sent = gm() + 120; } }
     if (d.go) { const g = byId(d.go.who); if (g) { called.set(g.id, gm() + 60); try { await window.tablefolk.runAs(g.id, `walk(${d.go.to})`); } catch {} } }
@@ -289,7 +289,7 @@
     const list = O.list(), qs = Q.open();
     const tabs = `<button type="button" data-pick="t:orders"${tab === 'orders' ? ' class="go"' : ''}>standing orders</button><button type="button" data-pick="t:demand"${tab === 'demand' ? ' class="go"' : ''}>demand</button>`;
     const body = tab === 'orders'
-      ? `<input id="tfOrderWords" type="text" placeholder="if more than two wolves come, wake the captain" /><button type="button" data-pick="parse">read it</button>` + list.map(o => `<button type="button" data-pick="x:${esc(o.id)}" title="remove">✕ ${esc(OC().describeOrder(o))}</button>`).join('')
+      ? `<input id="tfOrderWords" type="text" placeholder="${scn()?.keeper ? 'when a hero comes, everyone attack' : 'if more than two wolves come, wake the captain'}" /><button type="button" data-pick="parse">read it</button>` + list.map(o => `<button type="button" data-pick="x:${esc(o.id)}" title="remove">✕ ${esc(OC().describeOrder(o))}</button>`).join('')
       : `<input id="tfOrderWords" type="text" placeholder="the faithful must bring 3 bread to the shrine by evening" /><button type="button" data-pick="parse">read it</button>` + qs.map(d => `<button type="button" data-pick="q:${esc(d.id)}" title="withdraw it">✕ ${esc(d.text)} ${Math.round(d.progress * 100)}%</button>`).join('');
     B().pick(tabs + body + `<button type="button" data-pick="close">close</button>`,
       Object.fromEntries([['t:orders', () => tool('orders')], ['t:demand', () => tool('demand')], ['close', () => B().pick(null)], ['cancel', () => B().pick(null)],

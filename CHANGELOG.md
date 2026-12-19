@@ -10,6 +10,8 @@ skill (internals); `git log` has every commit.
 - **The Keeper: a kobold no longer promises and does nothing.** Gemma E2B answered orders with "I'll dig that right now!" and no work in its answer; code now reads the same words then (4 of 4 orders, two runs).
 - Checked in Chrome on a rented box: after a forced graphics crash in the middle of the model's download the game came back in WebGPU, did not ask again, and the download went on from 23%.
 - Gemma 4 E2B is also on the mirror in 256 MB pieces, which Cloudflare can cache (files over 512 MB it cannot).
+- From the first playthrough of The Keeper's Lair: the Headmaster's box has an Ask button (its ✓ closed the box without sending) and no longer closes while you write; the dungeon no longer goes dark at night (`"lightHour"`, any world); a treasury has a chest from the start; the world's "?" button answers every click (it was rebuilt under the finger).
+- "plan it" and kobolds build the room that was asked for when the small model answers with plain digging (a treasury became 9 squares of rock). Standing orders know heroes and named attackers ("when a hero comes, grub and yip attack him", "everyone attack"). Room floors keep their colour in bright light.
 
 ## 2026-12-18
 

@@ -186,7 +186,7 @@
   // ---------------------------------------------------------------- standing orders
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, a: 1, any: 0 };
   const nm = w => /^\d+$/.test(w) ? +w : NUMW[w] ?? null;
-  const THREAT = '(wolves|wolfs|wolf|raiders?|bandits?|monsters?|goblins?|enemies|enemy|foes?|rats|crows|attackers?|intruders?|orcs?|undead|skeletons?)';
+  const THREAT = '(wolves|wolfs|wolf|raiders?|bandits?|monsters?|goblins?|enemies|enemy|foes?|rats|crows|attackers?|intruders?|orcs?|undead|skeletons?|hero(?:es|s)?|knights?|adventurers?)';
   function parseOrder(text, { people = [], places = [], roles = {} } = {}) {
     const t = String(text || '').toLowerCase().replace(/[’']/g, "'").trim();
     if (!t) return { error: 'say what should happen, and when' };
@@ -194,7 +194,7 @@
     const who = s => { const w = String(s || '').toLowerCase().replace(/^(the|our|my)\s+/, '').trim(); if (!w) return null; const exact = lowNames.indexOf(w); if (exact >= 0) return people[exact]; const byRole = Object.entries(roles).find(([, r]) => String(r || '').toLowerCase().includes(w)); if (byRole) return byRole[0]; const part = people.find(p => String(p).toLowerCase().includes(w) || w.includes(String(p).toLowerCase())); return part || null; };
     // the condition
     let when = null, cond = '';
-    let m = t.match(new RegExp(`\\b(?:if|when|whenever|once)\\s+(?:there are\\s+)?(more than|over|at least|any|(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)\\s+or more)?\\s*(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|any)?\\s*${THREAT}\\b(?:\\s+(?:come|comes|appear|appears|attack|attacks|show up|arrive|arrives|are about|are near|get close))?`));
+    let m = t.match(new RegExp(`\\b(?:if|when|whenever|once)\\s+(?:there are\\s+)?(more than|over|at least|any|(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)\\s+or more)?\\s*(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|any)?\\s*${THREAT}\\b(?:\\s+(?:comes?|appears?|attacks?|show up|arrive|arrives|are about|are near|get close))?`));
     if (m) {
       const q = m[1] || '', n = nm((m[2] || (q === 'any' ? 'any' : '')).trim()) ?? nm(q.split(' ')[0]) ?? 0;
       const k = /more than|over/.test(q) ? n : /at least|or more/.test(q) ? n - 1 : (m[2] && !/^(a|any)$/.test(m[2]) ? n - 1 : 0);
@@ -220,6 +220,16 @@
       else if (/everyone|all|the village|people/.test(a[2])) { out.do.all = out.do.all || 'wake'; said.push('wake everyone'); }
       else return { error: `who is "${a[2].trim()}"? (${people.slice(0, 8).join(', ')})` };
     }
+    // "grub and yip attack him", "everyone fights", "have grub fight them": the named go for the threat
+    if (!out.do.wake && !out.do.all && (a = act.match(/(?:^|[,;.!]|\bthen\b|\bhave\b|\bmake\b|\blet\b|\bsend\b)?\s*((?:the\s+)?[a-z0-9_ -]+?(?:(?:\s*,\s*|\s+and\s+)[a-z0-9_ -]+?)*)\s+(?:must\s+|should\s+|to\s+|will\s+|go\s+)*(?:attacks?|fights?|kills?|charges?|defends?)\b/))) {
+      const said1 = a[1].replace(/^[\s,]+/, '').replace(/^(then|have|make|let|send|you|they)\s+/, '').trim();
+      if (/^(everyone|everybody|all|all of you|the creatures|creatures)$/.test(said1)) { out.do.all = 'wake'; said.push('send everyone to fight'); }
+      else {
+        const names = said1.split(/\s*,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim()).filter(Boolean), ids = names.map(who), lost = names.find((x, i) => !ids[i]);
+        if (lost) return { error: `who is "${lost}"? (${people.slice(0, 8).join(', ')})` };
+        if (ids.length) { out.do.wake = ids.length > 1 ? ids : ids[0]; out.as = ids[0]; said.push(`send ${ids.join(' and ')} to fight`); }
+      }
+    }
     if (!out.do.wake && (a = act.match(/\b(?:send|have|make|get)\s+(?:the\s+)?([a-z_ -]+?)\s+to\s+(?:the\s+)?([a-z_ -]+?)\s*(?:[,.;!]|\band\b|$)/))) {
       const id = who(a[1]); if (id) { out.do.go = { who: id, to: a[2].trim() }; out.as = id; said.push(`send ${id} to the ${a[2].trim()}`); }
     }
@@ -231,7 +241,7 @@
   }
   function describeOrder(r) {
     if (!r) return '';
-    const what = r.text || [r.do?.wake && `wake ${r.do.wake}`, r.do?.alarm && 'sound the alarm', r.do?.all === 'home' && 'send everyone indoors', r.do?.go && `send ${r.do.go.who} to the ${r.do.go.to}`, r.do?.notify && 'tell you', r.do?.act && `${r.as || 'someone'}: ${[].concat(r.do.act).join(', ')}`, r.do?.set && `set ${Object.keys(r.do.set).join(', ')}`].filter(Boolean).join(', ') || 'do something';
+    const what = r.text || [r.do?.wake && `wake ${[].concat(r.do.wake).join(' and ')}`, r.do?.alarm && 'sound the alarm', r.do?.all === 'home' && 'send everyone indoors', r.do?.go && `send ${r.do.go.who} to the ${r.do.go.to}`, r.do?.notify && 'tell you', r.do?.act && `${r.as || 'someone'}: ${[].concat(r.do.act).join(', ')}`, r.do?.set && `set ${Object.keys(r.do.set).join(', ')}`].filter(Boolean).join(', ') || 'do something';
     const cond = r.cond || String(r.when || '').replace(/\braiders > (\d+)/, (x, n) => +n ? `more than ${n} raiders are about` : 'raiders come').replace(/\braider_near < (\d+)/, 'one is within $1 squares').replace(/\band\b/g, 'and');
     return `When ${cond}: ${what}.`;
   }
