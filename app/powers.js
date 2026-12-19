@@ -90,6 +90,9 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
       pickEl.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') pickEl._on?.enter?.(e.target); if (e.key === 'Escape') pickEl._on?.cancel?.(); });
       pickEl.addEventListener('keyup', e => e.stopPropagation());
       pickEl.addEventListener('change', e => { const t = e.target.closest('[data-change]'); if (t) pickEl._on?.[t.dataset.change]?.(t); }); }
+    // a tool goes with the strip it belongs to (who wants one arms it after this call): Mark stayed armed under the
+    // Staff panel, and a drag of the view dug eight squares (2026-12-19)
+    if (tool) { useTool(null); window.tablefolkDesignate?.ghost?.(null); }
     if (html == null) { pickEl.hidden = true; pickEl._on = null; return null; }
     pickEl.innerHTML = html; pickEl._on = on; pickEl.hidden = false; return pickEl;
   }

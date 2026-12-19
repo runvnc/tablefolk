@@ -18,7 +18,7 @@ export function createJobs(ctx) {
   let told = false;
   // ---- the notice
   async function pin(text) {
-    const n = post(text), mine = ++seq; own = true; tally.notices++; nextAt = gm() + 15;
+    const n = post(text), mine = ++seq; own = true; tally.notices++; ctx.note?.('notice', { text: n.text }); ctx.save?.(); nextAt = gm() + 15;
     api.sound('keeper_pin'); B()?.pick?.(null); B()?.render?.();
     if (app) leaveNow('The notice has changed. I preferred the old one.');
     api.toast(`Notice pinned up. ${lack() || 'Someone will read it soon.'}`, lack() ? 'warn' : 'success'); told = false;
@@ -168,7 +168,7 @@ html.keeper-raid #kHire{display:none}#tfPickBar .kJobs{width:min(640px,calc(100v
     for (const c of R.list()) {
       const j = c.job; if (!j || c.leaving) continue; const g = byId(c.id), since = last && last.at > j.at;
       for (const s of H.settlePromises(j, { hours: (gm() - j.at) / 60, hungry: hungry.has(c.id), sleepless: sleepless.has(c.id), food: R.cells('hatchery') >= 9, bed: R.beds() >= R.count(), rooms, slapped: !!j.slapped, missedPay: since && last.how === 'missed', paid: since && last.how === 'paid', raid: !!j.raid })) {
-        R.adjust(c.id, s.kept ? 8 : -18, s.kept ? `promised ${s.label}, and got it` : `promised ${s.label}, and it was a lie`); R.loyal(c.id, s.kept ? 8 : -12); tally[s.kept ? 'promisesKept' : 'promisesBroken']++;
+        R.adjust(c.id, s.kept ? 8 : -18, s.kept ? `promised ${s.label}, and got it` : `promised ${s.label}, and it was a lie`); R.loyal(c.id, s.kept ? 8 : -12); tally[s.kept ? 'promisesKept' : 'promisesBroken']++; ctx.note?.(s.kept ? 'kept' : 'broken', { id: c.id, label: s.label });
         if (!s.kept) api.narrator(`${cap(c.id)} was promised ${s.label}, and has noticed.`);
         if (g) { ctx.badge(g, s.kept ? '🙂 promise kept' : '💔 promise broken'); ctx.say(g, s.kept ? `You promised me ${s.label}, and there it is. I had my doubts.` : `You promised me ${s.label}. I have it in writing, you know.`, `When you were hired your boss promised you ${s.label}. ${s.kept ? 'It was true. Say you are pleased, in one short sentence.' : 'It was a lie. Complain about exactly that in one short sentence.'}`); }
       }

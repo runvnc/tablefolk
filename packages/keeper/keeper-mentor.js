@@ -4,14 +4,18 @@
 // the Headmaster also answers questions, remarks on what happens, and writes the report card.
 //
 //   createMentor(ctx) -> { start(scn), tick(), event(e), ask(q), unlocked(id), stats(), state() , dispose() }
+// What he says by himself is written, here and in the scenario (a small model's lines were the flat ones, 2026-12-19); a
+// model words only his answers to questions. The report card is made of what happened in this game: ctx.diary().
 //   ctx: { api, stats() -> {...}, brainUsable(), unlock(ids), look(x, z), place(id) -> {x, z} | null, raid(spec), win(), lose() }
 //
 // A lesson: { id, say, goal, done, unlock: [kinds and powers], show: "<place id>" | "vein" | [x, z], praise,
-//   start: { raid: { count, who, name, hp, announce } }, hint, after: seconds to wait first }
+//   start: { raid: { count, who, name, hp, announce } }, hint, after: seconds to wait first, gift: { gold, say } }
+// After the last lesson comes the term ("keeper": { "term": { say, first, every, warn, empty, visits: [raid specs, one after
+// the other, each a little stronger: "grow"], aims: [lessons], end: { title, say }, free } }): aims one at a time, visits by
+// the clock, an end; then the dungeon is the player's, and the visits go on.
 // "done" and goal's {braces}: a stat name, a dotted one (rooms.treasury) and a comparison, joined by && or ||:
 //   "veinsDug >= 2", "rooms.lair >= 9 && creatures >= 1", "lordDown". No code from the scenario is run.
 import { ROOM_LABEL } from './keeper-words.js';
-import { KINDS } from './keeper-core.js';
 export const PERSONA = 'You are the Headmaster of the Academy of Malice: an ancient, dry, sardonic schoolmaster of evil who trains apprentice villains. You grade, scold, and now and then grudgingly praise. Dark humour, never cruel to the player, never more than PG-13. You call the player "apprentice". Never break character, never mention being an AI, never use lists or stage directions.';
 
 // ---- the tiny condition language (no eval)
@@ -30,6 +34,7 @@ export const fillStats = (t, stats) => String(t || '').replace(/\{([\w.]+)\}/g, 
 export function createMentor(ctx) {
   const W = window, api = ctx.api;
   let lessons = [], at = -1, startedAt = 0, waitUntil = 0, open = null, unlocked = new Set(), all = true, done = false, lastRemark = 0, history = [], realm = '';
+  let term = null, exam = [], phase = 'exam', visit = 0, visitIn = 0, clockAt = 0, heldBack = false;   // after the examination
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cur = () => lessons[at] || null;
   // ---- the panel: the objective line (always) and the Headmaster's message (until closed or 40 s)
@@ -87,7 +92,7 @@ export function createMentor(ctx) {
 #kMentor .kMsg[hidden]{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
 #kMentor .kBody{flex:1;min-width:0}#kMentor .kWho{font:700 12px Georgia,serif;color:#e8b860;letter-spacing:.06em;text-transform:uppercase}
 #kMentor .kText{font:15px/1.4 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
-#kMentor .kAct{display:flex;gap:6px;align-items:center}#kMentor .kAct button{flex:0 0 auto;width:auto;background:#3a2818;color:#f3dca8;border:1px solid #8a6a3a;border-radius:7px;padding:3px 9px;cursor:pointer;font:600 12px system-ui}
+#kMentor .kWas{font-size:13px;line-height:1.35;opacity:.72;max-height:72px;overflow:auto;border-bottom:1px solid #6a5030;margin-bottom:5px;padding-bottom:4px}#kMentor,#kMentor *{user-select:none;-webkit-user-select:none}#kMentor input{user-select:text;-webkit-user-select:text}#kMentor .kAct{display:flex;gap:6px;align-items:center}#kMentor .kAct button{flex:0 0 auto;width:auto;background:#3a2818;color:#f3dca8;border:1px solid #8a6a3a;border-radius:7px;padding:3px 9px;cursor:pointer;font:600 12px system-ui}
 #kMentor .kAct input{flex:1 1 auto;width:auto;min-width:0;background:#120c08;color:#f3dca8;border:1px solid #6a5030;border-radius:7px;padding:4px 8px;font:13px system-ui}
 @media (max-width:1100px){#kMentor .kMsg{bottom:auto;top:96px;width:calc(100vw - 24px);min-width:0}}@media (max-width:760px){#kMentor{top:50px}#kMentor .kText{font-size:13.5px}}`;
       document.head.appendChild(css);
@@ -96,29 +101,31 @@ export function createMentor(ctx) {
   function objective() {
     if (!root) return;
     const l = cur(), el = root.querySelector('.kObj');
-    if (!l || done) { el.innerHTML = done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
-    const raid = ctx.coming?.(); if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · they come ${esc(raid.where || 'by the front gate')}`; el.classList.add('war'); return; }
-    el.classList.remove('war');
-    el.innerHTML = `📜 <b>Question ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}`;
+    const raid = ctx.coming?.(); el.classList.toggle('war', !!raid || !!ctx.fighting?.());
+    if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · they come ${esc(raid.where || 'by the front gate')}`; return; }
+    if (ctx.fighting?.()) { el.innerHTML = `⚔ <b>${esc(ctx.fightLine?.() || 'Visitors!')}</b> · press a hero to soak them, one of yours to heal them`; return; }
+    const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, next = phase !== 'exam' && term && !l?.start?.raid && !ctx.fighting?.() ? ` <span class="pr">visitors in ${mmss(Math.max(0, visitIn / (ctx.speed?.() || 1)))}</span>` : '';
+    if (!l || done) { el.innerHTML = phase === 'free' ? `🏆 <b>${esc(fillStats(term?.free || 'The dungeon is yours. Visits seen off: {visits}', ctx.stats()))}</b>${next}` : done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
+    el.innerHTML = phase === 'term' ? `🎓 <b>Term, task ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}${next}` : `📜 <b>Question ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}`;
   }
   // lesson: it stays until it is closed, done with, or the next thing is said; the rest goes by itself after a while.
   // In a raid he holds his tongue (now: the player asked for it); the last thing he meant to say comes after it
   let held = null;
-  function say(text, { show = null, quiet = false, q = null, lesson = false, now = false } = {}) {
+  function say(text, { show = null, quiet = false, q = null, lesson = false, now = false, brief = '' } = {}) {
     mount();
     if (ctx.raiding?.() && !now && !q) { held = { text: (held?.lesson && !lesson ? held.text + ' ' : '') + text, show: show || held?.show, quiet, lesson: lesson || held?.lesson }; return; }
     root.querySelector('.kMsg').classList.toggle('now', !!(now || q));
     const m = root.querySelector('.kMsg'); m.hidden = false;
-    root.querySelector('.kText').innerHTML = (q ? `<div class="kText q">“${esc(q)}”</div>` : '') + esc(text);
+    root.querySelector('.kText').innerHTML = (brief ? `<div class="kWas">${esc(brief)}</div>` : '') + (q ? `<div class="kText q">“${esc(q)}”</div>` : '') + esc(text);
     root.querySelector('[data-k="show"]').hidden = !show;
-    open = { text, show, lesson };
+    open = { text, show, lesson, brief };
     history.push({ at: Date.now(), text }); if (history.length > 60) history.shift();
     try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {}
     try { if (!quiet) W.tablefolkSfx?.play?.(W.tablefolkSfx?.has?.('keeper_bell') ? 'keeper_bell' : 'chime'); } catch {}
     // spoken, when the game's voices are on: the same speech engine as the kobolds, in the Headmaster's own voice
     // (the scenario's keeper.voice, else Javert's; the old call went to a voice API that does not exist, and he was silent)
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
-    dodge(); clearTimeout(hideTimer); if (lesson) return; const ms = Math.min(60000, 14000 + text.length * 70);
+    dodge(); clearTimeout(hideTimer); if (lesson || brief) return; const ms = Math.min(60000, 14000 + text.length * 70);
     // the lesson stays up while the characters' model downloads: it was gone long before anyone could act on it
     // (nor while the player is writing to him: it closed under the question and the keys became game controls)
     const writing = () => { const i = root?.querySelector('input'); return !!i && (document.activeElement === i || !!i.value.trim()); };
@@ -155,13 +162,34 @@ export function createMentor(ctx) {
   function present(l) {
     l._shown = true;
     if (l.start?.raid) try { ctx.raid(l.start.raid); } catch (e) { console.warn('[mentor] raid', e); }
-    say(fillStats(l.say, ctx.stats()) + lend(l), { show: l.show, lesson: true });
+    say(fillStats(l.say, ctx.stats()) + lend(l), { show: l.show, lesson: true, now: !!l.start?.raid });   // (a raid's briefing is read while it is on its way: held back until after it, nobody ever saw it)
     objective();
   }
   // "lend": { gold, say }: a lesson that costs gold never leaves the player without it: topped up to that much
   function lend(l) { const n = l?.lend?.gold && !l._lent ? ctx.lend?.(l.lend.gold) || 0 : 0; if (l) l._lent = true; return n ? ' ' + String(l.lend.say || 'The Academy lends you {n} gold.').replace('{n}', n) : ''; }
   let raidAt = -1e9;
+  // ---- after the examination: the term
+  function startTerm() {
+    if (phase !== 'exam' || !term) return;
+    phase = 'term'; done = false; all = true; visit = 0; visitIn = +term.first || 150; clockAt = performance.now(); held = null;
+    lessons = (term.aims || []).map(fresh); ctx.unlock?.(null);
+    if (!lessons.length) { phase = 'free'; done = true; objective(); return; }
+    begin(0, true); const l = cur(); l._shown = true;
+    say((term.say ? fillStats(term.say, ctx.stats()) + ' ' : '') + fillStats(l.say, ctx.stats()) + lend(l), { show: l.show, lesson: true }); objective(); ctx.save?.();
+  }
+  function endTerm(praise) { phase = 'free'; done = true; visitIn = +term.every || 240; objective(); ctx.termEnd?.(praise, term.end || {}); ctx.save?.(); }
+  // the visits come by the clock (the game's speed counts, a pause and a fight do not); nobody is sent against a
+  // dungeon with no staff, and none while a task has its own
+  function visits() {
+    const now = performance.now(), dt = Math.min(2, (now - clockAt) / 1000) * (ctx.speed?.() || 1); clockAt = now;
+    if (phase === 'exam' || !term?.visits?.length || ctx.still?.() || ctx.raiding?.() || cur()?.start?.raid && !done) return;
+    if ((visitIn -= dt) > 0) return;
+    if ((ctx.stats().creatures || 0) < 2) { visitIn = 45; if (!heldBack && term.empty) { heldBack = true; say(term.empty); } return; }
+    heldBack = false; const v = term.visits[Math.min(visit, term.visits.length - 1) === visit ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] || term.visits[0]; visit++; visitIn = +term.every || 240;
+    ctx.raid({ ...v, grow: visit, warn: +term.warn || 30 }); if (v.say) say(fillStats(v.say, ctx.stats()), { now: true, lesson: true }); ctx.save?.();
+  }
   function tick() {
+    visits(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
     if (!l._shown) { if (performance.now() >= waitUntil) present(l); return; }
@@ -173,16 +201,17 @@ export function createMentor(ctx) {
     if (held) { const h = held; held = null; if (!test(l.done, st)) { say(h.text, h); return; } }
     // "skip": a lesson that cannot be done now (no prisoner to question) is passed over with "skipSay"
     if (l.skip && !test(l.done, st) && test(l.skip, st) && performance.now() - startedAt > 4000) {
-      if (at + 1 >= lessons.length) { done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(''); return; }
+      if (at + 1 >= lessons.length) { if (phase === 'term') return endTerm(''); done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(''); return; }
       begin(at + 1, true); const n = cur();
       say((l.skipSay ? fillStats(l.skipSay, st) + ' ' : '') + (n && !n.after ? fillStats(n.say, st) + lend(n) : ''), { show: n?.show, lesson: !!(n && !n.after) });
       if (n && !n.after) { n._shown = true; if (n.start?.raid) try { ctx.raid(n.start.raid); } catch {} }
       objective(); return;
     }
     if (test(l.done, st)) {
-      const praise = l.praise ? fillStats(l.praise, st) : '';
+      const gift = l.gift?.gold ? ctx.gift?.(l.gift.gold) || 0 : 0, praise = (l.praise ? fillStats(l.praise, st) : '') + (gift ? ' ' + String(l.gift.say || 'The Academy pays you {n} gold.').replace('{n}', gift) : '');
+      setTimeout(() => ctx.save?.(), 50);
       // the realm won: every room and power is open (the sandbox after the lessons)
-      if (at + 1 >= lessons.length) { done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(praise); return; }
+      if (at + 1 >= lessons.length) { if (phase === 'term') return endTerm(praise); done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(praise); return; }
       begin(at + 1, true);
       const n = cur();
       if (n && !n.after) say((praise ? praise + ' ' : '') + fillStats(n.say, st) + lend(n), { show: n.show, lesson: true });
@@ -218,48 +247,95 @@ export function createMentor(ctx) {
   const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
   async function ask(q) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
-    root.querySelector('.kText').innerHTML = `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false;
-    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
+const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task stays above the answer: asking wiped it, 2026-12-19)
+    root.querySelector('.kText').innerHTML = (brief ? `<div class="kWas">${esc(brief)}</div>` : '') + `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false; dodge();
+    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
     const l = cur(), known = t ? null : plain(q);
-    say(t || known || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true });
+    say(t || known || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true, brief });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));
     return t;
   }
   // something happened: now and then a line about it (a model's, else none: the lessons speak for themselves)
   // the heart is broken: no more lessons
   function fall() { done = true; hideMsg(); objective(); }
+  const name = id => ctx.called?.(id) || String(id || 'Somebody').replace(/_/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase());
+  const REMARKS = {
+    room: e => [`A ${ROOM_LABEL[e.kind] || e.kind}. Nothing has collapsed yet. I have marked you down for optimism.`, `Another ${ROOM_LABEL[e.kind] || e.kind}. In my day we had one room, and it bit.`],
+    arrived: e => [`${name(e.id)}. I know the family. Count the spoons.`, `${name(e.id)} has signed the contract. Nobody ever reads page nine.`],
+    left: e => [`${name(e.id)} has left us. Do not look so wounded; look in the till.`, `${name(e.id)} resigned. I have kept the hat.`],
+    paid: () => ['You paid them. Generosity is a phase. I had it once, for an afternoon.', 'Wages, on time. The other apprentices will think you are up to something.'],
+    missed: () => ['No wages. A bold experiment. I have moved my chair further from the door.'],
+    council: e => e.phase === 'end' ? [`A staff meeting, and they voted to ${e.outcome === 'wait' ? 'wait' : e.outcome}. Democracy: it gets in through the drains.`] : null,
+    converted: e => [`${name(e.id)} is ours now. St Merrimoor's will blame the soup. St Merrimoor's will be right.`],
+    died: e => [`${name(e.id)} has given up the ghost, and the ghost has given up on St Merrimoor's. Find it a corridor.`],
+    freed: e => [`You let ${name(e.id)} walk out. On purpose. I shall have to look up whether that is allowed.`, `${name(e.id)} went home with their boots on. It will start rumours about us.`],
+    seenOff: e => e.n ? ['They ran. They always leave a hat. The Academy has a room for the hats.', 'Seen off, and before supper. Do not smile; it frightens the kobolds.', 'St Merrimoor\'s has written to complain of the stairs. There are no stairs. I worry about them.'] : null,
+  }, used = new Set();
   async function event(e) {
-    if (done && e.what !== 'won') return;
-    const what = { room: `the apprentice finished a ${ROOM_LABEL[e.kind] || e.kind} of ${e.size} squares`, arrived: `a ${KINDS[e.kind]?.label || e.kind} named ${e.id} came through the portal`, left: `${e.id} left the dungeon in disgust`, council: e.phase === 'end' ? `the creatures held a staff meeting about unpaid wages and voted to ${e.outcome}` : null, fallen: null, payday: `pay day came: the creatures want ${e.owed} gold`, paid: `the apprentice paid ${e.gold} gold in wages`, missed: `the apprentice missed pay day`, torture: e.text || null, confessed: e.text || null, converted: e.text || null, died: e.text || null }[e.what];
-    if (!what || performance.now() - lastRemark < 50000 || open) return;
-    lastRemark = performance.now();
-    const t = await speak(`${situation()}\n\nJust now: ${what}.\nRemark on it to the apprentice in one short sentence (at most 25 words): a dry, wicked aside or a grudging grade.`, 60, 10000);
-    if (t && !open) say(t, { quiet: true });
+    if (done && phase === 'exam') return;
+    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(t)); if (!lines?.length) return;
+    if (performance.now() - lastRemark < 50000 || open || ctx.raiding?.()) return;
+    lastRemark = performance.now(); const t = lines[0]; used.add(t); say(t, { quiet: true });
+  }
+  // ---- the report card: two or three things that happened in this game, the oddest first, each in a written line
+  const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
+  const CARD = [
+    ['moat', d => d.length > 1 ? 'You asked more than once for a moat of custard. I admire persistence in the criminally insane.' : 'You asked for a moat of custard. I have applied for one every year since 1740.'],
+    ['freed', d => `You gave ${name(d[0].id)} your word, and then let them go${d[0].gold ? ` with ${N(d[0].gold)} gold` : ''}. I have written "unorthodox", and underlined it.`],
+    ['converted', d => `${name(d[0].id)} came to put out your furnace and stayed for the canteen.`],
+    ['risen', d => `Nobody collected ${name(d[0].was)}, who now works for you as ${name(d[0].id)}. That is not in the syllabus. It will be.`],
+    ['fell', d => `${d.length > 2 ? `${Cap(N(d.length))} of your staff` : d.map(x => name(x.id)).join(' and ')} fell in your service, and ${d.length > 1 ? 'are' : 'is'} marked down as absent.`],
+    ['broken', d => `You promised ${name(d[0].id)} ${d[0].label}. There was none. It is the first truly promising thing I have seen you do.`],
+    ['notice', d => { const t = d.at(-1).text.trim(); return `Your advertisement, "${t.length > 70 ? t.slice(0, 67).replace(/\s+\S*$/, '') + '...' : t.replace(/[.!]+$/, '')}", has been framed and hung in the staff room, as evidence.`; }],
+    ['secret', d => `You got ${name(d[0].id)} to talk. I was told to expect screaming, not conversation.`],
+    ['kept', d => `You promised ${name(d[0].id)} ${d[0].label} and then, against every tradition of this school, provided it.`],
+    ['missed', () => 'You missed a pay day. Your staff remember it, and I remember it fondly.'],
+    ['soaked', d => d.length > 3 ? `Buckets of cold water thrown: ${N(d.length)}. Something has begun to grow on the kobolds.` : null],
+    ['rich', (d, st) => st.goldDug >= 250 ? `You dug up ${st.goldDug} gold and can account for nearly half of it. A natural.` : null],
+  ];
+  function facts(st, from = 0, most = 3) {
+    const D = (ctx.diary?.() || []).slice(from), out = [];
+    for (const [k, line] of CARD) { if (out.length >= most) break; const d = D.filter(x => x.k === k); if (!d.length && k !== 'rich') continue; let t = null; try { t = line(d, st); } catch {} if (t) out.push(t); }
+    return out;
   }
   async function reportCard(st) {
-    const grade = st.missed ? 'C' : st.left ? 'B' : 'A';
-    const t = await speak(`The apprentice has just passed the practical examination: the Inspector from ${realm}, the school for heroes, is beaten. Their record: ${st.summary}. Gold dug: ${st.goldDug}. Creatures that came: ${st.arrived}; left in disgust: ${st.left}. Heroes struck down: ${st.heroesDown}. Pay days paid: ${st.paid}, missed: ${st.missed}. Buckets of cold water thrown: ${st.slaps}.\nWrite the verdict on the apprentice's report card, in character: the grade is ${grade}. Three short sentences, under 60 words in all, each about something in the record.`, 170, 20000);
-    // (a small model runs on: only whole sentences, three or four of them, and the grade is the code's, said first)
-    const whole = (String(t || '').replace(/^\W*(grade\W+[a-f][+-]?(?![a-z])|[a-f][+-]?(?=[.:]))[\s.,:*]*/i, '').match(/[^.!?…]+(?:…|\.\.\.)?[^.!?]*[.!?]+["'”]?/g) || []).slice(0, 4).join('').trim();
-    return whole ? `Grade: ${grade}. ${whole}` : `Grade: ${grade}. You have beaten ${realm || 'them'}, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes sent home in a sack. Adequate.`;
+    const grade = st.missed ? 'C' : st.left ? 'B' : 'A', f = facts(st);
+    cardAt = (ctx.diary?.() || []).length;
+    return `Grade: ${grade}. ${f.join(' ') || `${Cap(N(st.heroesDown))} heroes sent home in a sack, and the furnace still lit. Adequate.`} ${grade === 'A' ? 'Do not let it go to your head; there is a draught in there already.' : grade === 'B' ? 'It would have been an A, had everybody stayed.' : 'It would have been an A. Wages are dull, apprentice, and so is a mob.'}`;
   }
+  let cardAt = 0;
+  function prizeCard(st, end) {
+    const f = facts(st, cardAt), prize = st.freed ? 'the Merciful Boot, last awarded by mistake' : st.converts ? 'the Silver Ladle for Recruitment by Soup' : st.slaps > 6 ? 'the Golden Bucket' : st.promisesKept ? 'the Crossed Fingers, uncrossed' : 'the Small Dented Cup';
+    return `${fillStats(end.say || '', st)} ${f.join(' ')} You are awarded ${prize}.`.trim();
+  }
+  const fresh = l => ({ ...l, _shown: false, _hinted: false, _lent: false });
   function start(scn) {
     mount();
     const k = scn.keeper || {};
     realm = k.realm || scn.title || '';
-    lessons = (k.lessons || []).map(l => ({ ...l, _shown: false, _hinted: false, _lent: false })); held = null; raidAt = -1e9;
-    all = !lessons.length; done = false; unlocked = new Set(k.unlocked || []); history = []; lastRemark = performance.now();
+    term = k.term || null; phase = 'exam'; heldBack = false; exam = k.lessons || []; lessons = exam.map(fresh); held = null; raidAt = -1e9;
+    all = !lessons.length; done = false; unlocked = new Set(k.unlocked || []); history = []; used.clear(); cardAt = 0; lastRemark = performance.now();
     if (lessons.length) begin(0); else { at = -1; objective(); ctx.unlock?.(null); }
   }
   return { voice,
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
-    fall, state: () => ({ at, done, unlocked: [...unlocked] }), load(x) { if (!x || !lessons.length) return; unlocked = new Set(x.unlocked || []); done = !!x.done; at = Math.min(x.at ?? 0, lessons.length - 1); for (let i = 0; i <= at; i++) lessons[i]._shown = true;
-      const l = cur(); startedAt = performance.now();
-      if (l?.start?.raid && !done) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
-      else if (l && !done) say('Back again? Then pay attention this time. ' + fillStats(l.say, ctx.stats()) + lend(l), { show: l.show, lesson: true }); else hideMsg();
-      objective(); ctx.unlock?.([...unlocked]); },
+    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, soon: s => { visitIn = Math.min(visitIn, s); },
+    state: () => ({ at, done, unlocked: [...unlocked], phase, visit, cardAt, visitIn: ctx.raiding?.() ? Math.max(visitIn, 60) : visitIn }),
+    load(x) {
+      if (!x || !lessons.length) return; hideMsg();
+      unlocked = new Set(x.unlocked || []); done = !!x.done; phase = term && x.phase || 'exam'; visit = x.visit || 0; cardAt = x.cardAt || 0; visitIn = x.visitIn || +term?.first || 150; clockAt = performance.now();
+      // (every room stays open after a reload: "all" was never put back, and the five of the lessons were all there was, 2026-12-19)
+      all = done || phase !== 'exam';
+      lessons = (phase !== 'exam' ? term.aims || [] : exam).map(fresh);
+      at = Math.min(x.at ?? 0, lessons.length - 1); for (let i = 0; i <= at; i++) lessons[i]._shown = lessons[i]._lent = true;
+      ctx.unlock?.(all ? null : [...unlocked]);
+      if (done && phase === 'exam' && term) { startTerm(); return; }   // (the page went while the report card was up)
+      const l = done ? null : cur(); startedAt = performance.now();
+      if (l?.start?.raid) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
+      else if (l) say('Back again? Then pay attention this time. ' + fillStats(l.say, ctx.stats()), { show: l.show, lesson: true });
+      objective(); },
     dispose() { clearTimeout(hideTimer); clearInterval(dodgeTimer); removeEventListener('resize', onResize); try { root?.remove(); } catch {} root = null; },
   };
 }
