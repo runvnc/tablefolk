@@ -226,14 +226,14 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 |---|---|---|
 | wages paid / paid within half an hour of the demand | +12 / +15 | +5 |
 | a pay day missed | -25 | -15 |
-| slapped / picked up by the hand | -6 / -2 | |
+| soaked / picked up by the crane | -6 / -2 | |
 | healed / ate / slept / a work session | +3 / +2 / +2 / +2 | |
 | a level gained | +6 | +5 |
 | an hour hungry with an empty canteen / tired with no bed | -4 / -4 | |
 | a comrade killed / a hero struck down near it | -5 / +3 | |
 
 Below 45 it complains now and then (a templated line by its grievance: wages,
-food, a bed, slaps; above rails its own words); below 30 it may go on strike;
+food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
 leaves through the portal. **Pay day** comes every 8 game hours from the
 start: the highest-level creature says the demand aloud ("Pay day! We want our
@@ -281,8 +281,8 @@ kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids w
 
 | power | cost | target | what it does |
 |---|---|---|---|
-| ✋ Hand | free | a creature or kobold | lifts it out of the world (up to 8 held, -2 happiness); 👇 Drop puts them down around a square |
-| 👋 Slap | free | anyone | 1 damage; a creature or kobold works about twice as fast for a game hour, a creature -6 happiness (and may say so) |
+| 🪝 Crane (id `hand`) | free | a creature, kobold or prisoner | the claw lifts it and it dangles under the pointer (up to 8, -2 happiness); click a square to drop, or 👇 Drop later |
+| 🪣 Cold water (id `slap`) | free | anyone but prisoners | the soaked one works about twice as fast for a game hour, a creature -6 happiness (and may say so); those within 1.6 squares half of both; wakes sleepers, frees those the Inspector's whistle froze, a hero's next blow comes 2.5 s later |
 | ✚ Heal | 10 | a creature or kobold | full health, +3 happiness |
 | 🔔 Assembly | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the furnace), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |

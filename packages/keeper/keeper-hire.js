@@ -12,7 +12,7 @@ import { ROOM_LABEL } from './keeper-words.js';
 export const PROMISES = {
   food:    { label: 'good food', re: /\b(pies?|food|meals?|lunch(es)?|dinners?|breakfasts?|feasts?|eat|fed|canteen|snacks?|cakes?|puddings?|stew|chickens?)\b/i },
   bed:     { label: 'a bed of their own', re: /\b(beds?|bunks?|dormitor(y|ies)|dorms?|lodgings?|a room|rooms? (and|&) board|accommodation|sleep|naps?|pillows?)\b/i },
-  kind:    { label: 'no slapping', re: /\b((no|never|without|not be|don'?t|won'?t|nobody( gets| is)?) (any )?(more )?(slap\w*|hit\w*|beat\w*|violence|bucket\w*|cold water|wet)|slap[- ]free|kind(ly)? (boss|master|management)|gentle|nice boss|friendly (boss|management|atmosphere)|respect(ful)?)\b/i },
+  kind:    { label: 'no cold water', re: /\b((no|never|without|not be|don'?t|won'?t|nobody( gets| is)?) (any )?(more )?(slap\w*|soak\w*|hit\w*|beat\w*|violence|bucket\w*|cold water|wet)|slap[- ]free|kind(ly)? (boss|master|management)|gentle|nice boss|friendly (boss|management|atmosphere)|respect(ful)?)\b/i },
   bonus:   { label: 'wages on time', re: /\b(on time|punctual\w*|always paid|paid (promptly|every|on)|regular (pay|wages)|reliable (pay|wages)|never late)\b/i },
   gym:     { label: 'a gym', room: 'training', re: /\b(gym\w*|training|dojo|punch ?bags?)\b/i },
   library: { label: 'a library', room: 'library', re: /\b(librar(y|ies)|books?|research|study|studies)\b/i },
@@ -173,7 +173,7 @@ export const READY = [
   { label: 'Cheap', text: 'WANTED: anyone. No experience needed. 3 gold.' },
   { label: 'Muscle', text: 'WANTED: big brave fighters. 11 gold and a gym.' },
   { label: 'Brains', text: 'WANTED: clever warlock who likes books. Library promised. 12 gold.' },
-  { label: 'Comfort', text: 'WANTED: nice staff. Good pies, your own bed, nobody gets slapped.' },
+  { label: 'Comfort', text: 'WANTED: nice staff. Good pies, your own bed, nobody gets soaked.' },
 ];
 export const DEFAULT_NOTICE = 'STAFF WANTED. Apply within. By order of the Headmaster.';
 // what a notice will do, for the composer, in one line

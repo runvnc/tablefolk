@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice: **a crane and a bucket** in place of the hand and the slap (`keeper-crane.js`; the power ids stay `hand` and
+  `slap`). The claw fetches someone, they dangle under the pointer, and a click drops them (one step less than before). 🪣 Cold water
+  splashes those beside the target too, wakes sleepers, leaves a hero gasping, and does no damage.
+- The Inspector has 150 health (half once his secret is out) and **blows his whistle** at two thirds and one third of it: creatures near
+  him stand to attention until it passes or a bucket brings them round. He used to fall in fifteen seconds.
+
 - Apprentice of Malice: **staff are hired by notice and interview** (`"keeper": { "adverts": true }`; `keeper-hire.js` the rules,
   `keeper-jobs.js` the game). 📌 Notice: write whom you want, the gold and what you promise; it hangs on a board by the portal. The
   words decide who comes, what they ask and what they expect. Applicants are interviewed on a card or in the chat box: offers,

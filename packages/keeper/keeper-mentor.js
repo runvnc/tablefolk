@@ -186,7 +186,7 @@ export function createMentor(ctx) {
     [/\bgold|money|rich\b/, 'Gold is the glittering rock. Mark it with \u25a6 Mark, or tell a kobold to dig it out. A treasury holds what the furnace cannot.'],
     [/\b(pay|wages?|salary)\b/, 'Creatures expect wages on pay day. Pay them with \ud83d\udcb0 Pay wages, or watch them leave through the door you dug.'],
     [/\b(creature|goblin|servant|recruit|portal)/, 'Creatures come through the portal once it opens into your dungeon, and only for a bed and a meal: a dormitory and a canteen.'],
-    [/\b(slap|hand|pick up)\b/, 'The Hand lifts your creatures and drops them where you please. A slap makes them work faster and like you less.'],
+    [/\b(slap|hand|pick up|crane|claw|bucket|water|soak)\b/, 'The Crane lifts your creatures and drops them where you please. A bucket of cold water makes them work faster and like you less.'],
   ];
   const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
   async function ask(q) {

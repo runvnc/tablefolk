@@ -25,7 +25,7 @@ export function createCrane({ B, scene: S, floor = 0, top = 1.5, sound = () => {
 
   let phase = null, at = new V(0, 8, 0), vel = new V(0, 0, 0), grip = 0, pour = null, last = performance.now();
   const pointer = () => { const cam = S.activeCamera; if (!cam) return null; const r = S.createPickingRay(S.pointerX, S.pointerY, B.Matrix.Identity(), cam); if (r.direction.y > -.05) return null; const d = (floor - r.origin.y) / r.direction.y; return d > 0 && d < 90 ? { x: r.origin.x + r.direction.x * d, z: r.origin.z + r.direction.z * d } : null; };
-  const hangY = top + 1.9;
+  const hangY = top + 1.5;
   const seen = S.onBeforeRenderObservable.add(() => {
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
     if (phase) {
@@ -41,7 +41,7 @@ export function createCrane({ B, scene: S, floor = 0, top = 1.5, sound = () => {
       } else { grip = Math.max(0, 1 - p.t / .12); if (p.t > .25) at.y += dt * 9; if (p.t > .9) { phase = null; claw.setEnabled(false); } }
       if (phase) { claw.setEnabled(true); claw.position.copyFrom(at); claw.rotation.x = Math.max(-.4, Math.min(.4, -vel.z * .05)); claw.rotation.z = Math.max(-.4, Math.min(.4, vel.x * .05)); for (const f of fingers) f.rotation.z = .35 - grip * .5; }
       // whoever is carried hangs below and kicks
-      carried.forEach((g, i) => { const r = g.root; if (!r || r.isDisposed?.()) return; const a = i * 2.2, o = i ? .45 : 0; r.position.set(at.x + Math.cos(a) * o - vel.x * .06, at.y - 2.05 - (i ? .15 : 0), at.z + Math.sin(a) * o - vel.z * .06 + .05); r.rotation && !r.rotationQuaternion && (r.rotation.z = Math.sin(now / 130 + i) * .14); });
+      carried.forEach((g, i) => { const r = g.root; if (!r || r.isDisposed?.()) return; const a = i * 2.2, o = i ? .45 : 0; r.position.set(at.x + Math.cos(a) * o - vel.x * .06, at.y - 1.6 - (i ? .15 : 0), at.z + Math.sin(a) * o - vel.z * .06 + .05); r.rotation && !r.rotationQuaternion && (r.rotation.z = Math.sin(now / 130 + i) * .14); });
     }
     for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i]; f.v += 16 * dt; f.y -= f.v * dt; const r = f.g.root; if (!r || r.isDisposed?.()) { falling.splice(i, 1); continue; } if (f.y <= f.to) { r.position.y = f.to; falling.splice(i, 1); } else r.position.y = f.y; }
     if (pour) {
