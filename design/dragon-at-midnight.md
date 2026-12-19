@@ -39,6 +39,14 @@ C keeps A's hauling, digging and arguing, and takes from B a dragon you talk to.
 
 A heist film where the crew are idiots you love, the plan is "stop a dragon", and you get to run it again. Talk a smith who has lost his nerve into making a bolt. Get three people on the ropes of a siege engine called Auntie. Find out at 23:58 that one of them has gone to look for a cow.
 
+### The first goal, said plainly
+
+Within the first minute the player is told one thing, in these words, by a person and on the screen:
+
+> **Stop the village burning at midnight.**
+
+Pike says it as she leans in at the door ("If he gets past the green, we burn. It's midnight in six minutes."), and it stays in the corner under the clock for the whole game. The player always knows *what* they are for. The mystery is *how* and *why*: why the evening comes back, what he is looking for, and why killing him doesn't work. Every Reckoning measures the evening against this goal, and Morning is this goal met.
+
 ### The first three minutes
 
 The opening is scripted at every AI level, so it also covers a model still loading.
@@ -545,6 +553,26 @@ That last row needs no special judging: **Marigold reads facts, not plan names.*
 With Agnes missing, the book sits on the Goose's shelf.
 
 That is a whole story with a twist, a midpoint and a sunrise. If it isn't fun, the rest won't help. Play the none level first, with grey boxes: if the evening is dull with no AI, talking better won't rescue it.
+
+### Measured on the grey-box version (2026-12-19)
+
+Built as `packages/dragon-midnight` (its README says what is where). Measured in Chrome 144 on a rented RTX 3060, 1280x720.
+
+| Question | Measured |
+| --- | --- |
+| Going round, the same world put back (people, things his fire broke, fire, light, what each person has in memory) | 25 to 47 ms of work, behind a white of 1.5 s |
+| The same by rebuilding the whole scenario | 3.0 s: not used |
+| What is kept | the notebook, who touched the egg, and their plan. Everyone else's messages, memory and bubbles are cleared |
+| His walk | 1.25 squares a second. His walk clip at normal speed moves the planted fore feet 2.4 squares a second and the hind feet 3.9, so it plays at about half speed and the feet still slide a little |
+| His way through the village | his own path on open ground, not the engine's routes. Five legs of 5 to 19 squares in 5 to 19 s, 62 squares in all, none stuck |
+| From 23:50 to "WHERE?" | about 31 s when the egg is at the Goose, about 55 s when he has to look everywhere |
+| Frame rate with him walking | 27 to 55 a second |
+| First goal told | about 12 s after Begin; he asks "WHERE?" after about 37 s |
+| Gemma 4 E2B answering typed words | 4 to 10 s from the first key. Saying a decided answer its own way was slower and worse than the written line, so decided answers are the written lines |
+
+Seen: the close look at the Goose's window works if he stands 3 squares off with his head low, under a beam that hides the sky.
+The camera has to turn to him at midnight; from the usual view he was off the screen most of the time.
+Weak: his tail goes through the ground while he walks, and between about 19:30 and 23:45 an evening has little to look at.
 
 ### Then, in this order
 

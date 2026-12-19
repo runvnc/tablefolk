@@ -1,0 +1,391 @@
+{
+ "v": 1,
+ "title": "The Dragon Comes at Midnight",
+ "subtitle": "Cold Supper, Thursday. Again.",
+ "intro": "",
+ "showIntro": false,
+ "seed": 12,
+ "size": [
+  41,
+  31
+ ],
+ "lighting": "dim",
+ "walls": "tabletop",
+ "wallHeight": 2,
+ "surroundings": "forest",
+ "outside": "land",
+ "view": "follow",
+ "earshot": 7,
+ "memory": false,
+ "live": false,
+ "clock": false,
+ "mind": false,
+ "needs": false,
+ "gossip": false,
+ "tempers": false,
+ "remembers": false,
+ "autoThink": false,
+ "onlySpokenTo": true,
+ "packages": [
+  "dragon-midnight"
+ ],
+ "legend": {},
+ "grid": [
+  ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+  ",,,,,,,#######,,%,,,,,,,,,,,%,,%,,,,,,,,,",
+  ",%,,,,,#=====#,,,,,,,,,,,,,,,,,,,,,,%,,%,",
+  ",,,,,,,#=====#,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+  ",,,%,,,#=====+,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+  ",,,,,,,#=====#,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+  ",,,,,,,#######,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,,,,,,,,,,,,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,##########,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,#========#,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,#========#,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",%#========#,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,###+######,,,,,,,:::,,,,,,,,,,,,,,,,,%,",
+  ",,#========#,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,#=========,,,,,,,:::,,,,,,,,,,,,,,,,,,,",
+  ",,#=========,,,,,,,:::,,,,,,,,########,,,",
+  ",,#=========,,,,,,,:::,,,,,,,,#^^^^^^#,,,",
+  ",%#========#,,,,,,,:::,,,,,,,,#^^^^^^#,,,",
+  ",,#========#::::::::::,,,,,,,,^^^^^^^#,,,",
+  ",,#========+::::::::::::::::::^^^^^^^#,,,",
+  ",,#========#,,,,,,,:::::::::::^^^^^^^#,,,",
+  ",,#========#,,,,,,:::::,,,,,,,#^^^^^^#,%,",
+  ",,##########,,,,,,:::::,,,,,,,#^^^^^^#,,,",
+  ",,,,,,,,,,,,,,,,,,:::::,,,,,,,########,,,",
+  ",,,,,,,,,,,,,,,,,,:::::,,,,,,,,,,,,,,,,,,",
+  "fffffffffffffffff,:::::,fffffffffffffffff",
+  ",,,,,,,,,,,,,,,,,,:::::,,,,,,,,,,,,,,,,,,",
+  ",,,,,,,,%,,,,,,%,,:::::,,,,,,,,,%,,,,,,%,",
+  ",%,,,,,,,,,,%,,,,,:::::,,,,,%,,,,,,,,,,,,",
+  ",,,,,%,,,,,,,,,,,,:::::,,%,,,,,,,,,%,,,,,",
+  ",,,,,,,,,,,,,,,,,,:::::,,,,,,,,,,,,,,,,,,"
+ ],
+ "objects": [
+  {
+   "type": "fence",
+   "x": 9,
+   "z": 0,
+   "ry": 1.5708
+  },
+  {
+   "type": "fence",
+   "x": 9,
+   "z": 1,
+   "ry": 1.5708
+  },
+  {
+   "type": "fence",
+   "x": 9,
+   "z": -1,
+   "ry": 1.5708
+  },
+  {
+   "type": "well",
+   "x": -6,
+   "z": 7
+  },
+  {
+   "type": "statue",
+   "x": 0,
+   "z": -12
+  },
+  {
+   "type": "bell_tower",
+   "x": -5,
+   "z": -12
+  },
+  {
+   "type": "table",
+   "x": 13,
+   "z": 1
+  },
+  {
+   "type": "bench",
+   "x": 13,
+   "z": 2
+  },
+  {
+   "type": "table",
+   "x": 13,
+   "z": 5
+  },
+  {
+   "type": "bench",
+   "x": 13,
+   "z": 4
+  },
+  {
+   "type": "campfire",
+   "x": 17,
+   "z": 2
+  },
+  {
+   "type": "barrel",
+   "x": 17,
+   "z": -2
+  },
+  {
+   "type": "barrel",
+   "x": 16,
+   "z": -2
+  },
+  {
+   "type": "bookcase",
+   "x": 11,
+   "z": -2
+  },
+  {
+   "type": "barrel",
+   "x": 17,
+   "z": -6
+  },
+  {
+   "type": "barrel",
+   "x": 16,
+   "z": -6
+  },
+  {
+   "type": "barrel",
+   "x": 17,
+   "z": -5
+  },
+  {
+   "type": "apple_barrel",
+   "x": 10,
+   "z": -6
+  },
+  {
+   "type": "anvil",
+   "x": -13,
+   "z": 4
+  },
+  {
+   "type": "workbench",
+   "x": -13,
+   "z": 7
+  },
+  {
+   "type": "weapon_stand",
+   "x": -16,
+   "z": 7
+  },
+  {
+   "type": "bucket",
+   "x": -11,
+   "z": 7
+  },
+  {
+   "type": "bed",
+   "x": 12,
+   "z": -13
+  },
+  {
+   "type": "table",
+   "x": 9,
+   "z": -13
+  },
+  {
+   "type": "chest",
+   "x": 12,
+   "z": -10
+  },
+  {
+   "type": "tent",
+   "x": -14,
+   "z": -8
+  },
+  {
+   "type": "cart",
+   "x": -10,
+   "z": -8
+  },
+  {
+   "type": "boulder",
+   "x": 4,
+   "z": 13
+  },
+  {
+   "type": "signpost",
+   "x": -4,
+   "z": 12
+  },
+  {
+   "type": "lantern",
+   "x": 3,
+   "z": 9
+  },
+  {
+   "type": "lantern",
+   "x": -3,
+   "z": 9
+  },
+  {
+   "type": "lantern",
+   "x": 7,
+   "z": 6
+  },
+  {
+   "type": "lantern",
+   "x": -8,
+   "z": 1
+  },
+  {
+   "type": "lantern",
+   "x": 5,
+   "z": -9
+  },
+  {
+   "type": "hay",
+   "x": -18,
+   "z": -9
+  },
+  {
+   "type": "flowers",
+   "x": 6,
+   "z": 8
+  },
+  {
+   "type": "flowers",
+   "x": -8,
+   "z": 9
+  }
+ ],
+ "player": {
+  "name": "Porter",
+  "gold": 0,
+  "items": [],
+  "model": "wanderer",
+  "at": [
+   12,
+   3
+  ],
+  "facing": "e",
+  "hp": 20
+ },
+ "allowed": [
+  "say"
+ ],
+ "agents": [
+  {
+   "id": "pike",
+   "model": "swordswoman",
+   "at": [
+    7,
+    9
+   ],
+   "facing": "e",
+   "style": "captain of the watch",
+   "ttsVoiceId": "pack:huntress_f",
+   "hp": 20,
+   "allowed": [
+    "say"
+   ],
+   "personality": "Captain Ysolde Pike, the whole of the watch of Cold Supper. Short, dry, never asks twice. Midge is your daughter."
+  },
+  {
+   "id": "hodge",
+   "model": "dwarf",
+   "at": [
+    -14,
+    3
+   ],
+   "facing": "w",
+   "style": "village smith",
+   "ttsVoiceId": "pack:dwarf_m",
+   "hp": 20,
+   "allowed": [
+    "say"
+   ],
+   "personality": "Hodge Grole, the smith of Cold Supper. You grumble in lists and are kind by accident."
+  },
+  {
+   "id": "rusk",
+   "model": "farmer",
+   "at": [
+    15,
+    0
+   ],
+   "facing": "s",
+   "style": "innkeeper of the Patient Goose",
+   "ttsVoiceId": "pack:tavern_m",
+   "hp": 20,
+   "allowed": [
+    "say"
+   ],
+   "personality": "Bartholomew Rusk, innkeeper of the Patient Goose. Generous, unstoppable, afraid of the dark."
+  },
+  {
+   "id": "farthing",
+   "model": "merchant",
+   "at": [
+    10,
+    1
+   ],
+   "facing": "e",
+   "style": "travelling merchant",
+   "ttsVoiceId": "pack:rogue_m",
+   "hp": 20,
+   "allowed": [
+    "say"
+   ],
+   "personality": "Mr. Tobit Farthing, a merchant. Polished, delighted with himself, with a crack down the middle."
+  },
+  {
+   "id": "midge",
+   "model": "villager",
+   "gender": "female",
+   "scale": 0.75,
+   "at": [
+    13,
+    3
+   ],
+   "facing": "s",
+   "style": "a girl of nine",
+   "ttsVoiceId": "pack:hero_young_f",
+   "hp": 20,
+   "allowed": [
+    "say"
+   ],
+   "personality": "Midge Pike, nine years old. Literal, fast, keeps score. Captain Pike is your mother."
+  },
+  {
+   "id": "bishop",
+   "model": "cow",
+   "at": [
+    16,
+    12
+   ],
+   "facing": "s"
+  },
+  {
+   "id": "marigold",
+   "model": "red_dragon",
+   "at": [
+    -15,
+    14
+   ],
+   "facing": "n",
+   "style": "an old dragon",
+   "ttsVoiceId": "pack:dragon_m",
+   "hp": 60,
+   "hostile": false,
+   "allowed": [
+    "say"
+   ],
+   "personality": "A very old red dragon who has walked three days looking for something that was taken."
+  }
+ ],
+ "flags": {
+  "dawn": false
+ },
+ "goal": {
+  "text": "Stop the village burning at midnight.",
+  "win": {
+   "if": "world.dawn"
+  },
+  "winText": "It is Friday. Nobody in Cold Supper has ever been so pleased about a Friday."
+ }
+}

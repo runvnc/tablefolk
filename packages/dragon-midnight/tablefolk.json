@@ -1,0 +1,10 @@
+{
+  "id": "dragon-midnight",
+  "name": "The Dragon Comes at Midnight",
+  "version": "0.1.0",
+  "description": "A village, one evening, and a dragon at the end of it, over and over. Six hours of game time in eight minutes; talk five villagers into helping, find out what the dragon is looking for, and stop the village burning at midnight. Runs with no model; with one, people answer in their own words.",
+  "author": "Tablefolk",
+  "license": "CC0-1.0",
+  "keywords": ["tablefolk-package", "game", "time-loop"],
+  "modules": ["dragon.js"]
+}
