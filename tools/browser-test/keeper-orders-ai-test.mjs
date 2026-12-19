@@ -17,22 +17,22 @@ await page.waitForFunction(() => !!window.tfOwnModel, null, { timeout: 60000 });
 await page.evaluate(([k, m]) => window.tfOwnModel.set({ provider: 'openrouter', apiKey: k, useForPlay: true, ...(m ? { model: m } : {}) }), [key, arg('model', '')]);
 await page.goto(url);
 await page.waitForFunction(() => window.tablefolk?.brainReady?.() && window.tablefolkKeeper && state.characters?.length >= 3, null, { timeout: 90000 });
-const info = await page.evaluate(() => ({ brain: tablefolkBrainInfo?.()?.key, model: JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}').model, level: tablefolkAgency?.level?.(state.characters.find(c => c.id === 'kobold3')) }));
+const info = await page.evaluate(() => ({ brain: tablefolkBrainInfo?.()?.key, model: JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}').model, level: tablefolkAgency?.level?.(state.characters.find(c => c.id === 'mook')) }));
 console.log('brain', JSON.stringify(info));
 const ev = (f, a) => page.evaluate(f, a);
 // the first lesson teaches digging
 await page.mouse.click(5, 450);
 await page.waitForFunction(() => tablefolkKeeper.mentor.unlocked('dig'), null, { timeout: 150000 });
-// a floor square with rock on one side (west if it can), kobold3 put there facing it
+// a floor square with rock on one side (west if it can), mook put there facing it
 const spot = await ev(() => { const pm = tablefolkKeeper.planMap(), b = pm.bounds;
   for (let z = b.z0 + 2; z <= b.z1 - 2; z++) for (let x = b.x1 - 2; x >= b.x0 + 2; x--) { if (!pm.isFloor(x, z)) continue; for (const [dx, dz] of [[1, 0], [0, -1], [-1, 0], [0, 1]]) if (pm.isRock(x + dx, z + dz) && pm.isRock(x + 2 * dx, z + 2 * dz) && !pm.isEdge(x + dx, z + dz)) return { x, z, fx: dx, fz: dz }; }
   return null; });
 ok('a floor square facing rock', !!spot, spot);
-const hold = s => ev(s => { const g = state.characters.find(c => c.id === 'kobold3'); clearInterval(window.__hold); window.__hold = setInterval(() => { setCharacterLogicalPosition(g, new BABYLON.Vector3(s.x, 0, s.z)); g.dir = { x: s.fx, z: s.fz }; delete g.turnMove; }, 50); }, s);
+const hold = s => ev(s => { const g = state.characters.find(c => c.id === 'mook'); clearInterval(window.__hold); window.__hold = setInterval(() => { setCharacterLogicalPosition(g, new BABYLON.Vector3(s.x, 0, s.z)); g.dir = { x: s.fx, z: s.fz }; delete g.turnMove; }, 50); }, s);
 const tell = async text => {
   const n0 = await ev(() => tablefolkDesignate.list().length);
-  const said = await ev(async text => { const g = state.characters.find(c => c.id === 'kobold3'); let line = null; const f = e => { if (e.detail?.agentId === 'kobold3' || e.detail?.agent?.id === 'kobold3') line = e.detail.text; };
-    addEventListener('tablefolk-say', f); const t0 = performance.now(); dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: 'kobold3', text } }));
+  const said = await ev(async text => { const g = state.characters.find(c => c.id === 'mook'); let line = null; const f = e => { if (e.detail?.agentId === 'mook' || e.detail?.agent?.id === 'mook') line = e.detail.text; };
+    addEventListener('tablefolk-say', f); const t0 = performance.now(); dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: 'mook', text } }));
     for (let i = 0; i < 400 && !line; i++) { await new Promise(r => setTimeout(r, 100)); line ||= (g.lastSaid && g.lastSaidAt > t0 ? g.lastSaid : null); }
     removeEventListener('tablefolk-say', f); return { line, ms: Math.round(performance.now() - t0) }; }, text);
   await page.waitForTimeout(500);

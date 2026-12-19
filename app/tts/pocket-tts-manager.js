@@ -279,8 +279,8 @@
         // Fallback capacity messages for legacy path (no direct port)
         if(m.type==='capacity'&&!this.directPort){this.telemetry.bufferedMs=Math.round((m.buffered||0)/this.audioCtx.sampleRate*1000);this.flushAudio();}
       };
-      this.audioCtx.onstatechange=()=>{if(this.audioCtx.state==='suspended')this.status('Click anywhere once to enable speech','error');};
-    } finally { this._audioInit=null; initDone(); } } if(this.audioCtx.state==='suspended'){ if(early){ this.audioCtx.resume().catch(()=>{}); this.resumeOnGesture(); } else await this.audioCtx.resume(); } this.gain.gain.value=settings().volume; }
+      this.audioCtx.onstatechange=()=>{if(this.audioCtx?.state==='suspended')this.status('Click anywhere once to enable speech','error');};
+    } finally { this._audioInit=null; initDone(); } } if(this.audioCtx?.state==='suspended'){ if(early){ this.audioCtx.resume().catch(()=>{}); this.resumeOnGesture(); } else await this.audioCtx.resume(); } if(this.gain) this.gain.gain.value=settings().volume; }
     // The browser starts audio only after a click or key press: the first one resumes it.
     resumeOnGesture(){ if(this.gestureHooked)return; this.gestureHooked=true; const kick=()=>{ this.audioCtx?.resume?.().catch(()=>{}); for(const t of ['pointerdown','keydown'])removeEventListener(t,kick,true); this.gestureHooked=false; }; for(const t of ['pointerdown','keydown'])addEventListener(t,kick,true); }
     // Ready before the first line (scenario.js calls it once the characters are
@@ -405,7 +405,7 @@
       window.TablefolkPerf?.end('tts.spatial');
     }
     _updateSpatial(){
-      if(!this.stereoPanner||!this.audioCtx)return;
+      if(!this.stereoPanner||!this.audioCtx||!this.gain)return;   // (unloaded, or the next graph is still being made)
       const sc=window.TABLEFOLK_STATE?.scene;
       const cam=sc?.activeCamera;
       const L={x:0,y:0,z:0}; let F={x:0,y:0,z:-1}; let R={x:1,y:0,z:0};
@@ -460,7 +460,7 @@
           '<span>R</span>'+
         '</div>';
     }    stop(){this.queue=[];try{if(ENGINES[this.engine]?.browser)globalThis.speechSynthesis?.cancel();this.worker?.postMessage({type:'stop'});this.pcmNode?.port.postMessage({type:'reset'});}catch{}this.finishCurrent(false);}
-    unload(){this.warmed=false;this.stopSpatialTicker();this.stop();try{this.worker?.terminate();}catch{}this.worker=null;this.ready=false;this.loading=false;this.pendingLoad=null;this.pendingAudio=[];this.pending.clear();try{this.pcmNode?.disconnect();}catch{}this.analyser=null;try{this.gain?.disconnect();}catch{}try{this.audioCtx?.close();}catch{}this.pcmNode=null;this.gain=null;this.audioCtx=null;this.directPort=false;}
+    unload(){this.warmed=false;this.stopSpatialTicker();this.stop();try{this.worker?.terminate();}catch{}this.worker=null;this.ready=false;this.loading=false;this.pendingLoad=null;this.pendingAudio=[];this.pending.clear();try{this.pcmNode?.disconnect();}catch{}this.analyser=null;try{this.gain?.disconnect();}catch{}try{this.audioCtx?.close();}catch{}this.pcmNode=null;this.stereoPanner=null;this.gain=null;this.audioCtx=null;this.directPort=false;}
     // the language list of the engine running (or about to): [[value,label]], null for Pocket's (the page's own options)
     languageList(engine=this.engine){ return engine==='zonos-web'?ZONOS_LANGUAGES:null; }
     languageValue(engine=this.engine){ return engine==='zonos-web'?zonosLanguage():settings().language; }

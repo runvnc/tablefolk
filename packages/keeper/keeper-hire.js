@@ -10,7 +10,7 @@ import { ROOM_LABEL } from './keeper-words.js';
 
 // what a notice or an interviewer can promise. The words; what it says on the card; how it is kept (keeper-jobs.js checks)
 export const PROMISES = {
-  food:    { label: 'good food', re: /\b(pies?|food|meals?|lunch(es)?|dinners?|breakfasts?|feasts?|eat|fed|canteen|snacks?|cakes?|puddings?|stew|chickens?)\b/i },
+  food:    { label: 'good food', re: /\b(pies?|food|meals?|lunch(es)?|dinners?|breakfasts?|feasts?|eat|fed|canteen|snacks?|cheeses?|soups?|bread|sausages?|stews?|beer|ale|grub|bacon|biscuits?|cookies?|sweets|chocolate|jam|porridge|buns?|tea|coffee|curry|pizza|sandwich(es)?|toast|fruit|cakes?|puddings?|stew|chickens?)\b/i },
   bed:     { label: 'a bed of their own', re: /\b(beds?|bunks?|dormitor(y|ies)|dorms?|lodgings?|a room|rooms? (and|&) board|accommodation|sleep|naps?|pillows?)\b/i },
   kind:    { label: 'no cold water', re: /\b((no|never|without|not be|don'?t|won'?t|nobody( gets| is)?) (any )?(more )?(slap\w*|soak\w*|hit\w*|beat\w*|violence|bucket\w*|cold water|wet)|slap[- ]free|kind(ly)? (boss|master|management)|gentle|nice boss|friendly (boss|management|atmosphere)|respect(ful)?)\b/i },
   bonus:   { label: 'wages on time', re: /\b(on time|punctual\w*|always paid|paid (promptly|every|on)|regular (pay|wages)|reliable (pay|wages)|never late)\b/i },
@@ -36,7 +36,8 @@ export function goldIn(text) {
   if (m) return +m[1];
   const only = t.trim().split(/\s+/).length <= 5 && t.match(/^\D*\b(\d{1,3})\b(?!\s*(goblins?|orcs?|dwar|gnolls?|spiders?|warlocks?|squares?|hours?|days?|beds?|meals?|pies?|years?))\D*$/); return only ? +only[1] : null;
 }
-const promisesIn = t => Object.keys(PROMISES).filter(k => PROMISES[k].re.test(t));
+// ("or" in what they refuse is not here: "no food" promises nothing)
+const promisesIn = t => { const u = String(t).replace(/\bno (food|meals?|beds?|pies?|canteen|gym|library|lunch(es)?)\b/gi, ' '); return Object.keys(PROMISES).filter(k => PROMISES[k].re.test(u)); };
 export function readNotice(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
   // ("no orcs", "orcs need not apply": not them)
@@ -77,10 +78,11 @@ const WISH = { goblin: 'food', orc: 'gym', warlock: 'library', dwarf: 'workshop'
 const FLATTER = /\b(clever|brilliant|handsome|beautiful|lovely|impress\w*|genius|talented|magnificent|wonderful|best .{0,20}(i have|i've|ever)|perfect|amazing|splendid|charming|great|smart|famous)\b/i;
 const THREAT = /\b(or else|slap you|hit you|kill|throw you|feed you|regret|detention|take it or leave it|final offer|last offer|don'?t waste my time|obey|weakling|coward|prove it|dare)\b/i;
 const POLITE = /\b(please|thank(s| you)|sir|madam|welcome|pleased|pleasure|good (day|morning|evening)|sorry|kindly|honou?red?)\b/i;
-const HIRE = /\b(you'?re hired|you are hired|hired|deal|agreed|it'?s a deal|you('ve| have) got the job|you start|start (today|now|tomorrow)|i accept|done|when can you start|welcome aboard)\b/i;
+const HIRE = /\b(you'?re hired|you are hired|hired|deal(?!\s*\?)|agreed|it'?s a deal|you('ve| have) got the job|you start|start (today|now|tomorrow)|i accept|done|when can you start|welcome aboard)\b/i;
 const AWAY = /\b(go away|not (hiring|interested|suitable)|no thank(s| you)|get (out|lost)|leave(?! it)|reject(ed)?|we'?ll (call|write)|goodbye|shoo)\b|^\s*next\b\W*$/i;
 const ASKING = /\?|^\s*(why|what|how|where|who|when|do|did|are|can|have|tell me|describe|any)\b/i;
 
+const BROKE = /\b(no (money|gold|coins?|cash|wages?|pay|budget|salary)|(can'?t|cannot|could not|couldn'?t|can not) (afford|pay)|(have|got|for) (nothing|none|zero)|(am|i'?m|we'?re|are|is) (broke|poor|skint|penniless)|for free|unpaid|without (pay|wages|gold|money)|zero gold|work for (food|cheese|soup|free|nothing|me for nothing)|volunteer\w*|(haven'?t|don'?t have|have not|do not have) (got )?(any|a) (money|gold|coins?|cash|penny))\b/i;
 export function makeApplicant(kind, notice = {}, { rand = Math.random } = {}) {
   // (good money brings good staff, poor money the rest)
   const w = notice.wage, ids = w == null ? Object.keys(TRAITS) : w > baseAsk(kind) ? ['veteran', 'sturdy', 'loyal'] : w < KINDS[kind].wage ? ['grumbler', 'glutton', 'loyal'] : Object.keys(TRAITS), trait = ids[Math.floor(rand() * ids.length) % ids.length], T = TRAITS[trait];
@@ -93,7 +95,9 @@ export function makeApplicant(kind, notice = {}, { rand = Math.random } = {}) {
 }
 // the interviewer says something; the applicant is changed in place
 export function haggle(a, words) {
-  const t = String(words || '').trim(), n = goldIn(t), why = [], M = MANNERS[a.kind] || {}; a.said++;
+  // no money at all, or work for nothing: an offer of 0, whatever it is wrapped in ("I have no money, but free cheese...
+  // deal?" hired a goblin at its full price, 2026-12-19). What is promised with it counts first
+  const t = String(words || '').trim(), broke = BROKE.test(t), n = goldIn(t) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++;
   if (AWAY.test(t) && n == null && !ASKING.test(t) && !HIRE.test(t)) return { act: 'away', ask: a.ask, why: ['sent away'] };
   // manners, once each: the right tone takes a coin off, the wrong one costs patience
   const tone = THREAT.test(t) ? 'threat' : FLATTER.test(t) ? 'flattery' : POLITE.test(t) ? 'polite' : null;
@@ -102,6 +106,12 @@ export function haggle(a, words) {
   const fresh = ASKING.test(t) && n == null && !/\b(i|we|you('ll| will| get| can have)|there(?:'s| is| are| will))\b/i.test(t) ? [] : promisesIn(t).filter(p => !a.promised.includes(p));
   for (const p of fresh) { a.promised.push(p); const worth = p === a.wish ? 2 : 1; a.ask = Math.max(1, a.ask - worth); a.floor = Math.max(1, Math.min(a.ask, a.floor - worth)); why.push(`you promised ${PROMISES[p].label}`); }
   if (a.patience <= 0) return { act: 'walk', ask: a.ask, why };
+  if (broke && n === 0) {
+    // (promises, and a price already down to a coin: some will do it for the love of cheese)
+    if (fresh.length && a.ask <= 1) { a.wage = 1; return { act: 'hired', ask: 1, why }; }
+    if (!fresh.length) { a.patience--; why.push('cannot eat promises'); if (a.patience <= 0) return { act: 'walk', ask: a.ask, why }; }
+    return { act: 'counter', ask: a.ask, offered: 0, broke: true, why };
+  }
   if (n != null) {
     a.offers = (a.offers || 0) + 1;
     if (n >= a.ask) { a.wage = n; return { act: 'hired', ask: n, generous: n > a.ask + 1, why }; }
@@ -129,7 +139,7 @@ export function lineFor(a, r, rand = Math.random) {
   switch (r.act) {
     case 'greet': return a.odd ? `It says ${a.odd}. I am not strictly a ${a.odd}. But I am here, and the ${a.odd} is not. ${g(a.ask)}.` : list.length ? pick([`I came about the notice. It said ${list[0]}. I have it in writing. ${g(a.ask)} a pay day.`, `"${list[0].replace(/^\w/, c => c.toUpperCase())}", it says. I cut it out and kept it. ${T.boast}. ${g(a.ask)}.`], rand) : pick([`I came about the notice. ${T.boast}. I ask ${g(a.ask)} a pay day.`, `Is this the place with the job? ${g(a.ask)} a pay day, and ${T.boast.replace(/^I /, 'I ')}.`], rand);
     case 'hired': return r.generous ? `${g(r.ask)}? I would have taken less. I mean: yes.` : pick([`${g(r.ask)}. Done. Where do I put my bag?`, `${g(r.ask)} it is. My mother will not believe this.`], rand);
-    case 'counter': return r.why.includes('insulted by the offer') ? `${r.offered ? g(r.offered) : 'That'}? I have been robbed by kinder people. ${g(a.ask)}.` : pick([`Make it ${g(a.ask)} and I'll wipe my feet.`, `I have a family of nine and six are me. ${g(a.ask)}.`], rand);
+    case 'counter': return r.broke ? (list.length ? pick([`${list.at(-1).replace(/^\w/, c => c.toUpperCase())} is very nice. It is not money. ${g(a.ask)} as well.`, `I will take that, and ${g(a.ask)}. A goblin cannot live on kindness; I tried.`.replace('A goblin', 'One')], rand) : pick([`No money? Then I have no arms or legs either. ${g(a.ask)}.`], rand)) : r.why.includes('insulted by the offer') ? `${r.offered ? g(r.offered) : 'That'}? I have been robbed by kinder people. ${g(a.ask)}.` : pick([`Make it ${g(a.ask)} and I'll wipe my feet.`, `I have a family of nine and six are me. ${g(a.ask)}.`], rand);
     case 'promise': return `You promise? I shall remember that. Then I could do it for ${g(a.ask)}.`;
     case 'walk': return pick(['I have never been so insulted, and I have worked for my uncle. Good day.', 'No. There is a swamp hiring two caves over. Good day.'], rand);
     case 'away': return 'Fine. Keep the pen, I only stole it on the way in.';
@@ -139,7 +149,7 @@ export function lineFor(a, r, rand = Math.random) {
 // what the model is told to say; and a check that its line names no other sum and no other answer
 export function briefFor(a, r) {
   const T = TRAITS[a.trait], list = a.promised.map(p => PROMISES[p].label).join(', ');
-  const must = { greet: `You have just come in.${a.odd ? ` They asked for a ${a.odd} and you are plainly not one: brazen it out.` : ''} Say why you came (the notice${list ? `, which promised ${list}` : ''}), make one absurd boast, and ask for ${a.ask} gold a pay day.`, hired: `You accept the job for ${r.ask} gold a pay day. Say yes, happily or grudgingly.`, counter: `You refuse that and ask for ${a.ask} gold a pay day instead. Haggle.`,
+  const must = { greet: `You have just come in.${a.odd ? ` They asked for a ${a.odd} and you are plainly not one: brazen it out.` : ''} Say why you came (the notice${list ? `, which promised ${list}` : ''}), make one absurd boast, and ask for ${a.ask} gold a pay day.`, hired: `You accept the job for ${r.ask} gold a pay day. Say yes, happily or grudgingly.`, counter: r.broke ? `They say they have no money${list ? ` but promise you ${list}` : ''}. That is not enough: you still want ${a.ask} gold a pay day. Say so, and say how you feel about what they offered instead.` : `You refuse that and ask for ${a.ask} gold a pay day instead. Haggle.`,
     promise: `They promised you something. Say you will hold them to it, and that you would now take ${a.ask} gold.`, walk: 'You are insulted and walk out. Refuse the job and leave.', away: 'They turned you down. Say one wounded parting line.' }[r.act]
     || (r.about === 'wish' ? `They asked what you want. Say that above all you want ${PROMISES[a.wish].label}.` : r.about === 'truth' ? `Answer, letting slip this truth about you: ${T.truth}.` : `Answer, and mention that ${T.boast.replace(/^I\b/, 'you')}. You still want ${a.ask} gold.`);
   return must;

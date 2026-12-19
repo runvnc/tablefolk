@@ -7261,6 +7261,7 @@ async function main(){ window.TABLEFOLK_STATE=state; window.TABLEFOLK_WORLD=WORL
             if(av.turnMove) window.tablefolkPlay?.acted('move');
             return;
           }
+          if(state.noClickPan) return;   // (a game with its own overhead camera: a click that missed a button threw the view there)
           if(state.cameraMode!=="follow") camera.setTarget(new BABYLON.Vector3(tx,0.6,tz),false,false,true); state.zoomFocus=new BABYLON.Vector3(tx,0.6,tz);
         }
       }

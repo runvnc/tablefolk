@@ -2,17 +2,17 @@
 // names (kinds: heart, lair, hatchery, torture...) stay as they were, for links, saves and other packages; everything a
 // player or a model reads goes through here, and the parsers know the new words and the old ones.
 export const ROOM_LABEL = { lair: 'dormitory', hatchery: 'canteen', treasury: 'treasury', training: 'gym', library: 'library', workshop: 'workshop', prison: 'lost property office', torture: 'detention room' };
-export const PLACE_LABEL = { heart: 'furnace', portal: 'portal', cavern: 'cavern', gate: 'front gate', hero_gate: 'front gate' };
+export const PLACE_LABEL = { heart: 'furnace', portal: 'portal', cavern: 'cavern', gate: 'front gate', hero_gate: 'front gate', board: 'notice board' };
 // the words for each kind of room in a player's order (keeper-plan.js)
 export const ROOM_WORDS = {
-  lair: /\b(dormitor(y|ies)|dorms?|lairs?|bed ?rooms?|beds|barracks|bunk(s| ?rooms?)?|sleeping (room|quarters|place)|(somewhere|(a )?place|room) (for [\w ]{1,20} )?to sleep)\b/,
-  hatchery: /\b(canteens?|cafeterias?|refector(y|ies)|mess ?halls?|dining (halls?|rooms?)|hatcher(y|ies)|chickens?|kitchens?|food|larder|farm|feeding|(somewhere|(a )?place|room) (for [\w ]{1,20} )?to eat)\b/,
-  treasury: /\b(treasur(y|ies)|treasure ?rooms?|vaults?|gold ?rooms?|bank|bursar(y|ies))\b/,
-  training: /\b(training( rooms?| grounds?)?|gymnasiums?|gyms?|dojo|arena|drill ?(hall|room)?)\b/,
-  library: /\b(librar(y|ies)|study|studies|research( room)?|archives?|books?)\b/,
-  workshop: /\b(workshops?|forges?|smithy|smithies|crafting|factory)\b/,
-  prison: /\b(lost[ -]property( offices?| rooms?)?|prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
-  torture: /\b(detentions?( rooms?| halls?| chambers?)?|torture( chamber| room)?|persuasion( chamber| room)?|interrogation( room)?|questioning room)\b/,
+  lair: /\b(bunk ?beds?|bunk ?houses?|sleeping (spot|area|den|hall|corner)|dormitor(y|ies)|dorms?|lairs?|bed ?rooms?|beds|barracks|bunk(s| ?rooms?)?|sleeping (room|quarters|place)|(somewhere|(a )?place|room) (for [\w ]{1,20} )?to sleep)\b/,
+  hatchery: /\b(cafes?|diners?|restaurants?|pantr(y|ies)|eater(y|ies)|food (hall|court|room|store|place)|canteens?|cafeterias?|refector(y|ies)|mess ?halls?|dining (halls?|rooms?)|hatcher(y|ies)|chickens?|kitchens?|food|larder|farm|feeding|(somewhere|(a )?place|room) (for [\w ]{1,20} )?to eat)\b/,
+  treasury: /\b(strong ?rooms?|chest rooms?|(gold|money|coins?|cash|loot|treasure)[ -]?(rooms?|stores?|storage|stash|hoard|pit|house|cellar|chamber|vault)|treasur(y|ies)|treasure ?rooms?|vaults?|gold ?rooms?|bank|bursar(y|ies))\b/,
+  training: /\b(boxing (ring|club|room)|work ?out (room|place|area)|fitness (room|centre|center|suite)|training( rooms?| grounds?)?|gymnasiums?|gyms?|dojo|arena|drill ?(hall|room)?)\b/,
+  library: /\b(librar(y|ies)|book rooms?|reading (rooms?|nook|corner|place)|study|studies|research( room)?|archives?|books?)\b/,
+  workshop: /\b(workshops?|work ?rooms?|tool ?(sheds?|rooms?)|trap (rooms?|factory|shop)|tinker\w* (rooms?|shed|den|place)|forges?|smithy|smithies|crafting|factory)\b/,
+  prison: /\b(lost (and|&|n) found|cages?|slammer|lock ?ups?|holding (cells?|pens?|rooms?|area)|lost[ -]property( offices?| rooms?)?|prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
+  torture: /\b((tickl\w+|interrogation|questioning|confession) (chambers?|rooms?|places?|parlou?rs?|dens?|booths?|cells?)|detentions?( rooms?| halls?| chambers?)?|torture( chamber| room)?|persuasion( chamber| room)?|interrogation( room)?|questioning room)\b/,
 };
 export const HEART = /\b(furnace|boiler|(dungeon )?heart)\b/;
 // what a creature asked to go somewhere may hear the place called (promise-core.js: the first is the one it says)
@@ -28,3 +28,27 @@ PLACE_WORDS.hero_gate = PLACE_WORDS.gate;
 export const roomKindOf = w => { const t = String(w || '').toLowerCase().replace(/_/g, ' '); return ROOM_LABEL[t] ? t : Object.keys(ROOM_WORDS).find(k => ROOM_LABEL[k] === t) || Object.keys(ROOM_WORDS).find(k => ROOM_WORDS[k].test(t)) || null; };
 // a place's name on the screen, from its id or kind: "heart" -> "furnace", "lair 2" -> "dormitory 2"
 export const placeName = (id, kind = '') => { const s = String(id || ''), m = s.match(/^(.*?)( \d+)?$/), n = m[2] || ''; return (ROOM_LABEL[m[1]] || PLACE_LABEL[m[1]] || (PLACE_LABEL[kind] && m[1] === kind ? PLACE_LABEL[kind] : m[1].replace(/_/g, ' '))) + n; };
+
+// ---- orders in a player's own words (keeper-plan.js readOrder): what each room is FOR, how a place LOOKS
+// (a first player never said "treasury" or "portal": "a room to keep the gold in", "the purple swirly thing", 2026-12-19)
+const KEEP = '(?:keep|keeps|keeping|store|stores|storing|stash|stashing|stack|hoard|hoarding|save|saving|pile|put|puts|putting|hide|hiding|hold|holds|holding|lock(?: (?:up|away))?|locking(?: (?:up|away))?|guard|guarding|count|counting)';
+const ROOMISH = '(?:room|rooms|place|space|spot|somewhere|someplace|hall|chamber|area|corner|nook|den|hole|house|office|store|storage|shed|cellar|closet|cupboard|pen|cage)';
+export const ROOM_NOUN = new RegExp(`\\b${ROOMISH}\\b`);
+export const PURPOSE = {
+  treasury: new RegExp(`\\b${KEEP}\\b[^.!?]{0,24}\\b(?:gold|money|coins?|cash|loot|treasures?|riches|wealth|valuables|shinies|shiny (?:stuff|things?|bits)|savings)\\b|\\b(?:gold|money|coin|cash|loot|treasure)[ -]?(?:room|store|storage|stash|hoard|pit|house|box|cellar|place|hall|chamber|pile)s?\\b|\\b(?:strong ?rooms?|safes?|piggy ?banks?|coffers?|money ?box)\\b|\\b(?:for|of) (?:all )?(?:the |our |my |your )?(?:gold|money|coins|cash|loot|riches|valuables)\\b`),
+  lair: /\b(sleep\w*|slumber\w*|nap|naps|napping|snooz\w*|doz(?:e|ing)|kip|snor(?:e|es|ing)|bed down|lie down|lay down (?:their|your) heads?|(?:get|have|take) (?:some |a )?rest|rest(?:ing)? (?:up|at night|their)|for resting|pillows?|mattress\w*|blankets?|hammocks?|cots?|bunkhouse|shut ?eye|pyjamas|pajamas|(?:spend|for) the night|quarters|crash)\b/,
+  hatchery: /\b(eat\w*|feed\w*|fed|meals?|dinners?|lunch\w*|breakfasts?|suppers?|snack\w*|cook\w*|grub hall|soups?|stews?|pies?|hungry|hunger|starv\w*|munch\w*|chow|nosh|scoff|dine|dining|fill (?:their|your) (?:bell\w+|stomachs?)|bellies|tables? and (?:benches|chairs)|restaurant|cafe|diner|pantry|buffet|chefs?)\b/,
+  training: /\b(train(?:ing)?|practi[sc]e|practi[sc]ing|exercis\w*|work ?outs?|working out|work out|spar(?:ring)?|punch\w*|lift(?:ing)? (?:weights?|heavy)|weights|muscles?|get (?:stronger|fitter|tougher|fit|strong)|build up (?:strength|their)|toughen\w*|fitness|fight(?:ing)? (?:practi[sc]e|each other|dummies|lessons)|learn(?:ing)? (?:to|how to) fight|boxing|dumm(?:y|ies)|hit things|whack\w*|sweat)\b/,
+  library: /\b(read(?:ing)?(?! (?:that|this|my|me))|books?|bookshel\w*|scrolls?|tomes?|spells?|spellbooks?|magic(?:al)? (?:research|studies|stuff|study|lessons|books?)|research\w*|stud(?:y|ies|ying)|learn(?:ing)?(?: (?:new )?(?:magic|spells|things|stuff))|scholars?|wizards?|warlocks?|knowledge|think(?:ing)? deep|lightning)\b/,
+  workshop: /\b(traps?|tools?|tinker\w*|hammer\w*|craft\w*|build(?:ing)? (?:things|stuff|contraptions?|gadgets?|spikes)|mak(?:e|ing) (?:things|stuff|contraptions?|gadgets?|spikes?|spiky|nasty|weapons?)|contraptions?|gadgets?|gizmos?|invent\w*|anvils?|carpent\w*|assembl\w* (?:things|stuff|spikes))\b/,
+  prison: /\b((?:lock|shut|keep|put|hold|stick|chuck|throw|store|stash|park|cage)\w*(?: up| in| away)?[^.!?]{0,24}\b(?:heroes|hero|prisoners?|captives?|captured|intruders?|knights?|adventurers?|do-?gooders?|pupils|goody|them when we (?:catch|get))|(?:heroes|prisoners?|captives?|intruders?|knights?|captured \w+|catch|caught|capture|captured)\b[^.!?]{0,30}\b(?:go|stay|kept|locked|held|keep|lock|wait|sit|rot)|lost (?:and|&|n) found|lock-?ups?|cages?|captives?|behind bars|slammer|clink|holding (?:cells?|pens?|area)|dungeon cells?|cells?|no escape|can'?t (?:escape|get out|run away))\b/,
+  torture: /\b(question\w*|interrogat\w*|tickl\w*|feathers?|confess\w*|(?:make|making|get|getting|persuad\w*|convinc\w*)\b[^.!?]{0,24}\b(?:talk|talking|speak|sing|squeal|spill|confess|chatty|tell)|spill (?:the beans|their|secrets?)|secrets? out|naughty|punish\w*|discipline|squeal)\b/,
+};
+// how the fixed places look to somebody who does not know their names
+export const LOOKS = {
+  portal: /\b(?:(?:big |giant |glowing |shiny |weird |spinning |swirly |swirling |magic(?:al)? |spooky |round |bright |that |funny |strange |glowy )*(?:purple|violet|pink|lilac|mauve)(?: (?:\w+ ){0,2}(?:ring|swirl\w*|thing\w*|circle|hole|whirl\w*|vortex|spiral|glow\w*|light|door|gate|gateway|disc|disk|puddle|pool|portal|bit|stuff|spinny|magic|one))?|swirl(?:y|ing|ies|s)?(?: (?:\w+ ){0,2}(?:ring|thing\w*|circle|hole|door|light|gate|disc|pool|bit|stuff))?|whirl(?:pool|y|ing)\w*(?: (?:thing|ring))?|vortex|spinn(?:y|ing)(?: (?:\w+ )?(?:thing|ring|circle|hole|light|disc))|spiral|magic(?:al)? (?:door\w*|gate\w*|ring|circle|hole)|gateway|teleport\w*|(?:where|from where|that|which) (?:the |our |my |all |new |your )*(?:monsters?|creatures?|staff|goblins?|recruits?|minions?|applicants?|workers?|helpers?)(?: \w+){0,2} (?:come|comes|arrive|arrives|appear|appears|turn up|pop|pops|show up|step)\w*(?: (?:in|out|from|through|up))*)\b/,
+  cavern: /\b(?:(?:big|large|huge|giant|wide|great|natural|empty|open|enormous|massive|vast|roomy)(?: (?:big|large|huge|wide|open|empty|dark|old|natural|hollow|rocky))* (?:cave|caves|cavern|space|hall|hollow|hole|area|room|chamber|void|grotto|place|bit)|caves?|grotto|cavernous \w+|hollow)\b/,
+  heart: /\b(?:(?:big |giant |iron |metal |old |hot |black |round |grinning |smiling |scary |ugly )*(?:stove|oven|kettle|cauldron|pot|burner|heater|fire(?:place)?|metal (?:thing|monster|beast|face)|iron (?:thing|monster|beast|face)|pot ?belly|grinning (?:thing|face|pot|\w+)|(?:thing|pot|stove|one|lump|machine|metal|iron)(?: \w+){0,2} (?:with|that has|has got) (?:a |the |that )?(?:\w+ ){0,2}(?:face|grin|teeth|smile|mouth|eyes)|face)|where (?:the |our )?fire (?:is|burns))\b/,
+  gate: /\b(?:(?:front|main|way|big) ?(?:door\w*|entrance|gates?|way in)|entrance|way in|(?:where|which|that) (?:the |those |all )*(?:heroes|knights?|enem\w+|intruders?|good ?guys|do-?gooders?|adventurers?|baddies|goodies|visitors)(?: \w+){0,2} (?:come|comes|enter|enters|get|gets|arrive|arrives|walk|march|break|barge|show|turn|storm|burst)\w*(?: (?:in|from|through|up|down))*|(?:heroes|knights?|enem(?:y|ies))'? ?(?:door|gate|entrance))\b/,
+  board: /\b(?:(?:wooden |big |little |job |jobs |notice ?|sign ?|bulletin |message |wanted )*(?:board|sign ?post|sign|signs|noticeboard|poster|placard|notice|billboard|advert)|two posts|posts)\b/,
+};

@@ -1,4 +1,5 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
+import { calledIn } from './addressed.js?v=20261219b';
 import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261219b';
 import { localClient } from '../../libs/brain/engines/openai.js';
 import { installDevConsole } from './dev-console.js?v=20261219c';
@@ -1752,6 +1753,13 @@ async function main() {
       if (!who) { const w = rest.split(/[\s,:]/)[0]; window.tablefolkToast?.(`No character called "${w}" (${world.getAgents().map(a => a.id).join(', ') || 'none here'})`, { type: 'error' }); return; }
       world.selectCharacter(who); text = rest.slice(len).replace(/^[\s,:]+/, '').trim();
       if (!text) { input.value = ''; window.tablefolkToast?.('Talking to ' + who.id); return; }
+    }
+    // "Grub, welcome!": a line that begins by calling somebody here goes to them, whoever is selected (addressed.js says when;
+    // with a body in the world, only to somebody near enough to hear it). The words stay whole.
+    else {
+      const me = world.getPlayerAvatar?.()?.root?.position, near = a => !me || !a.root || Math.hypot(a.root.position.x - me.x, a.root.position.z - me.z) <= 2 * earshot(world);
+      const who = calledIn(text, world.getAgents().filter(near).map(a => { const c = world.getBrainConfig(a.id) || {}; return { id: a.id, names: [a.id, a.id.replace(/_/g, ' '), c.name, c.displayName], hostile: !!c.hostile }; }));
+      const a = who && world.getAgents().find(a => a.id === who); if (a && a !== world.getSelectedAgent?.()) world.selectCharacter(a);
     }
     const g = world.getSelectedAgent?.();
     if (!g) { appendLog('no agent selected'); window.tablefolkToast?.('Pick someone to talk to first (click them, or start with @name)', { type: 'error' }); return; }

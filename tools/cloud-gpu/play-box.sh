@@ -71,7 +71,9 @@ chrome)   # a fresh Chrome, the same profile (saved games and downloaded models 
 tunnel)
   read -r H P _ < <(hostport)
   [ -f "$STATE/tunnel.pid" ] && kill "$(cat "$STATE/tunnel.pid")" 2>/dev/null
-  setsid nohup ssh "${SSHO[@]}" -N -o ServerAliveInterval=30 -L ${PLAYBOX_CDP:-9231}:localhost:9223 -L ${PLAYBOX_GAME:-8031}:localhost:8000 -p "$P" root@"$H" > "$STATE/tunnel.log" 2>&1 < /dev/null &
+  # another box's tunnel on these ports would answer in this one's place (2026-12-19: one tester drove another's Chrome)
+  for p in ${PLAYBOX_CDP:-9231} ${PLAYBOX_GAME:-8031}; do ss -ltn | grep -q ":$p " && { echo "port $p is taken (another box's tunnel, or this one's old one): set PLAYBOX_CDP and PLAYBOX_GAME to free ports"; exit 1; }; done
+  setsid nohup ssh "${SSHO[@]}" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L ${PLAYBOX_CDP:-9231}:localhost:9223 -L ${PLAYBOX_GAME:-8031}:localhost:8000 -p "$P" root@"$H" > "$STATE/tunnel.log" 2>&1 < /dev/null &
   echo $! > "$STATE/tunnel.pid"; sleep 3
   curl -s localhost:${PLAYBOX_CDP:-9231}/json/version | grep -c Browser | sed "s/^/chrome via ${PLAYBOX_CDP:-9231}: /"
   ;;

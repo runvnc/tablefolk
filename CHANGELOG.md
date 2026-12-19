@@ -6,6 +6,25 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice, after a first-time player's notes (saved games of it start again once: the kobolds have names now, Snag, Tibb and
+  Mook, and the lessons changed):
+  - A prisoner in the lost property office answers; before, only one in a detention room did. The Academy makes up the gold for that lesson.
+  - Orders in a player's own words: rooms by purpose, places by looks. A yes comes only with the marks; else a question back, or the price
+    with Yes / No. "Undo that" and a Take it back button return the gold. On 105 unseen orders with Gemma 4 E2B: 84 done right, 8 wrong, 5
+    asked back, 8 taken for talk; 0 of 40 chat lines became orders (`tools/browser-test/keeper-heldout.json`).
+  - A raid is announced 14 s ahead with the camera at the gate, and the Headmaster waits until it is over. The Inspector has 30 health for
+    each of your creatures, 60 to 140. Fallen staff are carried off after a few seconds (a body blocked its square); a
+    hero struck round a corner strikes back.
+  - Nothing moves under the mouse or while typing (notice, Mark bar, Headmaster), and a notice's draft is kept.
+  - The view slides by dragging; a click on rock no longer throws it; the compass turns north up. Lighter floors told apart from rock, and
+    pools of light under the creatures. A talk log with your own lines; the Staff list picks whom you talk to.
+  - "No money, but free cheese, deal?" is no longer taken as a yes to the full wage; an applicant keeps their price over a reload; "free
+    soup" in a notice is a promise of food.
+  - A marked square whose open sides hold a torch or bones is dug from the corner (it waited for good).
+- In every world: a chat line that starts with a character's name ("Grub, ...") goes to that character when they are near enough to hear (`app/llm_js/addressed.js`: not "Well, ...", lists, or "hey will you..."); the Mark bar keeps its place and
+  what you typed; no more page errors while the voice is reloading (`pocket-tts-manager.js`).
+- A file that does not arrive at start (a slow or dropping line) is asked for twice more. If only the characters' part is missing, the
+  world stays up with a "Load again" bar; otherwise the page says the connection is at fault (it said "This browser cannot run Tablefolk").
 - The Dragon Comes at Midnight: eight sounds replaced after a blind listening test (the crickets were an electric hum, the alarm bell a desk bell).
 - The Keeper's sounds, heard blind by a listening model (`tools/qa/listen.mjs`): the furnace's breath was an explosion, its wheeze a spray
   can, the bucket of water breaking glass, the pickaxe a faint click. New takes for those, the coins and the blow on the furnace.

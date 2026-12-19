@@ -185,6 +185,7 @@ export function createPromises({ api, game }) {
   function hear(g, text) {
     if (!g || g.defeated || g._threat || !(R.get(g.id) || isImp(g))) return false;
     const ctx = ctxFor(g), r = readTask(text, ctx), imp = isImp(g), low = String(text).toLowerCase();
+    if (imp && game.isWork?.(text)) { if (of(g).length) { let_go(g); badge(g, 'back to digging'); } return false; }
     if (imp) {
       // digging and building are read elsewhere (keeper.js orderFrom); a new order there ends a promise made here
       const ours = r && (r.do === 'stop' && of(g).length || r.do === 'not' && r.act !== 'dig' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
@@ -276,7 +277,7 @@ export function createPromises({ api, game }) {
     // "yeah, I can do that", to something asked that came to no task: it owns up
     if (!t) { if ((was.asked && HOLLOW.test(d.text) || /\bi'?ll (fix|handle|see to|sort(?: out)?|take care of) (it|that)\b/i.test(d.text)) && d.text.length < 160 && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, boss. Say it like \"guard the furnace\" or \"follow snik\"."); } }, 2200); } return; }
     talked.delete(g.id);
-    const why = unwilling(g, t) || impossible(g, t, ctx); if (why) { log(g, 'cannot keep its word', { text: d.text, why }); if (!unwilling(g, t)) setTimeout(() => { speaking.add(g.id); try { api.say(g, `Hm. No: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }, 2500); return; }
+    const why = unwilling(g, t) || impossible(g, t, ctx); if (why) { log(g, 'cannot keep its word', { text: d.text, why }); if (!unwilling(g, t)) setTimeout(() => { speaking.add(g.id); try { api.say(g, `Wait, boss, I spoke too soon: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }, 2500); return; }
     if (t.act === 'attack' && !heroes().length) t.when = 'heroes';
     take(g, [t], d.text);
   });
@@ -445,7 +446,7 @@ export function createPromises({ api, game }) {
   watch();
 
   (W.tablefolkSaveHooks ||= {}).keeper_promises = { save: () => [...book], restore: x => { book.clear(); for (const [id, list] of x || []) if (byId(id) && Array.isArray(list) && list.length) book.set(id, list.map(t => ({ ...t, post: null, fails: 0, lay: false }))); redraw(); } };
-  const P = { hear, turn, fight, away, row, card, label, of, history, callOff, drop: let_go, redrawn: () => dirty,
+  const P = { hear, aside(g, f) { talked.delete(g.id); speaking.add(g.id); try { f(); } finally { setTimeout(() => speaking.delete(g.id), 50); } }, turn, fight, away, row, card, label, of, history, callOff, drop: let_go, redrawn: () => dirty,
     give: (g, t) => { const ctx = ctxFor(g), why = unwilling(g, t) || impossible(g, t, ctx); if (!why) take(g, [t], ''); return why; },
     clear: () => { book.clear(); talked.clear(); history.length = 0; watch(); },
     dispose: () => { try { api.scene?.onAfterRenderObservable.remove(obs); } catch {} removeEventListener('pointermove', move, true); for (const el of tags.values()) el.remove(); tags.clear(); if (W.tablefolkSaveHooks?.keeper_promises) delete W.tablefolkSaveHooks.keeper_promises; } };
