@@ -27,11 +27,12 @@ export function createMarigold(api, { things, sound }) {
   // The tail hangs through the ground in his clips: bone by bone, the next joint is brought up to the height it needs, keeping its
   // heading. Worked out in the parent's own space, so that a mirrored skeleton is no trouble.
   function liftTail() {
-    const d = g(); if (!d || hidden) return; const f = (api.state.terrainTopY ?? 0) - sink;
+    const d = g(); if (!d || hidden) return; const f = api.state.terrainTopY ?? 0;
     for (let i = 0; i < 7; i++) {
       const a = bone('Tail' + T8[i]), b = bone('Tail' + T8[i + 1]); if (!a || !b) return; a.rotationQuaternion ||= B.Quaternion.FromEulerVector(a.rotation);
       const m = a.metadata ||= {}; if (m.out && a.rotationQuaternion.equalsWithEpsilon(m.out, 1e-6)) a.rotationQuaternion.copyFrom(m.base);   // the clip has not written it since: start from the clip's own
-      a.computeWorldMatrix(true); b.computeWorldMatrix(true); const p = a.getAbsolutePosition(), q = b.getAbsolutePosition(), min = f + .46 - i * .042; m.out = null; if (q.y >= min) continue;
+      a.computeWorldMatrix(true); b.computeWorldMatrix(true); const p = a.getAbsolutePosition(), q = b.getAbsolutePosition(), min = f + Math.max(.17, .46 - i * .042 - sink);   // lying down: on the ground, not in it
+      m.out = null; if (q.y >= min) continue;
       const v = q.subtract(p), l = v.length(), h = Math.hypot(v.x, v.z) || 1e-4, y = Math.max(-.95 * l, Math.min(.8 * l, min - p.y)), w = Math.sqrt(l * l - y * y), inv = B.Matrix.Invert(a.parent.getWorldMatrix());
       const was = B.Vector3.TransformNormal(v, inv).normalize(), want2 = B.Vector3.TransformNormal(new B.Vector3(v.x / h * w, y, v.z / h * w), inv).normalize(), r = new B.Quaternion(); B.Quaternion.FromUnitVectorsToRef(was, want2, r);
       m.base = a.rotationQuaternion.clone(); a.rotationQuaternion = r.multiply(m.base); m.out = a.rotationQuaternion.clone(); a.computeWorldMatrix(true); b.computeWorldMatrix(true);

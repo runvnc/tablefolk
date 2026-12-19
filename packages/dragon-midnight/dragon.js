@@ -246,6 +246,7 @@ export default function (api) {
     const r = byId('rusk'); if (L.crew.rusk && !L.key.rusk && !L.ruskHid && L.min > 21 * 60 + 45 && r && !supperTime()) { const p = posOf(r), company = dist(p, playerPos()) < 7 || ['pike', 'hodge'].some(o => at(o, p, 5)); L.ruskAlone = company ? 0 : (L.ruskAlone || 0) + dm; if (L.ruskAlone > 12) { L.ruskHid = true; (K.stats.ran ||= 0); K.stats.ran++; say('rusk', 'I\'ll just check on the herring!'); ui.caption('Rusk has gone indoors. He does not like the dark on his own.', 4500); } }
     // Midge, the evening after she first remembers: she takes it back to him herself
     if (L.midgeRoad === 'going' && at('midge', C.HIDES[C.hideFor(L.n)], 2)) { L.midgeRoad = 'road'; L.crate = 'open'; L.egg.where = 'midge'; L.egg.warm = Math.min(L.egg.warm, .1); things.open(C.HIDES[C.hideFor(L.n)]); if (L.belief.pike >= 1 || L.plan) { L.pikeKnows = false; L.pikeLooks = 24 * 60; } say('pike', 'Midge isn\'t at home. She isn\'t *anywhere*.'); ui.caption('There is a small lantern going up the south road.', 6000); things.lantern(true); }
+    if (L.egg.where === 'midge' && !L.foundMidge && byId('midge') && dist(posOf(byId('midge')), playerPos()) < 4) L.foundMidge = true;
     if (L.midgeRoad === 'back') { L.midgeRoad = 'done'; L.pikeLooks = 0; K.seen.road = true; save(); things.lantern(false); }
     // Mr. Farthing, when an egg lies by the fire and nobody is looking
     if (!L.thief && L.n >= 3 && !L.farthingIn && L.egg.where === 'hearth' && L.min > 22 * 60 + 15 && byId('farthing') && !byId('farthing')._gone) { L.thief = 'going'; ui.caption('Mr. Farthing has put down his spoon. He is looking at the fire.', 4500); }
@@ -452,7 +453,7 @@ export default function (api) {
   const live = t => t === run && !ended;
   async function midnight(t) {
     L.phase = 'midnight'; note('midnight'); W.tablefolkMenu?.close?.(); ui.talkingTo = null; ui.hush();
-    things.sound.chime(); ui.caption('The mugs begin to chime against each other. They stop. They chime. Something is walking.', 5000);
+    things.sound.chime(); ui.caption(taproom(playerPos()) ? 'The mugs begin to chime against each other. They stop. They chime. Something is walking.' : 'The ground shakes a little. It stops. It shakes. Something is walking.', 5000);
     await sleep(2600); if (!live(t)) return;
     if (L.jobs.pike.gate) { say('pike', 'No bell. (She puts her sword on the ground, where he can see it.) I\'ll walk him in.'); things.lantern(true, 'pike'); } else if (!L.pikeLooks) { things.sound.bell(.9); if (L.egg.where === 'forge') { L.bellRang = true; L.egg.warm = Math.max(0, L.egg.warm - .25); learn('bell'); setTimeout(() => ui.caption('Captain Pike is ringing the bell. In the forge, something flinches.', 5000), 2500); } }
     if (L.haul >= 1 && L.jobs.pike.aim) say('pike', L.pikeKnows ? 'Gate. Nobody looses until I say. Wind her.' : "He's at the gate. Wind her. ...Where's Midge?");
