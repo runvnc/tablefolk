@@ -117,7 +117,7 @@ export function createPromises({ api, game }) {
   }
 
   // ---------------------------------------------------------------- what it says: from the decision, in its own words when a model can
-  async function line(g, said, { ok, task = null, why = '', fallback }) {
+  async function line(g, said, { ok, tasks = null, about = null, task = null, why = '', fallback }) {
     let text = fallback, by = 'code';
     if (brainUsable()) {
       const c = R.get(g.id), cfg = api.getBrainConfig(g.id) || {}, ctx = ctxFor(g), K = kindOf(g);
@@ -132,8 +132,12 @@ export function createPromises({ api, game }) {
         let t = String(out?.choices?.[0]?.message?.content || '').replace(/\([^)]*\)|\*[^*]*\*/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
         t = t.replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim().slice(0, 220);
         // the line must say what was decided: no "yes" to a refusal, no "no" to a task, no other promise
-        const p = t && readPromise(t, ctx), cur = ok && ok !== true ? ok : null, other = cur && ctx.places.some(q => !q.missing && q.names.some(n => n.length > 3 && new RegExp(`\\b${n}\\b`, 'i').test(t)) && ![cur.place, cur.to, ...(cur.places || [])].includes(q.id) && !(cur.places || []).includes('dungeon') && !task.includes(q.label));
-        const fits = t.length > 3 && (ok ? !refuses(t) && (!p || !cur || p.act === cur.act) && !other : !p && !/\b(yes|aye|of course|right away|at once|gladly|as you (wish|command))\b/i.test(t));
+        const p = t && readPromise(t, ctx), list = tasks || (about ? [about] : []), low = ' ' + t.toLowerCase().replace(/[^a-z0-9']+/g, ' ') + ' ';
+        const named = id => { const q = ctx.places.find(q => q.id === id); return q ? q.names.some(n => low.includes(` ${n} `)) : low.includes(` ${String(id).replace(/_/g, ' ').toLowerCase()} `); };
+        const mine = list.flatMap(x => [x.place, x.to, x.who, x.toWho, x.item, ...(x.places || [])]).filter(x => x && !['here', 'me', 'dungeon', 'food'].includes(x));
+        // (every place, person and thing of the task is in it, and no place that is not)
+        const right = (!tasks || mine.every(named)) && (!list.length || !ctx.places.some(q => named(q.id) && !mine.includes(q.id) && !list.some(x => x.places?.[0] === 'dungeon')));
+        const fits = t.length > 3 && (tasks ? !refuses(t) && right && (!p || tasks.some(x => x.act === p.act)) : ok ? !p && right : !p && !/\b(yes|aye|of course|right away|at once|gladly|as you (wish|command))\b/i.test(t));
         if (fits) { text = t; by = 'model'; } else if (t) console.info('[promise] line not used:', t);
       } catch (e) { console.warn('[promise] line', e); }
     }
@@ -212,7 +216,7 @@ export function createPromises({ api, game }) {
     if (r.do === 'stop' || r.do === 'not') {
       // "don't guard the heart": the promise that fits it ends; a thing it does by nature it leaves off
       const hits = cur && (r.do === 'stop' || cur.act === r.act && (!r.place || r.place === 'here' || cur.place === r.place) && (!r.who || cur.who === r.who) || (r.act === 'go' && (cur.place === r.place || cur.places?.includes(r.place))) || (r.act === 'guard' && cur.act === 'go' && cur.place === r.place));
-      if (hits) { const was = describe({ ...cur, when: null, until: null, mins: 0 }, ctx, 'ing'); let_go(g); log(g, 'stops', { text, was }); return line(g, text, { ok: true, task: `stop ${was} and go back to your own business`, fallback: pick([`Right, keeper: no more ${was}.`, `As you say. I'll stop ${was}.`]) }); }
+      if (hits) { const was = describe({ ...cur, when: null, until: null, mins: 0 }, ctx, 'ing'); let_go(g); log(g, 'stops', { text, was }); return line(g, text, { ok: true, about: cur, task: `stop ${was} and go back to your own business`, fallback: pick([`Right, keeper: no more ${was}.`, `As you say. I'll stop ${was}.`]) }); }
       if (r.do === 'not' && r.act === 'attack' && !r.who) return accept(g, text, [{ act: 'hide', when: null }], ctx);
       const nat = kindOf(g), room = nat?.wants && roomsOf(nat.wants)[0];
       const natural = imp ? r.act === 'dig' || r.do === 'stop' : r.do === 'stop' && !r.work ? false : r.act === { train: 'train', research: 'study', craft: 'craft', guard: 'guard' }[nat?.work] && (nat?.work !== 'guard' || !r.place || r.place === room?.id);
@@ -233,7 +237,7 @@ export function createPromises({ api, game }) {
     const what = tasks.map(t => describe(t, ctx)).join(', then ') + note, copy = JSON.stringify(tasks);
     take(g, tasks, text);
     if (all) for (const o of creatures()) if (o !== g && !unwilling(o, t0) && tasks.every(t => !impossible(o, t, ctxFor(o)))) take(o, JSON.parse(copy), text);
-    return line(g, text, { ok: tasks.length === 1 ? tasks[0] : true, task: what, fallback: pick(SAY[temper(g)] || SAY.plain).replace('{do}', what) });
+    return line(g, text, { ok: true, tasks, task: what, fallback: pick(SAY[temper(g)] || SAY.plain).replace('{do}', what) });
   }
   async function askModel(g, text, ctx) {
     try {
@@ -411,7 +415,10 @@ export function createPromises({ api, game }) {
       if (!el) { el = document.createElement('div'); el.className = 'kpTag'; el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('button')) callOff(g.id); }); document.body.appendChild(el); tags.set(g.id, el); }
       const c = R.get(g.id), html = `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br>` + (has && g._job?.doing === describe(of(g)[0], ctxFor(g), 'ing') && of(g).length < 2 ? '' : `<span>${esc(g._job?.doing || 'idle')}</span>${has ? '<br>' : ''}`) + (has ? `<span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
       if (el._html !== html) el.innerHTML = el._html = html;
-      const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1; el.style.left = Math.round(p.x) + 'px'; el.style.top = Math.round(p.y + 10) + 'px';
+      const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1; // (clear of the chat box and the screen's edges: above the creature when there is no room under it)
+      const w = el.offsetWidth / 2, h = el.offsetHeight, d = document.getElementById('chatDock')?.getBoundingClientRect(), x = Math.max(w + 4, Math.min(innerWidth - w - 4, p.x)); let y = p.y + 10;
+      if (y + h > innerHeight - 4 || d?.width && x + w > d.left && x - w < d.right && y + h > d.top && y < d.bottom) y = at(g, g.height || 1.2).y - h - 34;
+      el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(Math.max(54, y)) + 'px';
     }
     for (const [id, el] of tags) if (!seen.has(id)) { el.remove(); tags.delete(id); }
   }

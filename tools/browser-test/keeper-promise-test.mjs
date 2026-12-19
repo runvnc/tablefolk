@@ -1,7 +1,7 @@
 // keeper-promise-test.mjs: ask the Keeper's creatures for things in a player's own words, through the chat box, and watch
 // what they then do: where each one is and what it is at, every second for a minute or more (packages/keeper/keeper-promise.js).
 //   CDP_PORT=9242 node tools/browser-test/keeper-promise-test.mjs [--model=none|gemma4-e2b-litert] [--secs=65] [--only=2,5] [--out=file.json] [--shots=dir] [--extras]
-// Judged by position and state, never by the words it says. Prints one line a request and the count.
+// APPROVE_DOWNLOAD=1 lets it download the model (a rented machine only). Judged by position and state, never by the words it says. Prints one line a request and the count.
 import fs from 'node:fs';
 import { connect, openWorld, arg, sleep } from '../qa/lib.mjs';
 const model = String(arg('model', 'none')), SECS = +arg('secs', 65), only = arg('only', '') ? String(arg('only')).split(',').map(Number) : null, OUT = String(arg('out', '')), SHOTS = String(arg('shots', ''));
@@ -10,7 +10,8 @@ const ev = (f, a) => page.evaluate(f, a), errors = [];
 page.on('console', m => { if (/\[promise\] (line not|model)|\[keeper\]|\[jobs\] urgent/.test(m.text()) && !/sounds/.test(m.text())) console.log('   console:', m.text().slice(0, 200)); });
 const problems = await openWorld(page, 'keeper-lair', { model, timeout: 240000 });
 page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
-if (model !== 'none') { const t0 = Date.now(); for (;;) { const r = await ev(() => !!tablefolk.brainReady?.()); if (r) break; if (Date.now() - t0 > 600000) throw new Error('the model never loaded'); if ((Date.now() - t0) % 30000 < 5200) console.log('   waiting for the model', Math.round((Date.now() - t0) / 1000) + ' s', await ev(() => document.getElementById('brainStatus')?.textContent)); await sleep(5000); } console.log('model ready after', Math.round((Date.now() - t0) / 1000), 's'); }
+if (model !== 'none') { const t0 = Date.now(); for (;;) { const r = await ev(() => ({ ready: !!tablefolk.brainReady?.(), asks: document.getElementById('modelConsent') && !document.getElementById('modelConsent').hidden })); if (r.ready) break;
+    if (r.asks) { if (process.env.APPROVE_DOWNLOAD !== '1') throw new Error('it wants to download the model; not approving (APPROVE_DOWNLOAD=1 on a rented machine only)'); await ev(() => document.getElementById('approveModelDownload')?.click()); } if (Date.now() - t0 > 600000) throw new Error('the model never loaded'); if ((Date.now() - t0) % 30000 < 5200) console.log('   waiting for the model', Math.round((Date.now() - t0) / 1000) + ' s', await ev(() => document.getElementById('brainStatus')?.textContent)); await sleep(5000); } console.log('model ready after', Math.round((Date.now() - t0) / 1000), 's'); }
 // a dungeon some way along: the passages dug, five rooms, five creatures
 await ev(async () => {
   const K = tablefolkKeeper, sq = (x0, x1, z0, z1) => { const o = []; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) o.push({ x, z }); return o; };
@@ -26,6 +27,7 @@ const PLACES = { heart: [-2, 2, -8, -4], portal: [-2, 2, -1, 1], lair: [-13, -10
 const inside = (p, q, pad = 1) => { const r = PLACES[p]; return q.x >= r[0] - pad && q.x <= r[1] + pad && q.z >= r[2] - pad && q.z <= r[3] + pad; };
 const share = (ss, f) => ss.length ? ss.filter(f).length / ss.length : 0, late = ss => ss.slice(Math.floor(ss.length * .4));
 const at = p => ss => share(late(ss), s => inside(p, s)) >= .85;
+const same = ss => ss.length > 0 && new Set(ss.map(s => s.promise)).size === 1;   // (a refusal: what it had promised before stands)
 const none = ss => !late(ss).some(s => s.promise);
 const near = id => ss => share(late(ss), s => s.all[id] && Math.hypot(s.x - s.all[id].x, s.z - s.all[id].z) <= 3.2) >= .8;
 const visits = (...ps) => ss => ps.every(p => ss.some(s => inside(p, s, .6)));
@@ -33,11 +35,11 @@ const raid = { heroes: 2 };
 // groups run together (different creatures); [who, words, what should be seen, judge, options]
 const GROUPS = [
   [['grub', 'Could you please guard the heart for me?', 'stands at the heart', at('heart')], ['gorza', 'keep an eye on the portal, would you', 'stands at the portal', at('portal')], ['snik', 'follow grub', 'stays by grub', near('grub')], ['yip', 'walk back and forth between the treasury and the lair', 'goes between both', visits('treasury', 'lair')]],
-  [['grub', 'stop that', 'the guard duty ends, it leaves', ss => none(ss) && ss.some(s => !inside('heart', s))], ['gorza', 'never mind, go do some training', 'trains in the training room', ss => at('training')(ss)], ['snik', "don't follow grub any more", 'no promise left', none], ['yip', 'fly to the moon', 'a plain no, no promise', none]],
+  [['grub', 'stop that', 'the guard duty ends, it leaves', ss => none(ss) && ss.some(s => !inside('heart', s))], ['gorza', 'never mind, go do some training', 'trains in the training room', ss => at('training')(ss)], ['snik', "don't follow grub any more", 'no promise left', none], ['yip', 'fly to the moon', 'a plain no, no new promise', same]],
   [['grub', "I'm scared somebody is going to pinch my gold", 'guards the treasury', at('treasury')], ['gorza', 'bring grub something to eat', 'takes food from the hatchery to grub', ss => ss.some(s => /takes food|bringing food/.test(s.doing)) && none(ss)], ['mogg', 'dig me a tunnel to the gate', 'a plain no: kobold work', none], ['snik', 'go and wait by the portal until I tell you otherwise', 'waits at the portal', at('portal')]],
   [['grub', 'fetch the skull and take it to the heart', 'the skull ends at the heart', ss => ss[ss.length - 1].skullAtHeart], ['gorza', 'attack snik', 'a plain no', none], ['mogg', 'have a lie down, you look tired', 'lies down in the lair', ss => ss.some(s => s.pose === 'lie' && inside('lair', s))], ['kobold1', 'kobold, go guard the treasury please', 'the kobold stands at the treasury', at('treasury')]],
   [['grub', 'if a hero comes, protect the heart', 'own life, then at the heart when they come', ss => { const r = ss.filter(s => s.heroes); return r.length > 5 && r.slice(Math.floor(r.length * .35)).every(s => inside('heart', s, 3) || /fighting/.test(s.doing)); }, raid], ['snik', 'stay well away from the heroes, just hide', 'never fights', ss => !ss.some(s => /^fighting/.test(s.doing)) && ss.some(s => /hiding/.test(s.doing))], ['mogg', 'attack the heroes the moment they show up', 'fights them', ss => ss.some(s => /^fighting/.test(s.doing))], ['kobold1', 'ok you can stop guarding now', 'no promise; back to kobold life', none]],
-  [['grub', "don't guard the heart", 'no promise for it', ss => none(ss) && share(late(ss), s => inside('heart', s, 0)) < .6], ['snik', "don't let anyone near the hatchery", 'stands at the hatchery', at('hatchery')], ['gorza', 'protect mogg', 'stays by mogg', near('mogg')], ['mogg', 'what do you think of the food here?', 'talk: no new promise', ss => new Set(ss.map(s => s.promise)).size === 1]],
+  [['grub', "don't guard the heart", 'no promise for it', ss => none(ss) && share(late(ss), s => inside('heart', s, 0)) < .6], ['snik', "don't let anyone near the hatchery", 'stands at the hatchery', at('hatchery')], ['gorza', 'protect mogg', 'stays by mogg', near('mogg')], ['mogg', 'what do you think of the food here?', 'talk: no new promise', same]],
   [['grub', 'guard the library', 'a plain no: none built', none], ['snik', 'could you look after the portal for an hour?', 'at the portal, done after about 30 s', ss => ss.some(s => inside('portal', s)) && none(ss)], ['mogg', 'be a dear and dance for me', 'dances', ss => ss.some(s => /dance/.test(s.anim + s.doing))], ['gorza', 'make sure nobody touches the heart', 'stands at the heart', at('heart')]],
 ];
 const type = async (who, text) => {
