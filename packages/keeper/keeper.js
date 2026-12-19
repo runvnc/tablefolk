@@ -20,6 +20,7 @@
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 import { isOrder, forbids, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
 import { createMentor } from './keeper-mentor.js';
+import { createPromises } from './keeper-promise.js';
 import { DEVICES, makeSubject, session, TOO_DARK } from './keeper-torture.js';
 
 export default function (api) {
@@ -531,6 +532,7 @@ export default function (api) {
     if (inPlace(p, posOf(g).x, posOf(g).z)) return null;
     const c = room.cells.filter(c => W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g)).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)))[0] || room.cells[0];
     const r = await k.goTo(g, s, c.x, c.z, label || 'the ' + room.id); if (r.fail) return { ms: 2500, fail: true };
+    if (r.done && !g.turnMove) k.walkTo(g, c.x, c.z);   // ("there" is within 1.6: one just outside the room stood there for good)
     return { ms: r.ms || 1500 };
   }
   async function eat(g, s) {
@@ -610,7 +612,8 @@ export default function (api) {
   async function urgent(g, s, j) {
     if (!on) return null;
     if (held.includes(g)) return { ms: 1500 };
-    if (isImp(g)) { if (heroes().length) return flee(g, s); return impWork(g, s, j); }
+    // (what the player asked of it and it agreed to, keeper-promise.js; a kobold takes the gold in its hands home first)
+    if (isImp(g)) { const raid = heroes(), p = raid.length ? await promises.fight(g, s, raid) : (api.inventory(g)?.gold || 0) > 0 ? null : await promises.turn(g, s); if (p) return p; if (raid.length) return flee(g, s); return impWork(g, s, j); }
     const c = creature(g); if (!c) return null;
     if (c.leaving) return leave(g, s);
     const k = K(), raid = heroes();
@@ -629,6 +632,7 @@ export default function (api) {
     // three heroes cut them down one by one); a creature a hero reaches on its way fights back. At the nearest:
     // code closes in itself (the core's fighters wait for a line of sight a tunnel's corner hides)
     if (raid.length) {
+      const p = await promises.fight(g, s, raid); if (p) return p;
       const foe = raid.slice().sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
       if (g.pose?.mode === 'lie') k.wake(g, s);
       if (charged(foe) || dist(posOf(foe), posOf(g)) < RAID.cornered) { k.setDoing(g, s, `fighting ${foe.id}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
@@ -641,6 +645,7 @@ export default function (api) {
     if (g.pose?.mode === 'lie' && (m?.tired ?? 0) > .05) return rest(g, s);
     if ((m?.hunger ?? 0) >= (above ? .85 : .55)) { const r = await eat(g, s); if (r) return r; }
     if ((m?.tired ?? 0) >= (above ? .9 : .7)) { const r = await rest(g, s); if (r) return r; }
+    { const p = await promises.turn(g, s); if (p) return p; }
     if (above) return null;   // above rails: the agency's activities (ours among them)
     if (R.happy(g.id) < R.rules.complainBelow && Math.random() < .06) grumble(g);
     return work(g, s, c);
@@ -650,7 +655,7 @@ export default function (api) {
   function charged(foe) {
     const gr = foe?._threat?.group; if (!gr) return true;
     if (gr.keeperCharge) return true;
-    const h = heart(), all = creatures().filter(o => !held.includes(o)), raid = heroes();
+    const h = heart(), all = creatures().filter(o => !held.includes(o) && !promises.away(o)), raid = heroes();
     const at = all.filter(o => dist(posOf(o), h) < RAID.musterRadius + .4).length;
     const near = Math.min(99, ...raid.map(r => dist(posOf(r), h)));
     if (musterReady({ atMuster: at, total: all.length, heroToHeart: near })) { gr.keeperCharge = true; narrate(near < RAID.heartAlarm ? 'The heroes are at the heart: the creatures fall on them!' : `The creatures have gathered at the heart (${at}), and go out together to meet the heroes.`); }
@@ -1506,6 +1511,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     const d = e.detail; if (!on || !d || d.claimed) return;
     const g = byId(d.agentId);
     if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
+    if (g && promises.hear(g, d.text)) { d.claimed = true; return; }
     // (a strong model also gets what follows an order to the same kobold within two minutes: "no, the other wall")
     const followOn = g && brainReads() && /\b(no|not|wrong|other|there|here|left|right|north|south|east|west|instead|more|bigger|smaller|wider|longer|further|also|too|again|same|yes|that|this)\b/i.test(d.text) && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);
     const off = g && isImp(g) ? callOff(d.text) : null;
@@ -1575,6 +1581,11 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   }
   api.on('tablefolk-keeper', e => { try { const d = e.detail || {}; if (d.what === 'fallen') { mentor.fall(); try { W.tablefolkScenario.active.scn.keepProgress = false; localStorage.removeItem('tablefolkJourney'); } catch {} wonCard('The heart is shattered. Detention, apprentice: indefinitely. Start the realm again and this time, guard the thing that keeps you alive.', false); } else mentor.event(d); } catch (err) { console.warn('[keeper] mentor', err); } });
 
+  // ---------------------------------------------------------------- what the player asks of a creature, done (keeper-promise.js)
+  const promises = createPromises({ api, game: { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch: () => hatch, kit: K, brainUsable, isOrder, work, eat, rest, flee, capacity,
+    strike: (g, foe) => closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)), busyElsewhere: g => held.includes(g),
+    changed: () => { if (panelOpen && !document.getElementById('tfPickBar')?.hidden && document.querySelector('#tfPickBar .keeperPanel')) showPanel(); } } });
+
   // ---------------------------------------------------------------- the creatures panel
   let panelOpen = false;
   function showPanel() {
@@ -1585,7 +1596,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       on2['l:' + g.id] = () => look(g);
       return `<div class="kp"><button type="button" data-pick="l:${esc(g.id)}" title="look">👁</button><b>${esc(g.id)}</b> <i>${esc(c ? KINDS[c.kind].label + ' · level ' + c.level + ' · wage ' + R.wageOf(g.id) : 'kobold')}</i>`
         + (c ? ` <span class="bar"><span style="width:${h}%;background:${h >= 60 ? '#7fc46a' : h >= 35 ? '#d8b04a' : '#d0584a'}"></span></span> ${h}${R.striking(g.id) ? ' <b style="color:#e0704a">on strike</b>' : ''}${c.leaving ? ' <b style="color:#e0704a">leaving</b>' : ''}` : '')
-        + ` <small>${esc(held.includes(g) ? 'in your hand' : s)}</small></div>`;
+        + ` <small>${esc(held.includes(g) ? 'in your hand' : s)}</small>${promises.row(g, on2)}</div>`;
     }).join('');
     const rooms = ROOM_KINDS.map(k => { const n = R.cells(k); return n ? `${ROOM[k].icon} ${ROOM[k].label} ${n}` : ''; }).filter(Boolean).join(' · ') || 'no rooms yet: dig, then Mark a room on the open floor';
     const p = R.pending(), next = nextPayday();
@@ -1604,6 +1615,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       if (p) out.push(`It is pay day: the keeper owes the creatures ${p.owed} gold by ${hhmm(p.by)}.`);
       else if (last) out.push(last.how === 'paid' ? 'The keeper paid your wages last pay day.' : '!The keeper did NOT pay your wages last pay day.');
       if (R.striking(g.id)) out.push('You are on strike until you are paid.');
+      out.push(promises.card(g));
       const bad = [...c.why].reverse().find(x => x.d < 0); if (bad && gm() - bad.at < 240) out.push(`Lately: ${bad.why}.`);
       if (heroes().length) out.push(`!Heroes are in the dungeon: ${heroes().map(h => h.id).join(', ')}. Defend the heart.`);
       if (rally && rally.until > gm()) out.push('The keeper has called you to arms.');
@@ -1687,7 +1699,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
     W.tablefolkModes?.setSpeed?.(1);
     document.documentElement.classList.add('keeper-game');
-    followUps.length = 0; resetTally(); mentor.start(scn); markTool(true);
+    followUps.length = 0; promises.clear(); resetTally(); mentor.start(scn); markTool(true);
     // the Headmaster's voice ready before his second line (a library voice: its sample read, and for ZONOS3-Mini its embedding)
     setTimeout(() => { try { W.tablefolkTTS?.prepare?.([mentor.voice()]); } catch {} }, 1500);
     bar();
@@ -1733,7 +1745,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { heartbeat: () => lastBeat, modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { promises, heartbeat: () => lastBeat, modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
@@ -1744,7 +1756,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     designations, powers, cards,
     threats: { heroes: heroTurn },
     dispose() {
-      on = false;
+      on = false; promises.dispose();
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
