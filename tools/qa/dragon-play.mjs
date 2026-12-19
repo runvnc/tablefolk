@@ -61,6 +61,7 @@ try {
         if (s.next !== hint) { hint = s.next; same = 0; say(`${Math.floor(s.m / 60)}:${String(s.m % 60).padStart(2, '0')} > ${hint}`); await shot('hint'); } else same++;
         if (s.menu.length) { await choosing('menu'); continue; }
         const aim = await D(d => { const a = d.C.next(d.K, d.L, { carry: d.L.egg.where === 'player' }).at; return a === 'auntie' ? { ...d.things.auntie.at(d.L.haul), dz: 2 } : a; }), pressT = async () => { if (!await D(() => /Stop/.test(document.querySelector('#dmKeys [data-k=wait]').innerText))) await press('t'); await sleep(900); };
+        if (/\(E\)/.test(hint)) { const p = s.prompt.replace(/\s+/g, ' ').slice(1); if (/Prise/.test(p)) { say('  E:', p); await press('e'); await sleep(900); } else { await keys(['s']); await sleep(700); await keys([]); } continue; }
         if (/\(T[:)]/.test(hint) || /^Supper is at/.test(hint) && same > 1 || !aim || same > 9 && !/pull|Pump|pump|water|Throw/.test(hint)) { await pressT(); continue; }
         if (typeof aim === 'string') { await to(aim, 1.7, 14); const p = (await st()).prompt; if (p.length > 2) { say('  E:', p.replace(/\s+/g, ' ').slice(1)); await press('e'); await choosing(aim); } await sleep(500); continue; }
         await to({ x: aim.x, z: aim.z + (aim.dz || 0) }, 1.7, 12); const p = (await st()).prompt.replace(/\s+/g, ' ').slice(1);
