@@ -16,7 +16,7 @@ import { readTask, readPromise, modelPrompt, parseModel, describe, refuses, same
 
 const NAMES = {   // what the player may call a place
   heart: ['dungeon heart', 'heart', 'core'], portal: ['portal', 'purple ring'], gate: ['heroes gate', "heroes' gate", 'hero gate', 'gate', 'entrance', 'front door', 'way in'], cavern: ['cavern', 'cave'],
-  lair: ['lair', 'beds', 'bedroom', 'sleeping quarters', 'dormitory'], hatchery: ['hatchery', 'kitchen', 'larder', 'food store', 'chickens'], treasury: ['treasury', 'treasure room', 'vault'], training: ['training room', 'training', 'gym', 'dummies'],
+  lair: ['lair', 'beds', 'bedroom', 'sleeping quarters', 'dormitory', 'sleep', 'sleeps', 'sleeping'], hatchery: ['hatchery', 'kitchen', 'larder', 'food store', 'food', 'chickens'], treasury: ['treasury', 'treasure room', 'vault'], training: ['training room', 'training', 'gym', 'dummies'],
   library: ['library', 'books', 'bookcases'], workshop: ['workshop', 'forge', 'anvil'], prison: ['prison', 'jail', 'cells'], torture: ['torture chamber', 'torture room', 'chamber'],
 };
 const SAY = {   // {do}: "guard the heart when heroes come"
@@ -135,9 +135,11 @@ export function createPromises({ api, game }) {
         const p = t && readPromise(t, ctx), list = tasks || (about ? [about] : []), low = ' ' + t.toLowerCase().replace(/[^a-z0-9']+/g, ' ') + ' ';
         const named = id => { const q = ctx.places.find(q => q.id === id); return q ? q.names.some(n => low.includes(` ${n} `)) : low.includes(` ${String(id).replace(/_/g, ' ').toLowerCase()} `); };
         const mine = list.flatMap(x => [x.place, x.to, x.who, x.toWho, x.item, ...(x.places || [])]).filter(x => x && !['here', 'me', 'dungeon', 'food'].includes(x));
+        // (a refusal gives the true reason: a word of it at least)
+        const because = t => (why.toLowerCase().match(/[a-z]{4,}/g) || []).some(w => !/^(that|this|here|there|have|with|from|your|they|just|only|until|keeper|like|know|first|want|them|then|what)$/.test(w) && t.toLowerCase().includes(w.slice(0, 5)));
         // (every place, person and thing of the task is in it, and no place that is not)
         const right = (!tasks || mine.every(named) && (tasks[0].when !== 'heroes' || /hero|intruder|\b(they|them|anyone|come|comes)\b/i.test(t))) && (!list.length || !ctx.places.some(q => named(q.id) && !mine.includes(q.id) && !list.some(x => x.places?.[0] === 'dungeon')));
-        const fits = t.length > 3 && (tasks ? !refuses(t) && right && (!p || tasks.some(x => x.act === p.act)) : ok ? !p && right : !p && !/\b(yes|aye|of course|right away|at once|gladly|as you (wish|command))\b/i.test(t));
+        const fits = t.length > 3 && (tasks ? !refuses(t) && right && (!p || tasks.some(x => x.act === p.act)) : ok ? !p && right : !p && because(t) && !/\b(yes|aye|of course|right away|at once|gladly|as you (wish|command))\b/i.test(t));
         if (fits) { text = t; by = 'model'; } else if (t) console.info('[promise] line not used:', t);
       } catch (e) { console.warn('[promise] line', e); }
     }
@@ -186,9 +188,9 @@ export function createPromises({ api, game }) {
     if (imp) {
       // digging and building are read elsewhere (keeper.js orderFrom); a new order there ends a promise made here
       const ours = r && (r.do === 'stop' && (of(g).length || !r.work) || r.do === 'not' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
-      if (!ours) { if (isOrder(text) && of(g).length) { let_go(g); badge(g, 'back to digging'); } if (!r) talked.set(g.id, performance.now()); return false; }
+      if (!ours) { if (isOrder(text) && of(g).length) { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
     }
-    if (!r) { talked.set(g.id, performance.now()); return false; }
+    if (!r) { talk(g, text); return false; }
     talked.delete(g.id);
     answer(g, text, r, ctx).catch(e => console.warn('[promise]', e));
     return true;
@@ -250,15 +252,20 @@ export function createPromises({ api, game }) {
   // it was talk after all: the words go to the character's own turn, as the chat box sends them
   async function chat(g, text) {
     const w = W.tablefolk, cfg = api.getBrainConfig(g.id) || {}, name = document.getElementById('chatName')?.value || 'the Keeper';
-    talked.set(g.id, performance.now()); g._heard = { who: null, at: performance.now() };
+    talk(g, text, true); g._heard = { who: null, at: performance.now() };
     w.setBrainConfig(g.id, { pendingChat: (cfg.pendingChat || []).concat([`${name} says: ${text}`]).slice(-5) });
     try { await w.runAgentTurn?.(g); } catch (e) { console.warn('[promise] chat', e); }
   }
+  const own = (g, text) => { speaking.add(g.id); try { api.say(g, text, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); };
+  const HOLLOW = /\b(i can do that|can do|on it|i'?ll (?:do|handle|see to|sort) (?:it|that)|i do it|you got it|no problem|consider it done|will do|right away|at once|as you (?:wish|command|say))\b/i;
+  const talk = (g, text, asked = false) => talked.set(g.id, { at: performance.now(), asked: asked || /\b(can|could|will|would) you\b|\bplease\b/i.test(text) });
   // what it promises in free talk binds it too ("The heart looks lonely." "I'll guard it, keeper!")
   api.on('tablefolk-say', e => {
-    const d = e.detail || {}; if (!d.voiced || speaking.has(d.agentId) || !(performance.now() - (talked.get(d.agentId) ?? -1e9) < 60000)) return;
+    const d = e.detail || {}; if (!d.voiced || speaking.has(d.agentId) || !(performance.now() - (talked.get(d.agentId)?.at ?? -1e9) < 60000)) return;
     const g = byId(d.agentId); if (!g || of(g).length || !(R.get(g.id) || isImp(g))) return;
-    const ctx = ctxFor(g), t = readPromise(d.text, ctx); if (!t) return;
+    const ctx = ctxFor(g), t = readPromise(d.text, ctx), was = talked.get(g.id);
+    // "yeah, I can do that", to something asked that came to no task: it owns up
+    if (!t) { if (was.asked && d.text.length < 130 && HOLLOW.test(d.text) && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, keeper. Say it like \"guard the heart\" or \"follow snik\"."); } }, 2200); } return; }
     talked.delete(g.id);
     const why = unwilling(g, t) || impossible(g, t, ctx); if (why) { log(g, 'cannot keep its word', { text: d.text, why }); if (!unwilling(g, t)) setTimeout(() => { speaking.add(g.id); try { api.say(g, `Hm. No: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }, 2500); return; }
     if (t.act === 'attack' && !heroes().length) t.when = 'heroes';

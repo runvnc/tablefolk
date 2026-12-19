@@ -16,13 +16,17 @@ is('could you maybe keep an eye on the portal?', 'guard the portal'); is('I want
 is("don't let anyone near the treasury", 'guard the treasury'); is("don't let the heroes get to the heart", 'guard the heart'); is('make sure nobody touches my gold', 'guard the treasury'); is('keep them out of the lair', 'guard the lair');
 is('keep snik safe', 'guard snik'); is('protect yip', 'guard yip'); is('look after kobold 1', 'guard kobold1'); is('the heart needs guarding', 'guard the heart'); is('we need a guard at the portal', 'guard the portal');
 is('someone should watch the gate', "guard the heroes' gate"); is('stand guard here', 'guard this spot'); is('go to the portal and guard it', 'guard the portal'); is('go stand by the heart and protect it', 'guard the heart');
-is('you were supposed to guard the heart', 'guard the heart'); is('would you mind guarding the heart for a while', 'guard the heart for 2 hours'); is('why don’t you guard the heart?', 'guard the heart'); is('keep guarding the heart', 'guard the heart');
+is('you were supposed to guard the heart', 'guard the heart'); is('would you mind guarding the heart for a while', 'guard the heart for a while'); is('why don’t you guard the heart?', 'guard the heart'); is('keep guarding the heart', 'guard the heart');
 is('guard the heart until the heroes are gone', 'guard the heart until the heroes are gone'); is('guard the heart for two hours', 'guard the heart for 2 hours'); is('guard the heart until I say so', 'guard the heart');
 // conditions
 is('if a hero comes, protect the heart', 'guard the heart when heroes come'); is('protect the heart if a hero comes', 'guard the heart when heroes come'); is('when the heroes attack, fight them', 'attack the heroes when they come');
 is('attack any heroes when they come', 'attack the heroes when they come'); is('if you see a knight, hide', 'stay out of the fighting when heroes come'); is('train until heroes come, then guard the heart', 'train until heroes come THEN guard the heart');
 is('if it rains, guard the heart', 'cannot when'); is('guard the heart if you can', 'guard the heart'); is('when you are tired, go to sleep', 'sleep when tired'); is('if you have time, please fetch the skull', 'bring the skull to you');
 is("I'm worried about the heart", 'guard the heart'); is("I'm scared somebody is going to pinch my gold", 'guard the treasury'); is('stay well away from the heroes, just hide', 'stay out of the fighting'); is('never mind, go do some training', 'train');
+is('do your rounds: treasury, hatchery, then the heart, over and over', 'patrol between the treasury, the hatchery and the heart');
+is('mate, could you stand watch over the heart?', 'guard the heart'); is('you old rogue, would you follow snik', 'follow snik');
+is('hang about with snik for a bit', 'follow snik for a while'); is('pop the skull over by the treasury, will you', 'bring the skull to the treasury');
+is('good work. Now guard the heart', 'guard the heart');
 // the rest
 is('follow snik', 'follow snik'); is('stick with yip', 'follow yip'); is('follow me', 'follow you'); is('come with me', 'follow you'); is('keep snik company', 'follow snik'); is('follow bob', 'cannot who');
 is('go to the cavern and wait there', 'wait at the cavern'); is('go wait by the portal', 'wait at the portal'); is('wait here', 'wait at this spot'); is("don't move", 'wait at this spot'); is('stay in the lair', 'wait at the lair'); is('go to the library', 'wait at the library'); is('go to the swamp', 'cannot where'); is('come here', 'wait by you'); is('follow the goblin', 'follow snik'); is('guard the heart grub', 'guard the heart');
