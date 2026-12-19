@@ -19,9 +19,10 @@ export function opening(id, G) {
   if (id === 'rusk') return awake ? "Sit, sit! I've been dead, I think, and do you know, it wasn't the worst Thursday." : pick(['Sit, sit. You look like a man who\'s been told something. Or a woman. Or a crate.', 'There\'s goose. There\'s always goose. Cold, mostly.', 'Mind the third step. There isn\'t one.'], n);
   if (id === 'midge') return awake ? pick(["You're late. You're not late, you're exactly the same. That's what I mean.", "I've been keeping a list. Nobody else has a yesterday. I checked."], n) : pick(["I'm not here.", "When grown-ups say 'in a minute', which minute?", 'I counted his teeth. The dog\'s. I stopped because I was busy.'], n);
   if (id === 'farthing') {
+    if (L.crate === 'open') return K.facts.farthing ? 'You have it out of the box. Good. I never dared to look at it for long.' : 'You\'ve *opened* it. (He sits down, although there is no chair.) Is it... does it seem cold to you?';
     if (n <= 2) return L.crate === 'player' ? 'Ah! My... (He stops. He looks at you for too long.) My cheese. Yes. Capital. Three gold, wasn\'t it. Wasn\'t it?' : 'My dear friend. Have we met? ...No. No, of course we haven\'t.';
     if (K.facts.farthing && n >= 4) return 'You as well, then. Sit down. I\'ve had the goose every night for a week and I\'ll tell you something terrible. It\'s still good.';
-    return n === 3 ? 'My cheese. Thank you. I shan\'t be staying. Do enjoy the goose.' : 'You again. I mean: good evening. I mean: what a charming stranger.';
+    return n === 3 ? (L.crate === 'player' ? 'My cheese. Quickly, please. I shan\'t be staying.' : 'My cheese. Thank you. I shan\'t be staying. Do enjoy the goose.') : 'You again. I mean: good evening. I mean: what a charming stranger.';
   }
   return '...';
 }
@@ -49,7 +50,7 @@ export function items(id, G) {
       if (K.facts.egg) add('cold', 'What does it need?', ['need', 'want', 'cold', 'warm', 'hatch'], () => { G.learn('warm'); return 'It was warm as a loaf when I took it. I put it in straw, in the dark, in a box. I\'m a merchant. Nobody told me it was *somebody*. Put it by a fire. A good one, two hours.'; });
       add('tomorrow', 'What are you afraid of?', ['afraid', 'scared', 'owe', 'duchess'], () => 'Tomorrow. I owe four hundred gold to a duchess\'s agent, tomorrow. As long as he comes at midnight, it never is.');
     }
-    if (K.facts.searching && K.facts.egg) add('threat', 'Give it back to him.', ['give it back', 'return'], () => 'You\'ll what? Until *when?* ...It\'s ' + HIDES[hideFor(L.n)].where + '. I can\'t carry it out there. You can.' + (G.learn('where'), ''));
+    if (K.facts.searching && K.facts.egg && (L.crate === 'farthing' || L.crate === 'hidden')) add('threat', 'Give it back to him.', ['give it back', 'return'], () => 'You\'ll what? Until *when?* ...It\'s ' + HIDES[hideFor(L.n)].where + '. I can\'t carry it out there. You can.' + (G.learn('where'), ''));
     return out;
   }
 

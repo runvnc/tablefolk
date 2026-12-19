@@ -286,7 +286,7 @@ export default function (api) {
     if (!started || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
     if (ui.covered) { if (/^(enter|e| |escape)$/.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); ui.next(); } return; }
     // a letter while somebody waits for an answer begins a sentence: it goes to the chat box, not to the game's shortcuts
-    if (!typing() && W.tablefolkMenu?.active && /^[a-z]$/.test(k)) { e.stopImmediatePropagation(); document.getElementById('chatInput')?.focus(); return; }
+    if (!typing() && W.tablefolkMenu?.active && /^[a-z]$/.test(k)) { e.stopImmediatePropagation(); if (e.repeat) e.preventDefault(); else document.getElementById('chatInput')?.focus(); return; }   // (a walking key still held down is not a sentence)
     if (typing() || W.tablefolkMenu?.active) return;
     if (k === 'p') { e.stopImmediatePropagation(); return; }   // "living on their own" is not for this game: the timetable moves everyone
     if (k === 'e') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) act(); }
