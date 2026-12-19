@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Every in-browser LiteRT model now comes from a fixed Hugging Face revision. Gemma 4 E4B with sight had been replaced
+  there on 2026-12-14 by a file not tried here, and two hidden Bonsai entries pointed at names that no longer existed.
+  (Links checked; the models were not downloaded and run again.)
 - **Start-up failures say what happened.** When the graphics system hangs or is gone, a plain page says so with what to do
   and a Try again button (it was a blank page, or "Error: WebGL not supported" with a stack trace). An AI engine that
   does not answer within 15 seconds is started afresh by itself, and a load that stands still for 4 minutes is given up
