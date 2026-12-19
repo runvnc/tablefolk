@@ -147,7 +147,7 @@ function triggerRetroFallback(why){
   recordGfxChoice('WebGPU OOM/lost', why, why);
   if(!already){
     _tfFallbackReloading=true;
-    try{ sessionStorage.setItem('tablefolk_ultralow_fallback','1'); sessionStorage.setItem('tablefolk_oom_reloaded','1'); }catch{}
+    try{ sessionStorage.setItem('tablefolk_ultralow_fallback','1'); sessionStorage.setItem('tablefolk_oom_reloaded','1'); sessionStorage.setItem('tablefolk_fallback_why',`${why} (${Math.round(performance.now()/1000)} s after opening)`); }catch{}
     console.warn('[WebGPU] auto-switching to Retro 3D (WebGL2):', why);
     location.reload();
     return;

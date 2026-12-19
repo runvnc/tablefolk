@@ -30,13 +30,57 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
   page.on('console', m => { if (m.type() === 'error') problems.push({ kind: 'console', text: m.text().slice(0, 300) }); });
   page.on('requestfailed', r => problems.push({ kind: 'request', text: `${r.failure()?.errorText} ${r.url().slice(0, 200)}` }));
   page.on('response', r => { if (r.status() >= 400) problems.push({ kind: 'request', text: `${r.status()} ${r.url().slice(0, 200)}` }); });
+  await page.addInitScript(CAPTURE);
   await page.addInitScript(v => { try { localStorage.setItem('tablefolkTtsEnabled', v); } catch {} }, voices ? '1' : '0');
+  // a clean start: a fallback to Retro 3D in an earlier run stays in the tab's session (a whole tour was filmed in it unnoticed)
+  await page.goto(`${BASE}/app/style.css`); await page.evaluate(() => { try { sessionStorage.clear(); localStorage.removeItem('tablefolkGfxSettings'); } catch {} });
   const file = /\//.test(name) ? name : `/scenarios/${name.replace(/\.json$/, '')}.json`;
   await page.goto(`${BASE}/app/?t=${Date.now()}&fresh=1&intro=0${model ? '&model=' + model : ''}${params ? '&' + params : ''}&scenario=${file}`);
   await page.waitForFunction(() => window.tablefolkScenario?.active && window.tablefolk?.ready && !document.documentElement.classList.contains('world-loading'), null, { timeout });
+  if (!/gfx=(ultralow|2d)/.test(params)) {   // the memory probe may still reload the page into Retro 3D: wait for its verdict
+    await page.waitForFunction(() => window.tablefolkLiveVRAM, null, { timeout: 40000 }).catch(() => {}); await sleep(1500);
+    const g = await page.evaluate(() => ({ gpu: !!state.scene?.getEngine()._device, why: sessionStorage.getItem('tablefolk_fallback_why') || window.tablefolkGfxWhy }));
+    if (!g.gpu) throw new Error('expected WebGPU, the game runs in a fallback: ' + g.why);
+  }
+  await mirror(page);
   await sleep(4000);   // walls are rebuilt, models still arrive
   return problems;
 }
+
+// Headless Chrome's page pictures and recordings leave a WebGPU canvas blank, and so does drawImage of it (a whole
+// tour was filmed blank on 2026-12-18, every clip "ok"). Each rendered frame is read back from the GPU and drawn on an
+// ordinary 2D canvas laid exactly over it, under the HUD. CAPTURE must be in the page before its own scripts.
+const CAPTURE = () => {
+  if (!window.GPUCanvasContext || window.__qaGpu) return;
+  const g = window.__qaGpu = { tex: null, device: null, format: '' }, P = GPUCanvasContext.prototype, conf = P.configure, get = P.getCurrentTexture;
+  P.configure = function (c) { if (this.canvas.id === 'renderCanvas') { c = { ...c, usage: (c.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC }; g.device = c.device; g.format = c.format; } return conf.call(this, c); };
+  P.getCurrentTexture = function () { const t = get.call(this); if (this.canvas.id === 'renderCanvas') g.tex = t; return t; };
+};
+export const mirror = page => page.evaluate(() => {
+  if (window.__qaMirror || !state.scene.getEngine()._device) return !!window.__qaMirror;
+  const g = window.__qaGpu; if (!g?.device) throw new Error('the frame capture was not in the page before its scripts');
+  const src = document.getElementById('renderCanvas'), m = window.__qaMirror = document.createElement('canvas'), x = m.getContext('2d', { alpha: false }), st = getComputedStyle(src);
+  m.id = 'qaMirror'; m.style.cssText = `position:${st.position === 'static' ? 'absolute' : st.position};z-index:${st.zIndex};pointer-events:none;margin:0`; src.after(m);
+  const lay = () => { const r = src.getBoundingClientRect(), o = m.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 }, fixed = m.style.position === 'fixed'; Object.assign(m.style, { left: r.left - (fixed ? 0 : o.left) + 'px', top: r.top - (fixed ? 0 : o.top) + 'px', width: r.width + 'px', height: r.height + 'px' }); };
+  lay(); setInterval(lay, 500);
+  const free = []; let out = 0, n = 0, shown = 0;
+  state.scene.getEngine().onEndFrameObservable.add(() => {
+    const t = g.tex, d = g.device; if (!t || out >= 3) return;
+    const w = t.width, h = t.height, bpr = Math.ceil(w * 4 / 256) * 256, size = bpr * h, id = ++n;
+    let b = free.pop(); if (b && b.size !== size) { b.destroy(); b = null; }
+    b ||= d.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    try { const e = d.createCommandEncoder(); e.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: bpr }, [w, h]); d.queue.submit([e.finish()]); } catch { b.destroy(); return; }
+    out++;
+    b.mapAsync(GPUMapMode.READ).then(() => {
+      if (id > shown) { shown = id; if (m.width !== w || m.height !== h) { m.width = w; m.height = h; }
+        const f = new VideoFrame(b.getMappedRange(), { format: g.format.startsWith('bgra') ? 'BGRX' : 'RGBX', codedWidth: w, codedHeight: h, timestamp: id, layout: [{ offset: 0, stride: bpr }] }); x.drawImage(f, 0, 0); f.close(); }
+      b.unmap(); free.push(b);
+    }).catch(() => b.destroy()).finally(() => out--);
+  });
+  return true;
+});
+// How much picture there is in a clip: the spread of brightness over its frames. Under ~4 it is blank.
+export const contrast = f => { const o = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', 'fps=1,scale=64:36,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 1e8 }); let a = 0, b = 0; for (const v of o) { a += v; b += v * v; } a /= o.length; return Math.sqrt(b / o.length - a * a); };
 
 // The whole page as seen (the HUD too), by CDP screencast: a constant 30 fps mp4, each shown frame held until the next.
 // fn runs while it records; the clip ends when fn does (at least `min` seconds).
@@ -47,11 +91,13 @@ export async function screencast(cdp, out, fn, { min = 1, quality = 80 } = {}) {
     writes.push(fs.promises.writeFile(path.join(dir, file), Buffer.from(f.data, 'base64'))); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); };
   cdp.on('Page.screencastFrame', on);
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality, everyNthFrame: 1 });
-  const t0 = Date.now(); let err = null;
+  const t0 = Date.now(), began = (await cdp.send('Runtime.evaluate', { expression: 'Date.now()' })).result.value / 1000; let err = null;
   try { await fn(); } catch (e) { err = e; }
   if (Date.now() - t0 < min * 1000) await sleep(min * 1000 - (Date.now() - t0));
   await cdp.send('Page.stopScreencast'); cdp.off('Page.screencastFrame', on); await Promise.all(writes);
   if (err) throw err;
+  // Chrome first sends the last frame it had, from before this clip (it read as a freeze of seconds): not ours
+  const all = frames.splice(0); frames.push(...all.filter(f => f.t >= began - .02).sort((a, b) => a.t - b.t));
   if (frames.length < 2) throw new Error('screencast: ' + frames.length + ' frames');
   const list = frames.map((f, i) => `file '${f.file}'\nduration ${Math.max(.001, i + 1 < frames.length ? frames[i + 1].t - f.t : .033).toFixed(4)}`).join('\n') + `\nfile '${frames.at(-1).file}'\n`;
   fs.writeFileSync(path.join(dir, 'list.txt'), list);
@@ -86,17 +132,18 @@ export const MODEL = process.env.QA_MODEL || 'google/gemini-helium';
 const envKey = k => (fs.readFileSync(path.join(ROOT, '.env'), 'utf8').match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1] || '').trim().replace(/^["']|["']$/g, '');
 export const spent = () => fs.existsSync(LEDGER) ? JSON.parse(fs.readFileSync(LEDGER, 'utf8')) : { total: 0, calls: [] };
 const mime = f => /\.mp4$/.test(f) ? 'video/mp4' : /\.png$/.test(f) ? 'image/png' : 'image/jpeg';
-export async function review({ system, text, files = [], schema, tool = 'review', maxTokens = 6000, model = MODEL }) {
+export async function review({ system, text, files = [], schema, tool = 'review', maxTokens = 5000, effort = 'low', model = MODEL }) {
   const L = spent(); if (L.total >= BUDGET) throw new Error(`QA budget spent: $${L.total.toFixed(2)} of $${BUDGET} (tools/qa/work/spend.json)`);
   const content = [{ type: 'text', text }, ...files.map(f => { const url = `data:${mime(f)};base64,${fs.readFileSync(f).toString('base64')}`; return /mp4/.test(mime(f)) ? { type: 'video_url', video_url: { url } } : { type: 'image_url', image_url: { url } }; })];
-  const body = { model, messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }], temperature: 0.2, max_tokens: maxTokens, usage: { include: true }, ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'review', strict: true, schema } } } : {}) };
+  const body = { model, messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }], temperature: 0.2, max_tokens: maxTokens, reasoning: { effort }, usage: { include: true }, ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'review', strict: true, schema } } } : {}) };
   for (let i = 0; ; i++) {
     const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + envKey('OPENROUTER_API_KEY'), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     const cost = +(j.usage?.cost || 0);
-    if (cost) { const l = spent(); l.total += cost; l.calls.push({ at: new Date().toISOString(), tool, model, cost, tokens: j.usage.total_tokens }); fs.mkdirSync(path.dirname(LEDGER), { recursive: true }); fs.writeFileSync(LEDGER, JSON.stringify(l, null, 1)); }
+    if (cost) { const l = spent(); l.total += cost; l.calls.push({ at: new Date().toISOString(), tool, model, cost, tokens: j.usage.total_tokens, thinking: j.usage.completion_tokens_details?.reasoning_tokens, finish: j.choices?.[0]?.finish_reason }); fs.mkdirSync(path.dirname(LEDGER), { recursive: true }); fs.writeFileSync(LEDGER, JSON.stringify(l, null, 1)); }
     const out = j.choices?.[0]?.message?.content;
     if (out) { if (!schema) return { out, cost }; try { return { out: JSON.parse(out.replace(/^```(json)?|```$/g, '').trim()), cost }; } catch { if (i >= 1) throw new Error('not JSON: ' + out.slice(0, 200)); continue; } }
+    if (j.choices?.[0]?.finish_reason === 'length') throw new Error(`the reviewer ran out of tokens thinking (${j.usage?.completion_tokens}); not retried, it would cost the same again`);
     if (i >= 2 || (r.status >= 400 && r.status < 500 && r.status !== 429)) throw new Error(`reviewer ${r.status}: ${JSON.stringify(j.error || j).slice(0, 400)}`);
     await sleep(3000 * (i + 1));
   }

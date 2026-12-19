@@ -44,7 +44,7 @@
   let hasSavedQuality = false;
   try { hasSavedQuality = !!JSON.parse(localStorage.getItem(KEY) || '{}').quality; } catch {}
   settings.why = hasSavedQuality ? 'saved choice in Settings → Graphics' : 'default light quality (leaves GPU memory for the characters\' model)';
-  try { if (sessionStorage.getItem('tablefolk_ultralow_fallback') === '1') { settings.quality = 'ultralow'; settings.why = 'switched to Retro 3D (WebGL2) after WebGPU failure or tight GPU memory'; window.TABLEFOLK_GFX_NOSAVE = true; } } catch {}
+  try { if (sessionStorage.getItem('tablefolk_ultralow_fallback') === '1') { settings.quality = 'ultralow'; settings.why = 'switched to Retro 3D (WebGL2) after WebGPU failure or tight GPU memory' + (sessionStorage.getItem('tablefolk_fallback_why') ? ': ' + sessionStorage.getItem('tablefolk_fallback_why') : ''); window.TABLEFOLK_GFX_NOSAVE = true; } } catch {}
   try { if (sessionStorage.getItem('tablefolk_cpu2d') === '1') { settings.quality = 'cpu2d'; settings.why = 'selected 2D Tiles (0 GPU) for this session'; window.TABLEFOLK_GFX_NOSAVE = true; } } catch {}
   settings.cpu2d = settings.quality === 'cpu2d';
   settings.ultralow = settings.quality === 'ultralow' || settings.cpu2d;
