@@ -169,12 +169,23 @@ export function createMentor(ctx) {
     const st = ctx.stats(), l = cur();
     return `The apprentice's dungeon now: ${st.summary || ''}\nThe current lesson: ${l ? fillStats(l.goal, st) + (l.hint ? ' (how: ' + fillStats(l.hint, st) + ')' : '') : 'none: the realm is won'}.\nRules the apprentice can use: ${ctx.rulesText?.() || ''}`;
   }
+  // no model (or it failed): the common questions answered in code, not with the lesson again
+  const PLAIN = [
+    [/\b(who|what)\b.*\b(attack|enem|hero|fight|coming|danger)|\bhero(es)?\b/, 'Heroes, apprentice. Shiny, smug, and after your heart. They come by the gate once I judge you worth killing. Creatures fight them; kobolds merely scream.'],
+    [/\b(win|goal|point|objective|finish|beat|purpose)\b/, 'Finish my lessons, keep the heart beating, and strike down the lord of this realm when he comes. Then it is yours.'],
+    [/\b(lose|die|heart)\b/, 'The heart is you. If the heroes break it, you are finished, and I shall have to fill in a form.'],
+    [/\bgold|money|rich\b/, 'Gold is the glittering rock. Mark it with \u25a6 Mark, or tell a kobold to dig it out. A treasury holds what the heart cannot.'],
+    [/\b(pay|wages?|salary)\b/, 'Creatures expect wages on pay day. Pay them with \ud83d\udcb0 Pay wages, or watch them leave through the door you dug.'],
+    [/\b(creature|goblin|servant|recruit|portal)/, 'Creatures come through the portal once it opens into your dungeon, and only for a bed and a meal: a lair and a hatchery.'],
+    [/\b(slap|hand|pick up)\b/, 'The Hand lifts your creatures and drops them where you please. A slap makes them work faster and like you less.'],
+  ];
+  const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
   async function ask(q) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
     root.querySelector('.kText').innerHTML = `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false;
     const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🚩 Call to arms, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the heart").`, 160);
-    const l = cur();
-    say(t || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have won this realm. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true });
+    const l = cur(), known = t ? null : plain(q);
+    say(t || known || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have won this realm. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));
     return t;
   }

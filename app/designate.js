@@ -162,10 +162,11 @@
     s ||= k.S(g); j ||= J().jobOf(g);
     let h = board.claimOf(g.id);
     if (h && only && h.d.id !== only) { board.release(g.id); h = null; }
-    if (!h) h = board.claim(g.id, { eligible: d => (!only || d.id === only) && mayDo(g, d, j), ready: readyCell, pos: posOf(g) });
+    if (!h) h = board.claim(g.id, { eligible: d => (!only || d.id === only) && mayDo(g, d, j), ready: (d, c) => readyCell(d, c, g), pos: posOf(g) });
     if (!h) return null;
     draw();
     let r; try { r = await unit(g, s, j, h); } catch (e) { console.warn('[designate]', g.id, e); r = { fail: e.message || String(e) }; }
+    if (r.later) { board.release(g.id); s.dz = null; return { ms: r.ms || 1500 }; }   // someone stands in the way just now: no mark against the square
     if (r.fail) { board.release(g.id, { fail: true, why: r.fail }); s.dz = null; console.info('[designate]', g.id, h.d.kind, h.cell.x, h.cell.z, 'failed:', r.fail); draw(); emit(h.d); return { ms: 1800 }; }
     if (r.done) {
       board.finish(g.id); s.dz = null; draw(); emit(h.d);
@@ -175,7 +176,7 @@
     return { ms: r.ms || 1500 };
   }
   // a kind's ready(cell, d): a square it cannot work yet is passed over (rock with no open side to dig from)
-  const readyCell = (d, c) => { const r = KINDS.get(d.kind)?.ready; if (typeof r !== 'function') return true; try { return !!r(c, d); } catch { return true; } };
+  const readyCell = (d, c, g) => { const r = KINDS.get(d.kind)?.ready; if (typeof r !== 'function') return true; try { return !!r(c, d, g); } catch { return true; } };
   const nb4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], nb8 = [...nb4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
   const openCell = (d, x, z) => d.cells.some(c => c.x === x && c.z === z && c.st !== 'done');
   // where to stand to work on a square: beside it (not on another square still to build), reachable
@@ -388,6 +389,14 @@
     setTimeout(() => document.getElementById('tfMarkWords')?.focus(), 30);
   }
   let lastKind = null;
+  // the open bar's marks count up and go as the work is done (they read "0/9" after the room stood)
+  addEventListener('tablefolk-designation', () => {
+    if (!CFG.instant) return;
+    for (const el of document.querySelectorAll('[data-pick^="x:d"]')) {
+      const d = board.get(el.dataset.pick.slice(2)); if (!d || d.status !== 'open') { el.remove(); continue; }
+      const p = board.progress(d); if (!d.standing) el.textContent = `✕ ${d.label} ${p.done}/${p.total}`;
+    }
+  });
   function drawTool(kindId, quiet = false) {
     const kind = KINDS.get(kindId), shape = kind.shape, pts = [];
     if (!quiet) lastKind = kindId;

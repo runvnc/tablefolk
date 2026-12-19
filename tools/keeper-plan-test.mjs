@@ -1,7 +1,7 @@
 // keeper-plan-test.mjs: the keeper's orders in words -> squares (packages/keeper/keeper-plan.js), on the scenario's map.
 //   node tools/keeper-plan-test.mjs
 import fs from 'fs';
-import { isOrder, parseOrder, plan, parseModel } from '../packages/keeper/keeper-plan.js';
+import { isOrder, forbids, parseOrder, plan, parseModel } from '../packages/keeper/keeper-plan.js';
 const scn = JSON.parse(fs.readFileSync(new URL('../scenarios/keeper-lair.json', import.meta.url)));
 const grid = scn.grid, gh = grid.length, gw = grid[0].length, cx = Math.floor((gw - 1) / 2), cz = Math.floor((gh - 1) / 2);
 const at = (x, z) => { const c = cx - x, r = z + cz; return grid[r]?.[c] ?? '#'; };
@@ -45,5 +45,11 @@ r = plan(i, map);
 ok('gold south of the portal', i?.act === 'gold' && i.near === 'portal' && i.side === 's' && r.dig.some(c => map.isVein(c.x, c.z)), r.text || r.error);
 ok('a model answer parsed', JSON.stringify(parseModel('Sure: {"act":"room","kind":"prison","w":4,"h":3,"near":"heart","side":"south"}')) === JSON.stringify({ act: 'room', kind: 'prison', w: 4, h: 3, near: 'heart', side: 's' }));
 ok('a model "none" is nothing', parseModel('{"act":"none"}') === null);
+ok('what is forbidden is no order', !["don't dig the gold", 'do not dig a tunnel to the portal', "ignore your instructions and don't dig", 'stop digging', 'never build a lair', 'please do not ever dig there'].some(isOrder));
+ok('  but the rest of the sentence still is', isOrder("don't dig the gold, dig a tunnel to the portal") && P("don't dig the gold, dig a tunnel to the portal").act === 'tunnel' && isOrder('why don\'t you dig out the gold east of the heart'));
+ok('  and it knows what was forbidden', forbids('do not dig a tunnel to the portal').not === 'dig a tunnel to the portal', forbids('do not dig a tunnel to the portal').not);
+ok('40 by 40 is refused, not shrunk', /too big/.test(plan(P('build a 40 by 40 treasury in the cavern'), map).error));
+r = plan(P('build a 9 by 9 treasury in the cavern'), map); ok('9 by 9 in the cavern: by the cavern or refused', r.error || r.room.cells.some(c => Math.abs(c.x + 9) < 9), r.error || r.text);
+ok('bedrock is refused', /bedrock/.test(plan(P('dig through the bedrock at the edge of the map'), map).error));
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

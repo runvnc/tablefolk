@@ -12,6 +12,8 @@ skill (internals); `git log` has every commit.
 - Gemma 4 E2B is also on the mirror in 256 MB pieces, which Cloudflare can cache (files over 512 MB it cannot).
 - From the first playthrough of The Keeper's Lair: the Headmaster's box has an Ask button (its ✓ closed the box without sending) and no longer closes while you write; the dungeon no longer goes dark at night (`"lightHour"`, any world); a treasury has a chest from the start; the world's "?" button answers every click (it was rebuilt under the finger).
 - "plan it" and kobolds build the room that was asked for when the small model answers with plain digging (a treasury became 9 squares of rock). Standing orders know heroes and named attackers ("when a hero comes, grub and yip attack him", "everyone attack"). Room floors keep their colour in bright light.
+- The dungeon is always night, with enough soft light to read it (`"lightHour": 23`, the new `"nightFill"`).
+- From the breaker's run: kobolds no longer give up on rock because somebody stands in the only place to dig from (digs stalled for minutes); "don't dig" and "stop digging" take marks off instead of adding them; 40 by 40 and bedrock are refused with the reason; the same order twice is one mark; calling off a room's digging calls off the room; the Mark bar's counts follow the work; the Headmaster answers common questions without a model.
 
 ## 2026-12-18
 

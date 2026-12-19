@@ -142,6 +142,8 @@ keep their lighting; only the clock runs.
 
 `"lightHour": 8` keeps the light at that hour while the clock runs: for a
 dungeon or cave whose days still matter (pay days, routines).
+`"nightFill": 3` strengthens the soft light of night (1 is normal, at most 5),
+for a world that is always night but must be readable.
 
 ## Busy by default: jobs and the day
 

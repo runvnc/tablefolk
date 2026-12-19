@@ -18,7 +18,7 @@
 // Map conventions: walls are rock; the scenario's grid letter "g" (legend: wall) marks gold veins; places "heart",
 // "portal" and "hero_gate"; the grid's outer ring cannot be dug.
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
-import { isOrder, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
+import { isOrder, forbids, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
 import { createMentor } from './keeper-mentor.js';
 import { DEVICES, makeSubject, session, TOO_DARK } from './keeper-torture.js';
 
@@ -79,7 +79,18 @@ export default function (api) {
     }
   }
   const isRock = (x, z) => rock.has(key(x, z));
-  const openSide = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !isRock(x + dx, z + dz) && W.cellPassable?.(x + dx, z + dz));
+// the open floor joined to the heart (kept for 300 ms): a side inside the sealed portal chamber is no side to dig from
+  let joinedAt = 0, joined = new Set();
+  function ourFloor() {
+    if (performance.now() - joinedAt < 300) return joined;
+    const h = heart(), out = new Set(); joinedAt = performance.now(); if (!h) return joined = out;
+    const q = [[Math.round(h.x), Math.round(h.z)]]; out.add(key(q[0][0], q[0][1]));
+    while (q.length && out.size < 5000) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(x + dx, z + dz); if (out.has(k) || isRock(x + dx, z + dz) || edge.has(k)) continue; out.add(k); q.push([x + dx, z + dz]); } }
+    return joined = out;
+  }
+  // a side to dig from: ours, free to stand on, and nobody else on it (one idle kobold on the only such square made the
+  // others fail three times each, and the square was given up: digs stalled for minutes, QA 2026-12-19)
+  const openSide = (x, z, g = null) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => ourFloor().has(key(x + dx, z + dz)) && W.cellPassable?.(x + dx, z + dz) && !(g && W.occupantAt?.(x + dx, z + dz, g)));
   // what the hand of a builder can stand beside to dig a square
   // where to stand to work a square: beside it, and somewhere the worker can walk to (the nearest side as the crow
   // flies was once inside the sealed portal chamber, and the tunnel's far end failed for good)
@@ -423,10 +434,10 @@ export default function (api) {
       label: 'dig', shape: 'rect', color: '#e0a040', ground: 'rock', jobs: ['keeper_imp'], maxWorkers: 4, h: 1.75,
       description: 'dig out rock (gold from the veins: the glittering squares)',
       accept: (x, z) => !isRock(x, z) ? 'not rock' : edge.has(key(x, z)) ? 'the edge of the world' : true,
-      ready: c => isRock(c.x, c.z) && openSide(c.x, c.z),
+      ready: (c, d, g) => isRock(c.x, c.z) && openSide(c.x, c.z, g),
       async run(g, c, ctx) {
         if (!isRock(c.x, c.z)) return { done: true, ms: 300 };
-        if (!near1(g, c)) { const w = await goNear(g, ctx, c, 'the rock face'); if (w) return w; }
+        if (!near1(g, c)) { if (!openSide(c.x, c.z, g)) return { later: true }; const w = await goNear(g, ctx, c, 'the rock face'); if (w) return w.fail && !openSide(c.x, c.z, g) ? { later: true } : w; }
         if (!near1(g, c)) return { fail: 'could not reach the rock' };
         const k = key(c.x, c.z), d = digging.get(g.id)?.k === k ? digging.get(g.id) : { k, hits: 0 };
         digging.set(g.id, d);
@@ -1193,6 +1204,21 @@ export default function (api) {
     }
     return { intent, by };
   }
+  // the same squares already marked for the same work: one mark is enough ("treasury" five times made five)
+  const already = (kind, cells) => W.tablefolkDesignate?.list().find(d => d.status === 'open' && d.kind === kind && cells.every(c => d.cells.some(q => q.x === c.x && q.z === c.z)));
+  // "don't dig the gold", "stop digging", "don't build the lair": the marks it speaks of come off. -> what was called off, or null
+  function callOff(text) {
+    const { rest, not } = forbids(text); if (!not || isOrder(rest)) return null;
+    const D = W.tablefolkDesignate, t = not, map = planMap(), intent = parseOrder(t, { places: map.places });
+    const open = D.list().filter(d => d.status === 'open' && d.by === 'player'), bare = !/\b(gold|veins?|tunnel|to|near|next|by|of|in|around|north|south|east|west)\b/.test(t);
+    let hit = [];
+    if (intent?.act === 'room') { hit = open.filter(d => d.kind === intent.kind); for (let i = followUps.length - 1; i >= 0; i--) if (followUps[i].room.kind === intent.kind) { const d = open.find(q => q.id === followUps[i].dig); if (d) hit.push(d); followUps.splice(i, 1); } }
+    else if (bare) hit = open.filter(d => d.kind === 'dig');
+    else if (intent?.act === 'gold') hit = open.filter(d => d.kind === 'dig' && d.cells.some(c => veins.has(key(c.x, c.z))));
+    else if (intent) { const p = planOrder(intent, map); hit = open.filter(d => d.kind === 'dig' && (p.dig || []).some(c => d.cells.some(q => q.x === c.x && q.z === c.z))); }
+    for (const d of new Set(hit)) D.cancel(d.id);
+    return { n: new Set(hit).size, what: t };
+  }
   async function order(text) {
     const { intent, by } = await readOrder(text);
     if (!intent) return { error: 'what to dig or build, and where (say "dig out the gold east of the heart", or "a 3 by 3 lair in the cavern")' };
@@ -1201,9 +1227,12 @@ export default function (api) {
     if (intent.act !== 'room' && !mentor.unlocked('dig')) return { error: 'the Headmaster has not taught you digging yet', intent, by };
     const r = planOrder(intent, planMap()); if (r.error) return { ...r, intent, by };
     const D = W.tablefolkDesignate, made = [];
+    const same = r.dig.length && already('dig', r.dig); if (same) return { ...r, again: true, intent, by, made: [same] };
     if (r.dig.length) made.push(D.add({ kind: 'dig', cells: r.dig, priority: 4, by: 'player', text: r.room ? `dig out the ${r.room.kind}` : r.text }));
     if (r.room) {
       const cost = (COST[r.room.kind] || 0) * r.room.cells.length;
+      const dup = !made.length && already(r.room.kind, r.room.cells);
+      if (dup) return { ...r, again: true, intent, by, made: [dup] };
       if (made.length) followUps.push({ dig: made[0].id, room: r.room, text: r.text });
       else made.push(D.add({ kind: r.room.kind, cells: r.room.cells, priority: 4, by: 'player', text: r.text }));
       r.cost = cost;
@@ -1217,12 +1246,13 @@ export default function (api) {
       const f = followUps[i], d = D.list().find(x => x.id === f.dig);
       if (d && d.status === 'open' && f.room.cells.some(c => isRock(c.x, c.z))) continue;
       followUps.splice(i, 1);
+      if ((!d || d.status === 'cancelled') && f.room.cells.some(c => isRock(c.x, c.z))) continue;   // the digging was called off: no room on the part that was dug
       const cells = f.room.cells.filter(c => !isRock(c.x, c.z) && !roomOf(c.x, c.z));
       if (cells.length) try { D.add({ kind: f.room.kind, cells, priority: 4, by: 'player', text: f.text }); } catch (e) { console.warn('[keeper] follow-up', e); }
     }
   }
   const ORDER_OK = ['Right away, keeper: {t}.', 'Yes, keeper. {T}: marked, and we are on it.', 'Marked: {t}. Picks out, lads!', 'As you say, keeper: {t}.'];
-  const costLine = r => r.room ? ` That is ${r.cost} gold for the ${r.room.kind}, paid as we claim it.` : '';
+  const costLine = r => r.room && !r.again ? ` That is ${r.cost} gold for the ${r.room.kind}, paid as we claim it.` : '';
   // "dig here", "dig the wall in front of you", "this rock", "next to you": the kobold's own spot, not a place in the
   // dungeon (the words named no place, so they went to the heart, and the kobold ran off to other work, 2026-12-14)
   const HERE = /\b(here|right there|in front of (you|ya|thee)|front of you|ahead( of you)?|before you|next to you|beside you|by you|where you('re| are)( standing)?|you('re| are) (standing|facing|looking)|(this|that|your) (wall|rock|stone|face|bit|spot)|(the )?wall (you|ya)|at your feet)\b/;
@@ -1367,7 +1397,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   function misread(r, text) {
     if (!r || !isOrder(text)) return false;
     if (!r.dig.length && !r.room) return !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
-    const want = parseOrder(text, { places: planMap().places });
+    const want = parseOrder(text, { places: planMap().places }); if (want?.error) return true;   // bedrock, 40 by 40: code says why not
     return want?.act === 'room' && r.room?.kind !== want.kind;
   }
   async function orderFrom(g, text) {
@@ -1403,6 +1433,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     // the kobold told drops its old work for the order (it ran around to another room's digging, 2026-12-14)
     if (!r.error) try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     if (r.error) { api.say(g, `Where, keeper? I can't make that out: ${r.error}.`, true); return r; }
+    if (r.again) { api.say(g, pick(['That is marked already, keeper. We are on it.', 'Already on the list, keeper!']), true); return r; }
     const t = r.text || 'the work';
     api.say(g, fill(pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r), true);
     return r;
@@ -1413,6 +1444,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
     // (a strong model also gets what follows an order to the same kobold within two minutes: "no, the other wall")
     const followOn = g && brainReads() && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);
+    const off = g && isImp(g) ? callOff(d.text) : null;
+    if (off) { d.claimed = true; api.say(g, off.n ? pick(['Picks down, keeper. That mark is gone.', 'As you say: we leave it be.']) : 'We won\'t, keeper.', true); return; }
     if (!g || !isImp(g) || !(isOrder(d.text) || followOn)) return;
     d.claimed = true;
     orderFrom(g, d.text).catch(err => console.warn('[keeper] order', err));
@@ -1425,10 +1458,11 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
       note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
       words: async text => {
+        const off = callOff(text); if (off) { toast(off.n ? `Taken off: ${off.n} mark${off.n > 1 ? 's' : ''}.` : 'Nothing like that is marked.', off.n ? 'success' : 'warn'); return true; }
         if (brainReads()) { let m = await modelOrder(null, text).catch(() => null); if (misread(m, text)) m = null;
           if (m && (m.dig.length || m.room)) { const r = applyModelOrder(null, text, m); toast(`Marked: ${r.text}.${costLine(r)}${m.reply ? ' ' + m.reply : ''}`, 'success'); B()?.pick?.(null); return true; }
           if (m) { toast(`Cannot mark that: ${m.why || m.reply || 'not understood'}.`, 'warn'); return true; } }
-        const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(`Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },
+        const r = await order(text); if (r.error) toast(`Cannot mark that: ${r.error}.`, 'warn'); else { toast(r.again ? 'That is marked already.' : `Marked: ${r.text}.${costLine(r)}`, 'success'); B()?.pick?.(null); } return true; },
     });
   }
 

@@ -27,8 +27,16 @@ const NEAR = /\b(next to|near|beside|by|alongside|close to|off|behind|in front o
 const DIR = { n: [0, -1], s: [0, 1], e: [-1, 0], w: [1, 0] };
 const norm = s => String(s || '').toLowerCase().replace(/[’']/g, "'");
 
+// "don't dig the gold", "do not build a lair", "stop digging": the part of the words that forbids work. { rest, not }:
+// the words without it, and the forbidden work in plain words (QA 2026-12-19: "do not dig a tunnel" was dug)
+const WORK = 'dig|digs|digging|mine|mining|tunnel(?:ing|ling)?|excavat(?:e|ing)|carv(?:e|ing)|build(?:ing)?|mak(?:e|ing)|claim(?:ing)?|break(?:ing)? through';
+const NOT = new RegExp(`(?<!\\bwhy )\\b(?:do not|don'?t|dont|never|stop|quit|no more|cease|not to|must not|mustn'?t|should not|shouldn'?t)\\s+(?:(?:you|ever|please|now|to|even|just|start|keep)\\s+){0,3}((?:${WORK})\\b[^,.;!?]*?)(?=[,.;!?]|\\b(?:and|but|then|instead|just|until)\\b|$)`, 'g');
+export function forbids(text) {
+  let not = ''; const rest = norm(text).replace(NOT, (m, w) => { not ||= w.trim(); return ' '; });
+  return { rest, not: not.replace(/^digging\b/, 'dig').replace(/^mining\b/, 'mine').replace(/^building\b/, 'build') };
+}
 export function isOrder(text) {
-  const t = norm(text);
+  const t = forbids(text).rest;
   if (/\?\s*$/.test(t) && !/\b(can|could|would|will) you\b/.test(t)) return false;   // a question, not an order
   const room = Object.values(ROOM_WORDS).some(re => re.test(t));
   // a room with a size or a place and no verb ("a 3 by 3 treasury in the cavern") is an order too
@@ -44,7 +52,7 @@ function roomKind(t) {
   return (hits.find(h => !anchored(h)) || hits[0])?.k || null;
 }
 function sizeOf(t) {
-  const m = t.match(/\b(\d{1,2})\s*(?:x|by|×|\*)\s*(\d{1,2})\b/); if (m) return { w: Math.min(9, +m[1]), h: Math.min(9, +m[2]) };
+  const m = t.match(/\b(\d{1,2})\s*(?:x|by|×|\*)\s*(\d{1,2})\b/); if (m) return +m[1] > 9 || +m[2] > 9 ? { w: 9, h: 9, error: `${+m[1]} by ${+m[2]} is too big, 9 by 9 is the most we can do` } : { w: Math.max(1, +m[1]), h: Math.max(1, +m[2]) };
   const n = t.match(/\b(\d{1,2}|nine|twelve|sixteen|twenty[- ]?five)\s+(squares|tiles)\b/);
   if (n) { const v = { nine: 9, twelve: 12, sixteen: 16, 'twenty five': 25, 'twenty-five': 25, twentyfive: 25 }[n[1]] || +n[1]; const s = Math.max(1, Math.round(Math.sqrt(v))); return { w: s, h: Math.max(1, Math.round(v / s)) }; }
   if (/\b(huge|massive|enormous)\b/.test(t)) return { w: 5, h: 5 };
@@ -66,7 +74,8 @@ function placeIn(t, places, not = null) {
 }
 
 export function parseOrder(text, { places = [] } = {}) {
-  const t = norm(text); if (!t.trim()) return null;
+  const t = forbids(text).rest; if (!t.trim()) return null;
+  if (DIG.test(t) && /\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t)) return { act: 'dig', near: 'heart', error: 'bedrock cannot be dug, the edge of the world is as far as picks go' };
   const side = sideOf(t), size = sizeOf(t);
   const kind = BUILD.test(t) || !DIG.test(t) || Object.values(ROOM_WORDS).some(re => re.test(t)) ? roomKind(t) : null;
   // the anchor: a place named after "near/next to/by...", else any place named that is not the room itself
@@ -135,6 +144,7 @@ const sideName = s => ({ n: 'north', s: 'south', e: 'east', w: 'west' }[s] || ''
 
 export function plan(intent, map) {
   if (!intent) return { dig: [], room: null, error: 'no order' };
+  if (intent.error) return { dig: [], room: null, error: intent.error };
   const B = boundsOf(map), inB = (x, z) => x >= B.x0 && x <= B.x1 && z >= B.z0 && z <= B.z1;
   const a = intent.near ? anchor(map, intent.near) : null;
   if (intent.near && !a && intent.act !== 'room') return { dig: [], room: null, error: `there is no place called "${intent.near}"` };
@@ -149,7 +159,7 @@ export function plan(intent, map) {
     const g = cand[0].g, path = tunnel(map, g, B);
     if (!path) return { dig: [], room: null, error: 'the gold cannot be reached' };
     const dig = [...new Map([...path, ...g].map(c => [K(c.x, c.z), c])).values()];
-    return { dig, room: null, text: `dig out ${g.length} squares of gold${intent.side ? ` ${sideName(intent.side)} of the ${intent.near || 'heart'}` : ''}${path.length > g.length ? ` (with a tunnel of ${dig.length - g.length})` : ''}` };
+    return { dig, room: null, text: `dig out ${g.length} square${g.length > 1 ? 's' : ''} of gold${intent.side ? ` ${sideName(intent.side)} of the ${intent.near || 'heart'}` : ''}${path.length > g.length ? ` (with a tunnel of ${dig.length - g.length})` : ''}` };
   }
   if (intent.act === 'tunnel') {
     const to = anchor(map, intent.to); if (!to) return { dig: [], room: null, error: `there is no place called "${intent.to}"` };
@@ -182,7 +192,9 @@ export function plan(intent, map) {
     return { dig: r.cells, room: null, text: `dig out a ${w}×${h} space${intent.side ? ` ${sideName(intent.side)} of the ${intent.near || 'heart'}` : ''}` };
   }
   const r = rects.sort((p, q) => p.score - q.score)[0];
-  if (!r) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} there` };
+  // "in the cavern" means there or right beside it, not solid rock on the far side of the dungeon
+  const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
+  if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${intent.near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
   return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${intent.near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
 }

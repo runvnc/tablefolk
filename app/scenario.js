@@ -1040,6 +1040,7 @@
       tempers: s.tempers !== false, temper: ['short', 'normal', 'long'].includes(s.temper) ? s.temper : null,
       // clock.js: the time of day ("time": "08:00", "dayMinutes": 12 real minutes a day, 0 frozen; "clock": false: none)
       // "lightHour": 8 keeps the light at that hour while the clock runs (a dungeon with pay days)
+      ...(+s.nightFill > 0 ? { nightFill: Math.min(5, +s.nightFill) } : {}),   // how strong the soft light of night is (1)
       ...(s.lightHour != null && Number.isFinite(+s.lightHour) ? { lightHour: Math.max(0, Math.min(24, +s.lightHour)) } : {}),
       time: typeof s.time === 'string' && /^\d{1,2}:\d{2}$/.test(s.time) ? s.time : null, dayMinutes: Number.isFinite(+s.dayMinutes) && s.dayMinutes !== null && s.dayMinutes !== '' ? Math.max(0, Math.min(240, +s.dayMinutes)) : null, clock: s.clock === false ? false : null,
       // threats.js: raids, rats, bandits and package kinds on the clock; mind.js: "harsh": starving drains health

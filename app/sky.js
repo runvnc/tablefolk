@@ -248,6 +248,9 @@
     hemi.intensity = u ? .42 : L.hi;   // underground: a faint cool ambient, unlit explored stone dim but legible
     // a lone building (terrain.js "street"), at dusk and night: its fires and lamps warm the room (a warm fill from below)
     if (world.indoor && !u && L.sunI < 1.2) { const k = 1 - Math.max(0, L.sunI) / 1.2; hemi.groundColor = lc(hemi.groundColor, C3(.42, .26, .13), .8 * k); hemi.intensity = Math.max(hemi.intensity, .5 * k + hemi.intensity * (1 - k)); }
+    // a world that is always night, yet to be played in ("nightFill": 2): more of the soft cool light on what no lamp reaches
+    const nf = +(window.tablefolkScenario?.active?.scn?.nightFill ?? window.tablefolkScenario?.active?.nightFill) || 1;
+    if (nf !== 1 && (u || !day)) hemi.intensity *= nf;
     sc.environmentIntensity = u ? .1 : L.env;
     const ip = sc.imageProcessingConfiguration; ip.exposure = u ? 1.25 : L.exp;
     // haze: the horizon colour leaned a little blue (aerial perspective)
