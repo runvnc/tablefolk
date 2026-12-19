@@ -1734,6 +1734,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   }
   if (!document.getElementById('tfKeeperCss')) {
     const css = document.createElement('style'); css.id = 'tfKeeperCss';
+    // the marking bar sits on top of the button bar, however many rows that has (it hid the icons of a two-row bar)
+    const pb = document.getElementById('powerBar'); if (pb && W.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--keeper-bar', `${Math.max(96, pb.offsetHeight + 18)}px`)).observe(pb);
     css.textContent = `#tfPickBar .keeperPanel{display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto;min-width:min(720px,100%)}
 #tfPickBar .ktabs{display:flex;gap:6px;align-items:center}#tfPickBar .keeperPanel button{flex:0 0 auto;width:auto}
 #tfPickBar .kp{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:4px 6px;border-radius:9px;background:rgba(255,255,255,.05);font-weight:500}
@@ -1747,7 +1749,7 @@ html.keeper-raid #kMentor .kMsg{bottom:auto;top:104px;transform:translateX(-50%)
 #kEnd .kSeal{margin:0 auto 6px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c)}#kEnd h2{margin:4px 0 8px;color:#ffcf6a;font-size:26px}#kEnd .kNums{display:flex;justify-content:center;gap:22px;margin:14px 0}#kEnd .kNums span{font:12px system-ui;opacity:.85}#kEnd .kNums b{display:block;font:700 22px Georgia,serif;color:#ffe2a8}
 #kEnd .kBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#kEnd button{width:auto;padding:8px 14px;border-radius:9px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 14px system-ui;cursor:pointer}
 html.keeper-game #rail .rail-btn[data-tab="adventurer"]{display:none}
-html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content:flex-start;max-width:min(900px,calc(100vw - 424px))}
+html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96px);justify-content:flex-start;max-width:min(900px,calc(100vw - 424px))}
 @media (max-width:760px){html.keeper-game #powerBar{max-width:calc(100vw - 24px);flex-wrap:nowrap;overflow-x:auto;bottom:150px}html.keeper-game #tfPickBar{bottom:222px;max-width:calc(100vw - 24px)}#tfPickBar .keeperPanel{max-height:40vh;min-width:0}}`;
     document.head.appendChild(css);
   }
