@@ -2552,6 +2552,38 @@ Percent of cases passed (96 answers a run; plan = passes of 42):
   "busy", and that counted as loaded ("LiteRT-LM engine not loaded" for every answer until a reload). `load()` in
   `agent-brain.js` is one load at a time now; checked with Gemma 4 12B from empty storage.
 
+### Muse Glimmer 1.5 30B as a character brain, on a test server (2026-12-19)
+
+Measured only; not in the game's lists. `meta-models/Muse-Glimmer-1.5-30B` (December 2026, Apache 2.0): 29.6B parameters,
+**dense** (not a mixture of experts: nothing to split off to main memory cheaply), thinking by default. Files from
+`unsloth/Muse-Glimmer-1.5-30B-GGUF`: UD-Q4_K_XL 15.7 GB, UD-IQ3_XXS 13.1 GB. llama.cpp b13521 (official CUDA 12.8 build),
+16k context, one request at a time, every layer on the card. Acting eval, 96 answers a run (the 4060 Ti run without
+drafts: 40), beside Qwen 4 35B A3B above (83-86%, plan 34-36) and Gemma 4 31B hosted (95%, 42):
+
+| what | card | all % (held out) | plan of 42 | median / p90 / slowest answer | tokens/s | card, main memory |
+|---|---|---|---|---|---|---|
+| Q4, thinking low, 2 runs | RTX 3090 24 GB | 87, 88 (87, 89) | 39, 39 | 2.8 / 4.8 / 8.4 s | 49 | 15.1 GB, 2.4 GB |
+| Q4, low, DFlash-2 drafts | RTX 3090 | 88 (87) | 39 | 1.4 / 2.4 / 3.5 s | 110 | 17.5 GB, 1.9 GB |
+| Q4, no thinking (a changed chat template), 2 runs | RTX 3090 | 86, 83 (81, 76) | 34, 29 | 0.7 / 3.2 / 8.4 s | 49 | 15.1 GB, 2.3 GB |
+| 3 bits, low, 2 runs | RTX 3090 | 88, 88 (89, 87) | 39, 39 | 3.0 / 5.2 / 7.2 s | 49 | 12.6 GB, 2.5 GB |
+| 3 bits, low | RTX 4060 Ti 16 GB | 88 (86) | 13 of 14 | 7.1 / 13.9 / 16.9 s | 21 | 12.4 GB |
+| 3 bits, low, drafts | RTX 4060 Ti 16 GB | 88 (87) | 39 | 2.9 / 6.2 / 8.3 s | 48 | 14.9 GB |
+
+- The total is a few points above Qwen's, within noise of it; the promises are better in all six full runs with thinking
+  (39 each, Qwen 34-36), and it passes the sorting, menu and porter cases every time. Its one plan failure is always `plan-change`: told
+  that Odo has the children, it keeps its first promise. Without thinking the promises fall to Qwen's level or below.
+- The free turn is its weak side (2-4 of 15). Half of that is form: it opens with a sentence of commentary, and the server
+  joins it to the command with no line break ("…before noon.do(deliver firewood"), which the game does not read as a
+  command. With a line break put back the same answers score 91-95%. The rest: it works on while starving.
+- **The game cannot use it as it is.** It always thinks: `enable_thinking: false`, `--reasoning off` and a budget of 0 are
+  all ignored, and the thinking eats the short answers' tokens. Through the game at the server's default, 0 of 12 sorting
+  and menu questions were answered, acting 0/6, **small**. With the server set to low effort still 0 of 12, yet the check's
+  longer questions pass 6/6: `acting()` says **strong** for a brain that is silent everywhere the game allows few tokens.
+  With the changed template: 12 of 12, 6/6 strong, score 7/10 guided.
+- Beside the game, 1920x1080, high. RTX 3090 (Q4 with drafts): Keeper 60 frames, the dragon 57-60, up to 21.8 GB used.
+  RTX 4060 Ti 16 GB (3 bits): Keeper 60, the dragon 60 while it wrote; 13.9 and 15.9 GB at the peak of 16.4, the device
+  kept, 14-17 tokens/s. With drafts on that card the game lost its graphics device.
+
 ### Scenarios suited to free (2026-11-22, not measured yet)
 
 Free's losses above are mostly scale and pace: eight villagers sharing one

@@ -6,6 +6,7 @@
 //   node tools/qa/acting-eval.mjs --selftest                        the scorer against each case's good and bad answer
 //   node tools/qa/acting-eval.mjs --cdp=9223 [--out=r.json]         the brain loaded in the game page open in that Chrome
 //   node tools/qa/acting-eval.mjs --url=http://host/v1 --model=m    an OpenAI-compatible server (thinking off; --think: on)
+//     [--effort=low]   a model that always thinks: this reasoning_effort, and 1500 tokens more for the thinking (as --think)
 //     [--load=<model> [--base=] [--query=]]   (with --cdp: open the game with that brain first)   [--probe]  (the game's own check too)
 //                                                                   [--crowd]: let the world's characters use the brain meanwhile
 //     [--tries=3] [--only=plan,read] [--label=name] [--held]        (--held: the held-out phrasings only)
@@ -69,7 +70,7 @@ const plan = c => ACT.prompt(V, { from: c.says, text: c.text, before: c.before }
 const SPEC = { read: { max: 50, t: 0, msgs: c => modelPrompt(c.text, CTX) }, menu: { max: 6, t: 0, msgs: menu }, line: { max: 50, t: .7, msgs: line }, captive: { max: 90, t: .9, msgs: captive }, porter: { max: 60, t: .8, msgs: porter }, turn: { max: 120, t: .3, msgs: turn }, plan: { max: 400, t: .3, msgs: plan } };
 // sentences the copies above take from the games: gone from there = the copy is out of date
 const DRIFT = { 'packages/keeper/keeper-promise.js': ['You agree. What you will do, exactly: ${task}.', 'You will NOT do it, because ${why}.', 'Do not offer to do it or anything else.', 'max_tokens: 50, temperature: .7'],
-  'packages/keeper/keeper.js': ['You have NOT broken: do not reveal anything about Merrimoor', 'You MUST tell the keeper this, plainly, in your own words', 'max_tokens: 90, temperature: .9'],
+  'packages/keeper/keeper.js': ['You have NOT broken: do not reveal anything about Merrimoor', 'this, plainly, in your own words' /* (the game says "apprentice" since 2026-12-19; the eval keeps "keeper", so its figures stay comparable) */, 'max_tokens: 90, temperature: .9'],
   'packages/dragon-midnight/dragon.js': ['You are hiding something about the crate and you will not say what.', 'Never promise to do anything new, and never invent facts about the dragon.', 'max = 60'] };
 
 // ---------------------------------------------------------------- scoring
@@ -121,15 +122,15 @@ function score(c, out) {
 
 // ---------------------------------------------------------------- where the answers come from
 async function viaServer(url, model) {
-  const key = arg('key-env') ? process.env[arg('key-env')] : '', think = !!arg('think'), remote = /openrouter/.test(url);
+  const key = arg('key-env') ? process.env[arg('key-env')] : '', effort = arg('effort'), think = !!arg('think') || !!effort, remote = /openrouter/.test(url);
   return async (msgs, s) => {
-    const body = { model: model || undefined, messages: msgs, max_tokens: s.max + (think ? 1500 : 0), temperature: s.t, stream: true, ...(remote ? { reasoning: { enabled: think } } : { chat_template_kwargs: { enable_thinking: think } }) };   // (as agent-brain.js generateEndpoint)
-    const t0 = performance.now(); let first = null, text = '';
+    const body = { model: model || undefined, messages: msgs, max_tokens: s.max + (think ? 1500 : 0), temperature: s.t, stream: true, ...(remote ? { reasoning: { enabled: think } } : { chat_template_kwargs: { enable_thinking: think, ...(effort ? { reasoning_effort: effort } : {}) } }) };   // (as agent-brain.js generateEndpoint)
+    const t0 = performance.now(); let first = null, text = '', thought = '', timings = null;
     const res = await fetch(url.replace(/\/$/, '') + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
     if (!res.ok) throw new Error(res.status + ' ' + (await res.text()).slice(0, 200));
     const dec = new TextDecoder(); let buf = '';
-    for await (const part of res.body) { buf += dec.decode(part, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; let d; try { d = JSON.parse(l.slice(5)); } catch { continue; } const x = d.choices?.[0]?.delta?.content || ''; if (x && first == null) first = performance.now() - t0; text += x; } }
-    return { text, first, ms: performance.now() - t0 };
+    for await (const part of res.body) { buf += dec.decode(part, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; let d; try { d = JSON.parse(l.slice(5)); } catch { continue; } if (d.timings) timings = d.timings; thought += d.choices?.[0]?.delta?.reasoning_content || ''; const x = d.choices?.[0]?.delta?.content || ''; if (x && first == null) first = performance.now() - t0; text += x; } }
+    return { text, first, ms: performance.now() - t0, ...(thought ? { thought: thought.length } : {}), ...(timings ? { tokS: +(timings.predicted_per_second || 0).toFixed(1), tokens: timings.predicted_n } : {}) };
   };
 }
 async function viaPage(port) {   // the game page's own client (window.tablefolkLLM): the brain in this browser, with the game's queue and settings
@@ -185,7 +186,7 @@ else for (const c of cases) {
   for (let i = 0; i < (s.t === 0 ? 1 : tries); i++) {   // (greedy: the same answer every time)
     let r; try { r = await ask(msgs, s); } catch (e) { r = { text: '', error: String(e.message || e).slice(0, 160), ms: null, first: null }; }
     const v = r.error ? { ok: false, why: 'ERROR ' + r.error, format: false } : score(c, r.text);
-    rows.push({ id: c.id, kind: c.kind, held: !!c.held, ...v, first: r.first == null ? null : Math.round(r.first), ms: r.ms == null ? null : Math.round(r.ms), out: r.text.slice(0, 2000) });
+    rows.push({ id: c.id, kind: c.kind, held: !!c.held, ...v, first: r.first == null ? null : Math.round(r.first), ms: r.ms == null ? null : Math.round(r.ms), out: r.text.slice(0, 2000), ...(r.thought ? { thought: r.thought } : {}), ...(r.tokS ? { tokS: r.tokS, tokens: r.tokens } : {}) });
   }
   const mine = rows.filter(r => r.id === c.id); console.log(`${mine.filter(r => r.ok).length}/${mine.length}  ${c.id.padEnd(22)} ${String(med(mine.map(r => r.ms))).padStart(6)} ms  ${mine.find(r => !r.ok)?.why || ''}`.slice(0, 200));
 }

@@ -4,6 +4,7 @@
 //   node tools/qa/beside-test.mjs --run=off                                         the game alone (stop the server first)
 //   node tools/qa/beside-test.mjs --run=on --url=http://127.0.0.1:8080/v1 --model=m the server idle, then writing
 //   node tools/qa/beside-test.mjs --run=own --url=... --model=m                     the server IS the characters' brain (it must allow the page's origin)
+//     [--effort=low]  (a model that always thinks)
 //     [--cdp=9223] [--world=keeper-lair] [--gfx=high] [--seconds=20] [--size=1920x1080] [--shots=<dir>]
 // Prints one JSON line a phase: frames a second, frame time p50 / p95 / worst, graphics memory (peak of the phase, MiB,
 // the whole card), and for "writing": tokens a second, first token, over back-to-back game prompts.
@@ -39,12 +40,12 @@ const write = async on => {   // one answer after another, the length of a game 
   const { readFileSync } = await import('node:fs'), m = readFileSync(new URL('../../app/agency.js', import.meta.url), 'utf8').match(/const BUSY_SYS = (\[[\s\S]*?\n  \])\.join/), rules = Function('return ' + m[1])().join('\n');
   const firsts = [], rates = []; let n = 0, bad = 0;
   while (on()) {
-    const t0 = performance.now(); let first = null, last = null, count = 0, usage = null;
+    const t0 = performance.now(); let first = null, last = null, count = 0, usage = null, own = null;   // own: the server's figure (llama.cpp), right for a model that thinks first
     try {
-      const r = await fetch(URL0 + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000), body: JSON.stringify({ model: arg('model'), stream: true, stream_options: { include_usage: true }, max_tokens: 160, temperature: .7, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'system', content: rules }, { role: 'user', content: `Day ${++n}. A traveller asks: "Tell me the whole story of number ${n * 37} on your list of troubles." Answer in eight sentences.` }] }) });
+      const r = await fetch(URL0 + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000), body: JSON.stringify({ model: arg('model'), stream: true, stream_options: { include_usage: true }, max_tokens: 160 + (arg('effort') ? 400 : 0), temperature: .7, chat_template_kwargs: { enable_thinking: false, ...(arg('effort') ? { reasoning_effort: arg('effort') } : {}) }, messages: [{ role: 'system', content: rules }, { role: 'user', content: `Day ${++n}. A traveller asks: "Tell me the whole story of number ${n * 37} on your list of troubles." Answer in eight sentences.` }] }) });
       const dec = new TextDecoder(); let buf = '';
-      for await (const part of r.body) { buf += dec.decode(part, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; const d = JSON.parse(l.slice(5)); if (d.usage) usage = d.usage; if (d.choices?.[0]?.delta?.content) { first ??= performance.now() - t0; last = performance.now() - t0; count++; } } }
-      const toks = usage?.completion_tokens || count; if (first != null && last > first) { firsts.push(first); rates.push(toks / ((last - first) / 1000)); }
+      for await (const part of r.body) { buf += dec.decode(part, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; const d = JSON.parse(l.slice(5)); if (d.usage) usage = d.usage; if (d.timings) own = d.timings.predicted_per_second; if (d.choices?.[0]?.delta?.content) { first ??= performance.now() - t0; last = performance.now() - t0; count++; } } }
+      const toks = usage?.completion_tokens || count; if (first != null && last > first) { firsts.push(first); rates.push(own || toks / ((last - first) / 1000)); }
     } catch (e) { bad++; if (bad > 3) break; }
   }
   const med = a => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
