@@ -60,8 +60,8 @@ Some worlds are whole games built from packages:
 
 - **God of Ashford**: you have no body; you are the village's god. Answer
   prayers, send signs, make demands ([the God game](/guide/reference/god)).
-- **The Keeper's Lair**: dig a dungeon, build rooms, pay your creatures,
-  smash the heroes ([the Keeper game](/guide/reference/keeper)).
+- **Apprentice of Malice**: your villain school's final exam: dig a dungeon, build rooms, pay your creatures,
+  send the heroes home ([the Keeper game](/guide/reference/keeper)).
 - **Hearth Spirit**: you are the spirit of the hearth: mark work, give
   orders, make demands.
 - **Thornfield**: living off the land: thirst and water, foraging, planting,

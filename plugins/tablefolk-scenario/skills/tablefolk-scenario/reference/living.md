@@ -649,7 +649,7 @@ What characters can do with each other and the world (besides talking):
 ## Showcase worlds
 
 The welcome screen (`app/welcome.js`) lists `scenarios/showcase.json`:
-since 2026-12-18 only The Keeper's Lair (a world is listed once it has passed
+since 2026-12-18 only Apprentice of Malice (`keeper-lair`) (a world is listed once it has passed
 QA). The earlier worlds (`hearthvale`, `frontier-outpost`, `goblin-bakery`...)
 are still in `scenarios/` and their short links work. Entries are
 `{ "file", "title", "pitch", "who": [body names for the card], "tags" }`.

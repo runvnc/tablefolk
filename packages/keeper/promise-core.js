@@ -22,7 +22,7 @@
 //   agrees(line) / refuses(line): does a spoken line say yes / no (a model's reply checked against the decision)
 export const ACTS = ['guard', 'patrol', 'follow', 'go', 'fetch', 'train', 'study', 'craft', 'rest', 'eat', 'attack', 'hide', 'idle', 'show'];
 const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, '').replace(/\bdont\b/g, "don't").replace(/\bcant\b/g, "can't").replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-const FOE = /\b(hero(?:es|s)?|knights?|adventurers?|mages?|enem(?:y|ies)|foes?|intruders?|invaders?|attackers?|raiders?|do-gooders?)\b/;
+const FOE = /\b(hero(?:es|s)?|knights?|adventurers?|mages?|enem(?:y|ies)|foes?|intruders?|invaders?|attackers?|raiders?|do-gooders?|inspectors?|prefects?)\b/;
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------- who and where the words name
@@ -70,7 +70,7 @@ function unwrap(t, ctx) {
 
 // ---------------------------------------------------------------- when, until, for how long
 const ARRIVE = `(?:comes?|shows? up|attacks?|arrives?|appears?|(?:gets?|breaks?|walks?|wanders?|come|comes) in(?:side)?|enters?|invades?|turns? up|approach(?:es)?|is (?:here|near|coming|about|spotted|seen)|are (?:here|near|coming|about|spotted|seen)|gets? (?:close|near|here))`;
-const FOES = `(?:(?:there (?:is|are) )?(?:(?:a|an|the|any|some|more|those|these|one|you see (?:a|any|the|some)?|we (?:are|get)|we're) )*(?:hero(?:es|s)?|knights?|adventurers?|mages?|enem(?:y|ies)|foes?|intruders?|invaders?|attackers?|raiders?|do-gooders?|someone|anyone|anybody|somebody|attacked|raided|they))`;
+const FOES = `(?:(?:there (?:is|are) )?(?:(?:a|an|the|any|some|more|those|these|one|you see (?:a|any|the|some)?|we (?:are|get)|we're) )*(?:hero(?:es|s)?|knights?|adventurers?|mages?|enem(?:y|ies)|foes?|intruders?|invaders?|attackers?|raiders?|do-gooders?|inspectors?|prefects?|someone|anyone|anybody|somebody|attacked|raided|they))`;
 const WHEN = [
   [new RegExp(`\\b(?:if|when|whenever|once|as soon as|in case|should|the (?:moment|next time)|next time|every time|any ?time)\\s+(?:ever\\s+)?${FOES}(?:\\s+(?:ever|do|does|should|try to|tries to|dares? to))?(?:\\s+${ARRIVE})?(?:\\s+(?:again|the dungeon|our dungeon|here|through the (?:gate|portal)|(?:near|to|at|for|into|close to) (?:the |my |our )?(?:\\w+)))?`), 'heroes'],
   [/\b(?:when|if|whenever|once) (?:you(?:'re| are| get| feel)|you) (?:feel |get )?(?:hungry|starving|peckish)\b/, 'hungry'],
@@ -80,7 +80,7 @@ const WHEN = [
 ];
 const UNTIL = [
   [new RegExp(`\\b(?:until|till|til|unless)\\s+${FOES}(?:\\s+(?:${ARRIVE}))`), 'heroes'],
-  [/\b(?:until|till|til|while|as long as) (?:the |all |all the |every |those |any )*(?:hero(?:es)?|enem(?:y|ies)|knights?|intruders?|fight|raid|battle|danger|they)\w* (?:is|are|'re|has|have|goes?|leaves?|dead|gone|over|about|here)\b(?: (?:all )?(?:gone|dead|over|left|away|here|about|defeated|beaten|passed|in the dungeon))?/, 'clear'],
+  [/\b(?:until|till|til|while|as long as) (?:the |all |all the |every |those |any )*(?:hero(?:es)?|enem(?:y|ies)|knights?|intruders?|inspectors?|prefects?|raiders?|fight|raid|battle|danger|they)\w* (?:is|are|'re|has|have|goes?|leaves?|dead|gone|over|about|here)\b(?: (?:all )?(?:gone|dead|over|left|away|here|about|defeated|beaten|passed|in the dungeon))?/, 'clear'],
   [/\b(?:until|till|til) (?:it(?:'s| is) )?(?:the )?(?:morning|dawn|sunrise|daylight|tomorrow)\b|\b(?:for|all|through) (?:the )?night\b/, 'day'],
   [/\b(?:until|till|til) (?:it(?:'s| is) )?(?:the )?(?:night(?:fall)?|evening|dusk|dark|bedtime)\b|\ball day\b/, 'night'],
   [/\b(?:until|till|til) (?:i|we|you(?:'re| are)?|further|told|then)\b[^,.;]*/, null],
@@ -108,7 +108,7 @@ const R = {
   keepsafe: /^keep(?:ing)? (.+?) safe(?:ty)?\b/,
   post: /^(?:be|get|station yourself|post yourself|position yourself|plant yourself|take (?:up )?(?:a |your )?(?:post|position|place)) (?:at|by|near|in|beside|outside|in front of) (.+)$/,
   patrol: /^(?:patrol|patrolling|mak(?:e|ing) (?:the |your )?rounds|do(?:ing)? (?:the |your )?rounds|pac(?:e|ing)|march(?:ing)? (?:between|back and forth)|(?:walk|go|run|move|march)(?:ing)? (?:back and forth|up and down|to and fro|between|around|round|about|the rounds|the corridors|the halls))\b\s*(.*)$/,
-  follow: /^(?:(?:follow|accompany|escort|shadow|tail)(?:ing)?|(?:stay|stick|keep|walk|go|travel|remain)(?:ing)? (?:close |near |right )?(?:with|by|near|beside|behind|alongside|next to|after)(?: the side of)?|stick(?:ing)? to|keep(?:ing)? up with|com(?:e|ing) with)\s+(.+)$/,
+  follow: /^(?:(?:follow|accompany|escort|shadow|tail)(?:ing)?|(?:stay|stick|keep|walk|go|travel|remain)(?:ing)? (?:close to|(?:close |near |right )?(?:with|by|near|beside|behind|alongside|next to|after)(?: the side of)?)|stick(?:ing)? to|keep(?:ing)? up with|com(?:e|ing) with)\s+(.+)$/,
   company: /^keep(?:ing)? (.+?) company\b/,
   rest: /^(?:(?:go |get |have |take |catch )?(?:(?:back )?to |some |a |your |in )*(?:rest|sleep|bed|nap|kip|shut-?eye|lie(?:-| )?down|z's)(?:ing)?|rest(?:ing)?|sleep(?:ing)?|nap(?:ping)?|lie down|lying down|turn in|get your head down)\b(.*)$/,
   eat: /^(?:(?:go |get |have |grab )?(?:(?:back )?to |some |a |your |something |yourself )*(?:bite(?: to eat)?|eat|food|meal|dinner|supper|lunch|breakfast|snack|grub)|eat(?:ing)?|feed yourself|fill your belly)\b(.*)$/,
@@ -243,10 +243,13 @@ export function readTask(text, ctx = {}) {
   // one thing, then another
   // "do your rounds: lair, hatchery, then the heart": one round of all of them
   const round = R.patrol.test(t) && allTargets(t, ctx).filter(x => x.place).length > 1 && !/\b(?:then|and) (?:go|guard|rest|sleep|eat|train|fetch|bring|wait|stay|attack)\b/.test(t);
-  const parts = round ? [t.replace(/:/g, ' ').replace(/[,;]|\bthen\b/g, ' and ').replace(/(\s+and)+\s+/g, ' and ')] : t.split(/\s*(?:,?\s*(?:and )?(?:then|after that|afterwards|after which|when (?:that'?s|you'?re|you are) done)\b,?|;|\.\s)\s*|\s*,\s*(?:and\s+)?(?=(?:go|come|guard|protect|defend|watch|patrol|follow|rest|sleep|eat|train|fetch|bring|wait|stay|attack|fight|hide|stand|study|report)\b)|\s+and\s+(?=(?:go|come|guard|protect|defend|watch|patrol|follow|rest|sleep|eat|train|fetch|bring|attack|fight|hide|stand guard|study|report|get some|protect|kill)\b)/).map(x => x && x.replace(/^[\s,]+|[\s,]+$/g, '')).filter(Boolean).slice(0, 4);
+  const parts = round ? [t.replace(/:/g, ' ').replace(/[,;]|\bthen\b/g, ' and ').replace(/(\s+and)+\s+/g, ' and ')] : t.split(/\s*(?:,?\s*(?:and )?(?:then|after that|afterwards|after which|when (?:that'?s|you'?re|you are) done)\b,?|;|\.\s)\s*|\s*,\s*(?:and\s+)?(?=(?:go|come|guard|protect|defend|watch|patrol|follow|rest|sleep|eat|train|fetch|bring|wait|stay|attack|fight|hide|stand|study|report)\b)|\s+and\s+(?=(?:go|come|guard|protect|defend|watch|patrol|follow|rest|sleep|eat|train|fetch|bring|attack|fight|hide|stand guard|study|report|get some|protect|kill|stop (?:any|every|who|them|the)\w*|block|turn away|turn back|keep out)\b)/).map(x => x && x.replace(/^[\s,]+|[\s,]+$/g, '')).filter(Boolean).slice(0, 4);
   const tasks = []; let bad = null;
   for (const p0 of parts) {
     const w = unwrap(p0, ctx), c = clause(w.t, ctx); asked = asked || w.asked;
+    // "stand at the portal and stop anyone who comes", "stay close to grub and fight beside him": guarding, in two halves
+    { const last = tasks[tasks.length - 1];
+      if (last && (last.act === 'go' && (last.place || last.who) && /^(?:stop|fight|attack|block|kill|catch|hit|turn (?:away|back)|keep out|beat)\b.*\b(?:any|anyone|anybody|whoever|who|them|hero|heroes|intruders?|every|everyone|what|whatever)\b/.test(w.t) || last.act === 'follow' && last.who && last.who !== 'me' && /^fight(?:ing)? (?:beside|alongside|with|next to|by|for) \S+/.test(w.t))) { last.act = 'guard'; continue; } }
     if (c?.do === 'stop') { if (!tasks.length && parts.length === 1) return c; continue; }
     if (c?.act && !c.do) {
       // "stand by the heart and protect it", "go to the portal and guard it": one thing in one place
@@ -314,16 +317,16 @@ export const same = (a, b) => !!a && !!b && a.act === b.act && (a.place || '') =
 
 // ---------------------------------------------------------------- words code cannot read: a model fills the same record
 export function modelPrompt(text, ctx = {}) {
-  const places = (ctx.places || []).filter(p => !p.missing).map(p => p.id), people = (ctx.people || []).map(p => p.id);
+  const names = (ctx.places || []).filter(p => !p.missing).map(p => p.names?.[0] && p.id.replace(/ \d+$/, '') === p.id ? p.names[0] : p.id), core = names.find(n => /furnace|heart/.test(n)) || names[0], people = (ctx.people || []).map(p => p.id);
   return [{ role: 'system', content: 'You sort what an apprentice villain says to one of their creatures into one JSON object. Answer with the JSON only.' },
-    { role: 'user', content: `Places: ${places.join(', ')}.\nPeople: ${people.join(', ') || 'nobody else'}.\nThings lying about: food, ${(ctx.things || []).join(', ') || 'nothing'}.
+    { role: 'user', content: `Places: ${names.join(', ')}.\nPeople: ${people.join(', ') || 'nobody else'}.\nThings lying about: food, ${(ctx.things || []).join(', ') || 'nothing'}.
 
 "act" is one of:
 guard (a place or person), patrol (a place), follow (a person), go (to a place or person), fetch (an item to a place or person), train, study, craft, rest, eat, attack (heroes), hide (from heroes), idle, stop (leave off what it is doing), talk (chat, a question, a joke, an insult: nothing to do), cannot (asks for something that is none of these).
 "when" is "heroes" if it should only be done when heroes come, else null.
 
-"make sure nobody pinches my gold" -> {"act":"guard","place":"${places.includes('treasury') ? 'treasury' : 'heart'}","when":null}
-"I am scared the heroes will break my heart" -> {"act":"guard","place":"heart","when":null}
+"make sure nobody pinches my gold" -> {"act":"guard","place":"${names.includes('treasury') ? 'treasury' : core}","when":null}
+"I am scared the heroes will put the ${core} out" -> {"act":"guard","place":"${core}","when":null}
 "you look like you could use a lie-down" -> {"act":"rest"}
 "poor ${people[0] || 'kobold1'} is all alone" -> {"act":"follow","who":"${people[0] || 'kobold1'}"}
 "fly to the moon" -> {"act":"cannot"}

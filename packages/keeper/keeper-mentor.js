@@ -10,6 +10,8 @@
 //   start: { raid: { count, who, name, hp, announce } }, hint, after: seconds to wait first }
 // "done" and goal's {braces}: a stat name, a dotted one (rooms.treasury) and a comparison, joined by && or ||:
 //   "veinsDug >= 2", "rooms.lair >= 9 && creatures >= 1", "lordDown". No code from the scenario is run.
+import { ROOM_LABEL } from './keeper-words.js';
+import { KINDS } from './keeper-core.js';
 export const PERSONA = 'You are the Headmaster of the Academy of Malice: an ancient, dry, sardonic schoolmaster of evil who trains apprentice villains. You grade, scold, and now and then grudgingly praise. Dark humour, never cruel to the player, never more than PG-13. You call the player "apprentice". Never break character, never mention being an AI, never use lists or stage directions.';
 
 // ---- the tiny condition language (no eval)
@@ -40,10 +42,14 @@ export function createMentor(ctx) {
     m.style.cssText = '';
     // between the powers on the left and the chat box on the right: centred, it ran under the chat box and the
     // first lesson could not be read (1280 wide; QA, 2026-12-18)
-    const L = (document.getElementById('powerBar')?.getBoundingClientRect().right || 0) + 12, D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(),
-      R = Math.min(D?.width ? D.left : innerWidth, S?.width && S.left > L + 340 && S.left < innerWidth - 40 ? S.left : innerWidth) - 12;   // (and clear of an open side panel: Messages lay over his box)
+    // an open side panel (Messages, on the left) counts too; and where the gap is too narrow for a readable box it
+    // stands at the left above the bars, over the rock: in the middle it hid the very creatures it talked about (2026-12-19)
+    const D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(), panel = S?.width && S.right > 80 ? S.right : 0,
+      bar = document.getElementById('powerBar')?.getBoundingClientRect().right || 0, R = (D?.width ? D.left : innerWidth) - 12;
+    let L = Math.max(bar, panel) + 12;
+    if (R - L < 500) L = (panel || 6) + 12;
     let c = m.getBoundingClientRect();
-    if (c.left < L || c.right > R) { const w = Math.min(c.width, R - L); m.style.boxSizing = 'border-box'; m.style.width = Math.max(340, w) + 'px'; m.style.left = Math.max(L, R - w) + w / 2 + 'px'; }
+    if (c.left < L || c.right > R || L < bar) { const w = Math.max(340, Math.min(L < bar ? 540 : c.width, R - L)); m.style.boxSizing = 'border-box'; m.style.width = w + 'px'; m.style.left = (L < bar ? L : Math.max(L, R - w)) + w / 2 + 'px'; }
     let r = m.getBoundingClientRect(), lift = 0;
     for (const id of ['tfPickBar', 'powerBar']) {
       const b = document.getElementById(id); if (!b || b.hidden) continue;
@@ -55,7 +61,7 @@ export function createMentor(ctx) {
   function mount() {
     if (root) return;
     root = document.createElement('div'); root.id = 'kMentor';
-    root.innerHTML = `<div class="kObj" title="The current lesson (click to read it again)"></div><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="ask">Ask</button><button type="button" data-k="close" title="close (click the lesson at the top to read it again)" aria-label="close">✕</button></div></div></div>`;
+    root.innerHTML = `<div class="kObj" title="The examination question (click to read it again)"></div><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="ask">Ask</button><button type="button" data-k="close" title="close (click the question at the top to read it again)" aria-label="close">✕</button></div></div></div>`;
     document.body.appendChild(root);
     dodgeTimer = setInterval(dodge, 250);
     root.querySelector('.kObj').onclick = () => { const l = cur(); if (l) say(fillStats(l.say, ctx.stats()), { show: l.show }); };
@@ -83,8 +89,8 @@ export function createMentor(ctx) {
   function objective() {
     if (!root) return;
     const l = cur(), el = root.querySelector('.kObj');
-    if (!l || done) { el.innerHTML = done ? `<b>${esc(realm || 'The dungeon')}</b> is yours.` : ''; return; }
-    el.innerHTML = `📜 <b>Lesson ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}`;
+    if (!l || done) { el.innerHTML = done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
+    el.innerHTML = `📜 <b>Question ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}`;
   }
   function say(text, { show = null, quiet = false, q = null } = {}) {
     mount();
@@ -170,25 +176,25 @@ export function createMentor(ctx) {
   }
   function situation() {
     const st = ctx.stats(), l = cur();
-    return `The apprentice's dungeon now: ${st.summary || ''}\nThe current lesson: ${l ? fillStats(l.goal, st) + (l.hint ? ' (how: ' + fillStats(l.hint, st) + ')' : '') : 'none: the realm is won'}.\nRules the apprentice can use: ${ctx.rulesText?.() || ''}`;
+    return `The apprentice's dungeon now: ${st.summary || ''}\nThe current lesson: ${l ? fillStats(l.goal, st) + (l.hint ? ' (how: ' + fillStats(l.hint, st) + ')' : '') : 'none: the examination is passed'}.\nRules the apprentice can use: ${ctx.rulesText?.() || ''}`;
   }
   // no model (or it failed): the common questions answered in code, not with the lesson again
   const PLAIN = [
-    [/\b(who|what)\b.*\b(attack|enem|hero|fight|coming|danger)|\bhero(es)?\b/, 'Heroes, apprentice. Shiny, smug, and after your heart. They come by the gate once I judge you worth killing. Creatures fight them; kobolds merely scream.'],
-    [/\b(win|goal|point|objective|finish|beat|purpose)\b/, 'Finish my lessons, keep the heart beating, and strike down the lord of this realm when he comes. Then it is yours.'],
-    [/\b(lose|die|heart)\b/, 'The heart is you. If the heroes break it, you are finished, and I shall have to fill in a form.'],
-    [/\bgold|money|rich\b/, 'Gold is the glittering rock. Mark it with \u25a6 Mark, or tell a kobold to dig it out. A treasury holds what the heart cannot.'],
+    [/\b(who|what)\b.*\b(attack|enem|hero|fight|coming|danger)|\bhero(es)?\b/, 'Heroes, apprentice. Shiny, smug, and after your furnace. They come by the front gate once I judge you worth the bother. Creatures fight them; kobolds merely scream.'],
+    [/\b(win|goal|point|objective|finish|beat|purpose)\b/, 'Finish my lessons, keep the furnace lit, and strike down the Inspector when he comes. Then you pass, and I have to shake your hand.'],
+    [/\b(lose|die|heart|furnace|fail)\b/, 'The furnace keeps the Academy warm and you enrolled. If the heroes put it out, you fail, and I shall have to fill in a form.'],
+    [/\bgold|money|rich\b/, 'Gold is the glittering rock. Mark it with \u25a6 Mark, or tell a kobold to dig it out. A treasury holds what the furnace cannot.'],
     [/\b(pay|wages?|salary)\b/, 'Creatures expect wages on pay day. Pay them with \ud83d\udcb0 Pay wages, or watch them leave through the door you dug.'],
-    [/\b(creature|goblin|servant|recruit|portal)/, 'Creatures come through the portal once it opens into your dungeon, and only for a bed and a meal: a lair and a hatchery.'],
+    [/\b(creature|goblin|servant|recruit|portal)/, 'Creatures come through the portal once it opens into your dungeon, and only for a bed and a meal: a dormitory and a canteen.'],
     [/\b(slap|hand|pick up)\b/, 'The Hand lifts your creatures and drops them where you please. A slap makes them work faster and like you less.'],
   ];
   const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
   async function ask(q) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
     root.querySelector('.kText').innerHTML = `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false;
-    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🚩 Call to arms, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the heart").`, 160);
+    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, ✋ Hand, 👋 Slap, ✚ Heal, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
     const l = cur(), known = t ? null : plain(q);
-    say(t || known || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have won this realm. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true });
+    say(t || known || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));
     return t;
   }
@@ -197,15 +203,15 @@ export function createMentor(ctx) {
   function fall() { done = true; hideMsg(); objective(); }
   async function event(e) {
     if (done && e.what !== 'won') return;
-    const what = { room: `the apprentice finished a ${e.kind} of ${e.size} squares`, arrived: `a ${e.kind} named ${e.id} came through the portal`, left: `${e.id} left the dungeon in disgust`, council: e.phase === 'end' ? `the creatures held a council about unpaid wages and voted to ${e.outcome}` : null, fallen: null, payday: `pay day came: the creatures want ${e.owed} gold`, paid: `the apprentice paid ${e.gold} gold in wages`, missed: `the apprentice missed pay day`, torture: e.text || null, confessed: e.text || null, converted: e.text || null, died: e.text || null }[e.what];
+    const what = { room: `the apprentice finished a ${ROOM_LABEL[e.kind] || e.kind} of ${e.size} squares`, arrived: `a ${KINDS[e.kind]?.label || e.kind} named ${e.id} came through the portal`, left: `${e.id} left the dungeon in disgust`, council: e.phase === 'end' ? `the creatures held a staff meeting about unpaid wages and voted to ${e.outcome}` : null, fallen: null, payday: `pay day came: the creatures want ${e.owed} gold`, paid: `the apprentice paid ${e.gold} gold in wages`, missed: `the apprentice missed pay day`, torture: e.text || null, confessed: e.text || null, converted: e.text || null, died: e.text || null }[e.what];
     if (!what || performance.now() - lastRemark < 50000 || open) return;
     lastRemark = performance.now();
     const t = await speak(`${situation()}\n\nJust now: ${what}.\nRemark on it to the apprentice in one short sentence (at most 25 words): a dry, wicked aside or a grudging grade.`, 60, 10000);
     if (t && !open) say(t, { quiet: true });
   }
   async function reportCard(st) {
-    const t = await speak(`The apprentice has just conquered the realm of ${realm}. Their record: ${st.summary}. Gold dug: ${st.goldDug}. Creatures that came: ${st.arrived}; left in disgust: ${st.left}. Heroes struck down: ${st.heroesDown}. Pay days paid: ${st.paid}, missed: ${st.missed}. Slaps: ${st.slaps}.\nWrite the apprentice's report card: a letter grade (A to F, be honest) and three short sentences of verdict, in character.`, 170, 20000);
-    return t || `Grade: ${st.missed ? 'C' : st.left ? 'B' : 'A'}. ${realm} is yours, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes went into the ground. Adequate.`;
+    const t = await speak(`The apprentice has just passed the practical examination: the Inspector from ${realm}, the school for heroes, is beaten. Their record: ${st.summary}. Gold dug: ${st.goldDug}. Creatures that came: ${st.arrived}; left in disgust: ${st.left}. Heroes struck down: ${st.heroesDown}. Pay days paid: ${st.paid}, missed: ${st.missed}. Slaps: ${st.slaps}.\nWrite the apprentice's report card: a letter grade (A to F, be honest) and three short sentences of verdict, in character.`, 170, 20000);
+    return t || `Grade: ${st.missed ? 'C' : st.left ? 'B' : 'A'}. You have beaten ${realm || 'them'}, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes sent home in a sack. Adequate.`;
   }
   function start(scn) {
     mount();

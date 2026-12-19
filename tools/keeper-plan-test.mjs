@@ -6,7 +6,7 @@ const scn = JSON.parse(fs.readFileSync(new URL('../scenarios/keeper-lair.json', 
 const grid = scn.grid, gh = grid.length, gw = grid[0].length, cx = Math.floor((gw - 1) / 2), cz = Math.floor((gh - 1) / 2);
 const at = (x, z) => { const c = cx - x, r = z + cz; return grid[r]?.[c] ?? '#'; };
 const places = scn.places.map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 }));
-const inPlace = (x, z) => places.some(p => ['heart', 'portal', 'hero_gate'].includes(p.id) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1);
+const inPlace = (x, z) => places.some(p => ['heart', 'portal', 'hero_gate'].includes(p.kind) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1);
 const map = { places, bounds: { x0: cx - gw + 1, x1: cx, z0: -cz, z1: gh - 1 - cz },
   isRock: (x, z) => '#g'.includes(at(x, z)), isVein: (x, z) => at(x, z) === 'g',
   isEdge: (x, z) => { const c = cx - x, r = z + cz; return r <= 0 || c <= 0 || r >= gh - 1 || c >= gw - 1; },
@@ -20,7 +20,7 @@ const P = t => parseOrder(t, { places });
 ok('orders are orders', ['dig out the gold east of the heart', 'kobold1, dig out the gold just east of the heart, and then build me a treasury there', 'build a library', 'make a 3 by 3 library next to the treasury', 'tunnel to the portal', 'mine the gold'].every(isOrder));
 ok('questions and chatter are not', !['what are you doing?', 'hello kobold', 'how much gold do we have?', 'good work'].some(isOrder));
 let i = P('dig out the gold east of the heart');
-ok('gold east of the heart', i?.act === 'gold' && i.near === 'heart' && i.side === 'e', JSON.stringify(i));
+ok('gold east of the heart', i?.act === 'gold' && i.near === 'furnace' && i.side === 'e', JSON.stringify(i));
 let r = plan(i, map);
 ok('  -> vein squares east (-x) of the heart, with a tunnel', r.dig.length > 0 && r.dig.filter(c => map.isVein(c.x, c.z)).every(c => c.x < 0) && r.dig.every(c => map.isRock(c.x, c.z)), r.text || r.error);
 i = P('make a 3 by 3 library next to the treasury');
@@ -36,7 +36,7 @@ i = P('build a big treasury west of the heart');
 r = plan(i, map);
 ok('a big treasury west of the heart -> 4x4 west (+x), dug out of rock where needed', i.kind === 'treasury' && r.room?.cells.length === 16 && r.room.cells.every(c => c.x > 2) && r.dig.length > 0, (r.text || r.error) + ' ' + JSON.stringify(i));
 i = P('dig a tunnel to the hero gate');
-ok('a tunnel to the hero gate', i?.act === 'tunnel' && i.to === 'hero_gate' || i?.to === 'gate', JSON.stringify(i));
+ok('a tunnel to the hero gate', i?.act === 'tunnel' && i.to === 'front_gate' || i?.to === 'gate', JSON.stringify(i));
 i = P('dig west of the heart');
 r = plan(i, map);
 ok('dig west of the heart: 3x3 of solid rock west (+x)', i?.act === 'dig' && r.dig.length === 9 && r.dig.every(c => c.x > 0), (r.text || r.error) + ' ' + JSON.stringify(i));
@@ -51,5 +51,12 @@ ok('  and it knows what was forbidden', forbids('do not dig a tunnel to the port
 ok('40 by 40 is refused, not shrunk', /too big/.test(plan(P('build a 40 by 40 treasury in the cavern'), map).error));
 r = plan(P('build a 9 by 9 treasury in the cavern'), map); ok('9 by 9 in the cavern: by the cavern or refused', r.error || r.room.cells.some(c => Math.abs(c.x + 9) < 9), r.error || r.text);
 ok('bedrock is refused', /bedrock/.test(plan(P('dig through the bedrock at the edge of the map'), map).error));
+// the Academy's words and the old ones mean the same (2026-12-19)
+for (const [a, b] of [['dig out the gold east of the furnace', 'dig out the gold east of the heart'], ['a 3 by 3 dormitory in the cavern', 'a 3 by 3 lair in the cavern'], ['build a canteen in the cavern', 'build a hatchery in the cavern'],
+  ['build a gym next to the furnace', 'build a training room next to the heart'], ['make a detention room', 'make a torture chamber'], ['build a lost property office', 'build a prison'], ['dig a tunnel to the front gate', 'dig a tunnel to the hero gate'], ['dig west of the boiler', 'dig west of the heart']]) {
+  const x = P(a), y = P(b), px = plan(x, map), py = plan(y, map); ok(`"${a}" = "${b}"`, x && JSON.stringify(x) === JSON.stringify(y) && !!px.room === !!py.room && px.dig?.length === py.dig?.length, JSON.stringify([x, y]) + (px.error || ''));
+}
+{ const r = plan(parseModel('{"act":"room","kind":"lost property office","w":3,"h":3,"near":"the furnace","side":"west"}'), map); ok('a model answer in the new words', r.room?.kind === 'prison' && r.room.cells.length === 9, JSON.stringify(r).slice(0, 200)); }
+{ const r = plan(parseModel('{"act":"room","kind":"lair","w":3,"h":3,"near":"heart","side":"west"}'), map); ok('  and in the old ones', r.room?.kind === 'lair' && /dormitory/.test(r.text) && /furnace/.test(r.text), r.text); }
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

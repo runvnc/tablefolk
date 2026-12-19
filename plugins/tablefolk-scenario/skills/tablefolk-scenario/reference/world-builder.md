@@ -234,7 +234,7 @@ workspace below:
 
 - **Choose a world…**: every world that comes with the game, grouped: the
   world you edited last in this browser, the worlds to try (the package
-  games first: Thornfield, The Keeper's Lair, The Night Watch, God of
+  games first: Thornfield, Apprentice of Malice, The Night Watch, God of
   Ashford, Hearth Spirit…), every other world, then tests and demos. A
   package world shows the packages it uses. `/builder/?open=keeper-lair`
   opens one from a link.
