@@ -1367,7 +1367,7 @@ export default function (api) {
         tally.slaps++; note('soaked'); crane?.pour(posOf(g).x, posOf(g).z, () => soak(g)); if (!crane) soak(g);
         return `Cold water for ${title(g)}!`;
       } },
-    heal: { label: 'Heal', icon: '✚', order: 30, target: 'character', cost: { gold: 10 }, cooldown: 3, when: () => mentor.unlocked('heal'), description: 'Heal a creature or kobold to full health.',
+    heal: { label: 'Heal', icon: '✚', order: 30, target: 'character', cost: { gold: 10 }, cooldown: 1, when: () => mentor.unlocked('heal'), description: 'Heal a creature or kobold to full health.',
       run(t) {
         const g = t.who; if (!notHero(g) || g.defeated) return { fail: 'Heal one of your own' };
         try { api.combat.heal(g, 99); } catch {} api.setBrainConfig(g.id, { hp: maxHpOf(g) });
@@ -2089,7 +2089,6 @@ html.keeper-game #chatDock .chat-send-row:not(.dev-only){display:flex;flex-wrap:
 #kStrip{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;pointer-events:none}#kStrip:empty{display:none}#kStrip button{pointer-events:auto;width:auto;flex:0 0 auto;min-width:0;white-space:nowrap;min-height:0;padding:4px 10px;border-radius:9px;border:1px solid #8a6a3a;background:rgba(32,21,14,.94);color:#f3dca8;font:600 12.5px system-ui;cursor:pointer;box-shadow:0 2px 8px #0008}#kStrip button:disabled{cursor:default;opacity:.62}
 #kStrip .pay{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px}#kStrip .late{background:#7a2c12;border-color:#ff9a6a}#kStrip .foe{border-color:#c0503a}#kStrip .ice{background:#1d5a78;border-color:#9fe0ff;color:#eaf8ff}
 #kStrip .kB{display:block;height:5px;margin-top:3px;border-radius:3px;background:#0008;overflow:hidden}#kStrip .kB i{display:block;height:100%;background:#69c85a}#kStrip .foe .kB i{background:#e0503a}
-html.keeper-raid #kMentor .kMsg.now{bottom:auto;top:104px;transform:translateX(-50%) scale(.86);transform-origin:top center}
 .kHp{position:fixed;left:0;top:0;z-index:29;width:44px;height:6px;border-radius:4px;background:#1a0d0a;border:1px solid #0009;box-shadow:0 1px 3px #000a;pointer-events:none;overflow:hidden}.kHp i{display:block;height:100%;background:#69c85a;transition:width .25s}.kHp.foe i{background:#e0503a}
 #kEnd{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(8,4,3,.55)}#kEnd .kCard{width:min(520px,92vw);padding:22px 26px;border-radius:16px;border:1px solid #9a7a44;background:linear-gradient(160deg,#2c1c12,#150d09);color:#f1e2c0;text-align:center;box-shadow:0 12px 50px #000c;font:16px/1.5 Georgia,serif}
 #kEnd .kSeal{margin:0 auto 6px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c)}#kEnd h2{margin:4px 0 8px;color:#ffcf6a;font-size:26px}#kEnd .kNums{display:flex;justify-content:center;gap:22px;margin:14px 0}#kEnd .kNums span{font:12px system-ui;opacity:.85}#kEnd .kNums b{display:block;font:700 22px Georgia,serif;color:#ffe2a8}
