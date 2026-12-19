@@ -89,6 +89,7 @@ export default function (api) {
     if (id === 'midge' && L.egg.where === 'midge') return { x: 1, z: 13 };
     if (id === 'midge' && L.midgeRoad === 'going') return { ...C.HIDES[C.hideFor(L.n)], near: 1.4 };
     if (supperTime() && SEAT[id]) return SEAT[id];
+    const see = L.told[id] && C.EVENTS.find(e => L.told[id][e.id] && m > e.at - 13 && m < e.at + 5); if (see && id !== 'rusk' && !L.crew[id]) return { x: see.loc.x + { pike: -2, hodge: -3 }[id], z: see.loc.z + 1, near: 1.2 };   // told that something will happen, they go and stand there
     if (id === 'rusk' && L.ruskHid) return P.backRoom;
     if (id === 'pike' && L.pikeLooks) return [P.watchHouse, { x: -3, z: -8 }, { x: 4, z: 8 }][Math.floor(m / 9) % 3];
     if (j.haul && L.haul < 1) return { x: a.x + { pike: -1.6, hodge: -1.6, rusk: -2.6 }[id], z: a.z + { pike: -1, hodge: 1, rusk: 0 }[id], near: .9 };
@@ -167,6 +168,7 @@ export default function (api) {
     if (on === false || warp > 1) { warp = 1; W.tablefolkModes?.setSpeed?.(1); return; }
     if (L.phase !== 'evening' || busy()) return;
     const next = [...C.EVENTS.map(e => e.at - 4), C.SUPPER - 2, 21 * 60 - 2, 21 * 60 + 48, 22 * 60 + 28, 23 * 60, 23 * 60 + 28, 23 * 60 + 44].sort((a, b) => a - b).filter(t => t > L.min + 3)[0]; if (!next) return;
+    const e = aim && typeof aim === 'object' && !L.plan && L.min < C.SUPPER_ENDS ? aim : null; if (e && dist(playerPos(), e) > 4.5) { const c = api.freeCell(Math.round(e.x), Math.round(e.z), 3); if (c) go(me(), c, .8); }   // waiting is done where it is going to happen
     warp = 6; warpTo = next; W.tablefolkModes?.setSpeed?.(6);
   }
 
@@ -183,7 +185,8 @@ export default function (api) {
       if (hands.length && L.sheets && !L.saidSheets && you) { L.saidSheets = true; say(hands[0], 'The washing. Somebody take the washing off her first.'); }
       if (L.cow || L.stuck) { /* nobody is going anywhere */ }
       else if (!L.sheets && n && C.haulRate(n)) { if (L.haul < .45 && L.haul + C.haulRate(n) * dm >= .45) { L.stuck = 3; L.stuckFor = 0; things.sound.thump(.6); say(hands[0], { pike: 'Stop, stop. Wheel\'s in a rut. Somebody get behind her.', hodge: 'Wheel\'s stuck. Course it is.', rusk: 'She\'s sat down! Auntie\'s sat down!' }[hands[0]]); } L.haul = Math.min(1, L.haul + C.haulRate(n) * dm); things.creak(); if (L.haul >= 1) { const g = hands[0]; say(g, { pike: 'There. Right there. She can see the whole road from there.', hodge: 'There. Nobody move her. Nobody move *me*.', rusk: 'We did it! We moved a war!' }[g]); ui.toast('Auntie is on the green.'); for (const id of ['pike', 'hodge', 'rusk']) L.jobs[id].haul = false; } }
-      else if (n === 1 && you && !L.saidOne) { L.saidOne = true; say(hands[0], "Two can drag her. Three can drag her *well*. One can't."); }
+      if (L.sheets && hands.length) { L.sheetsFor = (L.sheetsFor || 0) + dm; if (L.sheetsFor > 22) { L.sheets = false; say(hands[0], 'I\'ll do it, then. (The washing goes on the fence.)'); ui.slate(L, C); } }
+      if (n === 1 && you && !L.saidOne) { L.saidOne = true; say(hands[0], "Two can drag her. Three can drag her *well*. One can't."); }
     }
     const made = L.bolts.straight + L.bolts.bent;
     if (L.jobs.hodge.bolt && made < 2 && at('hodge', P.smithy, 1.6)) {
@@ -251,7 +254,7 @@ export default function (api) {
   const brain = () => { try { return !!W.tablefolk?.brainReady?.() && W.tablefolkBrainInfo?.()?.engine !== 'none' && !new URLSearchParams(location.search).has('art') && !!W.tablefolkLLM; } catch { return false; } };
   const clean = t => String(t).replace(/\*/g, '');
   const aloud = t => clean(t).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();   // "(He looks round.)" is shown, not spoken
-  function say(id, line) { const g = typeof id === 'string' ? byId(id) : id; if (!g || !line || g._gone) return; g._said = []; const sp = aloud(line); try { if (sp) api.say(g, sp, true); else W.showSpeechBubble?.(g, clean(line)); } catch (e) { console.warn('[dragon] say', e); } note('say', g.id, line); }
+  function say(id, line) { const g = typeof id === 'string' ? byId(id) : id; if (!g || !line || g._gone) return; g._said = []; for (const b of api.state.bubbles || []) if (b.agent === g) { b.ttl = 0; b.waitVoice = false; } const sp = aloud(line); try { if (sp) api.say(g, sp, true); else W.showSpeechBubble?.(g, clean(line)); } catch (e) { console.warn('[dragon] say', e); } note('say', g.id, line); }
   async function model(sys, user, max = 60) {
     try { const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: max, temperature: .8, agentId: 'dragon', thinking: false, priority: 3 });
       const out = await Promise.race([call, sleep(14000).then(() => null)]); let t = String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
@@ -296,7 +299,7 @@ export default function (api) {
     .filter(x => x[1]).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
   function openSupper() {
     if (W.tablefolkMenu?.active) return; ui.hush(); if (warp > 1) toggleWait(false); ui.talkingTo = 'supper'; const items = planItems();
-    W.tablefolkMenu.open({ id: 'dm_supper', title: 'Supper', text: 'You stand up. It goes quiet, except for Rusk, who is chewing. "A dragon is coming at midnight. This is what we do."', other: true, items: [...items.map(i => ({ ...i, say: i.label.replace(/\s*\(As last night\.\)$/, '') })), { id: 'bye', label: 'Sit down again' }] }, { agentId: 'pike' }).then(r => { if (!r || r.item?.id === 'bye') ui.talkingTo = null; }).catch(() => { ui.talkingTo = null; });
+    W.tablefolkMenu.open({ id: 'dm_supper', title: 'Supper', text: 'You stand up. It goes quiet, except for Rusk, who is chewing. "A dragon is coming at midnight. This is what we do."', other: true, items: [...items.map(i => ({ ...i, set: { dm_pick: i.id }, say: i.label.replace(/\s*\(As last night\.\)$/, '') })), { id: 'bye', label: 'Sit down again' }] }, { agentId: 'pike' }).then(r => { if (!r || r.item?.id === 'bye') ui.talkingTo = null; }).catch(() => { ui.talkingTo = null; });
   }
   async function supperPlan(plan) {
     if (L.phase !== 'evening') return; const was = L, lines = T.supperLines(L, K, plan), yes = lines.filter(l => l.yes && l.id !== 'midge'); L.spoke = true; note('supper', plan, yes.map(l => l.id).join(',')); ui.talkingTo = 'supper';
@@ -481,7 +484,7 @@ export default function (api) {
       L.burned.push(b); (L.fire ||= {})[b] = 1; things.burn(b, q); ui.caption(`${q.name[0].toUpperCase() + q.name.slice(1)} is burning.${L.plan === 'water' ? ' Water!' : ''}`, 3000); const r = byId(b === 'goose' ? 'rusk' : b === 'smithy' ? 'hodge' : 'pike'); if (r) say(r, { goose: 'I think out, now.', smithy: 'My nails!', watch: 'My *log!*' }[b]); await drake.wait(2600); }
     if (L.plan === 'water' && L.burned.length) { const t0 = performance.now(); while (performance.now() - t0 < 22000 && L.burned.length && live(t)) { drake.face(playerPos()); await sleep(500); } }
   }
-  const voice = s => { ui.voice(s); things.sound.growl(); const g = byId('marigold'); if (g) { g._said = []; try { api.say(g, s[0] + s.slice(1).toLowerCase(), true); for (const b of api.state.bubbles || []) if (b.agent === g) b.div.style.visibility = 'hidden'; } catch {} } note('dragon', s); };
+  const voice = s => { ui.voice(s); things.sound.growl(); const g = byId('marigold'); if (g) { g._said = []; try { api.say(g, s[0] + s.slice(1).toLowerCase(), true); for (const b of api.state.bubbles || []) if (b.agent === g) b.div.classList.add('dmHide'); } catch {} } note('dragon', s); };
   // "WHERE?" A menu and a text box; the words are read by dragon-core.js answer(), at every level of AI
   async function parley(t) {
     await drake.toPlayer(playerPos); if (!live(t) || L.dead) return false;
