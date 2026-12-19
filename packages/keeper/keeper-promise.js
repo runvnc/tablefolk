@@ -136,7 +136,7 @@ export function createPromises({ api, game }) {
         const named = id => { const q = ctx.places.find(q => q.id === id); return q ? q.names.some(n => low.includes(` ${n} `)) : low.includes(` ${String(id).replace(/_/g, ' ').toLowerCase()} `); };
         const mine = list.flatMap(x => [x.place, x.to, x.who, x.toWho, x.item, ...(x.places || [])]).filter(x => x && !['here', 'me', 'dungeon', 'food'].includes(x));
         // (every place, person and thing of the task is in it, and no place that is not)
-        const right = (!tasks || mine.every(named)) && (!list.length || !ctx.places.some(q => named(q.id) && !mine.includes(q.id) && !list.some(x => x.places?.[0] === 'dungeon')));
+        const right = (!tasks || mine.every(named) && (tasks[0].when !== 'heroes' || /hero|intruder|\b(they|them|anyone|come|comes)\b/i.test(t))) && (!list.length || !ctx.places.some(q => named(q.id) && !mine.includes(q.id) && !list.some(x => x.places?.[0] === 'dungeon')));
         const fits = t.length > 3 && (tasks ? !refuses(t) && right && (!p || tasks.some(x => x.act === p.act)) : ok ? !p && right : !p && !/\b(yes|aye|of course|right away|at once|gladly|as you (wish|command))\b/i.test(t));
         if (fits) { text = t; by = 'model'; } else if (t) console.info('[promise] line not used:', t);
       } catch (e) { console.warn('[promise] line', e); }
@@ -169,7 +169,7 @@ export function createPromises({ api, game }) {
   function next(g, t, text = '') {
     const list = of(g); if (list[0] !== t) return;
     log(g, 'done', { task: describe(t, ctxFor(g)) }); list.shift();
-    if (list.length) { begin(g, list[0]); badge(g, '📌 ' + describe(list[0], ctxFor(g))); } else book.delete(g.id);
+    if (list.length) { begin(g, list[0]); badge(g, '📌 ' + describe(list[0], ctxFor(g))); } else { book.delete(g.id); const s = kit()?.S(g); if (s) { s.sub = {}; doing(g, s, ''); } }
     if (text) { speaking.add(g.id); try { api.say(g, text, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }
     redraw();
   }
