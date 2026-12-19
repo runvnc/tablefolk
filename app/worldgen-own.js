@@ -172,6 +172,20 @@
   async function isTablefolk(base) {
     try { const r = await fetch(new URL(base).origin + '/app/preflight.js', { signal: AbortSignal.timeout(1500), cache: 'no-store' }); return r.ok && /DEV FLAGS/.test(await r.text()); } catch { return false; }
   }
+  // Reading the list (a plain GET) needs no permission beforehand; a build's JSON POST does: the browser first asks
+  // the server (OPTIONS, the CORS preflight), and a server can allow the one and not the other. So: the same kind of
+  // request with an empty body. Any readable answer (it refuses the body: 400, 422) means builds get through.
+  const postOK = new Map();   // asked once per server and key while it answers yes (the page re-reads the list several times)
+  async function postAllowed(base, key = '', ms = 6000) {
+    const k = normURL(base) + '|' + key;
+    if (!postOK.has(k)) { const p = askPost(base, key, ms); postOK.set(k, p); p.then(ok => { if (ok !== true) postOK.delete(k); }); }
+    return postOK.get(k);
+  }
+  async function askPost(base, key, ms) {
+    try { await fetch(normURL(base) + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) }, body: '{}', signal: AbortSignal.timeout(ms), cache: 'no-store' }); return true; }
+    catch (e) { return e?.name === 'TimeoutError' || e?.name === 'AbortError' ? null : false; }   // null: no answer in time, not known
+  }
+  const postBlocked = base => `the server at ${base} lets this page read its models but not send it work: either it refuses the browser's check before a POST (CORS: it must allow POST requests and the Content-Type and Authorization headers from ${location.origin}), or it fails on every such request`;
   async function probe(base, key = '', ms = 1500) {
     base = normURL(base);
     try { if (new URL(base).origin === location.origin) return { base, status: 'self' }; } catch { return { base, status: 'none' }; }
@@ -324,6 +338,7 @@
     const r = await probe(cfg.baseURL, cfg.apiKey, 4000).catch(() => null);
     if (r?.status === 'key') return `${cfg.baseURL} wants a key: type it under Key`;
     if (r?.status !== 'ok') return text;
+    if (await postAllowed(cfg.baseURL, cfg.apiKey) === false) return postBlocked(cfg.baseURL) + '.';
     return `the server at ${cfg.baseURL} is running and lists its models, but it failed when asked to write with “${cfg.model}”. Often the model does not fit in memory or could not be loaded: look at the server's own window or log for the reason, or pick another (smaller) model.`;
   }
   function parseJSON(text) {
@@ -484,5 +499,5 @@
   const revise = (scenario, request, emit, opts = {}) => opts.agent ? runAgent('', '', emit, scenario, request, opts) : runWith({ scenario, request }, 'change: ' + request, emit, opts);
 
   window.tfOwnModel = { get, set, forgetKey, chooseModel, chosenModel, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL, LOCAL_URL,
-    isHosted, hostKind, access, watchAccess, probe, listModels, detect, why, corsHelp };
+    isHosted, hostKind, access, watchAccess, probe, postAllowed, postBlocked, listModels, detect, why, corsHelp };
 })();

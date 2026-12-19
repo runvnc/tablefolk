@@ -61,7 +61,7 @@ sync)
   (cd "$ROOT" && git ls-files -co --exclude-standard | grep -v '^tools/browser-test/tmp/' > "$STATE/files")
   rsync -az --checksum --files-from="$STATE/files" -e "ssh ${SSHO[*]} -p $P" "$ROOT/" root@"$H":/root/tablefolk/ && echo "synced $(wc -l < "$STATE/files") files"
   printf 'OPENROUTER_API_KEY=%s\n' "$(envval OPENROUTER_API_KEY)" | remote 'cat > /root/tablefolk/.env; chmod 600 /root/tablefolk/.env'
-  remote 'cd /root/tablefolk; pkill -f "^/root/.bun/bin/bun server/server.js"; sleep 1; BREEZE_AUTOSTART=0 setsid -f /root/.bun/bin/bun server/server.js 8000 > /root/server.log 2>&1 < /dev/null; sleep 3; curl -s -o /dev/null -w "server %{http_code}\n" localhost:8000/app/; curl -s localhost:9223/json/version | grep -c Browser | sed "s/^/chrome /"'
+  remote 'cd /root/tablefolk; P=$(ss -ltnp | grep ":8000 " | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2); [ -n "$P" ] && kill $P; sleep 1; BREEZE_AUTOSTART=0 setsid -f /root/.bun/bin/bun server/server.js 8000 > /root/server.log 2>&1 < /dev/null; sleep 3; curl -s -o /dev/null -w "server %{http_code}\n" localhost:8000/app/; curl -s localhost:9223/json/version | grep -c Browser | sed "s/^/chrome /"'
   ;;
 tunnel)
   read -r H P _ < <(hostport)
