@@ -111,7 +111,7 @@ const R = {
   follow: /^(?:(?:follow|accompany|escort|shadow|tail)(?:ing)?|(?:stay|stick|keep|walk|go|travel|remain)(?:ing)? (?:close |near |right )?(?:with|by|near|beside|behind|alongside|next to|after)(?: the side of)?|stick(?:ing)? to|keep(?:ing)? up with|com(?:e|ing) with)\s+(.+)$/,
   company: /^keep(?:ing)? (.+?) company\b/,
   rest: /^(?:(?:go |get |have |take |catch )?(?:(?:back )?to |some |a |your |in )*(?:rest|sleep|bed|nap|kip|shut-?eye|lie(?:-| )?down|z's)(?:ing)?|rest(?:ing)?|sleep(?:ing)?|nap(?:ping)?|lie down|lying down|turn in|get your head down)\b(.*)$/,
-  eat: /^(?:(?:go |get |have |grab )?(?:(?:back )?to |some |a |your |something |yourself )*(?:eat|food|meal|dinner|supper|lunch|breakfast|snack|grub)|eat(?:ing)?|feed yourself|fill your belly)\b(.*)$/,
+  eat: /^(?:(?:go |get |have |grab )?(?:(?:back )?to |some |a |your |something |yourself )*(?:bite(?: to eat)?|eat|food|meal|dinner|supper|lunch|breakfast|snack|grub)|eat(?:ing)?|feed yourself|fill your belly)\b(.*)$/,
   train: /^(?:(?:train|practi[cs]e|spar|exercise|drill|toughen up)(?:ing)?|work(?:ing)? out|(?:get|become|grow)(?:ting|ing)? (?:stronger|tougher|better at fighting)|hit(?:ting)? the (?:dumm(?:y|ies)|gym)|(?:do|get) (?:some |a bit of )?(?:training|practice|exercise)|level(?:ing|ling)? up)\b(.*)$/,
   study: /^(?:(?:study|research|read)(?:ing)?|hit(?:ting)? the books|do (?:some |the )?(?:research|studying|reading))\b(.*)$/,
   craft: /^(?:(?:craft|forge|hammer|manufacture)(?:ing)?|(?:make|making|build|building) (?:me |us |some |a |more |another )*(?:spike )?traps?)\b(.*)$/,
