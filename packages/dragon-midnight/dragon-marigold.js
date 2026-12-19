@@ -13,8 +13,25 @@ export function createMarigold(api, { things, sound }) {
   const idle = () => clip(patience <= 1 ? 'Idle_2' : 'Idle');
   function place(x, z, y) { const d = g(); if (!d) return; delete d.turnMove; W.setCharacterLogicalPosition(d, new B.Vector3(x, 0, z)); if (y != null) { yaw = y; d.root.rotation.y = y; } }
   function hide() { const d = g(); if (!d) return; foot ||= d.footHalf; d.footHalf = null; hidden = true; path = null; want = null; d._gone = true; d.root.setEnabled(false); place(-18, 14, 0); still = false; }
-  function show(x, z, y) { const d = g(); if (!d) return; hidden = false; d._gone = false; d.footHalf = foot; place(x, z, y); d.root.setEnabled(true); sink = sinkTo = 0; idle(); }
+  function show(x, z, y) { const d = g(); if (!d) return; hidden = false; d._gone = false; d.footHalf = foot; place(x, z, y); d.root.setEnabled(true); sink = sinkTo = 0; evenGait(); idle(); }
   const yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  const bones = {}; const bone = n => { const d = g(); if (!d) return null; if (bones.of !== d) { for (const k of Object.keys(bones)) delete bones[k]; bones.of = d; for (const t of d.rigRoot?.getDescendants?.(false) || d.root.getDescendants(false)) bones[t.name] ||= t; } return bones[n] || null; };
+  // His walk clip swings the hind legs half as far again as the fore legs, so one pair always slides: the hind swing is
+  // brought down to the fore legs' pace, once, in the clip's own keys.
+  let evened = null; const HIND = .62;
+  function evenGait() { const d = g(); if (!d || evened === d) return; evened = d; const ag = (d.owned?.groups || []).find(a => /(^|\|)Walk$/.test(a.name)); if (!ag) return; const seen = new Set(); for (const a of d.owned.groups) if (/(^|\|)Walk$/.test(a.name)) for (const ta of a.targetedAnimations) { if (seen.has(ta.animation) || !/^(BackShoulder|BackLeg|BackUpperLeg|BackLowerLeg|IKBackLeg|FFB)/.test(ta.target?.name || '')) continue; seen.add(ta.animation); const keys = ta.animation.getKeys(); if (keys.length < 3) continue;
+      if (keys[0].value.w !== undefined) { const m = keys[0].value.clone(); let n = 1; for (const k of keys.slice(1)) B.Quaternion.SlerpToRef(m, k.value, 1 / ++n, m); ta.animation.setKeys(keys.map(k => ({ frame: k.frame, value: B.Quaternion.Slerp(m, k.value, HIND) }))); }
+      else if (keys[0].value.subtract && /IKBack|FFB/.test(ta.target.name)) { const m = keys.reduce((a2, k) => a2.add(k.value), B.Vector3.Zero()).scale(1 / keys.length); ta.animation.setKeys(keys.map(k => ({ frame: k.frame, value: B.Vector3.Lerp(m, k.value, HIND) }))); } } }
+  // the tail stays on the ground instead of in it: from the root to the tip, any joint whose end would go under is lifted
+  const T8 = [1, 2, 3, 4, 5, 6, 7, 8], tmp = { q: null };
+  function liftTail() {
+    const d = g(); if (!d || hidden) return; const f = (api.state.terrainTopY ?? 0) - sink;
+    for (let i = 0; i < 7; i++) { const a = bone('Tail' + T8[i]), b = bone('Tail' + T8[i + 1]); if (!a || !b) return; a.computeWorldMatrix(true); b.computeWorldMatrix(true); const p = a.getAbsolutePosition(), q = b.getAbsolutePosition(), min = f + .3 - i * .032; if (q.y >= min) continue;
+      const v = q.subtract(p), l = v.length(), h = Math.hypot(v.x, v.z), now = Math.atan2(v.y, h), to = Math.asin(Math.max(-1, Math.min(.9, (min - p.y) / l))), axis = new B.Vector3(-v.z, 0, v.x).normalize(), w = B.Quaternion.RotationAxis(axis, to - now);
+      const W0 = new B.Quaternion(), S0 = new B.Vector3(), P0 = new B.Vector3(); a.parent.getWorldMatrix().decompose(S0, W0, P0); const flip = S0.x * S0.y * S0.z < 0; const inv = B.Quaternion.Inverse(W0); let local = inv.multiply(w).multiply(W0); a.rotationQuaternion ||= B.Quaternion.Identity(); const before = a.rotationQuaternion.clone(); a.rotationQuaternion = local.multiply(before); a.computeWorldMatrix(true); b.computeWorldMatrix(true);
+      if (b.getAbsolutePosition().y < q.y - .001 || Math.abs(b.getAbsolutePosition().y - min) > Math.abs(q.y - min)) { local = inv.multiply(B.Quaternion.Inverse(w)).multiply(W0); a.rotationQuaternion = local.multiply(before); a.computeWorldMatrix(true); b.computeWorldMatrix(true); if (Math.abs(b.getAbsolutePosition().y - min) > Math.abs(q.y - min)) { a.rotationQuaternion = before; a.computeWorldMatrix(true); } } }
+  }
+  const tailObs = api.scene.onAfterAnimationsObservable.add(() => { try { liftTail(); } catch (e) { if (!tmp.said) { tmp.said = true; console.warn('[dragon] tail', e); } } });
   const diff = (a, b) => { const d = a - b; return Math.atan2(Math.sin(d), Math.cos(d)); };
   function frame() {
     const d = g(); if (!d || hidden) return; const dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000), p = pos();
@@ -69,11 +86,13 @@ export function createMarigold(api, { things, sound }) {
     // the first evening: he is already past the gate when the window goes dark
     enterOpening() { show(1, 11, 0); walk(3, 6, .3, 1.5).then(() => walk(6.2, 0, .12, 1.25)).then(() => { want = -Math.PI / 2; sinkTo = .95; }); },
     async atWindow() { const t0 = performance.now(); while (performance.now() - t0 < 14000 && !(still && !path && Math.hypot(pos().x - 6, pos().z) < .7)) await sleep(120); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); },
-    async toPlayer(where) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (api.state.firstPerson && hidden === false && l < 9) { face(p); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
+    async toPlayer(where) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (api.state.firstPerson && hidden === false && l < 9) { face(p); return; } if (p.x < -9 && p.z > -1 && p.z < 9) { await walk(-5.5, 4, .4); want = yawTo(pos(), { x: -14, z: 3 }); clip('Idle_2_HeadLow'); await sleep(600); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
     take() { clip('Eating', false); things.held(g()); }, rest() { clip('Idle_2_HeadLow'); sinkTo = .5; },
     die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
-    leave() { patience = 4; walk(0, 15, .3, 1.3).then(() => hide()); }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
-    dispose() { token++; if (obs) api.scene.onBeforeRenderObservable.remove(obs); hiddenGlow(); },
+    leave(up) { patience = 4; up?.(); walk(0, 15, .3, 1.3).then(() => hide()); },
+    // between his ears: where the small one rides home
+    headTop() { const h = bone('Head'), p = pos(); if (!h) return { x: p.x, y: 3, z: p.z, yaw }; const q = h.getAbsolutePosition(); return { x: q.x + Math.sin(yaw) * .35, y: q.y + .28, z: q.z + Math.cos(yaw) * .35, yaw }; }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
+    dispose() { token++; api.scene.onAfterAnimationsObservable.remove(tailObs); if (obs) api.scene.onBeforeRenderObservable.remove(obs); hiddenGlow(); },
   };
   const hiddenGlow = () => { try { glow?.dispose(); } catch {} glow = null; };
   obs = api.scene.onBeforeRenderObservable.add(frame);
