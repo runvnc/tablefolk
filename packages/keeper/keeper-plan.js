@@ -43,7 +43,11 @@ function roomKind(t) {
   const anchored = h => new RegExp(NEAR.source + '\\s+(?:the\\s+|my\\s+|our\\s+|a\\s+|an\\s+)?(?:new\\s+|old\\s+|big\\s+)?$').test(u.slice(0, h.i));
   return (hits.find(h => !anchored(h)) || hits[0])?.k || null;
 }
+const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+export const bedsIn = n => Math.floor((n || 0) / 4.5);   // (what keeper.js finds room for, about)
 function sizeOf(t) {
+  const b = t.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:\w+ )?(?:beds?|bunks?)\b/), nb = b && (COUNT[b[1]] || +b[1]);
+  if (nb > 2) { const s = Math.ceil(nb * 4.5), w = Math.min(9, Math.ceil(Math.sqrt(s))); return { w, h: Math.min(9, Math.ceil(s / w)), beds: nb }; }
   const m = t.match(/\b(\d{1,2})\s*(?:x|by|×|\*)\s*(\d{1,2})\b/); if (m) return +m[1] > 9 || +m[2] > 9 ? { w: 9, h: 9, error: `${+m[1]} by ${+m[2]} is too big, 9 by 9 is the most we can do` } : { w: Math.max(1, +m[1]), h: Math.max(1, +m[2]) };
   const n = t.match(/\b(\d{1,2}|nine|twelve|sixteen|twenty[- ]?five)\s+(squares|tiles)\b/);
   if (n) { const v = { nine: 9, twelve: 12, sixteen: 16, 'twenty five': 25, 'twenty-five': 25, twentyfive: 25 }[n[1]] || +n[1]; const s = Math.max(1, Math.round(Math.sqrt(v))); return { w: s, h: Math.max(1, Math.round(v / s)) }; }
@@ -53,7 +57,7 @@ function sizeOf(t) {
   return null;
 }
 // ("dig up the gold to the east": that "up" is no side)
-function sideOf(t) { const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
+function sideOf(t) { const r = t.match(/\b(?:right )?(below|under|underneath|beneath|above|left of|right of)\b(?= )/); if (r) return { above: 'n', 'left of': 'w', 'right of': 'e' }[r[1]] || 's'; const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
 // the place the words name (its id, its kind, or "the heart"), the longest match
 function placeIn(t, places, not = null) {
   let best = null;
@@ -84,6 +88,13 @@ export function parseOrder(text, { places = [] } = {}) {
   if (kind) return { act: 'room', kind, ...(size || { w: 3, h: 3 }), near, side };
   return null;
 }
+
+// "wherever it fits", "you choose": any place will do
+export const ANYWHERE = /\b(?:any(?:where|place)(?: at all)?(?: (?:(?:you|it|that|there'?s)[ '\w]{0,24}|with space|free|suitable|sensible|that fits))?|where ?e?ver(?: (?:it|you|there|is|they|that)[ '\w]{0,28})?|(?:you|your) (?:choose|decide|pick|choice)|up to you|i don'?t (?:care|mind) where)\b/;
+// what nobody down there can build: refused, and funnily (a custard moat was a hole far to the west, 2026-12-19)
+const WILD = /\b(moats?|rivers?|lakes?|ponds?|(?:swimming )?pools?|fountains?|waterfalls?|bridges?|drawbridges?|towers?|windows?|gardens?|balcon(?:y|ies)|chimneys?|elevators?|helipads?|statues?|railways?|roller ?coasters?|catapults?|custard|jelly|chocolate)\b/;
+const NO_WILD = { moat: 'A moat, boss? We are kobolds: the last thing we dug that held water was Uncle Pim. Dry rooms and dry tunnels only.', custard: 'Custard is not a building material, boss. We asked, after the last time. Rock we can do.', jelly: 'We tried jelly, boss. It would not hold a torch.', chocolate: 'Chocolate walls, boss? With US in here? They would not see teatime.', window: 'A window, boss? It would look out on rock. We can save you the glass.', bridge: 'A bridge over what, boss? We would have to dig the hole first, and then you would only want a bridge.', tower: 'A tower, boss? There is a roof. It is the whole idea of a dungeon.', garden: 'A garden, boss? The only thing that grows down here is Gorza.', statue: 'We did a statue once, boss. It looked like you. We were asked to stop.' };
+function wild(t) { const m = t.match(WILD)?.[1]; if (!m) return null; const w = m.replace(/ies$/, 'y').replace(/s$/, ''), k = /custard|jelly|chocolate/.test(t) && !/moat/.test(t) ? t.match(/custard|jelly|chocolate/)[0] : w; return { act: 'cannot', what: w, say: /moat/.test(t) && /custard/.test(t) ? 'A custard moat, boss? Lovely on Tuesday. By Friday it is a floor, and the heroes walk in over it with spoons. We dig rock: rooms, tunnels, holes. Nothing with a skin on.' : NO_WILD[k] || `A ${w}, boss? We have picks. We do rooms, tunnels and holes, and the holes are the good ones.` }; }
 
 // ---------------------------------------------------------------- the player's own words, and how sure the reading is
 // readOrder(text, { places }) -> { work, intent, sure, why, known: { kind, near, to } }
@@ -138,6 +149,7 @@ export function readOrder(text, { places = [] } = {}) {
     const hit = Object.entries(PURPOSE).find(([, re]) => re.test(what)); if (hit) return `${prep} the ${ROOM_LABEL[hit[0]]}`;
     vague = `where ${what}`; return m; });
   // (sentence by sentence: "the goblins are yawning all day. give them somewhere to crash")
+  const anywhere = ANYWHERE.test(t); if (anywhere) t = t.replace(ANYWHERE, ' ').replace(/\s+/g, ' ').trim();   // ("put it wherever it fits")
   const parts = t.split(/[.!;:?]+\s+|,\s+|\s-+\s/).filter(x => x.trim());
   const wh = /^(?:\W|so|well|hey|and)*(?:what (?!about)|who|when|how (?!about)|why (?!don'?t|not)|is |are |do |did |does |have you)/.test(parts.at(-1) || '') && /\?\s*$/.test(t);
   // what is asked of their feet or eyes, not their picks: keeper-promise.js reads it
@@ -145,6 +157,7 @@ export function readOrder(text, { places = [] } = {}) {
   // an offer or small talk put as a question ("would you like some soup?", "can you smell the gold?") is no order
   if (/\b(?:can|could|would|will|do|did) (?:you|u|ya) (?:ever |really |still |even )?(?:like|love|care|fancy|enjoy|prefer|want|mind (?:if i|my)|tell|say|believe|see|hear|smell|remember|guess|explain|forgive|sing|eat|taste|share|imagine|feel|think|know|swim|read|count|cook|trust|keep a secret)\b/.test(t) && !/\b(?:build|make|mark|lay|put|set up|create|claim|construct|sort out|turn|get (?:me|us|it|the))\b/.test(t) && !DIG2.test(t)) return none;
   const asks = !wh && (ASKS.test(t) || parts.some(x => ASKS.test(x))), question = wh || /\?\s*$/.test(t) && !/\b(can|could|would|will|wld|cud) (you|u|ya|one of|someone|somebody|we)\b|\bhow about\b|\bwhat about\b|\bwhy (don'?t|not)\b|\bany chance\b|\bmind\b|\blet'?s\b|\bplease\b/.test(t), tells = parts.every(x => TELLS.test(x)) || parts.length < 3 && TELLS.test(t);
+  if (asks && !question && wild(t) && (DIG2.test(t) || BUILD2.test(t) || /\bfill\b/.test(t)) && ![...Object.values(ROOM_WORDS), ...Object.values(PURPOSE)].some(re => re.test(t))) return { ...none, work: true, sure: true, intent: wild(t) };
   let size = sizeOf(t); const noSize = t.replace(/\b\d{1,2}\s*(?:x|by|×|\*)\s*\d{1,2}\b/g, m => '#'.repeat(m.length));
   // two goes at what is named: first everything, to find the landmarks (after a preposition); then, with the landmarks' words
   // blanked out, what is to be made
@@ -295,6 +308,22 @@ function tunnel(map, goals, bounds) {
 function boundsOf(map) { const b = map.bounds; if (b) return b; const xs = map.places.flatMap(p => [p.x0, p.x1]), zs = map.places.flatMap(p => [p.z0, p.z1]); return { x0: Math.min(...xs) - 20, x1: Math.max(...xs) + 20, z0: Math.min(...zs) - 20, z1: Math.max(...zs) + 20 }; }
 const sideName = s => ({ n: 'north', s: 'south', e: 'east', w: 'west' }[s] || '');
 
+// what the words ask for, or the nearest thing that can be kept: smaller, or on another side. `instead` says what could not be
+// done, and then nobody starts before a yes ("nine beds right below the vault" was two beds to the east, 2026-12-19)
+// (where a room with no landmark would stand: ", west of the furnace")
+function beside(cells, map) {
+  const c = cells.reduce((a, q) => ({ x: a.x + q.x / cells.length, z: a.z + q.z / cells.length }), { x: 0, z: 0 });
+  const [p, o] = map.places.filter(p => p.kind !== 'board').map(p => [p, centreOf(p)]).sort((a, b) => Math.hypot(a[1].x - c.x, a[1].z - c.z) - Math.hypot(b[1].x - c.x, b[1].z - c.z))[0] || []; if (!p) return '';
+  const dx = c.x - o.x, dz = c.z - o.z; return `, ${Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 'east' : 'west' : dz < 0 ? 'north' : 'south'} of the ${placeName(p.id, p.kind)}`;
+}
+export function planNear(intent, map) {
+  const r = plan(intent, map); if (intent?.act !== 'room' || intent.error || !r.error) return r;
+  const { w = 3, h = 3 } = intent, label = roomWord(intent.kind), smaller = [[4, 4], [4, 3], [3, 3]].filter(([a, b]) => a * b < w * h);
+  const at = intent.near && placeName(intent.near, map.places.find(p => p.id === intent.near)?.kind), where = at ? `${intent.side ? sideName(intent.side) + ' of' : 'by'} the ${at}` : 'there', size = intent.beds ? `${intent.beds} beds` : `a ${w}×${h} ${label}`;
+  const tries = [...smaller.map(([a, b]) => ({ w: a, h: b })), ...(intent.side ? [{ side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, side: null }))] : []), ...(intent.near ? [{ near: null, side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, near: null, side: null }))] : [])];
+  for (const t of tries) { const i = { ...intent, ...t }, q = plan(i, map); if (!q.error) return { ...q, text: q.text + (i.near ? '' : beside(q.room.cells, map)), instead: `there is no room for ${size} ${where}`, intent: i }; }
+  return r;
+}
 export function plan(intent, map) {
   if (!intent) return { dig: [], room: null, error: 'no order' };
   if (intent.error) return { dig: [], room: null, error: intent.error };
@@ -349,5 +378,5 @@ export function plan(intent, map) {
   const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
   if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
 }

@@ -6782,7 +6782,7 @@ function updateBubbles(dt){
   for(const b of [...state.bubbles]){ b.ttl-=dt; if(b.ttl<=0){ b.div.remove(); state.bubbles=state.bubbles.filter(x=>x!==b); } }
   // Stack a character's bubbles instead of drawing them on top of each other:
   // speech nearest the head (oldest lowest), thoughts above.
-  const stack=new Map();
+  const stack=new Map(), low=new Map(), topPad=window.tablefolkBubbleTop||56;   // (a tall bubble stays under the bar at the top: its first lines were off the page)
   for(const b of [...state.bubbles].sort((a,c)=>(a.thought?1:0)-(c.thought?1:0))){
     const p=project(b.node,1.0), up=stack.get(b.node)||0;
     // the history card lists these lines too, in their place
@@ -6790,7 +6790,8 @@ function updateBubbles(dt){
     const inCard=HIST.who?.root===b.node && !b.thought, gone=b.node?.isEnabled && !b.node.isEnabled(); b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
     // (a speaker in view near the edge: the whole bubble stays on the page)
     const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=0&&p.x<=vw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
-    b.div.style.left=bx+'px'; b.div.style.top=(p.y-42-up)+'px';
+    const bh=b.div.offsetHeight, y0=p.y-42-up, min=(low.get(b.node)??topPad)+bh, by=p.y>=0&&p.y<=window.innerHeight&&y0<min ? (low.set(b.node,min+6),min) : y0;
+    b.div.style.left=bx+'px'; b.div.style.top=by+'px';
     stack.set(b.node,up+b.div.offsetHeight+6);
   }
   updateSpeechHistory(project,stack);

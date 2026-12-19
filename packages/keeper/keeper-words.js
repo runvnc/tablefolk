@@ -66,3 +66,17 @@ export function readFreedom(text) {
   const m = t.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\s+(?:(?:shiny|whole|pieces? of|lovely) )?(?:gold|coins?)\b/), gold = m && !/\byou (?:owe|pay|give) me\b/.test(t) ? NUMS[m[1]] ?? +m[1] : 0;
   return { gold: gold || 0, later: LATER.test(q) };
 }
+
+// what a model wrote for somebody to say -> the spoken words only: no narration around the quotes or in front ("Rattle
+// rattles his jaw. 'I am fine.'"), and whole sentences
+export function spoken(text, name = '', max = 220) {
+  let t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) return '';
+  const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
+  if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
+  t = t.replace(/^["“]|["”]$/g, '').trim();
+  const n = String(name).replace(/\d+$/, '').replace(/_/g, ' ').trim().replace(/[^a-z ]/gi, '');
+  const tells = n && new RegExp(`^(?:the )?(?:${n}|${n.split(' ').pop()}|skeleton|goblin|kobold|he|she) (?:[a-z]+ly )?(?!is\\b|was\\b|has\\b|needs\\b|wants\\b|says no\\b)[a-z]+s\\b(?![^.!?]*\\b(?:i|me|my|you|your|boss)\\b)[^.!?]*[.!?]+\\s*`, 'i');
+  if (tells) for (let i = 0; i < 2 && tells.test(t) && t.replace(tells, '').length > 8; i++) t = t.replace(tells, '');
+  if (t.length > max) { const cut = t.slice(0, max), e = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), /[.!?]$/.test(cut) ? cut.length - 1 : -1); t = e > 30 ? cut.slice(0, e + 1) : cut.replace(/\s+\S*$/, '') + '...'; }
+  return t.trim();
+}

@@ -3,7 +3,7 @@
 //   readNotice(text) -> { text, kinds: [ids], wage, promises: [ids], drawn: 'what it asked for' }
 //   whoComes(notice, { drawn, count, rand }) -> kind | null      (drawn: the kind a room would draw; count(kind): on the staff)
 //   makeApplicant(kind, notice, { rand }) -> { kind, ask, floor, patience, trait, wish, promised: [ids], asked: {} }
-//   haggle(applicant, words) -> { act: 'hired' | 'counter' | 'answer' | 'promise' | 'walk' | 'away', ask, why }
+//   haggle(applicant, words) -> { act: 'hired' | 'counter' | 'answer' | 'promise' | 'unpromise' | 'walk' | 'away', ask, why }
 // A model only words what an applicant says; every number and every yes or no is decided here.
 import { KINDS } from './keeper-core.js';
 import { ROOM_LABEL } from './keeper-words.js';
@@ -38,6 +38,16 @@ export function goldIn(text) {
 }
 // ("or" in what they refuse is not here: "no food" promises nothing)
 const promisesIn = t => { const u = String(t).replace(/\bno (food|meals?|beds?|pies?|canteen|gym|library|lunch(es)?)\b/gi, ' '); return Object.keys(PROMISES).filter(k => PROMISES[k].re.test(u)); };
+// what an interviewer promises, sentence by sentence: a plain question promises nothing, nor does a story about oneself, nor
+// the applicant's own name ("Why did you leave your last job, Grub?" was good food, promised; 2026-12-19)
+const OFFER = /\b(?:i|we)(?:'ll| will| can| could| promise| offer| guarantee| have| throw in|'ve got| got)\b|\byou(?:'ll| will| get| can have|'d get| would get| may have)\b|\bthere(?:'s| is| are| will)\b|\b(?:how|what) about\b|\bwhat if\b|\bplus\b|\bcomes? with\b|\bincluded\b|\bfree\b/i;
+const ASKS = /\?\s*$|^\W*(?:(?:and|so|but|ok|now|well|tell me|say),? )*(?:why|what|how|where|who|when|do|did|does|are|is|was|were|can you|could you|have you|had you|would you)\b/i, STORY = /\b(?:i|we) (?:had|ate|like|love|hate|was|were|am|used|once|never|heard|hear|saw|want|need)\b|\byou (?:look|smell|seem|sound|ate|eat|are|were|had)\b/i;
+export function promised(words, name = '') {
+  const t = String(words || '').replace(/[’‘]/g, "'").replace(name ? new RegExp(`\\b${String(name).replace(/[^a-z0-9]+/gi, '[ _]')}\\b`, 'gi') : /$^/, ' ');
+  return [...new Set((t.match(/[^.!?;]+[.!?;]*/g) || []).filter(s => OFFER.test(s) || !ASKS.test(s) && !STORY.test(s)).flatMap(promisesIn))];
+}
+// "no promises", "I never promised you good food": taken back
+const UNSAID = /\bno promises\b|\b(?:i|we) (?:(?:have|had) )?(?:never|not|didn'?t|did not|haven'?t|don'?t|do not|can'?t|cannot|won'?t) (?:actually |really |ever )*(?:promis\w*|said|say|offer\w*)\b|\b(?:i )?take (?:that|it|the promise|my promise) back\b|\b(?:that|it) (?:was|is|wasn'?t|isn'?t)(?: not)? (?:a|no) promise\b|\bnot promising\b|\bwithout (?:any )?promises\b|\bforget (?:about )?(?:the|that|what i said|my) (?:promis\w*|food|bed|gym|library|workshop)?/i;
 export function readNotice(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
   // ("no orcs", "orcs need not apply": not them)
@@ -97,14 +107,19 @@ export function makeApplicant(kind, notice = {}, { rand = Math.random } = {}) {
 export function haggle(a, words) {
   // no money at all, or work for nothing: an offer of 0, whatever it is wrapped in ("I have no money, but free cheese...
   // deal?" hired a goblin at its full price, 2026-12-19). What is promised with it counts first
-  const t = String(words || '').trim(), broke = BROKE.test(t), n = goldIn(t) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++;
+  const t = String(words || '').trim(), broke = BROKE.test(t), n = goldIn(t) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++; let fresh = [];
   if (AWAY.test(t) && n == null && !ASKING.test(t) && !HIRE.test(t)) return { act: 'away', ask: a.ask, why: ['sent away'] };
   // manners, once each: the right tone takes a coin off, the wrong one costs patience
   const tone = THREAT.test(t) ? 'threat' : FLATTER.test(t) ? 'flattery' : POLITE.test(t) ? 'polite' : null;
   if (tone && !a.asked[tone]) { a.asked[tone] = 1; if (tone === M.likes) { a.ask = Math.max(a.floor, a.ask - 1); a.floor = Math.max(1, a.floor - 1); why.push('liked your tone'); } else if (tone === M.hates) { a.patience--; why.push('did not like your tone'); } }
+  // a promise taken back, or one never made: it comes off, and the price it bought goes up again
+  if (UNSAID.test(t.replace(/[’‘]/g, "'"))) {
+    const some = promisesIn(t).filter(p => a.promised.includes(p)), off = some.length ? some : a.promised.slice();
+    for (const p of off) { a.promised.splice(a.promised.indexOf(p), 1); const worth = p === a.wish ? 2 : 1; a.ask += worth; a.floor += worth; why.push(`no promise of ${PROMISES[p].label}`); }
+    if (off.length && n == null) return { act: 'unpromise', ask: a.ask, off, why };
+  } else
   // something new promised is worth gold, and will be remembered
-  const fresh = ASKING.test(t) && n == null && !/\b(i|we|you('ll| will| get| can have)|there(?:'s| is| are| will))\b/i.test(t) ? [] : promisesIn(t).filter(p => !a.promised.includes(p));
-  for (const p of fresh) { a.promised.push(p); const worth = p === a.wish ? 2 : 1; a.ask = Math.max(1, a.ask - worth); a.floor = Math.max(1, Math.min(a.ask, a.floor - worth)); why.push(`you promised ${PROMISES[p].label}`); }
+  for (const p of fresh = promised(t, a.id).filter(p => !a.promised.includes(p))) { a.promised.push(p); const worth = p === a.wish ? 2 : 1; a.ask = Math.max(1, a.ask - worth); a.floor = Math.max(1, Math.min(a.ask, a.floor - worth)); why.push(`you promised ${PROMISES[p].label}`); }
   if (a.patience <= 0) return { act: 'walk', ask: a.ask, why };
   if (broke && n === 0) {
     // (promises, and a price already down to a coin: some will do it for the love of cheese)
@@ -141,6 +156,7 @@ export function lineFor(a, r, rand = Math.random) {
     case 'hired': return r.generous ? `${g(r.ask)}? I would have taken less. I mean: yes.` : pick([`${g(r.ask)}. Done. Where do I put my bag?`, `${g(r.ask)} it is. My mother will not believe this.`], rand);
     case 'counter': return r.broke ? (list.length ? pick([`${list.at(-1).replace(/^\w/, c => c.toUpperCase())} is very nice. It is not money. ${g(a.ask)} as well.`, `I will take that, and ${g(a.ask)}. A goblin cannot live on kindness; I tried.`.replace('A goblin', 'One')], rand) : pick([`No money? Then I have no arms or legs either. ${g(a.ask)}.`], rand)) : r.why.includes('insulted by the offer') ? `${r.offered ? g(r.offered) : 'That'}? I have been robbed by kinder people. ${g(a.ask)}.` : pick([`Make it ${g(a.ask)} and I'll wipe my feet.`, `I have a family of nine and six are me. ${g(a.ask)}.`], rand);
     case 'promise': return `You promise? I shall remember that. Then I could do it for ${g(a.ask)}.`;
+    case 'unpromise': return pick([`No ${PROMISES[r.off[0]].label}. I had told my mother. Then it is ${g(a.ask)}.`, `I see. I will cross it out. ${g(a.ask)}, and I am keeping the pencil.`], rand);
     case 'walk': return pick(['I have never been so insulted, and I have worked for my uncle. Good day.', 'No. There is a swamp hiring two caves over. Good day.'], rand);
     case 'away': return 'Fine. Keep the pen, I only stole it on the way in.';
     default: return r.about === 'wish' ? `What I really want is ${W}. Promise me that and we can talk about the ${g(a.ask)}.` : r.about === 'truth' ? `Since you ask: ${T.truth}. Still ${g(a.ask)}.` : `${T.boast}. ${g(a.ask)} a pay day.`;
@@ -150,7 +166,7 @@ export function lineFor(a, r, rand = Math.random) {
 export function briefFor(a, r) {
   const T = TRAITS[a.trait], list = a.promised.map(p => PROMISES[p].label).join(', ');
   const must = { greet: `You have just come in.${a.odd ? ` They asked for a ${a.odd} and you are plainly not one: brazen it out.` : ''} Say why you came (the notice${list ? `, which promised ${list}` : ''}), make one absurd boast, and ask for ${a.ask} gold a pay day.`, hired: `You accept the job for ${r.ask} gold a pay day. Say yes, happily or grudgingly.`, counter: r.broke ? `They say they have no money${list ? ` but promise you ${list}` : ''}. That is not enough: you still want ${a.ask} gold a pay day. Say so, and say how you feel about what they offered instead.` : `You refuse that and ask for ${a.ask} gold a pay day instead. Haggle.`,
-    promise: `They promised you something. Say you will hold them to it, and that you would now take ${a.ask} gold.`, walk: 'You are insulted and walk out. Refuse the job and leave.', away: 'They turned you down. Say one wounded parting line.' }[r.act]
+    promise: `They promised you something. Say you will hold them to it, and that you would now take ${a.ask} gold.`, unpromise: r.off ? `They say they do not promise you ${r.off.map(p => PROMISES[p].label).join(' or ')}. Be let down about it, and say you now want ${a.ask} gold a pay day.` : '', walk: 'You are insulted and walk out. Refuse the job and leave.', away: 'They turned you down. Say one wounded parting line.' }[r.act]
     || (r.about === 'wish' ? `They asked what you want. Say that above all you want ${PROMISES[a.wish].label}.` : r.about === 'truth' ? `Answer, letting slip this truth about you: ${T.truth}.` : `Answer, and mention that ${T.boast.replace(/^I\b/, 'you')}. You still want ${a.ask} gold.`);
   return must;
 }
@@ -158,7 +174,7 @@ export function lineOk(line, a, r) {
   const t = String(line || ''); if (t.length < 4 || t.length > 320) return false;
   const nums = (t.toLowerCase().replace(new RegExp(`\\b(${Object.keys(NUM).join('|')})\\b(?=\\s+(gold|coins?))`, 'g'), m => NUM[m]).match(/\b\d+(?=\s*(gold|coins?))/g) || []).map(Number), right = r.act === 'hired' ? r.ask : a.ask;
   if (nums.some(x => x !== right && x !== r.offered)) return false;
-  if ((r.act === 'counter' || r.act === 'greet') && !nums.includes(right)) return false;
+  if ((r.act === 'counter' || r.act === 'greet' || r.act === 'unpromise') && !nums.includes(right)) return false;
   return true;
 }
 // a hire's record beside the core's (R.get(id).job): the promises, to be kept or broken

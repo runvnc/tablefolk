@@ -39,6 +39,13 @@ is('notice wage', H.makeApplicant('goblin', H.readNotice('goblin, 9 gold'), { ra
 { const a = gob({ a: { ask: 7, floor: 4 } }); is('deal? is a question', H.haggle(a, 'deal?').act === 'hired', false); }
 is('free soup is a promise', H.readNotice('WANTED: something huge and grumpy. 4 gold. Free soup, no questions, bring your own club.').promises.includes('food'), true);
 is('no food promises nothing', H.readNotice('Guard wanted. No food.').promises.includes('food'), false);
+// a second blind player (2026-12-19): a question with the applicant's own name in it was "good food" promised, for good
+{ const g = () => gob({ a: { id: 'grub', ask: 5, floor: 3 } });
+  for (const t of ['Grub, why did you leave your last job?', 'Why did you leave your last job, Grub? Be honest with me.', 'Tell me, Grub: what went wrong at the last place?', 'Did they feed you? I had soup for lunch myself.', 'Nice to meet you Grub.', 'Can you cook a pie?']) { const a = g(); H.haggle(a, t); is('no promise: ' + t, a.promised, []); }
+  for (const t of ['How about a hot dinner every day?', 'I will feed you pies, Grub', 'Good food, and lots of it.', 'You get your own bed and three meals', 'Why worry? There will be cake.']) { const a = g(); H.haggle(a, t); is('a promise: ' + t, a.promised.includes('food'), true); }
+  const a = g(); H.haggle(a, 'There will be pies and a bed of your own'); const low = a.ask, r = H.haggle(a, 'No promises, though.'); is('no promises', [r.act, a.promised, a.ask, low], ['unpromise', [], 5, 2]); is('its line has the new price', H.lineOk(H.lineFor(a, r), a, r), true);
+  const b = g(); H.haggle(b, 'There will be pies and a bed of your own'); H.haggle(b, 'I never promised you good food'); is('only that one', b.promised, ['bed']);
+  const c = g(); is('nothing to take back', H.haggle(c, 'No promises.').act, 'answer'); }
 // never below 1, always ends
 for (let i = 0; i < 400; i++) { const a = H.makeApplicant(Object.keys(H.MANNERS)[i % 7], H.readNotice(H.READY[i % 4].text)); let r, k = 0; do { r = H.haggle(a, ['3 gold', 'pies and a bed', 'please', 'why?', '6 gold', 'less?'][Math.floor(Math.random() * 6)]); k++; } while (!/hired|walk/.test(r.act) && k < 60); if (k >= 60 || a.ask < 1 || a.floor > a.ask || (r.act === 'hired' && !(a.wage > 0))) { fails++; console.log('FAIL haggle', i, k, a, r); break; } if (!H.lineOk(H.lineFor(a, r), a, r)) { fails++; console.log('FAIL own line', H.lineFor(a, r), a, r); break; } } n++;
 { const a = gob(), r = { act: 'counter', ask: 5, offered: 3, why: [] }; is('line ok', H.lineOk('3 gold? No. Five gold.', a, r), true); is('line wrong sum', H.lineOk('I will take 4 gold.', a, r), false); is('line no sum', H.lineOk('Never!', a, r), false); }

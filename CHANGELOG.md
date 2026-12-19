@@ -17,6 +17,12 @@ skill (internals); `git log` has every commit.
   - In a fight everyone has a button at the top: a hero's is a bucket of cold water, one of your own is healing.
   - Saved at once after an order, a payment, a hire, a promise, a room and the exam; marks given before a reload are no longer lost.
   - "You're free to go, and here's ten gold": the prisoner is paid and walks out by the front gate. The report card tells what happened.
+  - Orders that cannot be kept as asked are answered before anything is marked: what fits, where, how many beds, and Yes / No. "Wherever it
+    fits" is a place; a custard moat is refused; "go and tell Grub a joke" is done, and Grub answers.
+  - At an interview a question promises nothing (Grub's own name was "good food"), and "no promises" takes them back, with the price.
+  - An assembly holds its flag. A prisoner nobody collected, now a skeleton on the staff, is announced and remembers who they were.
+  - The interview card keeps clear of the talk, the Headmaster waits while Staff or the Notice is open, tall speech bubbles stay on the page
+    (in every world), the gate is lighter, and nobody is called "sir_pleasance1" in the chat's list.
 - In every world: a tool of the bar (Mark) is put away with its strip; it stayed armed under another panel and a drag marked squares.
 - Apprentice of Malice, after a first-time player's notes (saved games of it start again once: the kobolds have names now, Snag, Tibb and
   Mook, and the lessons changed):

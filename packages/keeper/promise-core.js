@@ -13,7 +13,7 @@
 //       { do: 'unclear' }                             (it asks for something; a model may know what)
 //       null                                          (talk)
 //   task: { act, place?, who?, places?, item?, to?, toWho?, show?, when?, until?, mins? }
-//       act: guard patrol follow go fetch train study craft rest eat attack hide idle show
+//       act: guard patrol follow go fetch train study craft rest eat attack hide idle show tell (who: to whom; say: 'joke' | 'hello' | 'sorry' | 'thanks' | the words)
 //       when: 'heroes' | 'night' | 'day' | 'hungry' | 'tired'   (kept, and done each time it is so)
 //       until: 'heroes' | 'clear' | 'night' | 'day'; mins: game minutes
 //   readPromise(line, ctx) -> the task a character's own words promise ("I'll guard the heart!"), or null
@@ -21,7 +21,7 @@
 //   describe(task, ctx, 'do' | 'ing') -> "guard the heart when heroes come" | "guarding the heart"
 //   mayAsk(text, ctx) -> plain talk a model should look at: it may be an indirect request
 //   agrees(line) / refuses(line): does a spoken line say yes / no (a model's reply checked against the decision)
-export const ACTS = ['guard', 'patrol', 'follow', 'go', 'fetch', 'train', 'study', 'craft', 'rest', 'eat', 'attack', 'hide', 'idle', 'show'];
+export const ACTS = ['guard', 'patrol', 'follow', 'go', 'fetch', 'train', 'study', 'craft', 'rest', 'eat', 'attack', 'hide', 'idle', 'show', 'tell'];
 const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, '').replace(/\bdont\b/g, "don't").replace(/\bcant\b/g, "can't").replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
 const FOE = /\b(hero(?:es|s)?|knights?|adventurers?|mages?|enem(?:y|ies)|foes?|intruders?|invaders?|attackers?|raiders?|do-gooders?|inspectors?|prefects?)\b/;
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -208,6 +208,15 @@ export function readTask(text, ctx = {}) {
     return r && ['task', 'stop', 'not'].includes(r.do) ? r : null;
   }
   let u = unwrap(t, ctx), asked = u.asked; t = u.t; if (!t) return null;
+  // "go and tell grub a joke", "say hello to yip", "tell grub that supper is ready": words carried to another
+  { const s = t.replace(/^(?:go|run|pop|walk|head)(?: over| round| down| up)?(?: to)? (?:and |over and |to )?(?=tell|say|sing|apologi|thank|greet|compliment|insult|cheer)/, ''), N = { joke: /\b(?:joke|funny|riddle|pun)\b/, story: /\b(?:story|tale|poem)\b/ };
+    let q = s.match(/^tell (.+?) (?:a|an|the|your|some|another|something) ?(?:\w+ ){0,3}?(joke|jokes|riddle|pun|story|tale|poem|funny)\b/) || null, who = null, say = null;
+    if (q) { who = q[1]; say = N.story.test(q[2]) ? 'story' : 'joke'; }
+    else if ((q = s.match(/^(?:tell|say|sing) (?:a|an|the|your|some) (?:\w+ ){0,2}?(joke|jokes|riddle|story|tale|poem|song) to (.+)$/))) { who = q[2]; say = N.story.test(q[1]) || q[1] === 'song' ? 'story' : 'joke'; }
+    else if ((q = s.match(/^say (hello|hi|good (?:morning|evening|night)|sorry|thank(?:s| you)) to (.+)$/))) { who = q[2]; say = /sorry/.test(q[1]) ? 'sorry' : /thank/.test(q[1]) ? 'thanks' : 'hello'; }
+    else if ((q = s.match(/^(greet|thank|apologi[sz]e to|compliment|insult|cheer up) ([\w ]+)$/))) { who = q[2]; say = { greet: 'hello', thank: 'thanks', compliment: 'nice', insult: 'rude', 'cheer up': 'joke' }[q[1]] || 'sorry'; }
+    else if ((q = s.match(/^tell (.+?) (?:that |how )(.{3,120})$/) || s.match(/^tell (\S+),? ((?:i|we|he|she|it|they|you|supper|dinner|the|there|pay|his|her|their|my|your)\b.{3,120})$/))) { who = q[1]; say = q[2]; }
+    const v = who && target(who, ctx); if (v?.who) return { do: 'task', tasks: [{ act: 'tell', who: v.who, say }] }; }
   // "tell snik to guard the heart": to another
   let m = t.match(/^(?:tell|ask|order|have|get|make|send) (.+?) (?:to|should|must)\s+(.+)$/) || t.match(/^(?:have|make) (\S+) (.+)$/);
   if (m) { const v = target(m[1], ctx); if (v?.who && !v.kind) return { do: 'cannot', why: 'relay', word: v.who }; }
@@ -308,6 +317,7 @@ export function describe(task, ctx = {}, form = 'do') {
     : task.act === 'go' ? (task.who ? `${v} by ${nameOf(task.who, ctx)}` : `${v} at ${at}`)
     : task.act === 'fetch' ? `${v} ${thing(task.item)} to ${task.toWho ? nameOf(task.toWho, ctx) : placeLabel(task.to, ctx)}`
     : task.act === 'attack' ? `${v} ${task.who ? nameOf(task.who, ctx) : 'the heroes'}`
+    : task.act === 'tell' ? `${i ? 'telling' : 'tell'} ${nameOf(task.who, ctx)} ${{ joke: 'a joke', story: 'a story', hello: 'hello', sorry: 'sorry', thanks: 'thank you', nice: 'something kind', rude: 'something rude' }[task.say] || 'what you said'}`
     : task.act === 'show' ? task.show : v;
   if (form === 'ing') return what;
   const when = { heroes: task.act === 'attack' && !task.who ? ' when they come' : ' when heroes come', night: ' at night', day: ' by day', hungry: ' when hungry', tired: ' when tired' }[task.when] || '';
@@ -350,7 +360,7 @@ export function parseModel(answer, ctx = {}) {
   if (act === 'talk') return { do: 'talk' };
   if (act === 'stop') return { do: 'stop' };
   if (act === 'cannot') return { do: 'cannot', why: 'other', word: '' };
-  if (!ACTS.includes(act) || act === 'show') return null;
+  if (!ACTS.includes(act) || act === 'show' || act === 'tell') return null;
   const str = v => typeof v === 'string' && v && v !== 'null' ? v : '', where = str(o.place) || str(o.who) || str(o.to) || str(o.target);
   const v = where ? target(where, ctx) : null, t = { act };
   if (['guard', 'go', 'follow', 'patrol'].includes(act)) {

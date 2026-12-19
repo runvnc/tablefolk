@@ -60,7 +60,7 @@ Without it (the default) creatures arrive hired, as before.
 - **Who comes:** someone the notice asks for, if the gold is enough for their kind, now and then whom a new room attracts; only
   with a free bed, a canteen and no raid. More gold brings experienced, sturdy, loyal staff; little gold brings grumblers and big eaters.
 - **The interview:** a card (or talk to them): offers, questions ("why did you leave your last job?" lets their trait slip), promises
-  (each lowers the price and is remembered), manners (each kind likes one tone and hates another). Three dots of patience.
+  (each lowers the price and is remembered; a question promises nothing, and "no promises" takes them back, with the price), manners (each kind likes one tone and hates another). Three dots of patience.
 - **Afterwards:** the agreed wage is owed every pay day. Promises are settled within half a day: kept +8 happiness, broken -18, and they
   say so. 👹 Staff shows each one's trait and promises.
 - Lesson counts: `{notices}`, `{hired}`, `{interviews}`, `{promisesKept}`, `{promisesBroken}`.
@@ -121,6 +121,8 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   question back ("I don't know the flumph down here. Where do you want the treasury?") or a
   proposal with its price and Yes / No buttons. What a kobold cannot read as work, and the
   model answers with a promise, is owned up to instead.
+- **What cannot be kept is said first**: "nine beds right below the dormitory" with no room there gets what does fit, where, for
+  how much, and Yes / No; nothing is marked before the yes. "Wherever it fits" is a place. A moat, a tower or anything with custard in it is refused.
 - **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"
   button: the marks go, and the gold paid comes back.
 - **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ..."). The
@@ -143,6 +145,7 @@ promises nothing.
 | train, study, craft, sleep, eat, dance, take it easy | study is for warlocks, crafting for dark dwarves |
 | heroes | "if a hero comes, protect the furnace", "attack them when they come", "stay out of the fighting" |
 | one after the other, for how long | "eat, then guard the furnace", "for two hours", "until the heroes are gone" |
+| carry words | "go and tell Grub a joke", "say sorry to Yip", "tell Gorza that supper is ready": goes there, says it, and is answered |
 | leaving off | "stop", "never mind", "don't guard the furnace", "go back to work" |
 
 - The words become a small task record (`packages/keeper/promise-core.js`): code
@@ -171,9 +174,18 @@ of them unlock when the last lesson is done. A lesson:
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
 
+**After the exam: the term** (`"keeper": { "term": {...} }`). With it the dungeon has a next goal after the last lesson; without it play is free.
+
+- `say`, `aims` (tasks, written like lessons; `gift: { gold, say }` pays for one), `end` (`title`, `say`: the closing card), `free` (the banner afterwards).
+- `visits` (raids as in `start.raid`, with `say`, the Headmaster's word about them), `first` and `every` (seconds at ×1 until the
+  first and between them), `warn`. They grow with their number, then repeat; none come to a dungeon with fewer than two creatures (`empty` is said).
+  Each one seen off pays hat money. If the furnace goes out, it is lit again for a price.
+- More stats: `visits`, `freed`, `turned` (converted or freed), `bossDown`.
+
 With a model, he also answers "Ask the Headmaster…", seeing the dungeon, the
-lesson and the rules. He makes an aside about events, at most one a minute,
-and writes a report card when the examination is passed. With no model, the lessons
+lesson and the rules. His asides about events (at most one a minute) and
+the report card are written lines: code picks two or three things that happened in this game (`keeper-mentor.js` CARD, from the
+diary in `keeper.js`). With no model, the lessons
 and hints still run, and a question gets the lesson's hint.
 
 ## The detention room
@@ -242,7 +254,8 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 | what happens | happiness | loyalty |
 |---|---|---|
 | wages paid / paid within half an hour of the demand | +12 / +15 | +5 |
-| a pay day missed | -25 | -15 |
+| wages paid late, after the demand ran out | -8, then +8 | -3 |
+| a pay day missed (not paid by the next one) | -18 | -12 |
 | soaked / picked up by the crane | -6 / -2 | |
 | healed / ate / slept / a work session | +3 / +2 / +2 / +2 | |
 | a level gained | +6 | +5 |
@@ -253,17 +266,19 @@ Below 45 it complains now and then (a templated line by its grievance: wages,
 food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
 leaves through the portal. **Pay day** comes every 8 game hours from the
-start: the highest-level creature says the demand aloud ("Pay day! We want our
-wages: 37 gold by 18:00."), a core demand of the player (`"of": "player"`,
-met by the flag `keeper_paid_<n>`), with two game hours to pay. **💰 Pay
-wages** pays it from the treasury (each creature gets its wage in its purse).
-Missed: everyone -25 happiness and -15 loyalty, the bitterest leave at once,
+start: time drops to ×1 and a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
+in its purse); "always pay" beside it pays by itself while there is gold. After the two hours the wages are late: they can still be
+paid, with a grumble, until the next pay day, which is then owed as well. Not paid by then, it is missed: happiness and loyalty fall
 and the **staff meeting** gathers at the furnace: up to five speak (the unhappiest
 first), each for waiting, a strike or leaving (on rails by its mood; above
 rails its own words, read by `stanceOf`). The most votes win (a tie goes to
 the milder): wait (those who said leave may still go, one at most), strike
 (everyone stops work for two game hours, or until paid), or leave (those who
-said so go).
+said so go). Nobody leaves over a first missed pay day.
+
+**Letting someone go**: "you're free to go, and here's ten gold", to a prisoner or one of the staff, is kept: the gold is paid and they
+walk out by the front gate. A hero set free is one fewer at the next visit. A prisoner nobody collects becomes a skeleton on the
+staff, under a new name, and remembers the old one.
 
 Above rails the words decide the stance (`stanceOf`): the first of leave / strike / wait a speech takes; a "no"
 before the word turns it ("I will not wait" takes no side and the mood decides, "I won't leave" waits, "I won't
@@ -287,6 +302,7 @@ raid is on.
   A creature a hero reaches on its way fights back. A assembly overrides the muster (they fight at the flag).
 - **The kobolds flee**: behind the furnace while the heroes are far from it, else to the open square farthest from
   them; one a hero catches strikes back.
+- **At the top, a button for everyone in the fight**: a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
 - **Heroes** go for the creatures within 6.5 squares (kobolds only when no creature is near, or one is in reach),
   else for the furnace, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
 
@@ -301,7 +317,7 @@ kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids w
 | 🪝 Crane (id `hand`) | free | a creature, kobold or prisoner | the claw lifts it and it dangles under the pointer (up to 8, -2 happiness); click a square to drop, or 👇 Drop later |
 | 🪣 Cold water (id `slap`) | free | anyone but prisoners | the soaked one works about twice as fast for a game hour, a creature -6 happiness (and may say so); those within 1.6 squares half of both; wakes sleepers, frees those the Inspector's whistle froze, a hero's next blow comes 2.5 s later |
 | ✚ Heal | 10 | a creature or kobold | full health, +3 happiness |
-| 🔔 Assembly | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the furnace), for two game hours or until 🏳 Call off |
+| 🔔 Assembly | 5 | a square | every creature goes to the flag and holds it: it fights what comes within 3.5 squares (and any hero at the furnace), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |
 
 Possession is not built.
