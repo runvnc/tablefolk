@@ -1335,11 +1335,11 @@ export default function (api) {
   function soak(g) {
     const p = posOf(g); api.sound('keeper_splash', g);
     for (const o of api.state.characters.filter(o => !o.defeated && !held.includes(o) && !captive(o) && (o === g || dist(posOf(o), p) < 1.6))) {
-      const main = o === g; clip(o, 'hit'); frozen.delete(o.id);
+      const main = o === g, kind = g._threat || frozen.has(o.id); clip(o, 'hit'); frozen.delete(o.id);   // (kind: meant for a hero, or to wake them from the whistle: nobody holds it against you)
       if (o._threat) { lastBlow.set(o.id, performance.now() + 2500); badge(o, 'gasps!'); continue; }   // (its next blow comes later)
       if (jobs.slapped(o)) continue;
       badge(o, main ? 'soaked!' : 'splashed'); jobs.slap(o); slapped.set(o.id, gm() + (main ? 60 : 30));
-      if (R.get(o.id)) { R.adjust(o.id, main ? R.rules.slap : Math.round(R.rules.slap / 2), 'soaked with cold water'); if (main && Math.random() < .5) grumble(o, 'slap'); }
+      if (R.get(o.id) && !kind) { R.adjust(o.id, main ? R.rules.slap : Math.round(R.rules.slap / 2), 'soaked with cold water'); if (main && Math.random() < .5) grumble(o, 'slap'); }
       if (o.pose?.mode === 'lie') K()?.wake?.(o, K().S(o));
     }
   }

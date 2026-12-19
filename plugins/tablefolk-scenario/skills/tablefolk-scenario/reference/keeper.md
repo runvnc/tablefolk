@@ -316,7 +316,7 @@ kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids w
 | power | cost | target | what it does |
 |---|---|---|---|
 | 🪝 Crane (id `hand`) | free | a creature, kobold or prisoner | the claw lifts it and it dangles under the pointer (up to 8, -2 happiness); click a square to drop, or 👇 Drop later |
-| 🪣 Cold water (id `slap`) | free | anyone but prisoners | the soaked one works about twice as fast for a game hour, a creature -6 happiness (and may say so); those within 1.6 squares half of both; wakes sleepers, frees those the Inspector's whistle froze, a hero's next blow comes 2.5 s later |
+| 🪣 Cold water (id `slap`) | free | anyone but prisoners | the soaked one works about twice as fast for a game hour, a creature -6 happiness (and may say so); those within 1.6 squares half of both; wakes sleepers, frees those the Inspector's whistle froze, a hero's next blow comes 2.5 s later. A bucket meant for a hero, or for somebody frozen, costs no happiness |
 | ✚ Heal | 10 | a creature or kobold | full health, +3 happiness |
 | 🔔 Assembly | 5 | a square | every creature goes to the flag and holds it: it fights what comes within 3.5 squares (and any hero at the furnace), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |

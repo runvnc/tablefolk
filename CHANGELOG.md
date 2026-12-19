@@ -20,6 +20,8 @@ skill (internals); `git log` has every commit.
   - Orders that cannot be kept as asked are answered before anything is marked: what fits, where, how many beds, and Yes / No. "Wherever it
     fits" is a place; a custard moat is refused; "go and tell Grub a joke" is done, and Grub answers. A building order given to the staff
     reaches a kobold; landmarks are known in any adjectives, and common typing slips are read.
+  - Cold water thrown at a hero, or at somebody frozen by the whistle, no longer makes the staff beside them unhappier (a fight played with
+    the buttons at the top could empty a whole department).
   - In every world: a line may begin with part of a name ("Prudence, ..." for Prudence Pike), and words typed after the one you spoke to
     has left go to somebody who is there (they went nowhere, with no sign of it).
   - At an interview a question promises nothing (Grub's own name was "good food"), and "no promises" takes them back, with the price.
