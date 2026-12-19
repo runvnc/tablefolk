@@ -5,6 +5,9 @@
 //   POST /mpu/part {src, key, uploadId, part, start, end}   bytes [start, end) as part number `part`
 //   POST /mpu/complete {key, uploadId, parts: [{partNumber, etag}]}
 //   GET  /verify?key=                      -> {size, sha256} (the R2 copy, hashed here)
+//   POST /piece {from, key, start, end}    bytes [start, end) of a file already in the bucket, as a file of its own
+//   POST /joined {keys}                    -> {size, sha256} of the pieces in order
+//   POST /text {key, text}                 a small text file (a parts.json)
 // Every request needs the header x-token: env.TOKEN.
 const UA = { 'user-agent': 'tablefolk-r2-copy/1' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
@@ -28,6 +31,18 @@ export default {
         return json({ partNumber: p.partNumber, etag: p.etag });
       }
       if (url.pathname === '/mpu/complete') { const o = await env.BUCKET.resumeMultipartUpload(b.key, b.uploadId).complete(b.parts); return json({ size: o.size }); }
+      if (url.pathname === '/piece') {
+        const o = await env.BUCKET.get(b.from, { range: { offset: b.start, length: b.end - b.start } }); if (!o) return json({ error: 'missing ' + b.from }, 404);
+        const fl = new FixedLengthStream(b.end - b.start); o.body.pipeTo(fl.writable);
+        const p = await env.BUCKET.put(b.key, fl.readable, { httpMetadata: { contentType: 'application/octet-stream', cacheControl: 'public, max-age=31536000, immutable' } });
+        return json({ size: p.size });
+      }
+      if (url.pathname === '/joined') {
+        const d = new crypto.DigestStream('SHA-256'); let size = 0;
+        for (const k of b.keys) { const o = await env.BUCKET.get(k); if (!o) return json({ error: 'missing ' + k }, 404); size += o.size; await o.body.pipeTo(d, { preventClose: true }); }
+        await d.getWriter().close(); return json({ size, sha256: hex(await d.digest) });
+      }
+      if (url.pathname === '/text') { await env.BUCKET.put(b.key, b.text, { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=3600' } }); return json({ ok: true }); }
       if (url.pathname === '/verify') {
         const o = await env.BUCKET.get(url.searchParams.get('key')); if (!o) return json({ error: 'missing' }, 404);
         const d = new crypto.DigestStream('SHA-256'); await o.body.pipeTo(d);
