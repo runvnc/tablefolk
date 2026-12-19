@@ -137,6 +137,7 @@ function clause(t, ctx) {
   const spot = (act, w, extra = {}) => { const v = at(w, act); if (v.cannot) return v.cannot; if (v.unclear) return { do: 'unclear' }; return v.foe ? { do: 'cannot', why: 'foe', word: 'heroes', act } : { act, ...extra, ...(v.place ? { place: v.place } : v.who ? { who: v.who } : v.me ? { who: 'me' } : { place: 'here' }) }; };
   if ((m = t.match(R.nolet)) || (m = t.match(R.noone))) return m[1].trim() ? spot('guard', m[1]) : { act: 'guard', place: 'here' };
   if ((m = t.match(R.keepout))) return spot('guard', m[1]);
+  if ((m = t.match(/^(?:be|act as|play) (.+?)'s? (?:body ?)?(?:guard|protector|shadow|escort|minder)\b/))) return spot('guard', m[1]);
   if ((m = t.match(R.keepsafe))) return spot('guard', m[1]);
   if ((m = t.match(R.patrol))) {
     const v = allTargets(m[1], ctx).filter(x => x.place), known = [...new Set(v.map(x => x.place))];
@@ -178,7 +179,7 @@ function clause(t, ctx) {
   }
   if ((m = t.match(R.dig))) return { do: 'cannot', why: 'dig', word: lastWord(m[1] || 'that') };
   if ((m = t.match(R.leave)) && !target(m[1] || '', ctx)?.place) return { do: 'cannot', why: 'leave', word: '' };
-  if ((m = t.match(R.stay))) { const w = (m[1] || '').replace(/^(for (me|us)|and wait|alert|ready|awake|quiet|sharp)\b/, '').trim(); if (/^(calm|strong|alive|close|quiet)\b/.test(w)) return { do: 'unclear' }; if (!w || /^(me|us)$/.test(w)) return { act: 'go', place: 'here' }; const k = spot('go', w); return k.act === 'go' && k.who && k.who !== 'me' && !k.do ? { ...k, act: 'follow' } : k; }   // (beside someone who walks about)
+  if ((m = t.match(R.stay))) { const w = (m[1] || '').replace(/^(?:close|right|near)(?: to| by)? (?=(?:the|my|our) )/, '').replace(/^(for (me|us)|and wait|alert|ready|awake|quiet|sharp)\b/, '').trim(); if (/^(calm|strong|alive|close|quiet)\b/.test(w)) return { do: 'unclear' }; if (!w || /^(me|us)$/.test(w)) return { act: 'go', place: 'here' }; const k = spot('go', w); return k.act === 'go' && k.who && k.who !== 'me' && !k.do ? { ...k, act: 'follow' } : k; }   // (beside someone who walks about)
   if ((m = t.match(R.go)) && !/^get(ting)? (?!to\b|into\b|over\b|in\b|back\b|down\b)/.test(t)) {
     const w = m[1].replace(/\s*(and|,)?\s*(then )?(wait|stay|stand|stop)( there| here)?( for (me|us))?$/, '').trim();
     if (!w) return /^(come|go|move)\b/.test(t) ? { do: 'unclear' } : null;
