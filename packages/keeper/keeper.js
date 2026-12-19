@@ -20,6 +20,7 @@
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 import { isOrder, forbids, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
 import { ROOM_LABEL, PLACE_LABEL, placeName, roomKindOf } from './keeper-words.js';
+import { makeFurnace, breathSound, clangSound } from './keeper-furnace.js';
 import { createMentor } from './keeper-mentor.js';
 import { createPromises } from './keeper-promise.js';
 import { DEVICES, makeSubject, session, TOO_DARK } from './keeper-torture.js';
@@ -181,49 +182,20 @@ export default function (api) {
   }
   // the dungeon heart: a beating crimson heart on a stone dais between four horns; the portal: a ring of standing
   // stones around a turning violet vortex (both drawn here: no model download)
-  let heartOrb = null, portalRing = null, heartLight = null, portalLight = null;
-  function veinTex(name, base, vein, glow) {
-    const t = new (BAB().DynamicTexture)(name, { width: 256, height: 256 }, api.scene, true), c = t.getContext();
-    const g = c.createRadialGradient(128, 128, 10, 128, 128, 180); g.addColorStop(0, glow); g.addColorStop(1, base); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
-    c.strokeStyle = vein; c.lineCap = 'round';
-    for (let i = 0; i < 26; i++) { let x = Math.random() * 256, y = Math.random() * 256; c.lineWidth = 1 + Math.random() * 3.5; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - .5) * 60; y += (Math.random() - .5) * 60; c.lineTo(x, y); } c.stroke(); }
-    t.update(); return t;
-  }
+  let furnace = null, portalRing = null, heartLight = null, portalLight = null;
+  function clang(strength = 1) { const A = W.tablefolkSfx?.context?.(); if (!A) return; const g = A.ctx.createGain(); g.gain.value = .35; g.connect(A.master); clangSound(A.ctx, g, A.ctx.currentTime + .01, strength); setTimeout(() => { try { g.disconnect(); } catch {} }, 1500); }
   function drawHeartAndPortal() {
     const top = api.state.terrainTopY ?? 0, h = heart(), p = portal(), V = BAB().Vector3, C3 = BAB().Color3, MB = BAB().MeshBuilder, S = api.scene;
     const stone = new (BAB().StandardMaterial)('keeper_dais_mat', S); const st = atlasTex('edge'); st.uScale = .5; stone.diffuseTexture = st; stone.specularColor = new C3(.1, .1, .12); stone.diffuseColor = new C3(.75, .7, .72);
-    const horn = new (BAB().StandardMaterial)('keeper_horn_mat', S); horn.diffuseColor = new C3(.07, .06, .06); horn.specularColor = new C3(.25, .22, .22); horn.specularPower = 60;
+    const coal = new (BAB().StandardMaterial)('keeper_coal_mat', S); coal.diffuseColor = new C3(.07, .06, .07); coal.specularColor = new C3(.3, .3, .34); coal.specularPower = 50;
     const parts = [];
     // the dais: two octagonal steps
     const d1 = MB.CreateCylinder('keeper_dais1', { diameter: 2.7, height: .22, tessellation: 8 }, S); d1.position = new V(h.x, top + .11, h.z);
     const d2 = MB.CreateCylinder('keeper_dais2', { diameter: 1.9, height: .2, tessellation: 8 }, S); d2.position = new V(h.x, top + .32, h.z);
     for (const d of [d1, d2]) { d.material = stone; parts.push(d); }
-    // four curved horns leaning in over the heart
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + i * Math.PI / 2, path = [];
-      for (let k = 0; k <= 12; k++) { const u = k / 12; path.push(new V(h.x + Math.cos(a) * (1.05 - .55 * u * u), top + .3 + u * 2.1, h.z + Math.sin(a) * (1.05 - .55 * u * u))); }
-      const tube = MB.CreateTube('keeper_horn' + i, { path, radiusFunction: (j) => .17 * (1 - j / 13) + .015, tessellation: 10, cap: 1 }, S); tube.material = horn; parts.push(tube);
-    }
-    // the heart itself: a lumpy, veined sphere
-    heartOrb = MB.CreateSphere('keeper_heart', { diameter: 1, segments: 24 }, S); heartOrb.position = new V(h.x, top + 1.35, h.z);
-    const pos = heartOrb.getVerticesData('position'); for (let i = 0; i < pos.length; i += 3) { const n = 1 + .07 * Math.sin(pos[i] * 9) * Math.cos(pos[i + 1] * 7 + pos[i + 2] * 5); pos[i] *= n; pos[i + 1] *= n * 1.12; pos[i + 2] *= n; } heartOrb.updateVerticesData('position', pos); heartOrb.createNormals?.(true);
-    const hm = new (BAB().StandardMaterial)('keeper_heart_mat', S); hm.diffuseTexture = veinTex('keeper_heart_tex', '#5a0608', '#1a0204', '#ff4a2a'); hm.emissiveTexture = hm.diffuseTexture; hm.emissiveColor = new C3(.9, .25, .2); hm.specularColor = new C3(.15, .08, .08); hm.specularPower = 12;
-    heartOrb.material = hm; heartOrb.isPickable = false; parts.push(heartOrb);
-    // the real heart: an anatomical model (models/heart.glb: FLUX 2 Pro picture, Meshy 6 on fal, 2026-12-14) in place of the
-    // sphere once it loads; the sphere stays if it cannot
-    const orb0 = heartOrb; let heartMats = [];
-    (async () => {
-      try {
-        const r = await BAB().SceneLoader.ImportMeshAsync(null, new URL('./models/', import.meta.url).href, 'heart.glb', S);
-        if (!on || orb0.isDisposed()) { r.meshes.forEach(m => m.dispose()); return; }
-        const node = new (BAB().TransformNode)('keeper_heart_model', S), root = r.meshes[0];
-        root.parent = node; const { min, max } = root.getHierarchyBoundingVectors(true), size = max.subtract(min), k = 1.15 / Math.max(size.x, size.y, size.z);
-        root.scaling.scaleInPlace(k); root.position = new V(-(min.x + max.x) / 2 * k, -(min.y + max.y) / 2 * k, -(min.z + max.z) / 2 * k);
-        node.position = orb0.position.clone(); node.position.y += .05;
-        for (const m of r.meshes) { m.isPickable = false; if (m.material) { heartMats.push(m.material); m.material.emissiveColor = new C3(.25, .02, .02); } parts.push(m); }
-        parts.push(node); orb0.dispose(); heartOrb = node;
-      } catch (e) { console.warn('[keeper] heart model', e); }
-    })();
+    // the furnace on it (keeper-furnace.js), coal heaped about its feet
+    furnace = makeFurnace({ B: BAB(), scene: S, x: h.x, z: h.z, top }); parts.push(...furnace.parts);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, m = MB.CreatePolyhedron('keeper_coal' + i, { type: i % 3 + 1, size: .07 + (i % 4) * .02 }, S); m.position = new V(h.x + Math.cos(a) * (1.0 + (i % 3) * .1), top + .28 + (i % 2) * .05, h.z + Math.sin(a) * (1.0 + (i % 3) * .1)); m.rotation.set(i, i * 2, 0); m.material = coal; parts.push(m); }
     // the portal: a low stone ring, six standing stones, the vortex
     portalRing = MB.CreateDisc('keeper_portal', { radius: 1.25, tessellation: 48 }, S); portalRing.rotation.x = Math.PI / 2; portalRing.position = new V(p.x, top + .06, p.z);
     const pm = new (BAB().StandardMaterial)('keeper_portal_mat', S); const sw = new (BAB().DynamicTexture)('keeper_swirl', { width: 256, height: 256 }, S, true), c = sw.getContext();
@@ -234,28 +206,20 @@ export default function (api) {
     const rim = MB.CreateTorus('keeper_portal_rim', { diameter: 2.7, thickness: .28, tessellation: 40 }, S); rim.position = new V(p.x, top + .1, p.z); rim.scaling.y = .5; rim.material = stone; parts.push(rim);
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .3, m = MB.CreateBox('keeper_menhir' + i, { width: .32, depth: .28, height: 1.25 + (i % 2) * .35 }, S); m.position = new V(p.x + Math.cos(a) * 1.6, top + .62 + (i % 2) * .17, p.z + Math.sin(a) * 1.6); m.rotation.y = -a; m.rotation.z = .08 * (i % 2 ? 1 : -1); m.material = stone; parts.push(m); }
     for (const m of parts) { m.isPickable = false; try { api.state.shadowGen?.addShadowCaster?.(m); } catch {} }
-    heartLight = api.light(h.x, h.z, { y: 1.8, color: [1, .3, .2], intensity: 2.6, range: 8 });
+    heartLight = api.light(h.x, h.z, { y: 1.8, color: [1, .5, .18], intensity: 2.6, range: 8 });
     portalLight = api.light(p.x, p.z, { y: 1.0, color: [.7, .35, 1], intensity: 2, range: 6 });
     let lastPh = null;
     const crossed = (a, b, x) => a <= b ? a < x && x <= b : a < x || x <= b;
     const obs = S.onBeforeRenderObservable.add(() => {
-      const t = performance.now() / 1000, hp = R.heart() / R.rules.heartHp, rate = 1.3 + (1 - hp) * 2.5;
-      // a heartbeat: two quick pulses, a rest
-      const ph = (t * rate) % 1, beat = Math.exp(-Math.pow((ph - .1) / .05, 2)) + .6 * Math.exp(-Math.pow((ph - .28) / .05, 2));
-      if (heartOrb && !heartOrb.isDisposed()) {
-        // a squeeze, not a balloon: wider and shorter on the beat, a little lift; weaker and faster as it is hurt
-        const sz = .75 + .25 * hp; heartOrb.scaling.set(sz * (1 + .08 * beat), sz * (1 - .05 * beat), sz * (1 + .08 * beat));
-        heartOrb.rotation.y = t * .15; hm.emissiveColor.r = .45 + .5 * hp + .3 * beat;
-        for (const m of heartMats) if (m.emissiveColor) m.emissiveColor.r = .12 + .35 * beat * (.5 + .5 * hp);
-      }
-      if (heartLight) heartLight.intensity = 2.2 + 1.2 * beat;
-      // the beat heard: lub on the first pulse, dub on the second, from the heart's own spot
-      if (lastPh != null && R.heart() > 0) { if (crossed(lastPh, ph, .1)) thump(h, 1, hp); else if (crossed(lastPh, ph, .28)) thump(h, .6, hp); }
+      const t = performance.now() / 1000, hp = R.heart() / R.rules.heartHp, { ph, heat } = furnace.tick(t, hp);
+      if (heartLight) heartLight.intensity = (1.5 + 2 * heat) * (.5 + .5 * hp) + .12 * Math.sin(t * 13);
+      // the breath heard: in with a creak, out with a roar, from the furnace's own spot
+      if (lastPh != null && R.heart() > 0) { if (crossed(lastPh, ph, .62)) thump(h, 1, hp); else if (crossed(lastPh, ph, .05)) thump(h, .35, hp); }
       lastPh = ph;
       if (portalRing && !portalRing.isDisposed()) portalRing.rotation.y = t * 1.1;
     });
-    // the heartbeat's sound (2026-12-14): a synthesized lub-dub on the effects' audio (muted with them), placed at the
-    // heart and loud only up close: by the camera's distance to it, barely there at the usual height (about 25 m),
+    // the furnace's breath (keeper-furnace.js breathSound): made on the effects' audio (muted with them), placed at the
+    // furnace and loud only up close: by the camera's distance to it, barely there at the usual height (about 25 m),
     // plain at 8 m, strong when zoomed onto it; panned by which side of the view it is on
     function thump(at, strength, hp) {
       const cam = S.activeCamera; if (!cam) return;
@@ -268,20 +232,8 @@ export default function (api) {
       let pan = 0; try { const r = cam.getDirection(new (BAB().Vector3)(1, 0, 0)); pan = Math.max(-1, Math.min(1, (dx * r.x + dz * r.z) / Math.max(1, Math.hypot(dx, dz)))) * Math.min(1, 6 / d + .3); } catch {}
       const t = ctx.currentTime + .01, out = ctx.createGain(), sp = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       out.gain.value = vol; if (sp) { sp.pan.value = pan; out.connect(sp); sp.connect(master); } else out.connect(master);
-      // the body: a falling low tone with its octave (small speakers carry the octave); the dub a little higher
-      const f0 = (strength < 1 ? 70 : 58) * (1 + (1 - hp) * .15);
-      for (const [mul, g0] of [[1, 1], [2, .45], [3.1, .12]]) {
-        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
-        o.frequency.setValueAtTime(f0 * mul * 1.35, t); o.frequency.exponentialRampToValueAtTime(f0 * mul, t + .07);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .26);
-        o.connect(g); g.connect(out); o.start(t); o.stop(t + .3);
-      }
-      // a soft wet thud on top (low-passed noise)
-      const n = ctx.createBufferSource(), b = ctx.createBuffer(1, Math.round(ctx.sampleRate * .12), ctx.sampleRate), a = b.getChannelData(0);
-      for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3);
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const ng = ctx.createGain(); ng.gain.value = .5;
-      n.buffer = b; n.connect(f); f.connect(ng); ng.connect(out); n.start(t);
-      setTimeout(() => { try { out.disconnect(); sp?.disconnect(); } catch {} }, 600);
+      const len = breathSound(ctx, out, t, { strength, hp });
+      setTimeout(() => { try { out.disconnect(); sp?.disconnect(); } catch {} }, (len + .4) * 1000);
     }
     // the keeper's cursor light: a warm pool that follows the pointer over the dungeon
     const cursor = api.light(h.x, h.z, { y: 2.4, color: [1, .78, .5], intensity: 1.6, range: 6.5 });
@@ -293,7 +245,7 @@ export default function (api) {
       P.x += (x - P.x) * .35; P.z += (z - P.z) * .35; P.y = top + wallH + 1.2;
     });
     fx.add(cursor); fx.add({ dispose: () => S.onBeforeRenderObservable.remove(follow) });
-    for (const x of [...parts, hm, pm, stone, horn, heartLight, portalLight]) fx.add(x);
+    for (const x of [...parts, furnace, pm, stone, coal, heartLight, portalLight]) fx.add(x);
     fx.add({ dispose: () => S.onBeforeRenderObservable.remove(obs) });
   }
   // a puff of light (arrivals, digging, the hand)
@@ -525,7 +477,7 @@ export default function (api) {
       const tr = roomsOf('treasury').flatMap(r => r.cells).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)))[0], to = tr || heart();
       k.setDoing(g, s, tr ? 'carrying gold to the treasury' : 'carrying gold to the furnace');
       if (dist(posOf(g), to) > 1.6) { const r = await k.goTo(g, s, to.x, to.z, tr ? 'the treasury' : 'the furnace'); if (!r.fail) return { ms: quick(g, r.ms || 1500) }; }
-      const got = deposit(inv.gold);
+      const got = deposit(inv.gold); if (!tr) furnace?.feed();   // (it chews)
       api.setBrainConfig(g.id, { inventory: { ...api.inventory(g), gold: 0 } });
       api.sound('keeper_gold', g); badge(g, got.lost ? `the treasury is full (${got.lost} lost)` : `+${got.put} gold stored`);
       if (got.lost) toast(`The treasury is full: ${got.lost} gold lost. Build a bigger treasury.`, 'warn');
@@ -932,7 +884,7 @@ export default function (api) {
     lastBlow.set(c.id, performance.now());
     clip(c, 'attack'); api.sound('hit', c);
     const hp = R.heart(-2); api.resource('heart', -2);
-    badge(c, 'hits the furnace!'); api.sound('keeper_heartbeat', heart());
+    badge(c, 'hits the furnace!'); furnace?.hurt(); clang();
     if (hp <= 0 && !api.flag('keeper_fallen')) { api.flag('keeper_fallen', true); narrate('The furnace cracks and goes out. The heroes have won, and you have failed the examination.'); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'fallen' } })); }
     else if (hp % 20 === 0 || hp < 20) toast(`The furnace is under attack! (${hp} left)`, 'warn');
     return true;
@@ -980,7 +932,7 @@ export default function (api) {
       let n = 1; while (byId('kobold' + n)) n++;
       const g = await api.spawn('kobold' + n, 'kobold', c.x, c.z, { hostile: false, job: 'keeper_imp', style: 'kobold', personality: 'A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works.' });
       if (!g) return;
-      g._keeperImp = true; impsOwed--; impAt = gm() + 45; burst(c.x, c.z, [1, .4, .3], 120, 900); api.sound('keeper_heartbeat', h);
+      g._keeperImp = true; impsOwed--; impAt = gm() + 45; burst(c.x, c.z, [1, .4, .3], 120, 900); furnace?.feed(); clang(.5);
       narrate(`A new kobold, ${g.id}, crawls out from under the furnace.`);
     } finally { impBusy = false; }
   }
@@ -1755,7 +1707,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
     // the Keeper's sounds (packages/keeper/sfx: made with ElevenLabs sound effects on fal)
-    try { W.tablefolkSfx?.registerAll?.(Object.fromEntries(['dig', 'gold', 'slap', 'arrive', 'heartbeat', 'claim', 'rack', 'lute', 'bell', 'hero'].map(n => ['keeper_' + n, `sfx/${n}.mp3`])), import.meta.url, 'keeper'); } catch (e) { console.warn('[keeper] sounds', e); }
+    try { W.tablefolkSfx?.registerAll?.(Object.fromEntries(['dig', 'gold', 'slap', 'arrive', 'claim', 'rack', 'lute', 'bell', 'hero'].map(n => ['keeper_' + n, `sfx/${n}.mp3`])), import.meta.url, 'keeper'); } catch (e) { console.warn('[keeper] sounds', e); }
     readMap(); drawRock(); drawHeartAndPortal(); drawDark(); for (const t of [300, 1500, 4000]) setTimeout(settle, t);
     // underground: no sun or sky; the rooms, torches and the heart light the dungeon (sky.js)
     try { W.tablefolkSky?.setWorld?.({ underground: true, fogNear: 40, fogFar: 120 }); } catch {}
@@ -1814,7 +1766,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { promises, heartbeat: () => lastBeat, modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { promises, heartbeat: () => lastBeat, furnace: () => furnace, modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
@@ -1829,7 +1781,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
-      rockMesh = goldMesh = edgeMesh = heartOrb = portalRing = rallyMesh = floorMesh = null; mentor.dispose();
+      rockMesh = goldMesh = edgeMesh = furnace = portalRing = rallyMesh = floorMesh = null; mentor.dispose();
       try { W.tablefolkSky?.setWorld?.({ underground: false, fogNear: 6, fogFar: 140 }); } catch {}
       W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false); delete W.tablefolkCellTop;
       if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;

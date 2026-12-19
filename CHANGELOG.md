@@ -6,6 +6,11 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice: **the Academy's furnace is a character** (`packages/keeper/keeper-furnace.js`, drawn in code, no model file):
+  an iron boiler that breathes, looks about, blinks, chews the gold it is fed, smokes, and droops, reddens and wheezes as it is
+  hurt; its breath and the clang of a blow are made in code too. The beating heart (`heart.glb`) is gone.
+- A kobold with no gold for a marked room says so instead of "waiting for something to dig".
+
 - **The Keeper's Lair is now "Apprentice of Malice"**: you are a pupil of the Academy of Malice and the dungeon is your graded
   exam. The heart is the Academy's furnace, the lair a dormitory, the hatchery a canteen, the training room a gym, the prison a
   lost property office, the torture chamber a detention room (Tickle Desk, Feather Wheel, the Bard), the call to arms an

@@ -44,6 +44,9 @@ through the power bar at the bottom left:
   holds someone), **🏳 Call off** (while a assembly stands).
 - **The powers** (below), paid in gold.
 
+The furnace (`keeper-furnace.js`) shows its health in its face: a grin and orange embers when whole, drooping lids, a
+sullen red fire, soot and a wheeze when hurt; it chews when a kobold brings it gold.
+
 The HUD shows **Gold** and the **Furnace** (its health; at 0 the dungeon falls:
 the flag `keeper_fallen`).
 
