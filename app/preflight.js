@@ -82,7 +82,7 @@
     ['roles.js?v=20261120c'],
     ['play.js?v=20261213b'],
     ['animals.js?v=20261114c'],
-    ['live.js?v=20261219a'],
+    ['live.js?v=20261219b'],
     ['director.js?v=20261127a'],
     ['clock.js?v=20261127a'],
     ['jobs.js?v=20261215a'],
@@ -113,7 +113,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219a', 'module'],
+    ['llm_js/world-integration.js?v=20261219b', 'module'],
   ];
 
   function browserSummary() {

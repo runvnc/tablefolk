@@ -1072,6 +1072,9 @@ async function main() {
   window.tablefolkLoading?.expect('brain');
   window.TABLEFOLK_BRAIN_WAKING = true;
   const brainDone = () => { window.TABLEFOLK_BRAIN_WAKING = false; window.tablefolkLoading?.release('brain'); try { window.dispatchEvent(new CustomEvent('tablefolk-brain-settled')); } catch {} };
+  // Not awaited: the rest of main() wires the chat box, turns and buttons. It waited here for the download question
+  // and the whole download, so for minutes (or for good, unanswered or failed) typing to anyone did nothing (2026-12-19).
+  (async () => {
   if (window.TABLEFOLK_ART_MODE) {
     // Art review mode: never touch the multi-GB model, the renderer is what we
     // are looking at. Buttons stay disabled.
@@ -1150,6 +1153,7 @@ async function main() {
       } catch {}
     }
   }
+  })();
 
   world.onAgentSelected = () => syncSelectedBrainUI(world);
   // A sale changes gold/stock; refresh the character setup fields.

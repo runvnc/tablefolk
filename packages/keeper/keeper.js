@@ -1357,7 +1357,11 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     badge(g, '…');
     if (brainReads()) {
       const r = await modelOrder(g, text).catch(e => { console.warn('[keeper] model order', e); return null; });
-      if (r) {
+      // a promise with no work in it ("I'll dig that treasure right now!", and nobody moved: QA's first player with
+      // Gemma E2B, twice): code reads the same words below, and says so when it cannot either
+      const empty = r && !r.dig.length && !r.room && isOrder(text) && !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
+      if (empty) console.warn('[keeper] the model promised without work, code reads it:', text, '/', r.reply);
+      if (r && !empty) {
         let reply = r.reply, done = null;
         if (r.dig.length || r.room) {
           try { done = applyModelOrder(g, text, r); } catch (e) { reply = `Can't, keeper: ${e.message || e}.`; }

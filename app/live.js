@@ -390,7 +390,9 @@
     // ...and while the characters' brain wakes (world-integration.js: downloading,
     // loading, warming up) they stand still too: the day starts with them awake
     // (at most 10 minutes; a brain that fails or is declined lets it start at once)
-    const brain = () => !window.TABLEFOLK_BRAIN_WAKING ? Promise.resolve() : new Promise(r => { const t = setTimeout(r, 600000); addEventListener('tablefolk-brain-settled', () => { clearTimeout(t); r(); }, { once: true }); });
+    // Not a world whose work is done in code (the Keeper's): it starts at once, or a slow download is minutes of statues.
+    const inCode = !!window.tablefolkScenario?.active?.scn?.keeper;
+    const brain = () => inCode || !window.TABLEFOLK_BRAIN_WAKING ? Promise.resolve() : new Promise(r => { const t = setTimeout(r, 600000); addEventListener('tablefolk-brain-settled', () => { clearTimeout(t); r(); }, { once: true }); });
     const L = window.tablefolkLoading; (L?.whenRevealed ? L.whenRevealed() : Promise.resolve()).then(brain).then(go);
   });
   window.tablefolkLive = { start, stop, toggle, setPace, turnOf, get pace() { return pace; }, get userPaused() { return userPaused; }, eventGap: () => rand(P0().event) * tempo(), get on() { return on; }, get ticks() { return ticks; },

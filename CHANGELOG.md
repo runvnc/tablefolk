@@ -4,11 +4,18 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-19
+
+- **Typing to characters works before their model is there.** The chat box was wired only after the whole model download (never, when the question was left unanswered or the load failed). The Keeper's Lair also starts at once instead of waiting up to ten minutes for the model: lessons 1 and 2 by typed orders in under a minute with no model (rented RTX 3060).
+- **The Keeper: a kobold no longer promises and does nothing.** Gemma E2B answered orders with "I'll dig that right now!" and no work in its answer; code now reads the same words then (4 of 4 orders, two runs).
+- Checked in Chrome on a rented box: after a forced graphics crash in the middle of the model's download the game came back in WebGPU, did not ask again, and the download went on from 23%.
+- Gemma 4 E2B is also on the mirror in 256 MB pieces, which Cloudflare can cache (files over 512 MB it cannot).
+
 ## 2026-12-18
 
-- **Model downloads resume and change source** (tested against mock servers, not yet in a browser): an interrupted download of a LiteRT brain goes on from the bytes already here after a reload or crash; in Automatic, when the source in use stays under 1.5 MB/s for 15 s, the other is measured and used if at least 1.5x faster (Gemma 4 E2B, with sight too, and Raon-1 nano: only where both copies are known to be the same bytes). Hugging Face fallbacks are pinned to a revision.
-- **While the characters' model downloads, the world runs** (not yet played through): jobs, monsters and animals act in code, what is said to a character waits for its brain, the Headmaster's lesson stays up, and the download line no longer covers the top bar's buttons.
-- **After a graphics crash** (not yet tested): the first loss after a minute of good running opens WebGPU again instead of Retro 3D, and a download already approved in the tab is not asked about again.
+- **Model downloads resume and change source** (changing source: tested against mock servers only): an interrupted download of a LiteRT brain goes on from the bytes already here after a reload or crash; in Automatic, when the source in use stays under 1.5 MB/s for 15 s, the other is measured and used if at least 1.5x faster (Gemma 4 E2B, with sight too, and Raon-1 nano: only where both copies are known to be the same bytes). Hugging Face fallbacks are pinned to a revision.
+- **While the characters' model downloads, the world runs**: jobs, monsters and animals act in code, what is said to a character waits for its brain, the Headmaster's lesson stays up, and the download line no longer covers the top bar's buttons.
+- **After a graphics crash**: the first loss after a minute of good running opens WebGPU again instead of Retro 3D, and a download already approved in the tab is not asked about again.
 - QA: the frame copier uses each frame's texture once (it sent Chrome destroyed textures); `drive.mjs open --params=`.
 - World builder, your own server: when a local server crashes on the request (often out of memory while loading the model) the page said it "could not reach" the server and blamed CORS; it now checks, and says the server is running but failed with that model. The first model picked is one that can write, not an embedding or speech model (oMLX lists them all). Build's "what is missing" messages show beside the button. Detect also tries the kind of request a build makes (a POST, which needs the server's CORS permission first; reading the model list does not) and says so when builds would be refused.
 - The Keeper's Lair: the Headmaster's message no longer runs under the chat box (the first lesson could not be read at 1280 wide); the graphics badge no longer covers the top bar for players while WebGPU runs well (`?gfxbadge=1` or developer mode shows it).
