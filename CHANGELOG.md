@@ -8,6 +8,7 @@ skill (internals); `git log` has every commit.
 
 - A creature with words waiting for it no longer stands out a fight: `live.js` gave it no turn until everyone had been quiet a while. A
   package can now say who must act at once (`window.tablefolkPressing`; the Keeper's staff in a raid).
+- The Keeper: an offer to a prisoner counts as a bribe whatever is offered ("you can have a pie"), not only gold.
 - The Keeper: the Adventurer pane is not offered where the player has no body; names read "Sir Pleasance", not `sir_pleasance1`.
 
 - Keeper, from playing it through with Gemma 4 E2B: a power used during a raid no longer stands the fight still for up to a minute
