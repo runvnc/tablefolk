@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- A creature with words waiting for it no longer stands out a fight: `live.js` gave it no turn until everyone had been quiet a while. A
+  package can now say who must act at once (`window.tablefolkPressing`; the Keeper's staff in a raid).
+- The Keeper: the Adventurer pane is not offered where the player has no body; names read "Sir Pleasance", not `sir_pleasance1`.
+
 - Keeper, from playing it through with Gemma 4 E2B: a power used during a raid no longer stands the fight still for up to a minute
   (`modes.js` held its pause for any reply under way, and the pause held the reply back; now only for an answer to the player); a
   party of heroes behind solid rock no longer sends the kobolds into hiding, so the way can still be dug; a prisoner on the crane

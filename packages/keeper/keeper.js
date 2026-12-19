@@ -43,6 +43,10 @@ export default function (api) {
   const key = (x, z) => Math.round(x) + ',' + Math.round(z);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
+  // a character's name as a player reads it, inside a sentence: "sir_pleasance1" -> "Sir Pleasance", "kobold1" -> "Kobold 1",
+  // "adventurer2" -> "an adventurer" (called: at its start)
+  const title = g => { const id = String(g?.id ?? g ?? ''), n = id.replace(/\d+$/, '').replace(/_/g, ' ').trim(); return /^(knight|adventurer|mage)$/.test(n) ? (n === 'adventurer' ? 'an ' : 'a ') + n : (/^kobold\d/.test(id) ? id.replace(/(\d+)$/, ' $1') : n).replace(/\b[a-z]/g, c => c.toUpperCase()); };
+  const called = g => title(g).replace(/^./, c => c.toUpperCase());
   const toast = (t, type) => api.toast(t, type || 'info');
   const narrate = t => api.narrator(t);
   const badge = (g, t) => { try { api.badge(g, t); } catch {} };
@@ -540,7 +544,7 @@ export default function (api) {
   // minutes there, half that when slapped), guarding its room
   const WORK = {
     train: { room: 'training', at: /^(dummy|target)$/, clip: 'attack', doing: 'training', every: 60,
-      done(g) { if (api.resource('gold') < 1) return 'no gold to train with'; api.resource('gold', -1); const r = R.train(g.id); if (r.up) { narrate(`${g.id} has grown stronger: level ${r.level}. Its wage rises to ${R.wageOf(g.id)} gold.`); const hp = maxHpOf(g) + R.rules.hpStep; api.setBrainConfig(g.id, { maxHp: hp, hp }); badge(g, `level ${r.level}!`); burst(posOf(g).x, posOf(g).z, [1, .9, .4]); } else badge(g, '+1 xp'); return null; } },
+      done(g) { if (api.resource('gold') < 1) return 'no gold to train with'; api.resource('gold', -1); const r = R.train(g.id); if (r.up) { narrate(`${called(g)} has grown stronger: level ${r.level}. Its wage rises to ${R.wageOf(g.id)} gold.`); const hp = maxHpOf(g) + R.rules.hpStep; api.setBrainConfig(g.id, { maxHp: hp, hp }); badge(g, `level ${r.level}!`); burst(posOf(g).x, posOf(g).z, [1, .9, .4]); } else badge(g, '+1 xp'); return null; } },
     research: { room: 'library', at: /^(bookcase|lectern)$/, clip: 'cast', doing: 'studying', every: 45,
       done(g) { const r = R.research(g.id); badge(g, `research ${r.points}`); for (const u of r.unlocked) { narrate(`The warlocks have mastered ${u}! A new power: ${u === 'lightning' ? '⚡ Lightning' : u}.`); B()?.render?.(); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'research', unlocked: u } })); } return null; } },
     craft: { room: 'workshop', at: /^(anvil|workbench)$/, clip: 'hammer', doing: 'crafting', every: 60,
@@ -577,7 +581,7 @@ export default function (api) {
     k.setDoing(g, s, 'leaving the dungeon');
     if (dist(posOf(g), p) > 1.5 && (s.keeperLeaveTries = (s.keeperLeaveTries || 0) + 1) < 14) { const r = await k.goTo(g, s, p.x, p.z, 'the portal'); if (!r.fail) return { ms: r.ms || 2000 }; }
     burst(posOf(g).x, posOf(g).z, [.7, .4, 1]);
-    narrate(`${g.id} the ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} has left the dungeon.`); tally.left++;
+    narrate(`${called(g)} the ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} has left the dungeon.`); tally.left++;
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'left', id: g.id } }));
     R.remove(g.id); despawn(g);
     return { ms: 5000 };
@@ -607,7 +611,7 @@ export default function (api) {
     if (rally && rally.until > gm()) {
       // (what comes near the flag, and anyone at the heart: the heart is never left to them)
       const near = raid.filter(h => dist(posOf(h), posOf(g)) < 8 || dist(posOf(h), heart()) < 3.5).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
-      if (near) { k.setDoing(g, s, `fighting ${near.id}`); return { ms: await closeAndStrike(g, near, (x, z) => J().walkTo(g, x, z)) }; }
+      if (near) { k.setDoing(g, s, `fighting ${title(near)}`); return { ms: await closeAndStrike(g, near, (x, z) => J().walkTo(g, x, z)) }; }
       k.setDoing(g, s, 'answering the assembly bell');
       if (g.pose?.mode === 'lie') k.wake(g, s);
       const kk = (s.keeper ||= {}); if (!kk.rallyAt || kk.rallyFor !== rally) { kk.rallyFor = rally; kk.rallyAt = api.freeCell(rally.x + Math.round(Math.random() * 2 - 1), rally.z + Math.round(Math.random() * 2 - 1), 2) || rally; }
@@ -621,7 +625,7 @@ export default function (api) {
       const p = await promises.fight(g, s, raid); if (p) return p;
       const foe = raid.slice().sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
       if (g.pose?.mode === 'lie') k.wake(g, s);
-      if (charged(foe) || dist(posOf(foe), posOf(g)) < RAID.cornered) { k.setDoing(g, s, `fighting ${foe.id}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
+      if (charged(foe) || dist(posOf(foe), posOf(g)) < RAID.cornered) { k.setDoing(g, s, `fighting ${title(foe)}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
       return muster(g, s, raid);
     }
     // the council: everyone to the heart
@@ -663,7 +667,7 @@ export default function (api) {
   async function flee(g, s) {
     const k = K(), raid = heroes(), p = posOf(g), kk = (s.keeper ||= {});
     const foe = raid.slice().sort((a, b) => dist(posOf(a), p) - dist(posOf(b), p))[0];
-    if (dist(posOf(foe), p) < 1.5) { k.setDoing(g, s, `cornered by ${foe.id}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
+    if (dist(posOf(foe), p) < 1.5) { k.setDoing(g, s, `cornered by ${title(foe)}`); return { ms: await closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)) }; }
     const away = c => Math.min(...raid.map(r => dist(posOf(r), c)));
     if (!kk.fleeTo || away(kk.fleeTo) < 4 || gm() - (kk.fleeAt || 0) > 20) {
       const h = heart(), safe = away(h) > 8;
@@ -931,7 +935,7 @@ export default function (api) {
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
         setTimeout(() => { try { teleport(g, c.x, c.z); wakeCaptive(g); prisoners.set(g.id, { since: gm(), x: c.x, z: c.z }); badge(g, 'imprisoned'); narrate(`${called(g.id)} is handed in at the lost property office.`); } catch {} }, 1500);
-      } else { deposit(15); narrate(`${g.id} falls; the kobolds take 15 gold from the body.`); piles(); }
+      } else { deposit(15); narrate(`${called(g)} falls; the kobolds take 15 gold from the body.`); piles(); }
       for (const o of creatures()) if (dist(posOf(o), posOf(g)) < 6) R.adjust(o.id, R.rules.victory / 2, 'struck down a hero');
       return;
     }
@@ -956,7 +960,7 @@ export default function (api) {
       const g = await api.spawn('kobold' + n, 'kobold', c.x, c.z, { hostile: false, job: 'keeper_imp', style: 'kobold', personality: 'A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works.' });
       if (!g) return;
       g._keeperImp = true; impsOwed--; impAt = gm() + 45; burst(c.x, c.z, [1, .4, .3], 120, 900); furnace?.feed(); api.sound('keeper_gulp', h);
-      narrate(`A new kobold, ${g.id}, crawls out from under the furnace.`);
+      narrate(`A new kobold, ${title(g)}, crawls out from under the furnace.`);
     } finally { impBusy = false; }
   }
   // ---- a fight one can follow: health bars over everyone in it while heroes are in the dungeon
@@ -979,7 +983,6 @@ export default function (api) {
   // the camera goes to the heroes as they come in, once for each party, unless the player is holding something
   let lookedAt = null;
   // "sir_pleasance1" -> "Sir Pleasance", "adventurer1" -> "An adventurer"
-  const called = id => { const n = String(id).replace(/\d+$/, '').replace(/_/g, ' ').trim(); return /^(knight|adventurer|mage)$/.test(n) ? (n === 'adventurer' ? 'An ' : 'A ') + n : n.replace(/\b[a-z]/g, c => c.toUpperCase()); };
   // round the map: dark rock as far as the eye goes (sunlit grass and sky showed past the last wall)
   let dark = [];
   function drawDark() {
@@ -1019,7 +1022,7 @@ export default function (api) {
         prisoners.delete(id); const at = { x: p.x, z: p.z };
         try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== id); }); } catch {}
         despawn(g);
-        arrive('skeleton', at).then(s => { if (s) narrate(`Nobody came to collect ${called(id)}, who is now ${s.id}, a skeleton on your staff.`); }).catch(() => {});
+        arrive('skeleton', at).then(s => { if (s) narrate(`Nobody came to collect ${called(id)}, who is now ${title(s)}, a skeleton on your staff.`); }).catch(() => {});
       }
     }
   }
@@ -1088,7 +1091,7 @@ export default function (api) {
     chamber.set(g.id, { s, x: c.x, z: c.z, device, stamina: 10, said: 0, secret: null, mesh });
     g._keeperCaptive = false;
     badge(g, DEVICES[device].label);
-    narrate(`${g.id} is put on ${DEVICES[device].label}.`);
+    narrate(`${called(g)} is put on ${DEVICES[device].label}.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'torture', id: g.id, text: `the apprentice put ${g.id} ${hero ? 'the captured hero' : 'one of their own creatures'} in detention, on ${DEVICES[device].label}` } }));
     if (!hero) { R.adjust(g.id, -10, 'put in detention'); grumble(g); }
   }
@@ -1151,15 +1154,15 @@ export default function (api) {
     try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== g.id); }); } catch {}
     despawn(g);
     const n = await arrive(kind, at);
-    if (kind === 'renegade') { tally.converts++; narrate(`${g.id} swears to serve you, and is now ${n?.id || 'a renegade'}.`); }
-    else { tally.ghosts++; narrate(`${g.id} has had quite enough of the Tickle Desk, and gives up the ghost. ${n?.id || 'A ghost'} drifts out to haunt your halls.`); }
+    if (kind === 'renegade') { tally.converts++; narrate(`${called(g)} swears to serve you, and is now ${n ? title(n) : 'a renegade'}.`); }
+    else { tally.ghosts++; narrate(`${called(g)} has had quite enough of the Tickle Desk, and gives up the ghost. ${n ? called(n) : 'A ghost'} drifts out to haunt your halls.`); }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: kind === 'renegade' ? 'converted' : 'died', id: g.id, text: kind === 'renegade' ? `the hero ${g.id} changed sides in detention` : `the hero ${g.id} gave up on the Tickle Desk and came back as a ghost` } }));
   }
   function chamberTick() { for (const id of [...chamber.keys()]) { const g = byId(id); if (!g) { chamber.delete(id); continue; } turn(g).catch(err => console.warn('[keeper] turn', err)); } }
   // the keeper speaks to a captive (the chat box): in the chamber, words are a tactic (a counted turn at most every 8 s)
   async function interrogate(g, text) {
     const e = chamber.get(g.id);
-    if (!e) { toast(`${g.id} only glares from the shelf. Drop them in the detention room with the 🪝 crane to question them.`, 'info'); return null; }
+    if (!e) { toast(`${called(g)} only glares from the shelf. Drop them in the detention room with the 🪝 crane to question them.`, 'info'); return null; }
     if (performance.now() - e.said < 8000) { toast('Give them a moment to stew.', 'info'); return null; }
     e.said = performance.now(); tally.questions++;
     return turn(g, text);
@@ -1178,7 +1181,7 @@ export default function (api) {
       api.sound('hit', h); badge(h, 'caught in a trap!'); burst(t.x, t.z, [1, .3, .2], 80);
       try { W.tablefolk.disposeWorldObject(t.mesh); api.state.props = api.state.props.filter(x => x !== t.mesh); } catch {}
       traps.splice(i, 1);
-      narrate(`${h.id} steps on a spike trap.`);
+      narrate(`${called(h)} steps on a spike trap.`);
     }
   }
 
@@ -1216,23 +1219,23 @@ export default function (api) {
     hand: { label: 'Crane', icon: '🪝', target: 'character', cooldown: 0, when: () => mentor.unlocked('hand'), description: 'The claw picks up a creature, a kobold or a prisoner (up to 8) and carries them under your pointer: click a square to drop them.',
       run(t) {
         const g = t.who, cap = g && (prisoners.has(g.id) || chamber.has(g.id));
-        if (jobs.is(g)) return { fail: `${g.id} does not work here yet` };
+        if (jobs.is(g)) return { fail: `${called(g)} does not work here yet` };
         if (!g || (!cap && (g._threat || g.defeated))) return { fail: 'The crane picks up only your own creatures, kobolds and prisoners' };
         if (cap) { prisoners.delete(g.id); try { chamber.get(g.id)?.mesh?.dispose(); } catch {} chamber.delete(g.id); g._keeperCaptive = true; }
-        if (held.includes(g)) return { fail: `${g.id} is already on the crane` };
+        if (held.includes(g)) return { fail: `${called(g)} is already on the crane` };
         if (held.length >= 8) return { fail: 'The crane can carry no more' };
         if (g.pose?.mode === 'lie') K()?.wake?.(g, K().S(g));
         held.push(g); g._keeperHeld = true; tally.lifts++; frozen.delete(g.id); if (crane) { crane.lift(g); setTimeout(dropTool, 400); } else try { g.root.setEnabled(false); } catch {}
         if (R.get(g.id)) R.adjust(g.id, R.rules.lifted, 'picked up');
         burst(t.x, t.z, [1, .95, .7], 80);
-        handButton(); return `The crane lifts ${g.id}.`;
+        handButton(); return `The crane lifts ${title(g)}.`;
       } },
     slap: { label: 'Cold water', icon: '🪣', target: 'character', cooldown: 1, when: () => mentor.unlocked('slap'), description: 'A bucket of cold water: whoever is under it works twice as fast for a game hour and likes you less. It wakes sleepers, brings round anyone the Inspector\'s whistle has frozen, and leaves a hero gasping.',
       run(t) {
         const g = t.who; if (!g || g.defeated) return { fail: 'Soak whom?' };
         if (captive(g)) return { fail: 'No water on prisoners: the mildew, the paperwork. Talk to them in detention' };
         tally.slaps++; crane?.pour(posOf(g).x, posOf(g).z, () => soak(g)); if (!crane) soak(g);
-        return `Cold water for ${g.id}!`;
+        return `Cold water for ${title(g)}!`;
       } },
     heal: { label: 'Heal', icon: '✚', target: 'character', cost: { gold: 10 }, cooldown: 3, when: () => mentor.unlocked('heal'), description: 'Heal a creature or kobold to full health.',
       run(t) {
@@ -1240,7 +1243,7 @@ export default function (api) {
         try { api.combat.heal(g, 99); } catch {} api.setBrainConfig(g.id, { hp: maxHpOf(g) });
         if (R.get(g.id)) R.adjust(g.id, R.rules.healed, 'healed');
         burst(t.x, t.z, [.5, 1, .6], 120); badge(g, 'healed');
-        return `${g.id} is healed.`;
+        return `${called(g)} is healed.`;
       } },
     call_to_arms: { label: 'Assembly', icon: '🔔', target: 'place', cost: { gold: 5 }, cooldown: 3, when: () => mentor.unlocked('call_to_arms'), description: 'Ring the assembly bell: every creature gathers at a square, and fights what comes (for two game hours, or until called off).',
       run(t) {
@@ -1255,7 +1258,7 @@ export default function (api) {
         try { W.tablefolkSpells?.strike?.(t.x, t.z); } catch {}
         try { api.combat.hurt(g, 5, null, 'is struck by lightning'); } catch {}
         if (R.get(g.id)) R.adjust(g.id, -15, 'struck by lightning');
-        return `Lightning strikes ${g.id}!`;
+        return `Lightning strikes ${title(g)}!`;
       } },
   };
   let rallyMesh = null;
@@ -1283,7 +1286,7 @@ export default function (api) {
     }
     crane?.letGo(gone, x, z); burst(x, z, [1, .95, .7], 60); api.sound('step'); tally.drops++;
     handButton();
-    narrate(`You drop ${out.join(', ')}.`);
+    narrate(`You drop ${gone.map(title).join(', ')}.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'dropped', ids: out, x, z } }));
     return out;
   }
@@ -1743,11 +1746,14 @@ html.keeper-raid #kMentor .kMsg{bottom:auto;top:104px;transform:translateX(-50%)
 #kEnd{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(8,4,3,.55)}#kEnd .kCard{width:min(520px,92vw);padding:22px 26px;border-radius:16px;border:1px solid #9a7a44;background:linear-gradient(160deg,#2c1c12,#150d09);color:#f1e2c0;text-align:center;box-shadow:0 12px 50px #000c;font:16px/1.5 Georgia,serif}
 #kEnd .kSeal{margin:0 auto 6px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c)}#kEnd h2{margin:4px 0 8px;color:#ffcf6a;font-size:26px}#kEnd .kNums{display:flex;justify-content:center;gap:22px;margin:14px 0}#kEnd .kNums span{font:12px system-ui;opacity:.85}#kEnd .kNums b{display:block;font:700 22px Georgia,serif;color:#ffe2a8}
 #kEnd .kBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#kEnd button{width:auto;padding:8px 14px;border-radius:9px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 14px system-ui;cursor:pointer}
+html.keeper-game #rail .rail-btn[data-tab="adventurer"]{display:none}
 html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content:flex-start;max-width:min(900px,calc(100vw - 424px))}
 @media (max-width:760px){html.keeper-game #powerBar{max-width:calc(100vw - 24px);flex-wrap:nowrap;overflow-x:auto;bottom:150px}html.keeper-game #tfPickBar{bottom:222px;max-width:calc(100vw - 24px)}#tfPickBar .keeperPanel{max-height:40vh;min-width:0}}`;
     document.head.appendChild(css);
   }
   const hooks = { urgent, options };
+  // in a raid the staff act at once, whatever words are waiting for them (live.js)
+  W.tablefolkPressing = g => on && !g._threat && !!(R.get(g.id) || isImp(g)) && raiders().length > 0;
   function start() {
     // the pointer finds a rock's top face (powers.js cellAt): marking digs the rock you see under the mouse
     W.tablefolkCellTop = Object.assign((x, z) => isRock(x, z) ? wallH : 0, { get max() { return wallH; } });
@@ -1832,7 +1838,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
-      rockMesh = goldMesh = edgeMesh = furnace = portalRing = rallyMesh = floorMesh = null; jobs.clear(); crane?.dispose(); crane = null; mentor.dispose();
+      rockMesh = goldMesh = edgeMesh = furnace = portalRing = rallyMesh = floorMesh = null; jobs.clear(); crane?.dispose(); crane = null; W.tablefolkPressing = null; mentor.dispose();
       try { W.tablefolkSky?.setWorld?.({ underground: false, fogNear: 6, fogFar: 140 }); } catch {}
       W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false); delete W.tablefolkCellTop;
       if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;

@@ -6713,7 +6713,7 @@ function openHistory(g){
   const card=HIST.card; if(!card || !g?._lines?.length) return;
   if(HIST.who!==g || card.hidden){
     HIST.who=g; HIST.pinned=false; card.textContent='';
-    const head=document.createElement('div'); head.className='sh-head'; head.textContent=g===state.playerAvatar?'you said':g.id+' said'; card.appendChild(head);
+    const head=document.createElement('div'); head.className='sh-head'; head.textContent=g===state.playerAvatar?'you said':(g._threat?g.id.replace(/\d+$/,''):g.id).replace(/_/g,' ')+' said'; card.appendChild(head);
     const list=document.createElement('div'); list.className='sh-list';
     const now=Date.now(), ago=t=>{ const s=Math.round((now-t)/1000); return s<60?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'; };
     g._lines.forEach((l,i)=>{
