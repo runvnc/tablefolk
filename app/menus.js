@@ -93,7 +93,20 @@ function sendLine(line) {
 }
 const fire = detail => { try { window.dispatchEvent(new CustomEvent('tablefolk-menu', { detail })); } catch {} };
 
+// A menu can open, or a box lose the keys, in the middle of a sentence: for a moment after a key in the chat box (and while
+// a draft stands in it) letters, numbers, space and Enter are the sentence's, not choices (QA 2026-12-19: Enter gave a crate away).
+let typedAt = -1e9;
+addEventListener('keydown', e => { if (document.activeElement?.id === 'chatInput' && (e.key.length === 1 || e.key === 'Backspace')) typedAt = performance.now(); }, true);
+function sentence(e) {
+  const c = $('chatInput'); if (!c || c.offsetParent === null || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const draft = !!c.value.trim(); if (!draft && performance.now() - typedAt > 1200) return false;
+  if (e.key.length === 1) { c.focus(); typedAt = performance.now(); e.stopImmediatePropagation(); return true; }   // (the character lands in the box)
+  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (draft) c.focus(); return true; }
+  return false;
+}
+
 const box = createMenuBox({
+  hold: sentence,
   styles: true, log, matchOptions,
   onOpen: (menu) => window.tablefolkDiag?.note?.('menu', `opened ${menu.id || menu.title || 'a menu'} (${menu.items.length} choices)`),
   onChoose(item, { menu, how, text, agentId, flow }) {

@@ -39,6 +39,7 @@ export const SUPPER = 20 * 60, SUPPER_ENDS = 20 * 60 + 40;
 
 // ---- the three things a village can do about a dragon. Who does what in each, and the words for it.
 export const PLANS = {
+  keep: { name: 'Give it back warm', does: 'Keep the egg by the fire in the Goose, and give it to him at midnight.', jobs: { pike: ['gate'], rusk: ['tend'], midge: ['sit'], hodge: [] } },
   fight: { name: 'Fight him', does: 'Drag Auntie on to the green, forge a bolt, and shoot him.', jobs: { pike: ['haul', 'aim'], rusk: ['haul', 'wind'], hodge: ['bolt'], midge: ['hands'] } },
   water: { name: 'Soak the houses', does: 'Carry water from the well until nothing here will burn.', jobs: { pike: ['water'], rusk: ['water'], hodge: ['water'], midge: ['fill'] } },
   hatch: { name: 'Hatch the egg', does: "Keep Hodge's forge white until midnight, with the egg in it.", jobs: { hodge: ['forge'], rusk: ['bellows'], pike: ['coal', 'gate'], midge: ['sit'], farthing: ['coal'] } },
@@ -52,10 +53,28 @@ export function willJoin(L, id, plan, { supper = false, keep = null } = {}) {
   if (id === 'pike') return b >= 2 && !L.lied ? { yes: true, why: 'yes' } : { yes: false, why: L.lied ? 'lied' : b ? 'nearly' : 'lunatic' };
   if (id === 'rusk') return b >= 2 || awake || L.key.rusk && b >= 1 || supper && pikeIn ? { yes: true, why: 'yes' } : { yes: false, why: b ? 'alone' : 'lunatic' };
   // Hodge: the forge is the one thing he cannot do in front of people, until somebody has said it kindly
+  if (plan === 'keep') return b >= 1 || L.key.hodge || supper && pikeIn ? { yes: true, why: 'yes' } : { yes: false, why: 'cant' };
   if (plan === 'hatch') return L.key.hodge ? { yes: true, why: 'yes' } : { yes: false, why: L.hodgeShut ? 'shut' : 'forge' };
   return b >= 2 || L.key.hodge ? { yes: true, why: 'yes' } : { yes: false, why: b ? 'nearly' : 'cant' };
 }
-export function join(L, id, plan) { for (const j of PLANS[plan].jobs[id] || []) (L.jobs[id] ||= {})[j] = true; (L.crew ||= {})[id] = true; }
+// At the table they look at each other: one grown person on their feet moves whoever was already half persuaded.
+// -> [{ id, yes, why, moved }], those who need no persuading first
+export function table(L, plan, keep = null) {
+  const all = ['pike', 'hodge', 'rusk', 'midge'].map(id => ({ id, ...willJoin(L, id, plan, { supper: true, keep }) })), up = all.filter(r => r.yes && r.id !== 'midge').map(r => r.id);
+  if (up.length) for (const r of all) if (!r.yes) { const b = L.belief[r.id] ?? 0; if (r.id === 'pike' && b >= 1 && !L.lied || r.id === 'rusk' || r.id === 'hodge' && plan !== 'hatch' && plan !== 'fight' && up.includes('pike')) { r.yes = true; r.why = 'yes'; r.moved = up.find(x => x !== r.id); } }
+  return [...all.filter(r => r.yes && !r.moved && r.id !== 'midge'), ...all.filter(r => r.moved), ...all.filter(r => !r.yes), ...all.filter(r => r.yes && r.id === 'midge')];
+}
+// Somebody on the plan is asked for another job of it. -> { yes, why }
+export const CAN = { coal: ['pike', 'rusk', 'farthing'], bellows: ['rusk', 'pike'], water: ['pike', 'rusk', 'hodge'], haul: ['pike', 'rusk', 'hodge'], fill: ['midge'], sit: ['midge'], forge: ['hodge'], bolt: ['hodge'], hands: ['midge'] };
+export const JOBS_OF = { hatch: ['coal', 'bellows', 'sit', 'forge'], water: ['water', 'fill'], fight: ['haul', 'bolt', 'hands'], keep: ['sit'] };
+export function assign(L, id, job) {
+  if (!L.plan || !JOBS_OF[L.plan].includes(job)) return { yes: false, why: 'noplan' };
+  if (L.jobs[id]?.[job]) return { yes: true, why: 'already' }; if (!L.crew[id]) return { yes: false, why: 'out' };
+  if (!CAN[job]?.includes(id)) return { yes: false, why: 'cannot' }; if (job === 'haul' && L.haul >= 1) return { yes: false, why: 'done' };
+  if (id === 'rusk' && job === 'coal' && L.min > 21 * 60 + 45 && !L.key.rusk) return { yes: false, why: 'dark' };
+  const J = L.jobs[id]; if (job === 'coal') J.bellows = false; if (job === 'bellows') J.coal = false; J[job] = true; return { yes: true, why: 'yes' };
+}
+export function join(L, id, plan) { if (L.refused) delete L.refused[id]; for (const j of PLANS[plan].jobs[id] || []) (L.jobs[id] ||= {})[j] = true; (L.crew ||= {})[id] = true; }
 export function setPlan(L, plan) { L.plan = plan; for (const id of Object.keys(L.jobs)) L.jobs[id] = {}; L.crew = {}; }
 
 // ---- water: how wet each house is (0 to 1). Wet enough, it steams and does not catch.
@@ -139,6 +158,9 @@ export function answer(text, { name = false } = {}) {
   if (/\?|\bwho\b|\bwhat\b|\bwhy\b/.test(t)) return 'question';
   return 'deny';
 }
+// which of the evening's events a sentence speaks of
+export const MENTION = { tray: /\b(tray|mugs?|crockery)\b/, cow: /\b(cow|bishop)\b/, rope: /\b(bell ?rope|rope (breaks|will)|bell (breaks|rings|will))\b/, forge: /\b(forge|fire) (goes|will go|is going) out\b|\bswearing\b/, plate: /\bplate\b.*\b(door|cat)\b|\bcat\b.*\bplate\b/ };
+export const mentions = text => { const t = String(text || '').toLowerCase(); return EVENTS.filter(e => MENTION[e.id].test(t)); };
 export const SOFTER = { name: 1, tell: 0, here: 0, threat: -2, question: 0, plea: 0, deny: -1 };
 
 // ---- the verdict, from facts only
@@ -188,15 +210,15 @@ export function cause(L, v) {
 // the one thing worth trying next: always something the player has not done
 export function lead(K, L, v = {}) {
   const f = K.facts, ends = K.reckonings.map(r => r.end);
-  if (K.n === 1) return 'You know what Rusk will drop, and when. Tell Captain Pike before it happens.';
+  if (K.n === 1) return 'You know what happens this evening before it does. Nobody else can say that. Captain Pike keeps a log.';
   if (knowsHatch(K)) {
-    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'Somebody has to keep fetching charcoal. Everybody else has to keep pumping.' : !L.jobs.pike.gate ? 'Captain Pike has to be on your side, or she will ring that bell.' : L.egg.warm > .3 ? 'One on the bellows makes it orange. Two make it white: pump beside him, all evening.' : 'Everybody to the smithy, as soon as supper is over.';
-    return K.facts.hands ? 'It needs Hodge\'s forge, white hot, for two hours: Hodge, somebody on the bellows, somebody for charcoal. Say so at supper.' : 'It needs a smith\'s fire. Why is Hodge\'s forge always cold? Midge might know.';
+    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? 'It was so close. Was that fire ever really *white?*' : 'It was not in the fire for long.';
+    return K.facts.hands ? 'You know what it needs. You cannot do it on your own, and nobody has been asked.' : 'A smith\'s fire, the book says. There is a smith. Why is his forge always cold?';
   }
-  if (f.egg && f.searching) return ends.includes('asleep') ? 'What fire is hotter than a kitchen\'s?' : f.coldGift || f.warm ? 'It was cold. Lay it by the fire in the Goose as early as you can, and see what he says then.' : 'He is looking for that egg. You could simply give it to him.';
+  if (f.egg && f.searching) return ends.includes('asleep') ? 'What fire is hotter than a kitchen\'s?' : f.coldGift || f.warm ? '"It is cold," he said. It need not be.' : 'You know what he is looking for, and you know where it is.';
   if (f.kill && !f.egg) return 'Something cried when he died. Ask Midge what she heard, and where Farthing put your crate.';
   if (v.end === 'stood') return 'Nothing burned, and it made no difference. What is he looking for? It is on your hands, he says. What did you carry here?';
-  if (!Object.keys(K.secrets).length && !Object.keys(K.awake).length && L.belief.pike < 2) return 'Tell Captain Pike two things before they happen. Then stand up at supper, at eight, and say what you want to do.';
+  if (!Object.keys(K.secrets).length && !Object.keys(K.awake).length && L.belief.pike < 2) return 'One right guess is luck. Two is something else. And at eight they are all in one room.';
   if (L.plan === 'fight' && !L.jobs.hodge.bolt) return f.hands ? 'Auntie needs a bolt. Talk to Hodge about his hands, with nobody else near.' : 'Auntie needs a bolt, and Hodge hides his hands. Midge sees things: ask her about him.';
   if (!f.egg) return 'Farthing paid you too much for cheese. Midge sees where he puts things. There are tongs on Hodge\'s bench.';
   return 'There is a book on the shelf in the Goose. Somebody wrote all this down once.';
@@ -205,8 +227,8 @@ export function lead(K, L, v = {}) {
 // nobody came: there is still an evening, and one thing in it worth doing
 function alone(K, L, carry, is) {
   const hid = HIDES[hideFor(L.n)];
-  if (carry) return is('It is cold. Lay it by the fire in the Goose', PLACES.hearth); if (L.egg.where === 'hearth') return L.egg.warm < WARM ? is('Let it get warm. (T: let time pass)') : K.pages < 9 ? is('It is warm. There is a book on the shelf in the Goose', PLACES.shelf) : is('It is warm. He will be here at midnight');
-  if (L.egg.where === 'open') return is('Pick it up', L.eggAt); if (!L.tongs) return is('On your own tonight. What was in that crate? There are tongs on Hodge\'s bench', PLACES.tongs);
+  const F = K.facts; if (carry) return F.forge ? is('It is cold. The fire in the Goose will only keep it, but that is something', PLACES.hearth) : is('It is cold, and there is a fire in the Goose', PLACES.hearth); if (L.egg.where === 'hearth') return L.egg.warm < WARM ? is('Let it get warm. (T: let time pass)') : F.forge ? is('It is keeping. It will not wake there. He will be here at midnight') : K.pages < 9 ? is('It is warm. There is a book on the shelf in the Goose', PLACES.shelf) : is('It is warm. He will be here at midnight');
+  if (L.egg.where === 'open') return is('Pick it up', L.eggAt); if (!L.tongs) return is(F.egg ? (L.plan ? '' : 'On your own tonight. ') + 'The egg is nailed up in that crate. There are tongs on Hodge\'s bench' : 'On your own tonight. What was in that crate? There are tongs on Hodge\'s bench', PLACES.tongs);
   if (L.crate === 'player') return is('Put the crate down and prise it open (E)'); return L.whereKnown ? is(`The crate is ${/^behind/.test(hid.where) ? '' : 'in '}${hid.where}`, hid) : is('Midge sees where people put things. Ask her about the crate', 'midge');
 }
 // -> { text, at } : at is a person's id or a place ({ x, z }), marked in the world
@@ -233,10 +255,11 @@ export function next(K, L, { carry = false, talked = true } = {}) {
   if (!L.plan) return m < SUPPER_ENDS && !L.spoke ? is('Stand up in the Goose, and say what you want to do', { x: 12, z: 3 }) : alone(K, L, carry, is);
   if (L.ruskHid) return is('Rusk is afraid of the dark. Keep him company', 'rusk'); if (L.pikeLooks) return is('Captain Pike cannot find Midge. Tell her where she is', 'pike');
   if (L.plan === 'fight') return L.sheets ? is('Take the washing off Auntie', PLACES.auntieStart) : L.stuck ? is("Auntie's wheel is stuck: give her a shove", 'auntie') : L.haul < 1 ? is('Stand by Auntie, and pull', 'auntie') : L.bolts.straight + L.bolts.bent < 2 && L.jobs.hodge.bolt ? (L.boltHelped ? is('Hodge is making a bolt. Stay by him', PLACES.smithy) : is('Hodge\'s bolt will be bent, unless somebody is kind about his hands', 'hodge')) : !(L.bolts.straight + L.bolts.bent) && !L.jobs.hodge.bolt ? (L.hodgeShut ? is('Hodge has shut up like a box: somebody heard. No bolt tonight. Let it get late (T)') : K.facts.hands ? is('Auntie has no bolt. Talk to Hodge, with nobody else near', 'hodge') : is('Auntie has no bolt, and Hodge hides his hands. Midge sees things: ask her', 'midge')) : is('Ready. Let it get late (T)');
+  if (L.plan === 'keep') return alone(K, L, carry, is);
   if (L.plan === 'water') { const d = driest(L); return d ? is(`${L.bucket ? 'Throw it on' : 'Carry water to'} ${BUILDINGS[d].name}: ${Math.round(Math.min(1, L.wet[d] / SOAKED) * 100)}% soaked`, L.bucket ? THROW_AT[d] : { x: -5, z: 6 }) : is('Every house is soaked'); }
   if (!L.crew.hodge) return L.hodgeShut ? is('Hodge will not light it tonight: you spoke of his hands in front of somebody. Tomorrow, alone. (T)') : is('Nobody can light that forge but Hodge', 'hodge');
   if (L.egg.where !== 'forge') return carry ? is("Lay the egg in Hodge's forge", PLACES.forge) : L.egg.where === 'hearth' ? is("Bring the egg to Hodge's forge", PLACES.hearth) : L.crate === 'player' || L.egg.where === 'open' ? (L.tongs || L.egg.where === 'open' ? (L.crate === 'player' ? is('Put the crate down and prise it open (E)') : is('Open the crate, and bring the egg to the forge', L.eggAt || null)) : is('Take the tongs from Hodge\'s bench', PLACES.tongs)) : !L.tongs ? is('Take the tongs from Hodge\'s bench', PLACES.tongs) : alone(K, { ...L, whereKnown: true }, carry, is);
-  if (L.sack) return is('Empty the sack into the forge', PLACES.forge); if (F.coal < .7) return is('The charcoal is running out: the heap is by the bell tower', PLACES.coal); if (F.heat < WHITE) return is('The fire is only red: pump the bellows', PLACES.bellows);
+  if (L.sack) return is('Empty the sack into the forge', PLACES.forge); if (F.coal < .7) return is(F.coal < .12 ? 'The charcoal is gone. The heap is by the bell tower' : 'The charcoal is running out: the heap is by the bell tower', PLACES.coal); if (F.heat < WHITE) return is('The fire is only red: pump the bellows', PLACES.bellows);
   if (L.egg.warm >= .97) return is('It is ready. Be here when he comes', PLACES.forge);
   return is(`White hot. The egg is ${Math.round(Math.min(1, L.egg.warm) * 100)}% ready`, PLACES.bellows);
 }

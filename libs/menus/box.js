@@ -9,6 +9,7 @@
 //   });
 //   const r = await box.open(menu);   // { item, how, text } | { other: true, text } | null (closed)
 //   box.offer('the second one')       // true when the open menu took the words
+//   createMenuBox({ hold: e => bool }) // true: this key is part of a sentence somebody is typing, not a choice
 //   box.close(); box.active           // the open menu or null
 // Styles: a default look is added to the page once (injectMenuStyles; pass
 // styles: false to style .menu-box yourself).
@@ -40,7 +41,7 @@ export function injectMenuStyles(doc = document) {
   doc.head.prepend(s);   // first, so the page's own rules win
 }
 
-export function createMenuBox({ parent = null, id = 'menuBox', matchOptions = () => ({}), onChoose = null, onOther = null, onOpen = null, styles = true, keys = true, log = null } = {}) {
+export function createMenuBox({ parent = null, id = 'menuBox', matchOptions = () => ({}), onChoose = null, onOther = null, onOpen = null, styles = true, keys = true, log = null, hold = null } = {}) {
   if (styles) injectMenuStyles();
   let cur = null;   // { menu, ctx, resolve, sel, busy, hint }
   let el = null;
@@ -112,7 +113,7 @@ export function createMenuBox({ parent = null, id = 'menuBox', matchOptions = ()
     if (!cur) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
-    if (typing) return;
+    if (typing || hold?.(e)) return;   // hold: the page says these keys belong to a sentence (and puts them where they go)
     const n = cur.menu.items.length;
     if (/^[1-9]$/.test(e.key) && +e.key <= n) { e.preventDefault(); e.stopImmediatePropagation(); choose(+e.key - 1, 'key'); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); cur.sel = (cur.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; mark(); return; }

@@ -45,8 +45,8 @@ up)
   # the watchdog: on the laptop, independent of this shell and of Claude's session
   setsid nohup bash -c "sleep $((HOURS * 3600)); echo y | uvx -q vastai destroy instance $NEW; rm -f '$STATE/id'" > "$STATE/watchdog.log" 2>&1 < /dev/null &
   echo $! > "$STATE/watchdog.pid"
-  for i in $(seq 1 90); do read -r H P S < <(hostport); echo "$(date +%T) $S $H:$P"; [ "$S" = running ] && [ -n "$P" ] && break; sleep 20; done
-  [ "$S" = running ] || { echo "not running after 30 min: play-box.sh down, and try again"; exit 1; }
+  for i in $(seq 1 24); do read -r H P S < <(hostport); echo "$(date +%T) $S $H:$P"; [ "$S" = running ] && [ -n "$P" ] && break; sleep 20; done
+  [ "$S" = running ] || { echo "not running after 8 min or more (some offers never start): play-box.sh down, then up again for another machine"; exit 1; }
   "$0" setup
   ;;
 setup)   # (also by itself, when "up" rented the box but a later step failed)
