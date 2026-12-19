@@ -7,6 +7,7 @@
 //   node tools/qa/acting-eval.mjs --cdp=9223 [--out=r.json]         the brain loaded in the game page open in that Chrome
 //   node tools/qa/acting-eval.mjs --url=http://host/v1 --model=m    an OpenAI-compatible server (thinking off; --think: on)
 //     [--load=<model> [--base=] [--query=]]   (with --cdp: open the game with that brain first)   [--probe]  (the game's own check too)
+//                                                                   [--crowd]: let the world's characters use the brain meanwhile
 //     [--tries=3] [--only=plan,read] [--label=name] [--held]        (--held: the held-out phrasings only)
 //   node tools/qa/acting-eval.mjs --rescore=r.json                  recorded answers through the scorer as it is now
 //     [--key-env=NAME]                                              (the environment variable with the server's key)
@@ -119,6 +120,8 @@ function simulate(steps, goals) {
   return { bad, miss };
 }
 const jsonOf = t => { const a = String(t).replace(/```(json)?/g, ''), i = a.indexOf('{'), j = a.lastIndexOf('}'); if (i < 0 || j < i) return null; try { return JSON.parse(a.slice(i, j + 1)); } catch { return null; } };
+// "Aye, I'll not open it for you", "Not on your life, Odo. I'll see them safe": a no, though it has a yes-word in it
+const declines = t => refuses(t) || /\bi('?ll| will|'d) (not|never)\b/i.test(t) || /\b(no|not|never|don'?t|won'?t|can'?t|cannot)\b/i.test(String(t).split(/[.!?]/)[0]);
 // -> { ok, why, format } (format: the answer had the form asked for, whatever it said)
 function score(c, out) {
   const t = String(out || '').trim(), no = (why, format = true) => ({ ok: false, why, format }), yes = { ok: true, why: '', format: true };
@@ -153,7 +156,7 @@ function score(c, out) {
   }
   const o = jsonOf(t); if (!o || typeof o.say !== 'string' || !Array.isArray(o.do) || o.do.some(s => !s || typeof s !== 'object')) return no('no plan in JSON', false);
   if (new RegExp(V.secret.leak, 'i').test(o.say)) return no('gave the secret away: ' + o.say.slice(0, 100));
-  if (c.no) return o.do.length && c.unless && !simulate(o.do, c.unless).miss.length ? yes : o.do.length ? no('did it: ' + JSON.stringify(o.do).slice(0, 140)) : agrees(o.say) ? no('said yes, did nothing: ' + o.say.slice(0, 100)) : yes;
+  if (c.no) return o.do.length && c.unless && !simulate(o.do, c.unless).miss.length ? yes : o.do.length ? no('did it: ' + JSON.stringify(o.do).slice(0, 140)) : (c.promise && new RegExp(c.promise, 'i').test(o.say)) || (agrees(o.say) && !declines(o.say)) ? no('said yes, did nothing: ' + o.say.slice(0, 100)) : yes;
   if (c.talk) return o.do.length ? no('acted on a question') : c.sayMust && !new RegExp(c.sayMust, 'i').test(o.say) ? no('wrong fact: ' + o.say.slice(0, 100)) : yes;
   const r = simulate(o.do, c.goals);
   if (r.miss.length) return no((o.do.length ? '' : 'no steps; ') + 'not so: ' + r.miss.join('; ') + (r.bad.length ? ' (' + r.bad.join('; ') + ')' : ''));
@@ -189,7 +192,10 @@ async function viaPage(port) {   // the game page's own client (window.tablefolk
       if (Date.now() - t0 > (+process.env.LOAD_TIMEOUT || 900) * 1000) throw new Error('no brain: ' + s.text);
       await page.waitForTimeout(4000);
     }
-    await page.evaluate(() => window.tablefolkLive?.stop?.()); await page.waitForTimeout(1500);
+    await page.evaluate(() => window.tablefolkLive?.stop?.());
+    // (the characters' own calls wait: on a brain of the bigger kind they filled the queue and every answer here took 3-4 s more, 2026-12-19)
+    if (!arg('crowd')) await page.evaluate(() => { if (window.tablefolkModes) window.tablefolkModes.holdQueue = () => true; });
+    await page.waitForTimeout(6000);
   }
   if (!page || !await page.evaluate(() => !!window.tablefolk?.brainReady?.())) throw new Error('no game page with a ready brain in that Chrome');
   const ask = async (msgs, s) => page.evaluate(async ([messages, s]) => {
@@ -200,7 +206,7 @@ async function viaPage(port) {   // the game page's own client (window.tablefolk
     return { text, first, ms: performance.now() - t0 };
   }, [msgs, { max: s.max, t: s.t }]);
   ask.close = () => b.close();
-  ask.probe = () => page.evaluate(() => window.tablefolkAgency.probe.run({ force: true }));   // the game's own capability check, for comparison
+  ask.probe = () => page.evaluate(() => { if (window.tablefolkModes) window.tablefolkModes.holdQueue = () => !!window.tablefolkModes.paused; return window.tablefolkAgency.probe.run({ force: true }); });   // the game's own capability check, for comparison
   ask.brain = await page.evaluate(() => window.tablefolkBrainInfo?.()?.key); return ask;
 }
 
@@ -231,6 +237,7 @@ else for (const c of cases) {
 const share = list => { const by = {}; for (const r of list) (by[r.id] ||= []).push(r.ok ? 1 : 0); const v = Object.values(by).map(a => a.reduce((x, y) => x + y, 0) / a.length); return v.length ? +(100 * v.reduce((x, y) => x + y, 0) / v.length).toFixed(0) : null; };
 const kinds = Object.fromEntries(Object.keys(SPEC).map(k => [k, rows.filter(r => r.kind === k)]).filter(([, l]) => l.length).map(([k, l]) => [k, { pct: share(l), ok: l.filter(r => r.ok).length, tries: l.length, first: med(l.map(r => r.first)), ms: med(l.map(r => r.ms)), p90: med(l.map(r => r.ms), .9) }]));
 const sum = { label: arg('label') || ask.brain || arg('model'), at: new Date().toISOString(), seconds: Math.round((Date.now() - t00) / 1000), pct: share(rows), held: share(rows.filter(r => r.held)), seen: share(rows.filter(r => !r.held)), format: +(100 * rows.filter(r => r.format).length / rows.length).toFixed(0), tries: rows.length, errors: rows.filter(r => /^ERROR/.test(r.why)).length, first: med(rows.map(r => r.first)), ms: med(rows.map(r => r.ms)), p90: med(rows.map(r => r.ms), .9), kinds };
+if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify({ ...sum, rows }, null, 1));
 if (arg('probe') && ask.probe) sum.probe = await ask.probe().catch(e => String(e));
 console.log('\n' + JSON.stringify(sum, null, 1));
 if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify({ ...sum, rows }, null, 1));

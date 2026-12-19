@@ -89,7 +89,7 @@
     ['threats.js?v=20261127a'],
     ['chatter.js?v=20261121b'],
     ['autonomy-profile.js?v=20261127c'],
-    ['agency.js?v=20261127e'],
+    ['agency.js?v=20261219a'],
     ['modes-core.js?v=20261203a'],
     ['modes.js?v=20261214a'],
     ['plan-core.js?v=20261127f'],

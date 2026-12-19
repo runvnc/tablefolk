@@ -310,13 +310,13 @@
         for (const t of TASKS) {
           let out = '', ms = 0;
           const s0 = performance.now();
-          try { const r = await window.tablefolkLLM.chat.completions.create({ messages: t.msgs, max_tokens: t.max, temperature: 0, agentId: 'probe' }); out = clean(r?.choices?.[0]?.message?.content); } catch (e) { out = 'ERROR ' + (e.message || e); }
+          try { const r = await window.tablefolkLLM.chat.completions.create({ messages: t.msgs, max_tokens: t.max, temperature: 0, agentId: 'probe', priority: 2 }); out = clean(r?.choices?.[0]?.message?.content); } catch (e) { out = 'ERROR ' + (e.message || e); }
           ms = performance.now() - s0;
           let ok = false; try { ok = !!t.score(out); } catch {}
           tasks[t.id] = { ok, ms: Math.round(ms), out: clip(out, 160) };
         }
         const s0 = performance.now(); let so = '';
-        try { const r = await window.tablefolkLLM.chat.completions.create({ messages: SPEED.msgs, max_tokens: SPEED.max, temperature: 0, agentId: 'probe' }); so = clean(r?.choices?.[0]?.message?.content); } catch {}
+        try { const r = await window.tablefolkLLM.chat.completions.create({ messages: SPEED.msgs, max_tokens: SPEED.max, temperature: 0, agentId: 'probe', priority: 2 }); so = clean(r?.choices?.[0]?.message?.content); } catch {}
         const sec = Math.max(.05, (performance.now() - s0) / 1000), tokS = +(so.length / 4.2 / sec).toFixed(1);
         const score = Object.values(tasks).filter(t => t.ok).length;
         // garbled answers ("!!!!!!", every task): the graphics card computes wrong results with this
