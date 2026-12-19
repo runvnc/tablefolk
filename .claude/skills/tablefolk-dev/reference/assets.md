@@ -667,11 +667,60 @@ the mirror where allowed, Hugging Face when it does not answer an 8 s probe;
 in addition Breeze TTS 2, which fetches 37 parts, sends the parts not yet
 started to Hugging Face when the mirror runs under 1 MB/s (all four lanes
 together) for 15 s and Hugging Face's copy has the same size (a "This device"
-note says so). Not done for ZONOS3-Mini (its vendored engine takes one base
-URL), Underdog Bark (one big file in parts, the rest tiny) or the single-file
-brains. Measured 2026-12-01 from the maintainer's line on a Zonos shard:
+note says so). The LiteRT-LM brains change source inside their one file (next
+paragraphs). Not done for ZONOS3-Mini (its vendored engine takes one base
+URL), Underdog Bark (one big file in parts, the rest tiny) or the wllama and
+Bonsai brains (their engines fetch the file themselves). Measured 2026-12-01 from the maintainer's line on a Zonos shard:
 mirror 1.6-4.4 MB/s, its hosts 2/3 4.4-5.9, Hugging Face about 6: neither is
 always faster, hence the choice.
+
+**One big file from two sources** (2026-12-19, `libs/models/download.js`, used by
+`litert-worker.js`). Measured that day for Gemma 4 E2B: 0.4-1 MB/s from the
+mirror on one machine where Hugging Face gave 3.5, and 39-69 against 32 on
+another. In Automatic, where `mirrorAllowed()`, a source that stays under
+1.5 MB/s for 15 s with 100 MB or more to go is compared with the other: a Range
+request of 8 MB at most (5 s), starting 64 KB before the end of a finished
+stretch. It changes only if the total is the same, those 64 KB are the same and
+it is 1.5 times faster; it goes on from the byte reached. At most two such
+switches and four comparisons a download, a minute apart. A source that stops
+answering is left for the other in the same way. The line names the source in
+use, and "This device" gets a note about the switch and each source's share.
+With "Tablefolk mirror" chosen, Hugging Face is used only after the mirror
+failed; with "Hugging Face", never the mirror.
+Bytes of two sources are joined only for a model with a `sha256` in
+`MODEL_CONFIG`: the mirror's copy and the pinned Hugging Face revision are
+known to be the same file, hashed whole. The same size proves nothing (E4B's
+"web" and "gpu" files both have 2,969,059,328 bytes), and `resolve/main` moves:
+on 2026-12-14 Hugging Face replaced `gemma-4-E2B-it.litertlm` (and the E4B one)
+with another file, so the fallbacks are pinned.
+
+| model | both sources | why |
+|---|---|---|
+| `gemma4-e2b-litert` | yes | proved 2026-12-19: a local copy has Hugging Face's SHA-256 and, in 100 MiB parts, the mirror's ETag |
+| `gemma4-e2b-vision` | yes | the same, 64 MiB parts; revision `6e5c4f1e` |
+| `raon1-nano-litert` | yes | `tools/r2-copy` hashed the mirror's copy |
+| `gemma4-e4b-litert` | no | only spot-checked (100 blocks of 4 KB equal, 2026-12-19) |
+| the rest | no | one source only |
+
+To prove a copy without downloading the mirror's: the ETag of a multipart
+upload is the MD5 of its parts' MD5s joined, then `-<parts>`; compute it and the
+SHA-256 from any local copy, compare with the mirror's `ETag` and Hugging
+Face's `x-linked-etag`, then add `sha256`.
+
+**Resuming** (the same file, every LiteRT-LM model). The download is written to
+`litert-<key>.litertlm.part` in OPFS with a log beside it, `.part.log`: one JSON
+line a checkpoint (every 3 s or 64 MB, the data flushed first) with the
+identity, the total and the finished ranges, since four lanes land out of
+order. After a reload, a crash or a network error the next load goes on from
+the last whole line. The identity is the `sha256`, else the URL and its ETag; on
+another identity or size, a part shorter than its log, or no log, it starts
+again. The part is removed when its content is in doubt (a failed write, the
+file changing size on the server) and by "clear model cache", else kept. A
+shared worker has no sync access handles: there the part survives an error, not
+a killed worker, so `litert.js` starts a dedicated one for a model not yet here.
+Test: `node tools/browser-test/model-download-test.mjs` (mock servers, OPFS
+replaced by a directory, about a minute).
+
 Every download's line names its source and a speed smoothed over 4 s
 (`downloadTracker` / `downloadText` / `sourceLabel`, e.g. "Downloading
 ZONOS3-Mini from the Tablefolk mirror on Cloudflare… 42% · 410 MB of 980 MB ·

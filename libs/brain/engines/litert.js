@@ -28,7 +28,7 @@ const MODEL_CONFIG = {
 let worker = null, shared = false;
 let nextId = 1;
 // One URL for every page (the game and the world builder), so they share it.
-import { workerUrl, mirrorAllowed, local, downloadTracker } from '../../models/index.js';
+import { workerUrl, mirrorAllowed, sourcePreference, DOWNLOAD_URL, sourceLabel, formatSpeed, note, local, downloadTracker } from '../../models/index.js';
 // next to this module (a blob that loads it when this comes from a CDN)
 const WORKER_URL = workerUrl(new URL('./litert-worker.js', import.meta.url), { module: false });
 // A model this browser has loaded before (so it is in OPFS): the engine runs
@@ -136,8 +136,22 @@ export async function loadModel(modelKey, onProgress) {
   const wrappedProgress = (p) => {
     // Old call sites pass either a plain string or a {phase,percent,text,...}
     // object straight through to onProgress - preserve both shapes exactly.
+    const what = MODEL_CONFIG[modelKey]?.label?.replace(/ \(.*\)$/, '') || modelKey;
+    if (p?.phase === 'download' && p.resumed) {
+      const { loaded, total } = p.resumed;
+      note('brain', `${what}: an interrupted download goes on from ${Math.floor(100 * loaded / total)}%`);
+      return;
+    }
+    if (p?.phase === 'download' && p.switched) {
+      const { from, to, rate, newRate, loaded, total, reason } = p.switched, at = total ? ` from ${Math.floor(100 * loaded / total)}% on` : '';
+      note('brain', reason === 'slow'
+        ? `${what}: ${sourceLabel(from)} ran at ${formatSpeed(rate)} and ${sourceLabel(to)} gave ${formatSpeed(newRate)} when tried: switched to ${sourceLabel(to)}${at}`
+        : `${what}: ${sourceLabel(from)} stopped answering: switched to ${sourceLabel(to)}${at}`);
+      return;
+    }
     if (p && typeof p === 'object' && p.phase === 'download' && p.url) {
-      if (dl?.url !== p.url) dl = downloadTracker(MODEL_CONFIG[modelKey]?.label?.replace(/ \(.*\)$/, '') || modelKey, p.url, { lib: 'brain' });
+      // each source has its own line and summary; what was here before it does not count as its speed
+      if (dl?.url !== p.url || p.newSource) { dl?.done(); dl = downloadTracker(what, p.url, { lib: 'brain', from: p.receivedBytes || 0 }); }
       if (p.receivedBytes != null) {
         dl.progress(p.receivedBytes, p.totalBytes || 0);
         const rate = dl.meter.rate, left = rate > 0 && p.totalBytes ? Math.ceil((p.totalBytes - p.receivedBytes) / rate) : null;
@@ -147,10 +161,15 @@ export async function loadModel(modelKey, onProgress) {
     onProgress?.(p);
   };
   const url = local.get('_model_url:' + modelKey) || '', mirror = mirrorAllowed();
+  // where the worker may go on from when the mirror crawls (Automatic only), and the code that does it
+  const source = sourcePreference(), downloader = DOWNLOAD_URL;
   // pace (measurements): "MB:ms", a pause of ms after every MB of weights streamed in
   const pace = local.get('_load_pace') || '';
+  // A download belongs in a dedicated worker (see CACHED): only there is it written in place, and
+  // kept up to the last seconds when the page or the browser dies.
+  if (!worker && !(await hasModelCached(modelKey))) getWorker(true);
   try {
-    try { await call('load', { modelKey, url, mirror, pace }, { onProgress: wrappedProgress }); }
+    try { await call('load', { modelKey, url, mirror, source, downloader, pace }, { onProgress: wrappedProgress }); }
     catch (e) {
       // the worker runs another LiteRT-LM version (the vision model needs the
       // nightly): a fresh dedicated worker for this one
@@ -158,14 +177,14 @@ export async function loadModel(modelKey, onProgress) {
         try { await call('unload'); } catch {}
         try { shared ? worker.close() : worker.terminate(); } catch {}
         worker = null; getWorker(true);
-        await call('load', { modelKey, url, mirror, pace }, { onProgress: wrappedProgress });
+        await call('load', { modelKey, url, mirror, source, downloader, pace }, { onProgress: wrappedProgress });
       } else {
       // a shared worker that cannot run it (no WebGPU there, say): once more, dedicated
       if (!shared) throw e;
       console.warn('[model-loader-litert] shared worker failed, using a dedicated one:', e.message);
       try { worker.close(); } catch {}
       worker = null; getWorker(true);
-      await call('load', { modelKey, url, mirror, pace }, { onProgress: wrappedProgress });
+      await call('load', { modelKey, url, mirror, source, downloader, pace }, { onProgress: wrappedProgress });
       }
     }
     currentModel = modelKey;

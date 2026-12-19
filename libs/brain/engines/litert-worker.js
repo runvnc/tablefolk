@@ -28,13 +28,19 @@ const libFor = ver => { if (!libs.has(ver)) libs.set(ver, import(`https://cdn.js
 let libVersion = null;
 const engineLibReady = Promise.resolve();
 
+// sha256: set only where the mirror's copy (modelUrl) and fallbackUrl, pinned to a revision,
+// are known to hold the same bytes, the whole file hashed. Such a download may go on from the
+// other source in the middle (@tablefolk/models download.js), and a part kept from one source
+// is continued from the other. The same size is no proof: Hugging Face's E4B "web" and "gpu"
+// files both have 2,969,059,328 bytes.
 const MODEL_CONFIG = {
   'gemma4-e2b-litert': {
     label: 'Gemma 4 E2B (LiteRT-LM)',
-    // Mirrored on our R2 bucket (byte-identical to litert-community/gemma-4-E2B-it-litert-lm
-    // on Hugging Face, sha256 3a08e8d9...); HF's download speeds were too slow.
+    // Mirrored on our R2 bucket: the same bytes as the pinned Hugging Face revision
+    // (proved 2026-12-19, see sha256 above).
     modelUrl: 'https://geebr-models.mindroot.io/gemma-4-E2B-it-web.litertlm',
-    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm',
+    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/73d35ec36cf24347ab4eec1a46f0aafbb9c3a89d/gemma-4-E2B-it-web.litertlm',
+    sha256: '3a08e8d94e23b814ae5414469c370c503813949acb8ceaa17e4ebf8a35af35b5',
     vram: '~0.8GB in-memory (PLE memory-mapped)',
   },
   // Gemma 4 E2B with sight: the full multimodal file (the web builds above
@@ -42,9 +48,11 @@ const MODEL_CONFIG = {
   // Characters' look() sends what they see (tablefolkVision, world-integration.js).
   'gemma4-e2b-vision': {
     label: 'Gemma 4 E2B with sight (LiteRT-LM)',
-    // Mirrored on R2 (same bytes); Hugging Face is the fallback.
+    // Mirrored on R2: the same bytes as the pinned revision (proved 2026-12-19). Hugging Face's
+    // main has another file under this name since 2026-12-14 (2,481,831,936 bytes, not 2,588,147,712).
     modelUrl: 'https://geebr-models.mindroot.io/gemma-4-E2B-it.litertlm',
-    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm',
+    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm',
+    sha256: '181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c',
     vram: '~1.8 GB',
     lib: '0.19.0-nightly.20261023',   // the build it was tested with; 0.19.0 stable not tried with it yet
     vision: true,
@@ -69,11 +77,12 @@ const MODEL_CONFIG = {
   },
   'gemma4-e4b-litert': {
     label: 'Gemma 4 E4B (LiteRT-LM)',
-    // Larger sibling (~3.0 GB web build), mirrored on R2 like E2B: same bytes
-    // as litert-community/gemma-4-E4B-it-litert-lm on Hugging Face (sha256
-    // 3904d826..., 2969059328 bytes; copied server-side, spot-checked).
+    // Larger sibling (~3.0 GB web build), mirrored on R2 like E2B, from
+    // litert-community/gemma-4-E4B-it-litert-lm on Hugging Face (sha256
+    // 3904d826..., 2969059328 bytes). The copy was only spot-checked, never hashed
+    // whole: no sha256 here, so its download does not change source midway.
     modelUrl: 'https://geebr-models.mindroot.io/gemma-4-E4B-it-web.litertlm',
-    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-web.litertlm',
+    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/4f479a5ff97de64f5c1711ec439a2cb89e6a8fb4/gemma-4-E4B-it-web.litertlm',
     vram: 'larger; PLE memory-mapped',
   },
   // NVIDIA Nemotron 3.5 Bolt E4B (Gemma 4 E4B post-trained by NVIDIA): the
@@ -125,6 +134,7 @@ const MODEL_CONFIG = {
     label: 'Raon-1 nano (LiteRT-LM)',
     modelUrl: 'https://geebr-models.mindroot.io/litert/hf/KRAFTON/Raon-1-nano-litert-lm/resolve/54312d339f6ed417257a166055fcb130a6dbf80e/model.litertlm',
     fallbackUrl: 'https://huggingface.co/KRAFTON/Raon-1-nano-litert-lm/resolve/54312d339f6ed417257a166055fcb130a6dbf80e/model.litertlm',
+    sha256: '8f8ab92bc22d6341566beef295571eb06fbacbb6078a22167a7620dac224c836',
     vram: '~2 GB',
     maxTokens: 4096,
     charBudget: 10500,
@@ -166,179 +176,55 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 ** 2)).toFixed(0)} MB`;
 }
 
-function makeProgressReporter(onProgress) {
-  let lastReport = 0;
-  return (received, total, startedAt, force = false) => {
-    const now = performance.now();
-    if (!force && now - lastReport < 150) return;
-    lastReport = now;
-    const elapsed = Math.max((now - startedAt) / 1000, 0.001);
-    const speed = received / elapsed;
-    if (total > 0) {
-      const percent = Math.min(100, (received / total) * 100);
-      const remaining = Math.max(0, total - received);
-      const eta = speed > 0 ? Math.ceil(remaining / speed) : null;
-      onProgress?.({
-        phase: 'download',
-        percent,
-        receivedBytes: received,
-        totalBytes: total,
-        text: `Downloading model: ${percent.toFixed(1)}% · ${formatBytes(received)} / ${formatBytes(total)}${eta !== null ? ` · about ${eta}s left` : ''}`,
-      });
-    } else {
-      onProgress?.({ phase: 'download', receivedBytes: received, totalBytes: null, text: `Downloading model: ${formatBytes(received)} received` });
-    }
-  };
-}
-
-// Model download. Chrome multiplexes every request to one host over a single
-// HTTP/2 connection, and one connection to R2 tops out around 40 MB/s, so
-// parallel Range requests to the same host are no faster (measured: slower).
-// The bucket is therefore also served from extra hostnames (MODEL_MIRRORS);
-// each gets its own connection (Chrome does not coalesce them), and one lane
-// per host pulled ~95 MB/s against ~40 from a single host. Lanes take 64 MB
-// pieces from a shared queue and write them at their offsets through a sync
-// access handle (the async createWritable() capped the download near 34
-// MB/s; it remains the fallback where sync handles are unavailable). A
-// single-range Range header is CORS-safelisted, so there is no preflight. A
-// request that errors or goes quiet for DOWNLOAD_STALL_MS is retried from the
-// last byte written. Falls back to one plain stream if the server ignores Range.
+// Model download: @tablefolk/models download.js (resumed after a reload or a crash, and, with
+// two sources, continued from the other one when the one in use crawls). Chrome multiplexes
+// every request to one host over a single HTTP/2 connection, and one connection to R2 tops
+// out around 40 MB/s, so parallel Range requests to the same host are no faster (measured:
+// slower). The bucket is therefore also served from extra hostnames (MODEL_MIRRORS); each
+// gets its own connection (Chrome does not coalesce them), and one lane per host pulled
+// ~95 MB/s against ~40 from a single host. Lanes take 64 MB pieces from a shared queue and
+// write them at their offsets through a sync access handle (the async createWritable()
+// capped the download near 34 MB/s; it remains the fallback where sync handles are
+// unavailable). A single-range Range header is CORS-safelisted, so there is no preflight.
 const MODEL_MIRRORS = {
   'geebr-models.mindroot.io': ['geebr-models.mindroot.io', 'geebr-models-2.mindroot.io', 'geebr-models-3.mindroot.io', 'geebr-models-4.mindroot.io'],
 };
-const DOWNLOAD_PIECE_BYTES = 64 * 1024 * 1024;
-const DOWNLOAD_STALL_MS = 15000;
-const DOWNLOAD_RETRIES = 5;
 
 function mirrorUrls(modelUrl) {
   const url = new URL(modelUrl);
   return (MODEL_MIRRORS[url.host] || [url.host]).map((host) => { url.host = host; return url.href; });
 }
 
-// Fetches bytes [start, end] of `url` (end null: to EOF) and writes them at
-// their offset, retrying from the last written byte. `onBytes(n)` reports progress.
-async function downloadRange(out, url, start, end, onBytes, isCancelled) {
-  let pos = start;
-  for (let attempt = 0; ; attempt++) {
-    const ctl = new AbortController();
-    let timer = setTimeout(() => ctl.abort(), DOWNLOAD_STALL_MS);
-    try {
-      const response = await fetch(url, {
-        // no-store: the HTTP cache would otherwise keep a second copy.
-        cache: 'no-store',
-        signal: ctl.signal,
-        headers: { Range: `bytes=${pos}-${end ?? ''}` },
+// download.js by the URL the page sent (litert.js); without one, next to this worker's library
+let downloadLib = null;
+const downloadModule = () => import(downloadLib || new URL('../../models/download.js', self.location.href).href);
+
+// urls: the sources, best first (more than one only with a sha256). Each progress report names
+// the URL in use: litert.js words it with the source and a smoothed speed (@tablefolk/models).
+async function downloadModelToOPFS(modelKey, urls, sha256, onProgress) {
+  const { downloadResumable, opfsStore } = await downloadModule();
+  const store = opfsStore(`litert-${modelKey}.litertlm`);
+  let lastReport = 0;
+  const { total } = await downloadResumable({
+    sources: urls.map(url => ({ url, urls: mirrorUrls(url) })),
+    id: sha256 ? 'sha256:' + sha256 : null,
+    store,
+    onProgress: ({ loaded, total, url, force }) => {
+      const now = performance.now();
+      if (!force && now - lastReport < 150 && loaded !== total) return;
+      lastReport = now;
+      onProgress({
+        phase: 'download', url, newSource: force, receivedBytes: loaded, totalBytes: total || null,
+        ...(total ? { percent: Math.min(100, loaded / total * 100) } : {}),
+        text: total ? `Downloading model: ${(loaded / total * 100).toFixed(1)}% · ${formatBytes(loaded)} / ${formatBytes(total)}` : `Downloading model: ${formatBytes(loaded)} received`,
       });
-      if (response.status !== 206 || !response.headers.get('Content-Range')?.startsWith(`bytes ${pos}-`)) {
-        throw new Error(`Download failed: range ${pos}-${end ?? ''} returned ${response.status}`);
-      }
-      const reader = response.body.getReader();
-      while (true) {
-        clearTimeout(timer);
-        timer = setTimeout(() => ctl.abort(), DOWNLOAD_STALL_MS);
-        const { done, value } = await reader.read();
-        if (done) break;
-        await out.write(value, pos);
-        pos += value.byteLength;
-        onBytes(value.byteLength);
-      }
-      return pos;
-    } catch (e) {
-      if (isCancelled() || attempt >= DOWNLOAD_RETRIES) throw e;
-      await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-}
-
-// {write(data, position), close(), abort()} over the OPFS file.
-async function openModelWriter(fileHandle) {
-  if (fileHandle.createSyncAccessHandle) {
-    const handle = await fileHandle.createSyncAccessHandle();
-    handle.truncate(0);
-    return {
-      write: (data, at) => { handle.write(data, { at }); },
-      close: () => { handle.flush(); handle.close(); },
-      abort: () => { handle.close(); },
-    };
-  }
-  const writable = await fileHandle.createWritable();
-  return {
-    write: (data, position) => writable.write({ type: 'write', position, data }),
-    close: () => writable.close(),
-    abort: () => writable.abort(),
-  };
-}
-
-async function downloadModelToOPFS(modelKey, modelUrl, onProgress0) {
-  // each report names the URL: litert.js words it with the source and a smoothed speed (@tablefolk/models)
-  const onProgress = p => onProgress0?.({ ...p, url: modelUrl });
-  let root = null;
-  let writable = null;
-  try {
-    root = await navigator.storage.getDirectory();
-    // Written as .part and renamed when complete: the sync handle writes in
-    // place, and getCachedModelFile() must never see a half-downloaded model.
-    const fileHandle = await root.getFileHandle(`litert-${modelKey}.litertlm.part`, { create: true });
-    writable = await openModelWriter(fileHandle);
-    const startedAt = performance.now();
-    const report = makeProgressReporter(onProgress);
-    let received = 0;
-    let total = 0;
-    const onBytes = (n) => { received += n; report(received, total, startedAt); };
-
-    // A 1-byte probe learns the size and whether Range is honoured.
-    const probe = await fetch(modelUrl, { cache: 'no-store', headers: { Range: 'bytes=0-0' } });
-    if (!probe.ok) throw new Error(`Download failed: ${probe.status}`);
-    if (probe.status === 206) total = Number(probe.headers.get('Content-Range')?.split('/')[1]) || 0;
-
-    if (!total) {
-      // Range ignored (200 with the whole file): plain sequential stream.
-      if (!probe.body) throw new Error('Download response has no readable body');
-      total = Number(probe.headers.get('Content-Length') || 0);
-      report(0, total, startedAt, true);
-      const reader = probe.body.getReader();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        await writable.write(value, received);
-        onBytes(value.byteLength);
-      }
-    } else {
-      await probe.body?.cancel();
-      report(0, total, startedAt, true);
-      const urls = mirrorUrls(modelUrl);
-      // One host: a single ranged stream is fastest. Several: shared pieces.
-      const pieceBytes = urls.length > 1 ? DOWNLOAD_PIECE_BYTES : total;
-      const pieces = [];
-      for (let s = 0; s < total; s += pieceBytes) pieces.push([s, Math.min(s + pieceBytes, total) - 1]);
-      let failed = null;
-      await Promise.all(urls.map(async (url) => {
-        try {
-          while (!failed && pieces.length) {
-            const [start, end] = pieces.shift();
-            const pos = await downloadRange(writable, url, start, end, onBytes, () => !!failed);
-            if (pos !== end + 1) throw new Error(`Download failed: range ${start}-${end} ended at ${pos}`);
-          }
-        } catch (e) {
-          failed ??= e;
-        }
-      }));
-      if (failed) throw failed;
-      if (received !== total) throw new Error(`Download incomplete: ${received} of ${total} bytes`);
-    }
-    await writable.close();
-    writable = null;
-    await fileHandle.move(`litert-${modelKey}.litertlm`);
-    report(received, total || received, startedAt, true);
-    onProgress?.({ phase: 'download', percent: 100, text: `Download complete · ${formatBytes(received)} cached on this device` });
-    return await fileHandle.getFile();
-  } catch (e) {
-    try { await writable?.abort(); } catch {}
-    try { await root?.removeEntry(`litert-${modelKey}.litertlm.part`); } catch {}
-    throw e;
-  }
+    },
+    onSwitch: switched => onProgress({ phase: 'download', switched }),
+    onResume: resumed => onProgress({ phase: 'download', resumed }),
+  });
+  const file = await store.finish();
+  onProgress({ phase: 'download', percent: 100, text: `Download complete · ${formatBytes(total)} cached on this device` });
+  return file;
 }
 
 // ---- conversations ----
@@ -671,19 +557,25 @@ async function handle(e, post, tag) {
         if (modelFile) {
           onProgress({ phase: 'initialize', text: `Loading ${formatBytes(modelFile.size)} from device cache...` });
         } else {
-          onProgress({ phase: 'download', percent: 0, text: 'Starting first-time model download...' });
+          onProgress({ phase: 'download', text: 'Starting the model download...' });
           // a test or a self-hosted copy can name its own URL (localStorage tablefolk_model_url:<key>)
           // the R2 mirror only where the page allows it (tablefolk.world: @tablefolk/models
           // mirrorAllowed, sent as e.data.mirror); elsewhere Hugging Face (fallbackUrl).
           // A file only on the mirror (no fallbackUrl: our own conversions) comes from there.
           const viaMirror = e.data.mirror !== false || !cfg.fallbackUrl;
-          try { modelFile = await downloadModelToOPFS(modelKey, e.data.url || (viaMirror ? cfg.modelUrl : cfg.fallbackUrl), onProgress); }
+          const url = e.data.url || (viaMirror ? cfg.modelUrl : cfg.fallbackUrl), own = !!e.data.url;
+          // the same bytes on both: the player's choice "Automatic" (e.data.source) may change
+          // source in the middle; "mirror" or "Hugging Face" stays with it
+          const both = !own && viaMirror && cfg.sha256 && cfg.fallbackUrl;
+          downloadLib = e.data.downloader || downloadLib;
+          try { modelFile = await downloadModelToOPFS(modelKey, both && e.data.source === 'auto' ? [url, cfg.fallbackUrl] : [url], own ? null : cfg.sha256, onProgress); }
           catch (err) {
-            // the mirror failed: start again from the fallback host
-            if (e.data.url || !cfg.fallbackUrl || !viaMirror) throw err;
+            // the mirror failed: the fallback host (what is here is kept if it has the same bytes,
+            // else it starts again). Not when the storage is the trouble, or both were tried.
+            if (own || err?.busy || !cfg.fallbackUrl || !viaMirror || cfg.fallbackUrl === url || (both && e.data.source === 'auto')) throw err;
             console.warn('[litert-worker] mirror download failed, trying the fallback:', err?.message);
-            onProgress({ phase: 'download', percent: 0, text: 'Mirror unavailable · downloading from Hugging Face...' });
-            modelFile = await downloadModelToOPFS(modelKey, cfg.fallbackUrl, onProgress);
+            onProgress({ phase: 'download', text: 'The mirror did not answer · downloading from Hugging Face...' });
+            modelFile = await downloadModelToOPFS(modelKey, [cfg.fallbackUrl], cfg.sha256, onProgress);
           }
         }
         onProgress({ phase: 'initialize', percent: 100, text: 'Download complete · initializing local brain...' });
@@ -754,7 +646,9 @@ async function handle(e, post, tag) {
       const key = e.data.modelKey || 'gemma4-e2b-litert';
       try {
         const root = await navigator.storage.getDirectory();
-        // An interrupted download leaves a .part behind (the next one reuses it).
+        // An interrupted download leaves a .part and its log behind (the next one goes on from
+        // them): the player asked for everything to go. The log first: it describes the .part.
+        await root.removeEntry(`litert-${key}.litertlm.part.log`).catch(() => {});
         await root.removeEntry(`litert-${key}.litertlm.part`).catch(() => {});
         await root.removeEntry(`litert-${key}.litertlm`);
       } catch (err) {

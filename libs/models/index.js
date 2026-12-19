@@ -18,6 +18,13 @@
 //     -> ['https://huggingface.co/...']                 (not on tablefolk.world)
 //     -> ['https://geebr-models.mindroot.io/x.gguf', 'https://huggingface.co/...']   (on tablefolk.world)
 
+// speedMeter, slowWatch and the resumable download of one big file, which changes source when
+// the one in use crawls: download.js (no imports, so that a classic worker can load it from
+// DOWNLOAD_URL: an import map does not reach workers).
+import { speedMeter, slowWatch } from './download.js';
+export { speedMeter, slowWatch, downloadResumable, opfsStore, removeOpfs, opfsNames } from './download.js';
+export const DOWNLOAD_URL = new URL('./download.js', import.meta.url).href;
+
 export const MIRROR_HOSTS = ['geebr-models.mindroot.io', 'geebr-models-2.mindroot.io', 'geebr-models-3.mindroot.io', 'geebr-models-4.mindroot.io'];
 export const MIRROR = 'https://' + MIRROR_HOSTS[0] + '/';
 const TABLEFOLK_SITE = /(^|\.)tablefolk\.world$/i;
@@ -33,8 +40,8 @@ export function mirrorAllowed(hostname = globalThis.location?.hostname || '') {
 }
 
 // ---- the player's choice of source: 'auto' (the rule above; Hugging Face only
-// when the mirror does not answer, or, for engines that fetch many files, when it
-// crawls: autoSwitch), 'mirror' or 'hf'. Kept in localStorage (local 'ModelSource':
+// when the mirror does not answer, or when it crawls and Hugging Face is clearly faster:
+// download.js, and Breeze's own parts), 'mirror' or 'hf'. Kept in localStorage (local 'ModelSource':
 // tablefolkModelSource); ?mirror=1 / ?mirror=0 in the page's address wins.
 // 'hf' still takes files that exist only on the mirror from there (sources()).
 // Workers have no localStorage: pass sourcePreference() to them in their load message.
@@ -102,45 +109,25 @@ export function downloadText(what, url, { loaded = 0, total = 0, rate = 0, size 
   if (rate > 0) s += ` · ${formatSpeed(rate)}`;
   return s;
 }
-// Bytes over time: rate is smoothed over the last windowMs (0 until a second has passed).
 const now = () => globalThis.performance?.now?.() ?? Date.now();
-export function speedMeter({ windowMs = 4000 } = {}) {
-  const t0 = now(); let bytes = 0; const samples = [[t0, 0]];
-  return {
-    update(loaded) {
-      bytes = loaded; const t = now(); samples.push([t, loaded]);
-      while (samples.length > 2 && t - samples[1][0] > windowMs) samples.shift();
-    },
-    add(n) { this.update(bytes + n); },
-    get bytes() { return bytes; },
-    get ms() { return now() - t0; },
-    get rate() { const a = samples[0], b = samples[samples.length - 1], dt = (b[0] - a[0]) / 1000; return dt >= 1 ? (b[1] - a[1]) / dt : 0; },
-    get average() { const dt = (now() - t0) / 1000; return dt > 0 ? bytes / dt : 0; },
-  };
-}
-// Is a source crawling? true once the rate stays under minRate for forMs. Engines that
-// fetch many files (Breeze's parts) send the next file to the other source then, in
-// Automatic only.
-export function slowWatch({ minRate = 1e6, forMs = 15000 } = {}) {
-  let since = 0;
-  return { check(rate) { const t = now(); if (rate >= minRate) { since = 0; return false; } since ||= t; return t - since >= forMs; } };
-}
-export function downloadTracker(what, url, { lib = 'models', onText = null, onNote = null, interval = 250, total = 0 } = {}) {
+// from: bytes that were already here (a resumed download, or the other source's share): in the
+// percentage, not in the speed or the summary.
+export function downloadTracker(what, url, { lib = 'models', onText = null, onNote = null, interval = 250, total = 0, from = 0 } = {}) {
   const meter = speedMeter(); let last = 0, tot = total, ended = false, text = '';
   const slow = slowWatch();
   const t = {
     url, meter, slow: false,
     progress(loaded, total2) {
       if (total2 > 0) tot = total2;
-      meter.update(loaded);
+      meter.update(loaded - from);
       if (meter.ms > 1000) t.slow = slow.check(meter.rate);
       // nothing in the first 0.4 s: a copy the browser already has is read back by then
       const n = now();
       if (onText && meter.ms > 400 && (n - last >= interval || (tot && loaded >= tot))) { last = n; onText(t.text()); }
     },
-    add(n) { t.progress(meter.bytes + n, tot); },
+    add(n) { t.progress(from + meter.bytes + n, tot); },
     expect(n) { if (n > 0) tot += n; },   // several files in one download: each one's size as it starts
-    text() { return text = downloadText(what, t.url, { loaded: meter.bytes, total: tot, rate: meter.rate }); },
+    text() { return text = downloadText(what, t.url, { loaded: from + meter.bytes, total: tot, rate: meter.rate }); },
     // the line for "This device" (null, and no note, when nothing really came over the
     // network: no bytes, or so fast it was the browser's own copy read back)
     done() {

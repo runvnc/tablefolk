@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-18
 
+- **Model downloads resume and change source** (tested against mock servers, not yet in a browser): an interrupted download of a LiteRT brain goes on from the bytes already here after a reload or crash; in Automatic, when the source in use stays under 1.5 MB/s for 15 s, the other is measured and used if at least 1.5x faster (Gemma 4 E2B, with sight too, and Raon-1 nano: only where both copies are known to be the same bytes). Hugging Face fallbacks are pinned to a revision.
 - **While the characters' model downloads, the world runs** (not yet played through): jobs, monsters and animals act in code, what is said to a character waits for its brain, the Headmaster's lesson stays up, and the download line no longer covers the top bar's buttons.
 - **After a graphics crash** (not yet tested): the first loss after a minute of good running opens WebGPU again instead of Retro 3D, and a download already approved in the tab is not asked about again.
 - QA: the frame copier uses each frame's texture once (it sent Chrome destroyed textures); `drive.mjs open --params=`.
