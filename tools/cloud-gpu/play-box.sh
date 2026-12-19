@@ -21,8 +21,8 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd); HERE=$ROOT/tools/cloud-gpu
 # (a local AI server beside the game: PLAYBOX=strata PLAYBOX_QUERY='gpu_ram>=24 cpu_ram>=60 ...' PLAYBOX_DISK=150)
 STATE=${PLAYBOX_STATE:-$HOME/.cache/tablefolk-playbox${PLAYBOX:+-$PLAYBOX}}; mkdir -p "$STATE"
 envval() { grep -E "^$1=" "$ROOT/.env" | tail -1 | cut -d= -f2- | sed 's/^["'\'']//;s/["'\'']$//'; }
-KEY=$(envval VASTAI_API_KEY)
-vast() { uvx -q vastai --api-key "$KEY" "$@"; }
+export VAST_API_KEY; VAST_API_KEY=$(envval VASTAI_API_KEY)   # by the environment: on a command line any process listing (and a test log) shows it
+vast() { uvx -q vastai "$@"; }
 ID() { cat "$STATE/id" 2>/dev/null; }
 SSHO=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20)
 hostport() {   # the direct ssh address of the instance
@@ -43,7 +43,7 @@ up)
   [ -z "$NEW" ] && { echo "create failed"; exit 1; }
   echo "$NEW" > "$STATE/id"; echo "instance $NEW, destroyed in ${HOURS} h"
   # the watchdog: on the laptop, independent of this shell and of Claude's session
-  setsid nohup bash -c "sleep $((HOURS * 3600)); echo y | uvx -q vastai --api-key '$KEY' destroy instance $NEW; rm -f '$STATE/id'" > "$STATE/watchdog.log" 2>&1 < /dev/null &
+  setsid nohup bash -c "sleep $((HOURS * 3600)); echo y | uvx -q vastai destroy instance $NEW; rm -f '$STATE/id'" > "$STATE/watchdog.log" 2>&1 < /dev/null &
   echo $! > "$STATE/watchdog.pid"
   for i in $(seq 1 90); do read -r H P S < <(hostport); echo "$(date +%T) $S $H:$P"; [ "$S" = running ] && [ -n "$P" ] && break; sleep 20; done
   [ "$S" = running ] || { echo "not running after 30 min: play-box.sh down, and try again"; exit 1; }
@@ -51,7 +51,8 @@ up)
   ;;
 setup)   # (also by itself, when "up" rented the box but a later step failed)
   read -r H P _ < <(hostport)
-  for i in $(seq 1 30); do ssh "${SSHO[@]}" -o BatchMode=yes -p "$P" root@"$H" true 2>/dev/null && break; sleep 5; done   # "running" comes before sshd answers
+  OK=; for i in $(seq 1 60); do ssh "${SSHO[@]}" -o BatchMode=yes -p "$P" root@"$H" true 2>/dev/null && { OK=1; break; }; sleep 5; done
+  [ -z "$OK" ] && { echo "the box does not answer ssh: run play-box.sh setup again in a minute, or down"; exit 1; }   # "running" comes before sshd answers
   timeout 420 ssh "${SSHO[@]}" -p "$P" root@"$H" 'bash -s' < "$HERE/remote-setup.sh" 2>&1 | tail -6
   # the image's Chrome cannot compile Bonsai 2's kernels: the current one (README step 2)
   timeout 300 ssh "${SSHO[@]}" -p "$P" root@"$H" 'bash -s' < "$HERE/chrome-up.sh" 2>&1 | tail -2
@@ -70,7 +71,9 @@ chrome)   # a fresh Chrome, the same profile (saved games and downloaded models 
 tunnel)
   read -r H P _ < <(hostport)
   [ -f "$STATE/tunnel.pid" ] && kill "$(cat "$STATE/tunnel.pid")" 2>/dev/null
-  setsid nohup ssh "${SSHO[@]}" -N -o ServerAliveInterval=30 -L ${PLAYBOX_CDP:-9231}:localhost:9223 -L ${PLAYBOX_GAME:-8031}:localhost:8000 -p "$P" root@"$H" > "$STATE/tunnel.log" 2>&1 < /dev/null &
+  # another box's tunnel on these ports would answer in this one's place (2026-12-19: one tester drove another's Chrome)
+  for p in ${PLAYBOX_CDP:-9231} ${PLAYBOX_GAME:-8031}; do ss -ltn | grep -q ":$p " && { echo "port $p is taken (another box's tunnel, or this one's old one): set PLAYBOX_CDP and PLAYBOX_GAME to free ports"; exit 1; }; done
+  setsid nohup ssh "${SSHO[@]}" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L ${PLAYBOX_CDP:-9231}:localhost:9223 -L ${PLAYBOX_GAME:-8031}:localhost:8000 -p "$P" root@"$H" > "$STATE/tunnel.log" 2>&1 < /dev/null &
   echo $! > "$STATE/tunnel.pid"; sleep 3
   curl -s localhost:${PLAYBOX_CDP:-9231}/json/version | grep -c Browser | sed "s/^/chrome via ${PLAYBOX_CDP:-9231}: /"
   ;;

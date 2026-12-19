@@ -23,7 +23,8 @@ skill (internals); `git log` has every commit.
   - A marked square whose open sides hold a torch or bones is dug from the corner (it waited for good).
 - In every world: a chat line that starts with a character's name ("Grub, ...") goes to that character when they are near enough to hear (`app/llm_js/addressed.js`: not "Well, ...", lists, or "hey will you..."); the Mark bar keeps its place and
   what you typed; no more page errors while the voice is reloading (`pocket-tts-manager.js`).
-
+- A file that does not arrive at start (a slow or dropping line) is asked for twice more. If only the characters' part is missing, the
+  world stays up with a "Load again" bar; otherwise the page says the connection is at fault (it said "This browser cannot run Tablefolk").
 - The Dragon Comes at Midnight: eight sounds replaced after a blind listening test (the crickets were an electric hum, the alarm bell a desk bell).
 - The Keeper's sounds, heard blind by a listening model (`tools/qa/listen.mjs`): the furnace's breath was an explosion, its wheeze a spray
   can, the bucket of water breaking glass, the pickaxe a faint click. New takes for those, the coins and the blow on the furnace.
