@@ -191,6 +191,9 @@ export function createPromises({ api, game }) {
       const ours = r && (r.do === 'stop' && of(g).length || r.do === 'not' && r.act !== 'dig' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
       if (!ours) { if (isOrder(text) && of(g).length && r?.do !== 'not') { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
     }
+    // digging or building asked of one of the staff: passed on to a kobold ("a lost property office next to the canteen", said to
+    // Grub, was Grub waiting at the canteen; 2026-12-19)
+    if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot' && ['dig', 'where', 'item'].includes(r.why)) && game.isWork?.(text) && game.relay?.(g, text)) return true;
     // said sideways ("snik could do with a friend today"): the model says whether it asks for something; else it is talk
     if (!r && !imp && brainUsable() && mayAsk(text, ctx)) { sideways(g, text, ctx).catch(e => console.warn('[promise]', e)); return true; }
     if (!r) { talk(g, text); return false; }

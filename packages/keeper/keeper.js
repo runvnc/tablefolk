@@ -2014,7 +2014,13 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   }
 
   // ---------------------------------------------------------------- what the player asks of a creature, done (keeper-promise.js)
-  const promises = createPromises({ api, game: { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch: () => hatch, kit: K, brainUsable, isOrder: t => isOrder(t) || wordsOf(t).sure, isWork: t => { const r = wordsOf(t); return r.sure && !!r.intent; }, work, eat, rest, flee, capacity,
+  // an order for picks given to one of the staff goes to the nearest kobold, who answers for it
+  function relay(g, text) {
+    const k = kobolds().filter(o => !o.defeated).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0]; if (!k) return false;
+    const n = called(k); tell(g, pick([`That is pick work, boss. ${n}! One for you!`, `I don't dig, boss. I have hands for other things. ${n}!`, `${n}! The boss wants something dug!`]));
+    setTimeout(() => orderFrom(k, text).catch(e => console.warn('[keeper] order', e)), 1200); return true;
+  }
+  const promises = createPromises({ api, game: { relay, R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch: () => hatch, kit: K, brainUsable, isOrder: t => isOrder(t) || wordsOf(t).sure, isWork: t => { const r = wordsOf(t); return r.sure && !!r.intent; }, work, eat, rest, flee, capacity,
     captives: () => api.state.characters.filter(captive), captiveNote: g => { const e = chamber.get(g.id); return e ? `${DEVICES[e.device].label} · ${e.s.hero ? `nerve ${Math.round(e.s.resist)}` : 'very sorry'} · click and talk` : 'prisoner · 🪝 Crane lifts them out'; },
     strike: (g, foe) => closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)), busyElsewhere: g => held.includes(g),
     changed: () => { saveSoon(); if (panelOpen && !document.getElementById('tfPickBar')?.hidden && document.querySelector('#tfPickBar .keeperPanel')) showPanel(); } } });

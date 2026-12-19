@@ -28,6 +28,7 @@ DEV.places.push({ text: 'there is ore by the furnace, go and get it', act: 'gold
   ...R('library', 'portal', 'a library beside the glowing purple door please'), ...R('hatchery', 'board', 'canteen next to the sign'), ...R('workshop', 'cavern', 'put the workshop in that huge empty cave'), ...R('training', 'treasury', 'gym next to where we keep the gold'),
   ...R('lair', 'hatchery', 'dormitory beside the place they eat'), ...R('prison', 'lair', 'lost property office next to the beds'), ...R('treasury', 'heart', 'a treasury by the big pot with the teeth'));
 DEV.tunnels.push(...T('cavern', 'dig us a way into the big cave', 'connect the furnace room to the cavern'), ...T('portal', 'make a path to the glowing purple door', 'burrow over to the swirly purple thing', 'get us through to the portal'));
+DEV.places.push({ text: 'dig out every bit of gold you can find near the portal', act: 'gold', near: 'portal' }, { text: 'get me all of the gold by the cave', act: 'gold', near: 'cavern' });
 const same = (got, want) => { const p = PLACES.find(q => q.id === got); const k = p ? ({ hero_gate: 'gate' }[p.kind] || p.kind) : null; return want == null ? true : k === want; };
 export function judge(r, w) {   // 'right' | 'asks' (unsure, so it will be asked about) | 'wrong' (sure of something else) | 'missed' (taken for talk)
   const i = r.intent;
