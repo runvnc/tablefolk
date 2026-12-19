@@ -5,7 +5,7 @@ const WALK = 1.55, TURN = 1.3;            // cells and radians a second: an old 
 const CLIP_PACE = 2.6;                     // cells a second his walk clip covers at normal speed (measured: planted fore feet 2.4, hind 3.9)
 
 export function createMarigold(api, { things, sound }) {
-  const W = window, B = api.BABYLON, g = () => api.state.characters.find(c => c.id === 'marigold');
+  const W = window, B = api.BABYLON, g = () => api.state.characters.find(c => c.id === 'dragon');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let path = null, yaw = 0, want = null, token = 0, obs = null, hidden = true, foot = null, speed = WALK, sink = 0, sinkTo = 0, stepAt = 0, still = false, patience = 4, glow = null, arrive = null, stats = { walked: 0, secs: 0 };
   const pos = () => { const d = g(); return d ? (d.logicalPos || d.root.position) : { x: 0, z: 30 }; };
@@ -94,7 +94,7 @@ export function createMarigold(api, { things, sound }) {
     hide, walk, face, stats, onWords: null,
     get pos() { const p = pos(); return { x: p.x, z: p.z }; }, get still() { return still && !hidden; }, get there() { return hidden ? 0 : 16 - pos().z; },
     get patience() { return patience; }, set patience(v) { patience = v; },
-    hear(text) { const f = this.onWords || api2.onWords; if (f) f(text); },
+    late: null, hear(text) { const f = api2.onWords; if (f) f(text); else api2.late = { text, at: performance.now() }; },
     wait: ms => sleep(ms),
     async look(ms) { still = true; clip('Idle_2_HeadLow'); await sleep(ms); },
     async eat() { still = true; clip('Eating'); await sleep(4600); idle(); },
@@ -104,7 +104,7 @@ export function createMarigold(api, { things, sound }) {
     // the first evening: he is already past the gate when the window goes dark
     enterOpening() { show(1, 11, 0); walk(3, 6, .3, 1.5).then(() => walk(6.2, 0, .12, 1.25)).then(() => { want = -Math.PI / 2; sinkTo = .95; }); },
     async atWindow() { const t0 = performance.now(); while (performance.now() - t0 < 14000 && !(still && !path && Math.hypot(pos().x - 6, pos().z) < .7)) await sleep(120); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); },
-    async toPlayer(where) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (api.state.firstPerson && hidden === false && l < 9) { face(p); return; } if (p.x < -9 && p.z > -1 && p.z < 9) { await walk(-5.5, 4, .4); want = yawTo(pos(), { x: -14, z: 3 }); clip('Idle_2_HeadLow'); await sleep(600); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
+    async toPlayer(where, window = false) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (window && hidden === false) { face(p); return; } if (p.x < -9 && p.z > -1 && p.z < 9) { await walk(-5.5, 4, .4); want = yawTo(pos(), { x: -14, z: 3 }); clip('Idle_2_HeadLow'); await sleep(600); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
     take() { clip('Eating', false); things.held(g()); }, rest() { clip('Idle_2_HeadLow'); sinkTo = .5; },
     die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
     leave(up) { patience = 4; up?.(); walk(0, 15, .3, 1.3).then(() => hide()); },

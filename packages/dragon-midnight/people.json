@@ -12,6 +12,6 @@
  { "id": "bishop", "model": "cow", "at": [16, 12], "facing": "s" },
  { "id": "corporal", "model": "dog", "at": [4, 9], "facing": "s" },
  { "id": "hatchling", "model": "wyrmling", "scale": 0.55, "at": [18, -14], "facing": "s", "hostile": false, "allowed": ["say"], "style": "new", "personality": "A dragon one minute old." },
- { "id": "marigold", "model": "red_dragon", "at": [-15, 14], "facing": "n", "style": "an old dragon", "ttsVoiceId": "pack:dragon_m", "hp": 60, "hostile": false, "allowed": ["say"],
+ { "id": "dragon", "model": "red_dragon", "at": [-15, 14], "facing": "n", "style": "an old dragon", "ttsVoiceId": "pack:dragon_m", "hp": 60, "hostile": false, "allowed": ["say"],
    "personality": "A very old red dragon who has walked three days looking for something that was taken." }
 ]

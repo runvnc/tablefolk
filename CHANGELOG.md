@@ -6,6 +6,11 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The Dragon Comes at Midnight, after a first-time player's 41 minutes: a sentence being typed is never cut. While a draft stands or a key
+  came in the last second, menus take no digits or Enter (`app/menus.js`, `hold` in `libs/menus/box.js`), the clock stands, and no scene
+  changes. Supper says why not and what would convince it, and knows "keep it warm and give it back". The dragon's name is learned, not
+  shown. At eye level the view turns to whoever speaks, and to him. A yes is a job. Captions wait for each other. Night is night, the
+  burning is seen, people step aside, the bellows have a beat and three decisions. Tests: `tools/qa/dragon-keys.mjs`, `dragon-scenes.mjs`.
 - The Dragon Comes at Midnight: eight sounds replaced after a blind listening test (the crickets were an electric hum, the alarm bell a desk bell).
 - The Keeper's sounds, heard blind by a listening model (`tools/qa/listen.mjs`): the furnace's breath was an explosion, its wheeze a spray
   can, the bucket of water breaking glass, the pickaxe a faint click. New takes for those, the coins and the blow on the furnace.
