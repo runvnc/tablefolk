@@ -161,7 +161,7 @@ export function createPromises({ api, game }) {
     try { const cfg = api.getBrainConfig(g.id); if (cfg) W.tablefolkMind?.addMemory?.(g, `I promised the keeper to ${describe(tasks[0], ctxFor(g))}.`, 2); } catch {}
     badge(g, '📌 ' + describe(tasks[0], ctxFor(g))); log(g, 'takes', { said, tasks: tasks.map(t => describe(t, ctxFor(g))) }); redraw();
   }
-  function let_go(g) { const s = kit()?.S(g); if (s) s.sub = {}; if (api.state.held?.get?.(g.id)) kit().runLine(g, 'drop()').catch?.(() => {}); const had = of(g); book.delete(g.id); redraw(); return had; }
+  function let_go(g) { const s = kit()?.S(g); if (s) s.sub = {}; if (api.state.held?.get?.(g.id)) try { W.drop(g, false); } catch {} const had = of(g); book.delete(g.id); redraw(); return had; }
   function next(g, t, text = '') {
     const list = of(g); if (list[0] !== t) return;
     log(g, 'done', { task: describe(t, ctxFor(g)) }); list.shift();
@@ -326,7 +326,8 @@ export function createPromises({ api, game }) {
       if (!o) { giveUp(g, t, `I can get to no ${t.item.replace(/_/g, ' ')}`); return { ms: 1500 }; }
       doing(g, s, label);
       if (dist(posOf(g), o) > 1.7) { const r = await kit().goDo(g, s, o, null); if (r.fail && ++t.fails >= 4) giveUp(g, t, `I can't get to ${item}`); return { ms: r.ms || 1500 }; }
-      g._carryOk = true; try { await kit().runLine(g, `carry(${t.item})`); } finally { g._carryOk = false; }
+      // (the game's own hands, not a command line: a world's "allowed" list is about what a model may choose)
+      g._carryOk = true; try { W.carryMesh(g, o.mesh); } catch (e) { console.warn('[promise] carry', e); } finally { g._carryOk = false; }
       if (api.state.held?.get?.(g.id)) { t.got = true; t.post = null; } else if (++t.fails >= 4) giveUp(g, t, `${item} will not come loose`);
       return { ms: 1500 };
     }
@@ -340,7 +341,7 @@ export function createPromises({ api, game }) {
       const w = await walk(g, s, t, t.post, to); if (w) return w;
     }
     if (t.item === 'food') { try { api.playClip(g, 'pickup', { loop: false }); } catch {} if (o) { const m = m0(o); if (m) m.hunger = 0; R.adjust(o.id, R.rules.ate, 'ate'); badge(o, 'eats'); } else badge(g, 'leaves the food'); }
-    else await kit().runLine(g, 'drop()');
+    else try { W.drop(g, false); } catch (e) { console.warn('[promise] drop', e); }
     next(g, t, o ? `Here, ${to}: ${item}.` : `${item.replace(/^./, c => c.toUpperCase())}, keeper, as you asked.`); return { ms: 1800 };
   }
   async function run(g, s, t, raid) {

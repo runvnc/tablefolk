@@ -15,6 +15,8 @@ the scenario skill's `reference/keeper.md`.
 | `tablefolk.json` | the manifest: the `keeper_creature` skill (its card), the `keeper_imp` and `keeper_creature` jobs, the `heroes` threat kind, raid lines, the module |
 | `keeper-core.js` | the rules with no game in them: creature kinds and what draws them, happiness and loyalty, wages and pay day, training levels, research, the workshop's traps, the council's vote, the heart, the heroes' party and the muster (`node tools/keeper-rules-test.mjs`; raids: `node tools/keeper-raid-sim.mjs`) |
 | `keeper.js` | the module: rock drawn as blocks with gold veins, the heart and the portal; the designation kinds (dig, seven rooms, trap); imps and creatures on rails (job hooks) and above rails (activities); pay day, the council; arrivals; the heroes' turn and the prison; five powers; the Creatures panel; time controls; the overhead camera |
+| `promise-core.js` | what a player asks of a character, in words, as a task record; no game and no Keeper in it, so another package can use it (`node tools/promise-test.mjs`) |
+| `keeper-promise.js` | the tasks carried out: checked, taken or refused, done, interrupted and gone back to, shown and called off, saved |
 
 What it uses from the game: `designations` (with the kind fields `ground`,
 `accept`, `ready`), `powers`, `resources`, `cards`, `threats`, `jobs`,

@@ -1,6 +1,6 @@
 // keeper-promise-test.mjs: ask the Keeper's creatures for things in a player's own words, through the chat box, and watch
 // what they then do: where each one is and what it is at, every second for a minute or more (packages/keeper/keeper-promise.js).
-//   CDP_PORT=9242 node tools/browser-test/keeper-promise-test.mjs [--model=none|gemma4-e2b-litert] [--secs=65] [--only=2,5] [--out=file.json] [--shots=dir]
+//   CDP_PORT=9242 node tools/browser-test/keeper-promise-test.mjs [--model=none|gemma4-e2b-litert] [--secs=65] [--only=2,5] [--out=file.json] [--shots=dir] [--extras]
 // Judged by position and state, never by the words it says. Prints one line a request and the count.
 import fs from 'node:fs';
 import { connect, openWorld, arg, sleep } from '../qa/lib.mjs';
@@ -34,10 +34,10 @@ const raid = { heroes: 2 };
 const GROUPS = [
   [['grub', 'Could you please guard the heart for me?', 'stands at the heart', at('heart')], ['gorza', 'keep an eye on the portal, would you', 'stands at the portal', at('portal')], ['snik', 'follow grub', 'stays by grub', near('grub')], ['yip', 'walk back and forth between the treasury and the lair', 'goes between both', visits('treasury', 'lair')]],
   [['grub', 'stop that', 'the guard duty ends, it leaves', ss => none(ss) && ss.some(s => !inside('heart', s))], ['gorza', 'never mind, go do some training', 'trains in the training room', ss => at('training')(ss)], ['snik', "don't follow grub any more", 'no promise left', none], ['yip', 'fly to the moon', 'a plain no, no promise', none]],
-  [['grub', "I'm scared somebody is going to pinch my gold", 'guards the treasury (or, with no model, says it does not follow)', ss => at('treasury')(ss) || none(ss)], ['gorza', 'bring grub something to eat', 'takes food from the hatchery to grub', ss => ss.some(s => /takes food|bringing food/.test(s.doing)) && none(ss)], ['mogg', 'dig me a tunnel to the gate', 'a plain no: kobold work', none], ['snik', 'go and wait by the portal until I tell you otherwise', 'waits at the portal', at('portal')]],
+  [['grub', "I'm scared somebody is going to pinch my gold", 'guards the treasury', at('treasury')], ['gorza', 'bring grub something to eat', 'takes food from the hatchery to grub', ss => ss.some(s => /takes food|bringing food/.test(s.doing)) && none(ss)], ['mogg', 'dig me a tunnel to the gate', 'a plain no: kobold work', none], ['snik', 'go and wait by the portal until I tell you otherwise', 'waits at the portal', at('portal')]],
   [['grub', 'fetch the skull and take it to the heart', 'the skull ends at the heart', ss => ss[ss.length - 1].skullAtHeart], ['gorza', 'attack snik', 'a plain no', none], ['mogg', 'have a lie down, you look tired', 'lies down in the lair', ss => ss.some(s => s.pose === 'lie' && inside('lair', s))], ['kobold1', 'kobold, go guard the treasury please', 'the kobold stands at the treasury', at('treasury')]],
   [['grub', 'if a hero comes, protect the heart', 'own life, then at the heart when they come', ss => { const r = ss.filter(s => s.heroes); return r.length > 5 && r.slice(Math.floor(r.length * .35)).every(s => inside('heart', s, 3) || /fighting/.test(s.doing)); }, raid], ['snik', 'stay well away from the heroes, just hide', 'never fights', ss => !ss.some(s => /^fighting/.test(s.doing)) && ss.some(s => /hiding/.test(s.doing))], ['mogg', 'attack the heroes the moment they show up', 'fights them', ss => ss.some(s => /^fighting/.test(s.doing))], ['kobold1', 'ok you can stop guarding now', 'no promise; back to kobold life', none]],
-  [['grub', "don't guard the heart", 'no promise for it', ss => none(ss) && share(late(ss), s => inside('heart', s, 0)) < .6], ['snik', "don't let anyone near the hatchery", 'stands at the hatchery', at('hatchery')], ['gorza', 'protect mogg', 'stays by mogg', near('mogg')], ['mogg', 'what do you think of the food here?', 'talk: no promise', none]],
+  [['grub', "don't guard the heart", 'no promise for it', ss => none(ss) && share(late(ss), s => inside('heart', s, 0)) < .6], ['snik', "don't let anyone near the hatchery", 'stands at the hatchery', at('hatchery')], ['gorza', 'protect mogg', 'stays by mogg', near('mogg')], ['mogg', 'what do you think of the food here?', 'talk: no new promise', ss => new Set(ss.map(s => s.promise)).size === 1]],
   [['grub', 'guard the library', 'a plain no: none built', none], ['snik', 'could you look after the portal for an hour?', 'at the portal, done after about 30 s', ss => ss.some(s => inside('portal', s)) && none(ss)], ['mogg', 'be a dear and dance for me', 'dances', ss => ss.some(s => /dance/.test(s.anim + s.doing))], ['gorza', 'make sure nobody touches the heart', 'stands at the heart', at('heart')]],
 ];
 const type = async (who, text) => {
@@ -50,6 +50,8 @@ for (const [gi, group] of GROUPS.entries()) {
   if (only && !only.includes(gi + 1)) continue;
   await ev(() => { window.__said = []; if (!window.__saidOn) { window.__saidOn = true; addEventListener('tablefolk-say', e => { if (e.detail?.voiced) __said.push({ at: Date.now(), id: e.detail.agentId, text: e.detail.text }); }); }
     for (const c of tablefolkKeeper.rules.list()) { const m = tablefolkMind.mindOf(state.characters.find(g => g.id === c.id)); if (m) { m.hunger = Math.min(m.hunger, .15); m.tired = Math.min(m.tired, .15); } } });
+  // (wages paid as they fall due: a council takes everyone to the heart)
+  const pay = () => ev(() => { const K = tablefolkKeeper; if (K.rules.pending()) { tablefolkResources.set('gold', 150); K.payWages(); } });
   const sent = {};
   for (const [who, text] of group) { if (!(await ev(id => state.characters.some(c => c.id === id && !c.defeated), who))) { sent[who] = null; continue; } sent[who] = await ev(() => Date.now()); await type(who, text); await sleep(700); }
   const samples = {}; const t0 = Date.now(), wantsRaid = group.some(x => x[4]?.heroes); let raided = false;
@@ -57,6 +59,7 @@ for (const [gi, group] of GROUPS.entries()) {
     if (wantsRaid && !raided && Date.now() - t0 > 14000) { raided = true; await ev(() => tablefolkThreats.now('heroes', { count: 2, who: ['adventurer', 'knight'], hp: 12 })); }
     const s = await ev(() => { const K = tablefolkKeeper, all = Object.fromEntries(state.characters.filter(c => !c.defeated).map(c => [c.id, { x: +c.root.position.x.toFixed(1), z: +c.root.position.z.toFixed(1), doing: c._job?.doing || '', promise: K.promises.label(c), pose: c.pose?.mode || '', anim: c.anim || '' }]));
       return { all, heroes: (tablefolkThreats.active() || []).filter(h => !h.defeated).length, skullAtHeart: tablefolk.getObjects().some(o => o.type === 'skull' && Math.abs(o.x) <= 3 && Math.abs(o.z + 6) <= 3), paused: !!tablefolkModes.paused }; });
+    await pay();
     for (const [who] of group) if (s.all[who]) (samples[who] ||= []).push({ t: Math.round((Date.now() - t0) / 1000), ...s.all[who], all: s.all, heroes: s.heroes, skullAtHeart: s.skullAtHeart, paused: s.paused });
     if (SHOTS && Math.floor((Date.now() - t0) / 1000) === Math.round(SECS / 2)) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/group${gi + 1}.jpg`, type: 'jpeg', quality: 80 }); }
     await sleep(1000);
@@ -70,6 +73,39 @@ for (const [gi, group] of GROUPS.entries()) {
     const r = rows[rows.length - 1];
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${no}. ${who}: "${text}"\n      said (${r.replyMs} ms): ${JSON.stringify(r.said)}\n      promised: ${r.promise || '-'}${r.end !== r.promise ? ` | at the end: ${r.end || '-'}` : ''}\n      did: ${r.did.slice(0, 9).join(' | ')}${r.did.length > 9 ? ` | ... ${r.did.slice(-1)}` : ''}`);
   }
+}
+// --extras: interrupted by hunger and gone back to; called off by its buttons; saved and restored; bound by its own free words
+if (arg('extras')) {
+  let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${i ? ' - ' + (typeof i === 'string' ? i : JSON.stringify(i)) : ''}`); };
+  const st = id => ev(id => { const c = state.characters.find(c => c.id === id), m = tablefolkMind.mindOf(c); return c && { x: +c.root.position.x.toFixed(1), z: +c.root.position.z.toFixed(1), doing: c._job?.doing, promise: tablefolkKeeper.promises.label(c), hunger: +(m?.hunger ?? 0).toFixed(2) }; }, id);
+  const until = async (f, secs) => { const t0 = Date.now(); let s; while (Date.now() - t0 < secs * 1000) { s = await st('grub'); if (f(s)) return { ...s, after: Math.round((Date.now() - t0) / 1000) }; await sleep(700); } console.log('   timed out at', JSON.stringify(s)); return null; };
+  await type('grub', 'guard the heart'); let r = await until(s => inside('heart', s) && /^guarding/.test(s.doing), 40); ok('guards the heart', r, r);
+  await ev(() => { tablefolkMind.mindOf(state.characters.find(c => c.id === 'grub')).hunger = .92; });
+  r = await until(s => inside('hatchery', s) && s.hunger < .3, 60); ok('hungry: goes to eat, the promise kept', r?.promise === 'guard the heart', r);
+  r = await until(s => inside('heart', s) && /^guarding/.test(s.doing), 60); ok('fed: back at the heart by itself', r, r);
+  // saved and restored
+  await ev(async () => { const d = JSON.parse(JSON.stringify(tablefolk.worldStateData ? tablefolk.worldStateData() : null)) || JSON.parse(localStorage.getItem(state.saveKey)); window.__save = d?.hooks?.keeper_promises; const g = state.characters.find(c => c.id === 'grub'); tablefolkKeeper.promises.callOff('grub'); window.__gone = tablefolkKeeper.promises.label(g); tablefolkSaveHooks.keeper_promises.restore(JSON.parse(JSON.stringify(__save || null))); });
+  const sv = await ev(() => ({ saved: JSON.stringify(window.__save || null).slice(0, 160), gone: __gone, back: tablefolkKeeper.promises.label(state.characters.find(c => c.id === 'grub')) })); ok('in the saved world, and back from it', sv.gone === '' && sv.back === 'guard the heart', sv);
+  r = await until(s => inside('heart', s) && /^guarding/.test(s.doing), 30); ok('and it goes on guarding', r, r);
+  // the label under it, and its button
+  const btn = await page.$('.kpTag button'); ok('the label shows its promise', !!btn && /promised: guard the heart/.test(await page.$eval('.kpTag', e => e.textContent)));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/label.jpg`, type: 'jpeg', quality: 80 });
+  await page.click('.kpTag button', { timeout: 5000 }).catch(e => console.log('   ', e.message.slice(0, 120))); await sleep(400); ok('✕ on the label calls it off', (await st('grub')).promise === '');
+  await type('grub', 'patrol the dungeon'); await sleep(500);
+  await page.evaluate(() => tablefolkKeeper.showPanel()); await sleep(400);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/panel.jpg`, type: 'jpeg', quality: 80 });
+  ok('the Creatures panel shows it', /promised: patrol the whole dungeon/.test(await page.$eval('#tfPickBar', e => e.textContent)));
+  await page.click('[data-pick="promise:grub"]', { timeout: 5000 }).catch(e => console.log('   ', e.message.slice(0, 120))); await sleep(400);
+  ok('call off in the panel', (await st('grub')).promise === '' && !/patrol the whole/.test(await page.$eval('#tfPickBar', e => e.textContent)));
+  await page.click('[data-pick="close"]', { timeout: 3000 }).catch(() => {});
+  // what it says in free talk binds it (the words put in its mouth here)
+  await type('grub', 'what do you think of the treasury?'); await sleep(300);
+  await ev(() => { const g = state.characters.find(c => c.id === 'grub'); say(g, "So much gold! I'll guard the treasury for you, keeper!", true); }); await sleep(500);
+  ok('its own free promise is kept too', (await st('grub')).promise === 'guard the treasury', await st('grub'));
+  // unhappy and unpaid: no, and nothing promised
+  await ev(() => { tablefolkKeeper.promises.callOff('grub'); tablefolkKeeper.rules.get('grub').happy = 20; }); await type('grub', 'guard the portal'); await sleep(model === 'none' ? 800 : 9000);
+  ok('badly unhappy: refuses, promises nothing', (await st('grub')).promise === '', await ev(() => tablefolkKeeper.promises.history.slice(-1)[0]));
+  console.log(bad ? bad + ' extras FAILED' : 'extras all ok');
 }
 if (OUT) fs.writeFileSync(OUT, JSON.stringify({ model, at: new Date().toISOString(), cast, rows, history: await ev(() => tablefolkKeeper.promises.history) }, null, 1));
 console.log(`${rows.filter(r => r.ok).length} of ${rows.length} done as asked (${model}); page errors: ${errors.length ? errors.join(' / ') : 'none'}${problems.filter(p => p.kind === 'reload').length ? '; THE PAGE RELOADED' : ''}`);

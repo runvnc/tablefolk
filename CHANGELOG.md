@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- **The Keeper: creatures do what they say.** "I will guard the heart" was words only. What you ask of a creature (guard, follow, wait, patrol, fetch, train, rest, "if a hero comes, protect the heart", "stop that") becomes a task it carries out and goes back to after food and sleep; its answer follows from the task taken or refused. The promise shows under the creature and in the Creatures panel, with a button to call it off.
 - **Typing to characters works before their model is there.** The chat box was wired only after the whole model download (never, when the question was left unanswered or the load failed). The Keeper's Lair also starts at once instead of waiting up to ten minutes for the model: lessons 1 and 2 by typed orders in under a minute with no model (rented RTX 3060).
 - **The Keeper: a kobold no longer promises and does nothing.** Gemma E2B answered orders with "I'll dig that right now!" and no work in its answer; code now reads the same words then (4 of 4 orders, two runs).
 - Checked in Chrome on a rented box: after a forced graphics crash in the middle of the model's download the game came back in WebGPU, did not ask again, and the download went on from 23%.

@@ -73,6 +73,36 @@ portal", "a big treasury west of the heart". Code reads it first
 becomes marks; the kobold says what it marked, or asks where. Tunnels and rooms
 start only from ground joined to the heart.
 
+## Asking a creature: promises it keeps
+
+Type to any creature (or a kobold, for work that is not digging or building) in
+your own words. What it agrees to it does, and goes on doing until it is done
+or you call it off; asked for what it cannot or will not do, it says so and
+promises nothing.
+
+| ask for | e.g. |
+|---|---|
+| guard a place or someone | "keep an eye on the portal", "don't let anyone near my gold", "protect mogg": stands there, fights heroes who come within 7 squares |
+| follow | "stick with grub", "follow me" (where you look: the keeper has no body) |
+| go and wait | "wait by the portal until I say" |
+| patrol | "walk back and forth between the treasury and the lair", "patrol the dungeon" |
+| fetch, carry | "bring grub something to eat", "take the skull to the heart" |
+| train, study, craft, sleep, eat, dance, take it easy | study is for warlocks, crafting for dark dwarves |
+| heroes | "if a hero comes, protect the heart", "attack them when they come", "stay out of the fighting" |
+| one after the other, for how long | "eat, then guard the heart", "for two hours", "until the heroes are gone" |
+| leaving off | "stop", "never mind", "don't guard the heart", "go back to work" |
+
+- The words become a small task record (`packages/keeper/promise-core.js`): code
+  reads clear words, the model the rest, code checks that it can be done (a way
+  there, a room built, food in the hatchery), and the answer follows from that.
+  With no model the clear phrases work, with written answers.
+- A promise made in free talk ("The heart looks lonely." "I'll guard it!") is kept too.
+- Hunger, sleep, the council and a call to arms come first; it goes back to its
+  task afterwards. A raid interrupts tasks that are not about heroes.
+- A creature on strike, badly unhappy, or unpaid and sour says no, or asks for its wages.
+- The label under a creature (point at it, or select it) and the 👹 Creatures
+  panel show the promise, with a button to call it off. Promises are saved.
+
 ## The Headmaster: lessons
 
 `"keeper": { "realm": "Merrimoor", "unlocked": ["dig"], "lord": { "name": "Sir Pleasance" }, "lessons": [...] }`
@@ -239,7 +269,10 @@ Possession is not built.
   `planMap()`, `mentor` (`index()`, `lesson()`, `done()`, `ask(q)`, `history()`),
   `stats()`, `tally`, `chamber`, `turn(g, words)`, `interrogate(g, words)`,
   `tortureLog`.
-- Tests: `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
+- `tablefolkKeeper.promises`: `give(g, { act: 'guard', place: 'heart' })` (null, or why not), `of(g)`, `label(g)`,
+  `callOff(id)`, `history`; event `tablefolk-promise`.
+- Tests: `tools/promise-test.mjs` (words to tasks), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
+  watched), `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
   `tools/keeper-torture-test.mjs` (Node); `tools/browser-test/keeper-lessons-test.mjs`
   (realm one played through), `tools/browser-test/keeper-torture-ai-test.mjs`
   (the chamber with a model).

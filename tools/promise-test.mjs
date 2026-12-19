@@ -19,9 +19,10 @@ is('someone should watch the gate', "guard the heroes' gate"); is('stand guard h
 is('you were supposed to guard the heart', 'guard the heart'); is('would you mind guarding the heart for a while', 'guard the heart for 2 hours'); is('why don’t you guard the heart?', 'guard the heart'); is('keep guarding the heart', 'guard the heart');
 is('guard the heart until the heroes are gone', 'guard the heart until the heroes are gone'); is('guard the heart for two hours', 'guard the heart for 2 hours'); is('guard the heart until I say so', 'guard the heart');
 // conditions
-is('if a hero comes, protect the heart', 'guard the heart when heroes come'); is('protect the heart if a hero comes', 'guard the heart when heroes come'); is('when the heroes attack, fight them', 'attack the heroes when heroes come');
-is('attack any heroes when they come', 'attack the heroes when heroes come'); is('if you see a knight, hide', 'stay out of the fighting when heroes come'); is('train until heroes come, then guard the heart', 'train until heroes come THEN guard the heart');
+is('if a hero comes, protect the heart', 'guard the heart when heroes come'); is('protect the heart if a hero comes', 'guard the heart when heroes come'); is('when the heroes attack, fight them', 'attack the heroes when they come');
+is('attack any heroes when they come', 'attack the heroes when they come'); is('if you see a knight, hide', 'stay out of the fighting when heroes come'); is('train until heroes come, then guard the heart', 'train until heroes come THEN guard the heart');
 is('if it rains, guard the heart', 'cannot when'); is('guard the heart if you can', 'guard the heart'); is('when you are tired, go to sleep', 'sleep when tired'); is('if you have time, please fetch the skull', 'bring the skull to you');
+is("I'm worried about the heart", 'guard the heart'); is("I'm scared somebody is going to pinch my gold", 'guard the treasury'); is('stay well away from the heroes, just hide', 'stay out of the fighting'); is('never mind, go do some training', 'train');
 // the rest
 is('follow snik', 'follow snik'); is('stick with yip', 'follow yip'); is('follow me', 'follow you'); is('come with me', 'follow you'); is('keep snik company', 'follow snik'); is('follow bob', 'cannot who');
 is('go to the cavern and wait there', 'wait at the cavern'); is('go wait by the portal', 'wait at the portal'); is('wait here', 'wait at this spot'); is("don't move", 'wait at this spot'); is('stay in the lair', 'wait at the lair'); is('go to the library', 'wait at the library'); is('go to the swamp', 'cannot where'); is('come here', 'wait by you'); is('follow the goblin', 'follow snik'); is('guard the heart grub', 'guard the heart');
@@ -36,7 +37,7 @@ is("don't guard the heart", 'not: guard the heart'); is('no need to guard the he
 // talk
 for (const t of ['what are you doing?', 'hello grub', 'are you guarding the heart?', 'how are you today?', 'good work guarding the heart', 'who guards the heart?', 'why are you not guarding the heart?', 'you smell awful', 'thanks', "I'll guard the heart myself", 'do you like it here?', 'nice weather']) is(t, 'talk');
 // asked for, and not in code's words
-for (const t of ['fly to the moon', 'marry the spider', 'could you be a bit more cheerful', "I'm worried about the heart", 'make me proud', 'help snik']) { n++; const r = readTask(t, ctx); if (r?.do !== 'unclear' && r?.do !== 'cannot') { fails++; console.log(`FAIL "${t}" should be unclear or cannot:`, brief(r)); } }
+for (const t of ['fly to the moon', 'marry the spider', 'could you be a bit more cheerful', 'make me proud', 'help snik']) { n++; const r = readTask(t, ctx); if (r?.do !== 'unclear' && r?.do !== 'cannot') { fails++; console.log(`FAIL "${t}" should be unclear or cannot:`, brief(r)); } }
 
 // a character's own words
 const pr = (line, want) => { n++; const t = readPromise(line, ctx), got = t ? describe(t, ctx) : 'none'; if (got !== want) { fails++; console.log(`FAIL promise "${line}"\n       want: ${want}\n       got:  ${got}`); } };
