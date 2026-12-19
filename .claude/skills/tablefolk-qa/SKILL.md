@@ -22,6 +22,8 @@ every edit, `tunnel` for drive.mjs. Reviews cost money: the ledger is `tools/qa/
 | `node tools/qa/sheet.mjs clip.mp4 out.png --at=2.5 --span=1` | Frames of a moment, to look at yourself |
 | `node tools/qa/drive.mjs …` | Play by mouse, keyboard and screenshots only (its header lists the commands) |
 | `node tools/qa/calibrate.mjs <world>` | Plants known bugs and scores the video reviewer |
+| `node tools/qa/acting-eval.mjs --cdp=<port> --load=<model> --probe` | Does a brain do what it says: 40 requests scored in code (`--selftest` without a model; brains.md, "Acting") |
+| `node tools/qa/beside-test.mjs` | On the box: frames, graphics memory and tokens/s with an AI server on the same card, and whether the world was drawn at all |
 
 ## What each can and cannot see (calibrated 2026-12-18, The Keeper's Lair)
 

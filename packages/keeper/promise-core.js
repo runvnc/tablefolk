@@ -291,7 +291,7 @@ export function readPromise(line, ctx = {}) {
   return null;
 }
 const YES = /\b(yes|aye|of course|certainly|right away|at once|consider it done|as you (wish|say|command)|i'?ll (?!not\b|never\b)|i will (?!not\b|never\b)|i shall (?!not\b)|gladly|i obey|on my way|sure)\b/i;
-const NO = /\b(i won'?t|i will not|i shall not|i can'?t|i cannot|i refuse|i'?m not (going|gonna|doing)|not (going|gonna) to|no way|forget it|i don'?t (want|do|take)|i do not|nope|find someone else|do it yourself)\b/i;
+const NO = /\b(i won'?t|i will not|i shall not|i'?ll (?:not|never)|i (?:will|shall) never|i can'?t|i cannot|i refuse|i'?m not (going|gonna|doing)|not (going|gonna) to|no way|forget it|i don'?t (want|do|take)|i do not|nope|find someone else|do it yourself)\b/i;
 export const agrees = line => YES.test(line) && !NO.test(line), refuses = line => NO.test(line);
 
 // ---------------------------------------------------------------- a task in words

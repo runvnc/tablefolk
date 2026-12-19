@@ -54,7 +54,7 @@ pr('I will guard the heart, keeper!', 'guard the heart'); pr("Aye! I'll follow s
 // a model's JSON
 const md = (a, want) => { n++; const got = brief(parseModel(a, ctx)); if (got !== want) { fails++; console.log(`FAIL model ${a}\n       want: ${want}\n       got:  ${got}`); } };
 md('{"act":"guard","place":"treasury","when":null}', 'guard the treasury'); md('```json\n{"act":"guard","place":"heart","when":"heroes"}\n```', 'guard the heart when heroes come'); md('{"act":"follow","who":"snik"}', 'follow snik'); md('{"act":"cannot"}', 'cannot other'); md('{"act":"guard","place":"moon"}', 'cannot where'); md('nonsense', 'talk'); md('{"act":"attack","who":"snik"}', 'cannot friend');
-n++; if (!agrees("Aye, I'll do it!") || agrees("I won't do it.") || !refuses('I refuse to dig.')) { fails++; console.log('FAIL agrees / refuses'); }
+n++; if (!agrees("Aye, I'll do it!") || agrees("I won't do it.") || !refuses('I refuse to dig.') || agrees("Aye, I'll not be doing that.") || !refuses("I'll never work for free.")) { fails++; console.log('FAIL agrees / refuses'); }
 // the Academy's words, with the places as keeper-promise.js names them: new and old ones (2026-12-19)
 { const { PLACE_WORDS } = await import('../packages/keeper/keeper-words.js'), P = (id, kind) => ({ id, label: 'the ' + id.replace(/_/g, ' '), names: [id.replace(/_/g, ' '), ...PLACE_WORDS[kind]] });
   ctx.places = [P('furnace', 'heart'), P('portal', 'portal'), P('front_gate', 'hero_gate'), P('cavern', 'cavern'), P('dormitory', 'lair'), P('canteen', 'hatchery'), P('gym', 'training'), P('detention room', 'torture'), P('lost property office', 'prison')];
