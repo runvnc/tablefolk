@@ -10,7 +10,7 @@ skill (internals); `git log` has every commit.
   a hero and a creature no longer chase each other round the rock for minutes (a hero hunts only what it can see), heroes
   at the heart strike it (they stopped two squares away, out of their own reach), and a creature whose nearest square
   beside its foe has no way in takes the next one. Prisoners are held until the lesson about them is done. A dead
-  kobold is announced and replaced. The game ends with a card, won or lost. Its progress is kept over a reload
+  kobold is announced and replaced. Dark rock runs on past the last wall (sunlit grass showed there). The game ends with a card, won or lost. Its progress is kept over a reload
   (`"keepProgress"`). The call to arms can be called off again.
 - QA: pictures after a page reload are no longer empty; test browsers on the rented Linux machines leak one memory
   mapping per drawn frame (Chrome, not the game: a bare page does it too) and die after about 17 minutes: restart them.

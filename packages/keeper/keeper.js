@@ -922,7 +922,7 @@ export default function (api) {
       const pr = roomsOf('prison')[0];
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
-        setTimeout(() => { try { teleport(g, c.x, c.z); prisoners.set(g.id, { since: gm(), x: c.x, z: c.z }); badge(g, 'imprisoned'); narrate(`${g.id} is dragged off to the prison.`); } catch {} }, 1500);
+        setTimeout(() => { try { teleport(g, c.x, c.z); prisoners.set(g.id, { since: gm(), x: c.x, z: c.z }); badge(g, 'imprisoned'); narrate(`${called(g.id)} is dragged off to the prison.`); } catch {} }, 1500);
       } else { deposit(15); narrate(`${g.id} falls; the kobolds take 15 gold from the body.`); piles(); }
       for (const o of creatures()) if (dist(posOf(o), posOf(g)) < 6) R.adjust(o.id, R.rules.victory / 2, 'struck down a hero');
       return;
@@ -970,11 +970,32 @@ export default function (api) {
   }
   // the camera goes to the heroes as they come in, once for each party, unless the player is holding something
   let lookedAt = null;
+  // "sir_pleasance1" -> "Sir Pleasance", "adventurer1" -> "An adventurer"
+  const called = id => { const n = String(id).replace(/\d+$/, '').replace(/_/g, ' ').trim(); return /^(knight|adventurer|mage)$/.test(n) ? (n === 'adventurer' ? 'An ' : 'A ') + n : n.replace(/\b[a-z]/g, c => c.toUpperCase()); };
+  // round the map: dark rock as far as the eye goes (sunlit grass and sky showed past the last wall)
+  let dark = [];
+  function drawDark() {
+    const B = BAB(), sc = api.state.scene; for (const m of dark) try { m.dispose(); } catch {} dark = []; if (!sc) return;
+    const WO = W.tablefolk?.WORLD || {}, hx = (WO.cols || 31) / 2, hz = (WO.rows || 23) / 2, F = 400, y = wallH - .01;
+    const mat = new B.StandardMaterial('keeper_dark_mat', sc); mat.disableLighting = true; mat.emissiveColor = new B.Color3(.012, .016, .026); mat.fogEnabled = false; mat.backFaceCulling = false;
+    for (const [w, d, x, z] of [[F, 2 * F, hx + F / 2, 0], [F, 2 * F, -hx - F / 2, 0], [2 * hx, F, 0, hz + F / 2], [2 * hx, F, 0, -hz - F / 2]]) {
+      const m = B.MeshBuilder.CreateGround('keeper_dark', { width: w, height: d }, sc); m.position.set(x, y, z); m.material = mat; m.isPickable = false; m.receiveShadows = false; dark.push(m);
+    }
+  }
+  // the camera goes to the heroes and stays with them until the player moves it (or holds someone) in this raid
+  let watching = null;
   function watchRaid() {
-    const c = heroes()[0], gr = c?._threat?.group; if (!c || lookedAt === gr) return; lookedAt = gr; mentor.brief?.(9000);
-    const p = posOf(c), cam = api.state.camera; if (held.length || !cam) return;
-    api.state.followAvatar = false; const a = cam.target.clone(), hh = heart(), b = new (BAB().Vector3)((p.x * 2 + hh.x) / 3, 0, (p.z * 2 + hh.z) / 3), t0 = performance.now();
-    const glide = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 1100), e = k * k * (3 - 2 * k); cam.setTarget(BAB().Vector3.Lerp(a, b, e)); if (k >= 1) clearInterval(glide); }, 16);
+    const c = heroes()[0], gr = c?._threat?.group, cam = api.state.camera; if (!c || !cam) { watching = null; return; }
+    if (lookedAt !== gr) { lookedAt = gr; mentor.brief?.(9000); api.state.followAvatar = false; watching = { gr, at: null }; }
+    if (!watching) return;
+    if (held.length || watching.at && Math.hypot(cam.target.x - watching.at.x, cam.target.z - watching.at.z) > .3) { watching = null; return; }
+    const p = posOf(c), a = cam.target.clone(); if (Math.hypot(p.x - a.x, p.z - a.z) < 1.2) return;
+    const b = new (BAB().Vector3)(p.x, 0, p.z), t0 = performance.now(), w = watching; if (w.glide) return;
+    w.glide = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 1100), e = k * k * (3 - 2 * k);
+      if (watching !== w || w.at && Math.hypot(cam.target.x - w.at.x, cam.target.z - w.at.z) > .3) { clearInterval(w.glide); w.glide = null; if (watching === w) watching = null; return; }
+      const q = BAB().Vector3.Lerp(a, b, e); cam.setTarget(q); w.at = { x: q.x, z: q.z }; if (k >= 1) { clearInterval(w.glide); w.glide = null; }
+    }, 16);
   }
   function prisonTick() {
     for (const [id, p] of [...prisoners]) {
@@ -984,7 +1005,7 @@ export default function (api) {
         prisoners.delete(id); const at = { x: p.x, z: p.z };
         try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== id); }); } catch {}
         despawn(g);
-        arrive('skeleton', at).then(s => { if (s) narrate(`In the prison, ${id} rises again as ${s.id}, a skeleton that serves you.`); }).catch(() => {});
+        arrive('skeleton', at).then(s => { if (s) narrate(`In the prison, ${called(id)} rises again as ${s.id}, a skeleton that serves you.`); }).catch(() => {});
       }
     }
   }
@@ -1691,7 +1712,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
     // the Keeper's sounds (packages/keeper/sfx: made with ElevenLabs sound effects on fal)
     try { W.tablefolkSfx?.registerAll?.(Object.fromEntries(['dig', 'gold', 'slap', 'arrive', 'heartbeat', 'claim', 'rack', 'lute', 'bell', 'hero'].map(n => ['keeper_' + n, `sfx/${n}.mp3`])), import.meta.url, 'keeper'); } catch (e) { console.warn('[keeper] sounds', e); }
-    readMap(); drawRock(); drawHeartAndPortal();
+    readMap(); drawRock(); drawHeartAndPortal(); drawDark();
     // underground: no sun or sky; the rooms, torches and the heart light the dungeon (sky.js)
     try { W.tablefolkSky?.setWorld?.({ underground: true, fogNear: 40, fogFar: 120 }); } catch {}
     for (const g of api.state.characters) if (/^kobold/.test(g.charModel || '') || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || '')) g._keeperImp = true;
@@ -1756,7 +1777,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     designations, powers, cards,
     threats: { heroes: heroTurn },
     dispose() {
-      on = false; promises.dispose();
+      on = false; promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
