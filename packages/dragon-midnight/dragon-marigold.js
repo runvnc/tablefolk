@@ -91,7 +91,7 @@ export function createMarigold(api, { things, sound }) {
   }
   const face = p => { want = yawTo(pos(), p); }, faced = async () => { for (let i = 0; i < 30 && want != null && Math.abs(diff(want, yaw)) > .12; i++) await sleep(100); };
   const api2 = {
-    hide, walk, face, stats, onWords: null,
+    hide, walk, face, faced, stats, onWords: null,
     get pos() { const p = pos(); return { x: p.x, z: p.z }; }, get still() { return still && !hidden; }, get there() { return hidden ? 0 : 16 - pos().z; },
     get patience() { return patience; }, set patience(v) { patience = v; },
     late: null, hear(text) { const f = api2.onWords; if (f) f(text); else api2.late = { text, at: performance.now() }; },
