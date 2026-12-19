@@ -1,6 +1,6 @@
 // promise-test.mjs: what a player asks of a creature, in words -> a task (packages/keeper/promise-core.js).
 //   node tools/promise-test.mjs
-import { readTask, readPromise, parseModel, describe, agrees, refuses } from '../packages/keeper/promise-core.js';
+import { mayAsk, readTask, readPromise, parseModel, describe, agrees, refuses } from '../packages/keeper/promise-core.js';
 const ctx = { self: 'grub', selfNames: ['goblin'], me: 'you',
   people: [{ id: 'snik', names: ['goblin'], side: 'own' }, { id: 'yip', names: ['gnoll'], side: 'own' }, { id: 'kobold1', names: ['kobold'], side: 'own' }, { id: 'sir_pleasance', names: [], side: 'foe' }],
   places: [{ id: 'heart', label: 'the heart', names: ['dungeon heart', 'heart'] }, { id: 'portal', label: 'the portal', names: ['portal'] }, { id: 'hero_gate', label: "the heroes' gate", names: ['gate', 'hero gate', 'entrance'] }, { id: 'cavern', label: 'the cavern', names: ['cavern', 'cave'] },
@@ -10,6 +10,9 @@ let fails = 0, n = 0;
 const brief = r => !r ? 'talk' : r.do === 'task' ? r.tasks.map(t => describe(t, ctx)).join(' THEN ') + (r.all ? ' (all)' : '') : r.do === 'not' ? 'not: ' + describe(r, ctx) : r.do === 'cannot' ? `cannot ${r.why}` : r.do + (r.work ? ' work' : '');
 const is = (text, want) => { n++; const got = brief(readTask(text, ctx)); if (got !== want) { fails++; console.log(`FAIL "${text}"\n       want: ${want}\n       got:  ${got}`); } };
 
+// said sideways: a model is asked; questions, orders' own words and small talk are not sent
+for (const [t, w] of [['snik could do with a friend today', true], ['the portal looks awfully unguarded', true], ['you have been on your feet since dawn', true], ['lovely weather we are having', false], ['do you like the portal?', false], ['good morning', false]]) { n++; if (mayAsk(t, ctx) !== w) { fails++; console.log('FAIL mayAsk', t); } }
+is('you have bags under your eyes, grub', 'talk');
 // guarding
 is('guard the heart', 'guard the heart'); is('Guard the heart!', 'guard the heart'); is('grub, please guard the dungeon heart for me', 'guard the heart');
 is('could you maybe keep an eye on the portal?', 'guard the portal'); is('I want you to protect the heart', 'guard the heart'); is('I need you to stand guard at the gate', "guard the heroes' gate");

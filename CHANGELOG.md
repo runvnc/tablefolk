@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Promises asked sideways ("the portal looks awfully unguarded"): with a model loaded, such a statement to a creature is sorted by it
+  (`mayAsk` in `promise-core.js`); ordinary chat stays chat. Gemma 4 E2B on 24 unseen phrasings: 16 and 19 right in two runs, and 0 of 24
+  chat lines turned into orders (`tools/browser-test/indirect-promise-eval.mjs`).
+
 - Apprentice of Malice: **a crane and a bucket** in place of the hand and the slap (`keeper-crane.js`; the power ids stay `hand` and
   `slap`). The claw fetches someone, they dangle under the pointer, and a click drops them (one step less than before). 🪣 Cold water
   splashes those beside the target too, wakes sleepers, leaves a hero gasping, and does no damage.

@@ -12,7 +12,7 @@
 //   P.give(g, task) -> null | why not;  P.drop(g);  P.of(g) -> the tasks;  P.label(g)
 // Saved with the world (tablefolkSaveHooks.keeper_promises). The label under a creature (pointed at, or selected with a
 // promise) says who it is, what it does and what it has promised, with a ✕ to call it off.
-import { readTask, readPromise, modelPrompt, parseModel, describe, refuses, mention, placeLabel } from './promise-core.js';
+import { readTask, readPromise, modelPrompt, parseModel, mayAsk, describe, refuses, mention, placeLabel } from './promise-core.js';
 import { PLACE_WORDS as NAMES, placeName } from './keeper-words.js';
 
 const SAY = {   // {do}: "guard the heart when heroes come"
@@ -190,10 +190,18 @@ export function createPromises({ api, game }) {
       const ours = r && (r.do === 'stop' && of(g).length || r.do === 'not' && r.act !== 'dig' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
       if (!ours) { if (isOrder(text) && of(g).length && r?.do !== 'not') { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
     }
+    // said sideways ("snik could do with a friend today"): the model says whether it asks for something; else it is talk
+    if (!r && !imp && brainUsable() && mayAsk(text, ctx)) { sideways(g, text, ctx).catch(e => console.warn('[promise]', e)); return true; }
     if (!r) { talk(g, text); return false; }
     talked.delete(g.id);
     answer(g, text, r, ctx).catch(e => console.warn('[promise]', e));
     return true;
+  }
+  async function sideways(g, text, ctx) {
+    const m = await askModel(g, text, ctx); if (m?.do !== 'task') return chat(g, text);
+    // (what it cannot do was only a remark: no refusal for something nobody asked)
+    if (unwilling(g, m.tasks[0]) || m.tasks.some(t => impossible(g, t, ctx))) return chat(g, text);
+    talked.delete(g.id); return accept(g, text, m.tasks, ctx);
   }
   async function answer(g, text, r, ctx) {
     log(g, 'hears', { text, read: r.do === 'task' ? r.tasks.map(t => describe(t, ctx)) : r.do + (r.why ? ': ' + r.why : '') });

@@ -19,6 +19,7 @@
 //   readPromise(line, ctx) -> the task a character's own words promise ("I'll guard the heart!"), or null
 //   modelPrompt(text, ctx) / parseModel(answer, ctx) -> the same shapes from a model's JSON
 //   describe(task, ctx, 'do' | 'ing') -> "guard the heart when heroes come" | "guarding the heart"
+//   mayAsk(text, ctx) -> plain talk a model should look at: it may be an indirect request
 //   agrees(line) / refuses(line): does a spoken line say yes / no (a model's reply checked against the decision)
 export const ACTS = ['guard', 'patrol', 'follow', 'go', 'fetch', 'train', 'study', 'craft', 'rest', 'eat', 'attack', 'hide', 'idle', 'show'];
 const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, '').replace(/\bdont\b/g, "don't").replace(/\bcant\b/g, "can't").replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
@@ -111,7 +112,7 @@ const R = {
   follow: /^(?:(?:follow|accompany|escort|shadow|tail)(?:ing)?|(?:stay|stick|keep|walk|go|travel|remain)(?:ing)? (?:close to|(?:close |near |right )?(?:with|by|near|beside|behind|alongside|next to|after)(?: the side of)?)|stick(?:ing)? to|keep(?:ing)? up with|com(?:e|ing) with)\s+(.+)$/,
   company: /^keep(?:ing)? (.+?) company\b/,
   rest: /^(?:(?:go |get |have |take |catch )?(?:(?:back )?to |some |a |your |in )*(?:rest|sleep|bed|nap|kip|shut-?eye|lie(?:-| )?down|z's)(?:ing)?|rest(?:ing)?|sleep(?:ing)?|nap(?:ping)?|lie down|lying down|turn in|get your head down)\b(.*)$/,
-  eat: /^(?:(?:go |get |have |grab )?(?:(?:back )?to |some |a |your |something |yourself )*(?:bite(?: to eat)?|eat|food|meal|dinner|supper|lunch|breakfast|snack|grub)|eat(?:ing)?|feed yourself|fill your belly)\b(.*)$/,
+  eat: /^(?:(?:go |get |have |grab )?(?:(?:back )?to |some |a |your |something |yourself )*(?:bite(?: to eat)?|eat|food|meal|dinner|supper|lunch|breakfast|snack|(?<=\s)grub)|eat(?:ing)?|feed yourself|fill your belly)\b(.*)$/,
   train: /^(?:(?:train|practi[cs]e|spar|exercise|drill|toughen up)(?:ing)?|work(?:ing)? out|(?:get|become|grow)(?:ting|ing)? (?:stronger|tougher|better at fighting)|hit(?:ting)? the (?:dumm(?:y|ies)|gym)|(?:do|get) (?:some |a bit of )?(?:training|practice|exercise)|level(?:ing|ling)? up)\b(.*)$/,
   study: /^(?:(?:study|research|read)(?:ing)?|hit(?:ting)? the books|do (?:some |the )?(?:research|studying|reading))\b(.*)$/,
   craft: /^(?:(?:craft|forge|hammer|manufacture)(?:ing)?|(?:make|making|build|building) (?:me |us |some |a |more |another )*(?:spike )?traps?)\b(.*)$/,
@@ -316,6 +317,12 @@ export function describe(task, ctx = {}, form = 'do') {
 export const same = (a, b) => !!a && !!b && a.act === b.act && (a.place || '') === (b.place || '') && (a.who || '') === (b.who || '') && String(a.places || '') === String(b.places || '');
 
 // ---------------------------------------------------------------- words code cannot read: a model fills the same record
+// plain talk that may hide a request ("snik could do with a friend today"): a statement about someone, somewhere, the heroes
+// or the listener. A model is asked whether it is one (modelPrompt; "talk" is an answer too); questions are never sent
+export function mayAsk(text, ctx = {}) {
+  const t = norm(text); if (/\?\s*$/.test(t) || t.split(' ').length < 4 || /^(who|what|why|where|when|how|do|did|does|are|is|have|has|was|were)\b/.test(t)) return false;
+  return !!target(t, ctx)?.place || !!target(t, ctx)?.who || FOE.test(t) || /\b(you|your|yours|you'(?:re|ve|d|ll)|someone|somebody|nobody|no one|anyone|lonely|alone|tired|hungry|unguarded|my (?:gold|furnace|dungeon|treasure))\b/.test(t);
+}
 export function modelPrompt(text, ctx = {}) {
   const names = (ctx.places || []).filter(p => !p.missing).map(p => p.names?.[0] && p.id.replace(/ \d+$/, '') === p.id ? p.names[0] : p.id), core = names.find(n => /furnace|heart/.test(n)) || names[0], people = (ctx.people || []).map(p => p.id);
   return [{ role: 'system', content: 'You sort what an apprentice villain says to one of their creatures into one JSON object. Answer with the JSON only.' },
