@@ -114,7 +114,7 @@ export function createJobs(ctx) {
     showCard(); await speak(g, a, r, words); return true;
   }
   function settle(g, a, r) {
-    const T = H.TRAITS[a.trait]; a.over = true; app = null; hideCard(); nextAt = gm() + 45; tally.hired++;
+    const T = H.TRAITS[a.trait]; a.over = true; app = null; hideCard(); nextAt = gm() + 80; tally.hired++;
     hire(g, a.kind, { wage: a.wage, level: T.level || 1, happy: (T.happy || 0) + (r.generous ? 6 : 0), loyal: T.loyal || 0, hp: T.hp || 0, job: { at: gm(), wage: a.wage, trait: a.trait, promised: a.promised, settled: {} } });
     api.narrator(`${cap(g.id)} the ${KINDS[a.kind].label} is hired for ${a.wage} gold a pay day. It turns out to be ${T.label}.${a.promised.length ? ` You promised: ${a.promised.map(p => H.PROMISES[p].label).join(', ')}.` : ''}`);
   }
@@ -147,7 +147,11 @@ export function createJobs(ctx) {
   }
   function say(text) { const g = byId(app?.id); if (g) hear(g, text).catch(e => console.warn('[keeper] interview', e)); }
   function send() { const i = card?.querySelector('input'), t = i?.value.trim(); if (!t) return; i.value = ''; say(t); }
-  function hideCard() { card?.remove(); card = null; }
+  function hideCard() {
+    // (the card went while they were typing: the rest of the word must not press the world's keys; a "p" paused it)
+    if (card?.querySelector('input:focus')) { const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); }; addEventListener('keydown', eat, true); setTimeout(() => removeEventListener('keydown', eat, true), 1500); }
+    card?.remove(); card = null;
+  }
   if (!document.getElementById('kHireCss')) { const s = document.createElement('style'); s.id = 'kHireCss'; s.textContent = `#kHire{position:fixed;right:18px;top:236px;z-index:38;width:min(360px,calc(100vw - 36px));box-sizing:border-box;padding:10px 12px;border-radius:14px;border:1px solid #9a7a44;background:linear-gradient(160deg,rgba(44,28,18,.97),rgba(21,13,9,.97));color:#f1e2c0;font:13px/1.4 system-ui;box-shadow:0 8px 30px #000a}
 #kHire .kTop{display:flex;gap:10px;align-items:center}#kHire i{font-style:normal;opacity:.75}#kHire .kAsk{color:#ffcf6a}#kHire .kSays{margin:8px 0 4px;font:15px/1.4 Georgia,serif}#kHire .kFacts{display:block;opacity:.8;min-height:1.2em}
 #kHire button{flex:0 0 auto;min-width:0;min-height:0;width:auto;padding:5px 9px;border-radius:8px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12px system-ui;cursor:pointer}#kHire .kLook{font-size:24px;width:44px;height:44px;padding:0;border-radius:50%}#kHire .go,#tfPickBar .kJobs .go{background:#7a3b1c}#kHire .kBtns{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#kHire .kRow{display:flex;gap:5px}#kHire input{flex:1 1 auto;width:auto;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #6b5432;background:#140d09;color:#f1e2c0;font:13px system-ui}

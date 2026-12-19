@@ -462,7 +462,7 @@
        "knight"
       ],
       "name": "sir_pleasance",
-      "hp": 150,
+      "hp": 110,
       "lord": true,
       "announce": "Sir Pleasance, Inspector of Dungeons, has come to inspect yours in person!"
      }

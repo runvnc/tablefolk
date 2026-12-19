@@ -152,7 +152,7 @@ bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
-- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 11 s).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
 

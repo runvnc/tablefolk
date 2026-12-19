@@ -584,17 +584,25 @@ export default function (api) {
   }
   // (the package api's despawn: the keeper's own left a prisoner turned skeleton standing, back on its feet, in the prison)
   function despawn(g) { api.despawn(g); }
+  // the heroes who can get at us: a party behind solid rock is nobody's business yet (the kobolds hid from it and never
+  // dug the way open, and nobody ever met, QA 2026-12-19)
+  let raidersAt = 0, raidersNow = [];
+  function raiders() {
+    const all = heroes(); if (!all.length) return all;
+    if (performance.now() - raidersAt > 1500) { raidersAt = performance.now(); const h = heart(); raidersNow = all.filter(x => reach(h, posOf(x))); }
+    return raidersNow.filter(x => !x.defeated);
+  }
   async function urgent(g, s, j) {
     if (!on) return null;
     if (held.includes(g)) return { ms: 1500 };
     if (captive(g)) { K().setDoing(g, s, chamber.has(g.id) ? DEVICES[chamber.get(g.id).device].doing : 'sulking in a cell'); return { ms: 4000 }; }
     // (what the player asked of it and it agreed to, keeper-promise.js; a kobold takes the gold in its hands home first)
-    if (isImp(g)) { const raid = heroes(), p = raid.length ? await promises.fight(g, s, raid) : (api.inventory(g)?.gold || 0) > 0 ? null : await promises.turn(g, s); if (p) return p; if (raid.length) return flee(g, s); return impWork(g, s, j); }
+    if (isImp(g)) { const raid = raiders(), p = raid.length ? await promises.fight(g, s, raid) : (api.inventory(g)?.gold || 0) > 0 ? null : await promises.turn(g, s); if (p) return p; if (raid.length) return flee(g, s); return impWork(g, s, j); }
     if (jobs.is(g)) { K().setDoing(g, s, 'waiting for an interview'); return { ms: 2000 }; }
     const c = creature(g); if (!c) return null;
     if ((frozen.get(g.id) || 0) > performance.now()) { K().setDoing(g, s, 'standing to attention'); return { ms: 500 }; }
     if (c.leaving) return leave(g, s);
-    const k = K(), raid = heroes();
+    const k = K(), raid = raiders();
     // a call to arms: to the spot, and fight what comes near it
     if (rally && rally.until > gm()) {
       // (what comes near the flag, and anyone at the heart: the heart is never left to them)
@@ -1197,7 +1205,7 @@ export default function (api) {
     const cfg = api.getBrainConfig(L.id) || {}, f = (cfg.hp ?? 1) / (cfg.maxHp || 1), n = blown.get(L.id) || 0;
     if (!(n === 0 && f < .67 || n === 1 && f < .34)) return;
     const near = creatures().filter(g => !held.includes(g) && dist(posOf(g), posOf(L)) < 6); if (!near.length) return;
-    blown.set(L.id, n + 1); for (const g of near) { frozen.set(g.id, performance.now() + 11000 / (W.tablefolkModes?.speed || 1)); badge(g, 'stands to attention!'); clip(g, 'idle'); }
+    blown.set(L.id, n + 1); for (const g of near) { frozen.set(g.id, performance.now() + 8000 / (W.tablefolkModes?.speed || 1)); badge(g, 'stands to attention!'); clip(g, 'idle'); }
     api.sound('keeper_whistle', L); burst(posOf(L).x, posOf(L).z, [1, 1, .8], 160, 900); api.say(L, pick(['Stand up STRAIGHT, that monster!', 'Hands out of pockets! Tails IN!', 'I have not finished my inspection!']), true);
     toast('The Inspector blows his whistle and your creatures stand to attention! 🪣 Cold water brings them round.', 'warn');
   }
@@ -1783,7 +1791,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
-    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), secretsUsed: [...secretsUsed], jobs: jobs.data() }),
+    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), secretsUsed: [...secretsUsed], jobs: jobs.data() }),
     restore: x => {
       if (!x?.r) return;
       const saved = (x.r.rooms || []).map(r => ({ kind: r.kind, cells: r.cells }));
