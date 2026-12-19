@@ -272,7 +272,7 @@ code { color:#ffe0a0; }
 #chatDock { left:auto; right:18px; bottom:16px; width:360px; }
 #hint { right:auto; left:50%; transform:translateX(-50%); bottom:14px; top:auto; max-width:420px; font-size:12px; text-align:center; }
 #compassHud { top:64px; }
-#toastStack { bottom:auto; top:120px; }
+#toastStack { bottom:auto; top:120px; left:68px; }   /* beside the round buttons, not on them */
 
 /* LFM2.5-230M demo chat panel (copied from test demo) */
 .demo-panel {

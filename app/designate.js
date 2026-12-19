@@ -403,12 +403,16 @@
     const how = { ring: 'drag a rectangle to wall it in', line: 'drag a rectangle', rect: 'drag over the area', posts: 'click each post, then Mark it', path: 'click the route’s turns, then Mark it', cells: 'drag over the area' }[shape];
     if (!quiet) B().pick(`<span style="color:${esc(kind.color)}">■</span><span>${esc(kind.label)}: ${how}</span><button type="button" data-pick="done" ${shape === 'posts' || shape === 'path' ? '' : 'hidden'}>Mark it</button><button type="button" data-pick="back">back</button>`,
       { done: () => { if (pts.length) confirm({ kind: kindId, cells: shape === 'path' ? routeCells(pts) : pts.slice(), plan: null, text: `${kind.label} (${pts.length} ${shape === 'path' ? 'turns' : 'posts'})` }); }, back: () => { B().useTool(null); ghost(null); palette(); }, cancel: () => { B().useTool(null); ghost(null); B().pick(null); } });
-    let start = null;
+    let start = null, last = null;
     const cellsFor = (a, b) => shape === 'ring' ? ringOf(a, b) : rectOf(a, b);
     B().useTool({ mark: kindId,
       down: c => { if (shape !== 'posts' && shape !== 'path') start = c; },
-      move: c => { if (start && c) ghost(cellsFor(start, c), kind.color, kind.h || .1); },
-      up: c => { if (start && c) { const cells = cellsFor(start, c); start = null; B().useTool(null); confirm({ kind: kindId, cells, text: `${kind.label}, ${cells.length} squares` }); } },
+      move: c => { if (start && c) { last = c; ghost(cellsFor(start, c), kind.color, kind.h || .1); } },
+      // (let go off the map: what was lit up is marked; it did nothing, and the lit squares stayed behind)
+      up: c => {
+        const a = start, b = c || last; start = last = null; if (!a || !b) { ghost(null); return; }
+        const cells = cellsFor(a, b); B().useTool(null); confirm({ kind: kindId, cells, text: `${kind.label}, ${cells.length} squares` });
+      },
       click: c => { if (!c) return; if (shape === 'posts' || shape === 'path') { pts.push(c); ghost(shape === 'path' ? routeCells(pts) : pts, kind.color, .3); } else { B().useTool(null); confirm({ kind: kindId, cells: [c], text: `${kind.label}, 1 square` }); } },
       cancel: () => { ghost(null); B().pick(null); } });
   }

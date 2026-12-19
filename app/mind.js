@@ -143,7 +143,9 @@
   // against the others: standard deviations above the mean (z). Measured:
   // "Is there any trouble around here?" -> "Three sheep went missing" z 2.2;
   // "How do you feel about me?" -> "Ana attacked you" 1.3, "gave you 10 gold" 1.6.
-  const simOf = (m, t) => { const z = m.sim?.map.get(t); return z == null ? 0 : Math.max(0, z - .5) * 2.5; };
+  // (a saved mind comes back with its Map as a plain object: the throw stopped a resumed world from starting, 2026-12-19)
+  const simMap = m => m.sim?.map instanceof Map ? m.sim.map : (m.sim = null);
+  const simOf = (m, t) => { const z = simMap(m)?.get(t); return z == null ? 0 : Math.max(0, z - .5) * 2.5; };
   const query = (g, m) => { const cfg = getBrainConfig(g.id); return [m.heard || '', cfg.goal || '', cfg.quest || ''].join(' ').trim(); };
   const ownFacts = g => { const cfg = getBrainConfig(g.id); return (Array.isArray(cfg.knows) ? cfg.knows : []).map(String); };
   const loreFacts = () => (Array.isArray(state.lore) ? state.lore : []).map(String);
@@ -155,7 +157,7 @@
     if (E.state !== 'ready') { E.start(); return; }
     const m = mindOf(g), q = query(g, m);
     if (!q) { m.sim = null; return; }
-    if (m.sim?.q === q && m.sim.n === m.mem.length) return;
+    if (simMap(m) && m.sim.q === q && m.sim.n === m.mem.length) return;
     const texts = [...new Set([...m.mem.map(e => e.text), ...ownFacts(g), ...loreFacts()])];
     try {
       const cos = await E.similar(q, texts); if (!cos) { m.sim = null; return; }
@@ -183,10 +185,10 @@
     const lore = loreFacts().filter(t => !own.includes(t)), room = Math.max(1, n - own.length);
     // a short lore list is shown whole, best first (for a vague "any trouble
     // around here?" the vectors barely tell three facts apart)
-    const raw = t => overlap(t, ctx) * 2 + (m.sim?.map.get(t) ?? 0);
+    const raw = t => overlap(t, ctx) * 2 + (simMap(m)?.get(t) ?? 0);
     if (lore.length <= 3) return [...own, ...lore.slice().sort((a, b) => raw(b) - raw(a))];
     const fit = lore.map(t => ({ t, s: rel(t) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, room).map(x => x.t);
-    if (!fit.length) fit.push(m.sim ? lore.slice().sort((a, b) => raw(b) - raw(a))[0] : lore[(m.turn || 0) % lore.length]);
+    if (!fit.length) fit.push(simMap(m) ? lore.slice().sort((a, b) => raw(b) - raw(a))[0] : lore[(m.turn || 0) % lore.length]);
     return [...own, ...fit];
   }
 

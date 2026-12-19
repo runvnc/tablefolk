@@ -6788,7 +6788,9 @@ function updateBubbles(dt){
     // the history card lists these lines too, in their place
     // in the card, or its speaker hidden (indoors under a building shell, in the fog of war): not shown
     const inCard=HIST.who?.root===b.node && !b.thought, gone=b.node?.isEnabled && !b.node.isEnabled(); b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
-    b.div.style.left=p.x+'px'; b.div.style.top=(p.y-42-up)+'px';
+    // (a speaker in view near the edge: the whole bubble stays on the page)
+    const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=0&&p.x<=vw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
+    b.div.style.left=bx+'px'; b.div.style.top=(p.y-42-up)+'px';
     stack.set(b.node,up+b.div.offsetHeight+6);
   }
   updateSpeechHistory(project,stack);

@@ -6,6 +6,23 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- **The Keeper's Lair is now "Apprentice of Malice"**: you are a pupil of the Academy of Malice and the dungeon is your graded
+  exam. The heart is the Academy's furnace, the lair a dormitory, the hatchery a canteen, the training room a gym, the prison a
+  lost property office, the torture chamber a detention room (Tickle Desk, Feather Wheel, the Bard), the call to arms an
+  assembly bell; the heroes come from St Merrimoor's, a rival school, and their Lord is the Inspector. The link, the file and
+  the code's names are the same; orders and promises understand the old words and the new (`packages/keeper/keeper-words.js`).
+  A game saved before this starts again.
+- From a playthrough with Gemma 4 E2B in the browser: **a reload could leave a saved world dead** (no lessons, nobody moving) once
+  the characters' memory search had run; fixed in `app/mind.js`. A bed could wall the furnace off from the creatures (a raid went
+  by without them): furniture never shuts a way through now. Lifting the prisoner skipped the questioning lesson. A press on
+  a bar button was lost when the bar was redrawn at that moment (Pay wages). Kobolds do plain orders the small model only asked
+  about. The raid camera keeps north at the top. "Stand at the portal and stop anyone who comes" is guarding.
+
+- The Keeper's controls: the view starts with north at the top; buttons in the bar keep their places (greyed out, not gone);
+  a drag let go off the map marks what was lit; rock no kobold can reach says so when marked; the mood bar is labelled;
+  a captured hero comes round in the cell and can be clicked and spoken to; speech bubbles stay on the page; the
+  Headmaster's box keeps clear of an open Messages panel; detention and its secrets are kept over a reload.
+
 - Every in-browser LiteRT model now comes from a fixed Hugging Face revision. Gemma 4 E4B with sight had been replaced
   there on 2026-12-14 by a file not tried here, and two hidden Bonsai entries pointed at names that no longer existed.
   (Links checked; the models were not downloaded and run again.)

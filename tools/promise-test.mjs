@@ -55,5 +55,16 @@ pr('I will guard the heart, keeper!', 'guard the heart'); pr("Aye! I'll follow s
 const md = (a, want) => { n++; const got = brief(parseModel(a, ctx)); if (got !== want) { fails++; console.log(`FAIL model ${a}\n       want: ${want}\n       got:  ${got}`); } };
 md('{"act":"guard","place":"treasury","when":null}', 'guard the treasury'); md('```json\n{"act":"guard","place":"heart","when":"heroes"}\n```', 'guard the heart when heroes come'); md('{"act":"follow","who":"snik"}', 'follow snik'); md('{"act":"cannot"}', 'cannot other'); md('{"act":"guard","place":"moon"}', 'cannot where'); md('nonsense', 'talk'); md('{"act":"attack","who":"snik"}', 'cannot friend');
 n++; if (!agrees("Aye, I'll do it!") || agrees("I won't do it.") || !refuses('I refuse to dig.')) { fails++; console.log('FAIL agrees / refuses'); }
+// the Academy's words, with the places as keeper-promise.js names them: new and old ones (2026-12-19)
+{ const { PLACE_WORDS } = await import('../packages/keeper/keeper-words.js'), P = (id, kind) => ({ id, label: 'the ' + id.replace(/_/g, ' '), names: [id.replace(/_/g, ' '), ...PLACE_WORDS[kind]] });
+  ctx.places = [P('furnace', 'heart'), P('portal', 'portal'), P('front_gate', 'hero_gate'), P('cavern', 'cavern'), P('dormitory', 'lair'), P('canteen', 'hatchery'), P('gym', 'training'), P('detention room', 'torture'), P('lost property office', 'prison')];
+  for (const w of ['furnace', 'boiler', 'heart', 'dungeon heart']) is(`guard the ${w}`, 'guard the furnace');
+  is('if a hero comes, protect the furnace', 'guard the furnace when heroes come'); is('do your rounds: dormitory, canteen, then the furnace', 'patrol between the dormitory, the canteen and the furnace');
+  is('patrol between the lair and the hatchery', 'patrol between the dormitory and the canteen'); is('go to the dormitory and sleep', 'sleep'); is('stand guard at the front gate', 'guard the front gate'); is('guard the gate', 'guard the front gate');
+  is('keep an eye on the detention room', 'guard the detention room'); is('guard the torture chamber', 'guard the detention room'); is('guard the lost property office', 'guard the lost property office'); is('guard the prison', 'guard the lost property office');
+  is('wait in the canteen', 'wait at the canteen'); is('guard the furnace until the inspector is gone', 'guard the furnace until the heroes are gone');
+  md('{"act":"guard","place":"furnace","when":"heroes"}', 'guard the furnace when heroes come'); md('{"act":"guard","place":"heart","when":null}', 'guard the furnace'); pr('I will guard the furnace, boss!', 'guard the furnace'); pr('Yes, boss! I will go and train in the gym.', 'train');
+}
+is('would you stand at the portal and stop anyone who comes?', 'guard the portal'); is('stay close to snik and fight beside him', 'guard snik'); is('wait by the front gate and kill any hero', 'guard the front gate');
 console.log(fails ? `${fails} of ${n} FAILED` : `all ${n} ok`);
 process.exit(fails ? 1 : 0);

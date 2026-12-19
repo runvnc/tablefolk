@@ -53,7 +53,10 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
   // ---------------------------------------------------------------- the bar
   const buttons = new Map();   // id -> { id, label, icon, title, run, order, from, cost, disabled, on }
   let barEl = null, pickEl = null;
-  function barNode() { if (!barEl) { barEl = document.createElement('div'); barEl.id = 'powerBar'; barEl.hidden = true; document.body.appendChild(barEl); barEl.addEventListener('click', e => { const b = e.target.closest('button[data-bar]'); if (!b) return; e.stopPropagation(); const x = buttons.get(b.dataset.bar); if (x && !b.disabled) try { x.run(); } catch (err) { console.warn('[bar]', x.id, err); } }); } return barEl; }
+  function barNode() { if (!barEl) { barEl = document.createElement('div'); barEl.id = 'powerBar'; barEl.hidden = true; document.body.appendChild(barEl);
+    // (a redraw between press and release replaced the button, and the click was lost: Pay wages, 2026-12-19)
+    barEl.addEventListener('pointerdown', () => { barEl._down = true; }); for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (barEl._down) setTimeout(() => { barEl._down = false; render(); }, 0); }, true);
+    barEl.addEventListener('click', e => { const b = e.target.closest('button[data-bar]'); if (!b) return; e.stopPropagation(); const x = buttons.get(b.dataset.bar); if (x && !b.disabled) try { x.run(); } catch (err) { console.warn('[bar]', x.id, err); } }); } return barEl; }
   // A God / command-style world, where the bar belongs (2026-12-03: Mark and Orders sat in the middle of every
   // ordinary walk-in world): the scenario's "commands" (true / false) wins; else no avatar ("player": {"avatar":
   // false}), a package's powers, buttons, resources or designation kinds, or the scenario's own orders, demands,
@@ -71,7 +74,9 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     const el = barNode(), list = [...buttons.values()].sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
     const shown = list.filter(b => b.when ? b.when() : true);
     el.hidden = !shown.length || !window.tablefolkScenario?.active;
-    el.innerHTML = shown.map(b => `<button type="button" data-bar="${esc(b.id)}" title="${esc(b.title || b.label)}"${b.disabled?.() ? ' disabled' : ''} class="${b.on?.() ? 'on' : ''}"><span class="ic">${b.icon || '✦'}</span><span>${esc(b.label)}</span>${b.cost ? `<span class="cost">${esc(b.cost())}</span>` : ''}</button>`).join('');
+    if (el._down) return;
+    const html = shown.map(b => `<button type="button" data-bar="${esc(b.id)}" title="${esc(b.title || b.label)}"${b.disabled?.() ? ' disabled' : ''} class="${b.on?.() ? 'on' : ''}"><span class="ic">${b.icon || '✦'}</span><span>${esc(b.label)}</span>${b.cost ? `<span class="cost">${esc(b.cost())}</span>` : ''}</button>`).join('');
+    if (el._html !== html) el.innerHTML = el._html = html;
   }
   const add = b => { if (!b?.id || typeof b.run !== 'function') throw new Error('a bar button needs an id and run()'); buttons.set(String(b.id), { ...b, id: String(b.id) }); render(); return () => remove(b.id); };
   const remove = id => { buttons.delete(String(id)); render(); };
@@ -117,8 +122,9 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
   const canvas = () => document.getElementById('renderCanvas') || document.querySelector('canvas');
   function useTool(t) { tool = t; document.documentElement.classList.toggle('tf-tool', !!t); if (canvas()) canvas().style.cursor = t ? 'crosshair' : ''; render(); }
   for (const type of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(type, ev => {
-    // (over the scene: the canvas, or the HUD's transparent layers above it; never the game's own controls)
-    if (!tool || ev.target?.closest?.('#tfPickBar,#powerBar,#resourceHud,#topBar,#chatDock,#panel,.pane,button,input,select,textarea,a,[role=dialog]')) return;
+    // (over the scene: the canvas, or the HUD's transparent layers above it; never the game's own controls, except for
+    // the end of a drag that began on the map)
+    if (!tool || !(type !== 'pointerdown' && tool._down) && ev.target?.closest?.('#tfPickBar,#powerBar,#resourceHud,#topBar,#chatDock,#panel,.pane,button,input,select,textarea,a,[role=dialog]')) return;
     if (type === 'pointerdown' && ev.button !== 0) return;
     const cell = cellAt(ev);
     if (type === 'pointerdown') { tool._down = { x: ev.clientX, y: ev.clientY }; tool.down?.(cell, ev); }
