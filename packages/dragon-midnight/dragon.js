@@ -689,7 +689,8 @@ export default function (api) {
   }
   // the end of the evenings: the egg in the forge, everybody round it, and somebody who was asked a question and had an answer
   async function hatch(t) {
-    drake.face(P.forge); things.sound.heart(); ui.caption('You stand aside. He puts his head in at the smithy door, and all the light in the room goes into his eye.', 5500); await drake.look(3600); if (!live(t)) return true; L.shot = { x: P.forge.x + .8, z: P.forge.z + .4, alpha: 1.15, radius: 7.5 }; await sleep(1500); if (!live(t)) return true;
+    drake.face(P.forge); things.sound.heart(); ui.caption('You stand aside. He puts his head in at the smithy door, and all the light in the room goes into his eye.', 5500); await drake.look(3600); if (!live(t)) return true; if (api.state.firstPerson) W.tablefolk.setCameraView('follow');   // what comes out of the egg is seen by everyone, wherever you stood
+    L.shot = { x: P.forge.x + .8, z: P.forge.z + .4, alpha: 1.15, radius: 7.5 }; await sleep(1500); if (!live(t)) return true;
     things.sound.crack(); ui.caption('A crack. Another. Nobody breathes.', 3500); await sleep(3200); if (!live(t)) return true; say('rusk', L.jobs.rusk.bellows ? 'One for the table... and one for the door...' : 'Oh. Oh, look at that.'); await sleep(3000); if (!live(t)) return true;
     things.sound.crack(); await sleep(900); L.egg.where = 'hatched'; things.hatched(P.forge); hatchling(P.forge, .95); await sleep(1500); if (!live(t)) return true;
     const w = byId('hatchling'); ui.caption('It sits down in the coals, looks at everyone in turn, and sneezes.', 5000); try { W.playRig?.(w, 'idle', true); } catch {} things.sneeze(P.forge); await sleep(4600); if (!live(t)) return true;
