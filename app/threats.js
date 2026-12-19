@@ -87,7 +87,8 @@
     const lair = spec.from && spec.from !== 'edge' ? J()?.places?.placeNamed?.(spec.from) : null;
     const at = lair ? (J().places.spotIn(lair) || edgeCell(spec.side)) : edgeCell(spec.side);
     for (let i = 0; i < Math.max(1, Math.min(8, +spec.count || 1)); i++) {
-      let n = 1, id; do id = `${name}${n++}`; while (state.characters.some(c => c.id === id));
+      // "names": one each, while they last (a prisoner called by name); else the kind and a number
+      const own = [].concat(spec.names || [])[i]; let n = 1, id = own && !state.characters.some(c => c.id === own) ? own : null; if (!id) do id = `${name}${n++}`; while (state.characters.some(c => c.id === id));
       const x = at.x + (i % 2), z = at.z + Math.floor(i / 2);
       const cx = cellPassable(x, z) ? x : at.x, cz = cellPassable(x, z) ? z : at.z;
       const g = await W().spawnAgent(id, cx, cz, 's', who[i % who.length]);

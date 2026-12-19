@@ -86,7 +86,7 @@
     ['director.js?v=20261127a'],
     ['clock.js?v=20261219a'],
     ['jobs.js?v=20261215a'],
-    ['threats.js?v=20261127a'],
+    ['threats.js?v=20261219a'],
     ['chatter.js?v=20261121b'],
     ['autonomy-profile.js?v=20261127c'],
     ['acting-core.js?v=20261219b'],
@@ -96,8 +96,8 @@
     ['plan-core.js?v=20261127f'],
     ['orders-core.js?v=20261219b'],
     ['weather.js?v=20261127b'],
-    ['powers.js?v=20261219d'],
-    ['designate.js?v=20261219f'],
+    ['powers.js?v=20261219e'],
+    ['designate.js?v=20261219g'],
     ['orders.js?v=20261219a'],
     ['decider.js?v=20261210d'],
     ['speech-input.js?v=20261204b'],
@@ -114,7 +114,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219f', 'module'],
+    ['llm_js/world-integration.js?v=20261219g', 'module'],
   ];
 
   function browserSummary() {

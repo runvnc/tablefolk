@@ -1753,6 +1753,13 @@ async function main() {
       world.selectCharacter(who); text = rest.slice(len).replace(/^[\s,:]+/, '').trim();
       if (!text) { input.value = ''; window.tablefolkToast?.('Talking to ' + who.id); return; }
     }
+    // "Grub, welcome!", "hey Grub: dig here": a line that begins by calling somebody here goes to them, whoever is selected
+    // (it went to the last one spoken to, 2026-12-19). Only a name followed by , : or !, or after "hey"; the words stay whole
+    else {
+      const low = text.toLowerCase(), hey = low.match(/^(hey|hi|hello|oi|yo|psst|ok|okay)[\s,]+/)?.[0] || '', tail = low.slice(hey.length); let who = null, len = 0;
+      for (const a of world.getAgents()) { const c = world.getBrainConfig(a.id) || {}; for (const l of [a.id, a.id.replace(/_/g, ' '), c.name, c.displayName].filter(Boolean).map(s => String(s).toLowerCase())) if (l.length > len && tail.startsWith(l) && (hey ? /^($|[\s,:!.?])/ : /^($|\s*[,:!])/).test(tail.slice(l.length))) { who = a; len = l.length; } }
+      if (who && who !== world.getSelectedAgent?.()) world.selectCharacter(who);
+    }
     const g = world.getSelectedAgent?.();
     if (!g) { appendLog('no agent selected'); window.tablefolkToast?.('Pick someone to talk to first (click them, or start with @name)', { type: 'error' }); return; }
     // Listeners (scenario safety check) may add a note to this agent's prompt first; a game may claim the words

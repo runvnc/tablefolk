@@ -19,7 +19,7 @@ try {
   if (cmd === 'open' || cmd === 'resume') {
     if (cmd === 'open') fs.rmSync(LOG, { force: true });
     const problems = await openWorld(page, a[0] || 'keeper-lair', { model: String(arg('model', 'none')), params: String(arg('params', '')), timeout: 240000, fresh: cmd === 'open' });
-    await page.evaluate(() => { window.__qaErr = []; addEventListener('error', e => __qaErr.push('error: ' + e.message)); addEventListener('unhandledrejection', e => __qaErr.push('rejection: ' + (e.reason?.message || e.reason))); const ce = console.error; console.error = (...x) => { __qaErr.push('console: ' + x.map(String).join(' ').slice(0, 300)); ce(...x); }; });
+    await page.evaluate(() => { window.__qaErr = []; addEventListener('error', e => __qaErr.push('error: ' + e.message + ((e.error?.stack || '').split('\n')[1] || ''))); addEventListener('unhandledrejection', e => __qaErr.push('rejection: ' + (e.reason?.message || e.reason))); const ce = console.error; console.error = (...x) => { __qaErr.push('console: ' + x.map(String).join(' ').slice(0, 300)); ce(...x); }; });
     write({ cmd: 'problems', problems });
   } else if (cmd === 'click') await page.mouse.click(n[0], n[1], { button: arg('right') ? 'right' : 'left', clickCount: arg('double') ? 2 : 1, delay: 60 });
   else if (cmd === 'move') await page.mouse.move(n[0], n[1], { steps: 8 });

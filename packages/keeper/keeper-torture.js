@@ -8,6 +8,7 @@
 //     one turn in the chamber: the device wears the subject down; the keeper's words (if any) help or hurt by tactic
 //   secretsFor({ day, raidAt, gem, lordWeak }) -> the facts a hero may know, chosen by code (the model only tells them)
 export const DEVICES = {
+  shelf: { label: 'the shelf', wear: 7, hurt: 0, doing: 'waiting to be collected', line: 'sits on a damp shelf, labelled' },
   rack: { label: 'the Tickle Desk', wear: 9, hurt: 1, doing: 'being tickled', line: 'is sat at the Tickle Desk and tickled with goose feathers' },
   wheel: { label: 'the Feather Wheel', wear: 7, hurt: 0, doing: 'going round and round', line: 'spins on the Feather Wheel until the room swims' },
   bard: { label: 'the Bard', wear: 12, hurt: 0, doing: 'listening to the lute', line: 'must listen to a kobold play the lute and sing its own ballads' },

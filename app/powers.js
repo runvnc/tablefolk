@@ -45,6 +45,7 @@
 #tfPickBar button,#tfPickBar select{white-space:nowrap;padding:3px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#f3ead7;font:600 12px system-ui,sans-serif;cursor:pointer}
 #tfPickBar button.go{background:#3d8a4f;border-color:#7fd08f}#tfPickBar input{padding:3px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;font:500 12.5px system-ui,sans-serif;min-width:220px}
 #tfPickBar small{font-weight:500;opacity:.8}
+#tfPickBar:has(.tfWords){flex-direction:column;align-items:stretch}#tfPickBar .tfMarks,#tfPickBar .tfKinds,#tfPickBar .tfWords{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#tfPickBar .tfMarks{max-height:62px;overflow:auto}#tfPickBar .tfMarks button{font-variant-numeric:tabular-nums}#tfPickBar .tfWords input{flex:1 1 auto}
 html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
 @media (max-width:600px){#resourceHud{top:96px}}`;
     document.head.appendChild(css);
@@ -182,7 +183,7 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     if (!def || typeof def.run !== 'function') throw new Error(`power ${name}: needs run(target, ctx)`);
     const p = { name: String(name), label: def.label || String(name).replace(/_/g, ' '), icon: def.icon || '✦', target: ['none', 'place', 'area', 'character', 'group'].includes(def.target) ? def.target : 'none', cooldown: +def.cooldown || 0, cost: def.cost, resource: def.resource, run: def.run, description: def.description || '', when: def.when, from };
     POWERS.set(p.name, p);
-    add({ id: 'power:' + p.name, label: p.label, icon: p.icon, title: (p.description || p.label) + (p.cost ? ` (costs ${costText(p)})` : ''), order: 60, from,
+    add({ id: 'power:' + p.name, label: p.label, icon: p.icon, title: (p.description || p.label) + (p.cost ? ` (costs ${costText(p)})` : ''), order: def.order ?? 60, from,
       cost: () => p.cost ? costText(p) : '', disabled: () => !affordable(p) || (cool.get(p.name) || 0) > Date.now(), on: () => tool?.power === p.name, when: p.when ? () => { try { return !!p.when(ctxFor()); } catch { return true; } } : null,
       run: () => begin(p.name) });
     return p;
