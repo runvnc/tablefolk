@@ -27,7 +27,7 @@ export async function connect({ width = 1280, height = 720 } = {}) {
 export async function openWorld(page, name, { model = 'none', params = '', voices = false, timeout = 120000, fresh = true } = {}) {
   const problems = [];
   page.on('pageerror', e => problems.push({ kind: 'pageerror', text: String(e.stack || e).slice(0, 500) }));
-  page.on('console', m => { if (m.type() === 'error') problems.push({ kind: 'console', text: m.text().slice(0, 300) }); });
+  page.on('console', m => { if (m.type() === 'error') problems.push({ kind: 'console', text: (m.text() + (/Failed to load/.test(m.text()) ? ' ' + (m.location()?.url || '') : '')).slice(0, 300) }); });
   page.on('requestfailed', r => problems.push({ kind: 'request', text: `${r.failure()?.errorText} ${r.url().slice(0, 200)}` }));
   page.on('response', r => { if (r.status() >= 400) problems.push({ kind: 'request', text: `${r.status()} ${r.url().slice(0, 200)}` }); });
   await page.addInitScript(CAPTURE);

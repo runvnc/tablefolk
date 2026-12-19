@@ -40,7 +40,22 @@ const T2 = [
   ['rusk', { b: 0 }, "Your cow is about to wander in through the front, ten to seven, you'll see", 'L.told.rusk && L.told.rusk.cow'],
   ['midge', { plan: 'fight' }, "Hodge could use a small pair of steady hands. Yours, for instance", J('midge')],
   ['pike', { b: 0 }, "Lovely weather for the time of year", '!L.plan && !Object.keys(L.told.pike || {}).length']];
+// (a third, written after the second had been learnt from, and not tuned to)
+const T3 = [
+  ['pike', { b: 2 }, "Wheel out the old girl and shoot him down", plan('fight')],
+  ['pike', { b: 2 }, "We ought to fill every bucket and soak those straw roofs", plan('water')],
+  ['pike', { b: 2 }, "I reckon the egg just needs a proper blaze under it. Let's wake the baby", plan('hatch')],
+  ['pike', { b: 2 }, "I don't want anybody shooting at him", '!L.plan'],
+  ['hodge', { plan: 'hatch', b: 2 }, "Would you light her up for me, as hot as she goes?", J('hodge')],
+  ['hodge', { plan: 'fight', b: 2 }, "She's got nothing to fire. You're the only one who can fix that", J('hodge')],
+  ['hodge', { b: 0 }, "I've seen you hide them under the apron. I could do the holding while you do the thinking", 'L.key.hodge'],
+  ['rusk', { plan: 'fight', b: 2 }, "We need a strong fellow on the ropes", J('rusk')],
+  ['rusk', { plan: 'hatch', b: 2 }, "How about you keep that fire breathing while I hold the tongs?", J('rusk')],
+  ['midge', { plan: 'water' }, "Can you run about and tell us which roof is driest?", J('midge')],
+  ['farthing', { farthing: 1 }, "Nobody here will sell you out. Give us a hand tonight", 'L.farthingIn'],
+  ['rusk', { plan: 'water', b: 2 }, "What do you put in the herring?", '!L.crew.rusk']];
 if (arg('set') === 'b') T.splice(0, T.length, ...T2);
+if (arg('set') === 'c') T.splice(0, T.length, ...T3);
 let ok = 0; const rows = [];
 for (const [who, b, words, want] of T) {
   await ev(([K, who, b]) => { const d = tablefolkDragon; d.startAt({ ...K, facts: { ...K.facts, ...(b.farthing ? { farthing: 2 } : {}) } }); const L = d.L; d.skipTo(b.plan ? 1245 : 1084); if (b.farthing) L.askedTomorrow = true; if (b.b !== undefined) L.belief[who] = b.b; if (b.plan) { d.C.setPlan(L, b.plan); L.slate = true; if (who !== 'pike') { L.belief.pike = 2; d.C.join(L, 'pike', b.plan); } if (b.plan === 'hatch') L.key.hodge = true; L.spoke = true; } }, [K, who, b]);

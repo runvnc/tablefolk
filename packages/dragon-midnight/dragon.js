@@ -339,7 +339,8 @@ export default function (api) {
   // "no fighting" is not a vote for the fight: a choice whose own word was said with a "no" before it is left out, and asked again without it
   const negated = (it, text) => { const parts = String(text).split(/[.,;:!?]+|\bbut\b/i).map(norm); return (it.keywords || []).some(k => new RegExp("\\b(no|not|don't|dont|never|stop|without|instead of|rather than)\\s+(\\w+\\s+)?" + norm(k).trim().replace(/ +/g, '\\s+')).test(parts.find(p => p.includes(norm(k).trim())) || '')); };
   async function matchTyped(menu, items, text) {
-    const list = items.filter(i => !negated(i, text)), m = list.length ? await W.tablefolkMenu.match({ id: menu, title: '', items: list.map(i => ({ id: i.id, label: T.MEANS[i.id] || i.label, keywords: i.keywords })) }, text).catch(() => null) : null;
+    const who2 = menu.replace(/^dm_/, '');
+    const list = items.filter(i => !negated(i, text)), m = list.length ? await W.tablefolkMenu.match({ id: menu, title: '', items: list.map(i => ({ id: i.id, label: (i.id === 'join' && T.JOB[L.plan]?.[who2]) || T.MEANS[i.id] || i.label, keywords: i.keywords })) }, text).catch(() => null) : null;
     const it = m?.item && list.find(i => i.id === m.item.id); return it && !loose(it, text) ? it : null;
   }
   const said = (it, text) => { const t = ' ' + norm(text) + ' ', w = [...new Set(norm(it.label).split(' ').filter(x => x.length > 3))]; return (it.keywords || []).some(k => new RegExp('\\b' + norm(k).trim().replace(/ +/g, '\\s+')).test(t)) || (w.length > 0 && w.filter(x => t.includes(' ' + x)).length / w.length >= .6); };
@@ -366,6 +367,8 @@ export default function (api) {
       const list = T.items(id, G); current = { id, list };
       const it = await matchTyped('dm_' + id, list, text); if (it) { choose(id, it.id, { typed: true }); return; }
       await freeTalk(id, text); ui.talkingTo = null;
+      // small talk can sound like a yes: say once an evening that nothing was agreed
+      if (brain() && L.phase === 'evening' && L.plan && L.crew && !L.crew[id] && list.some(i => i.id === 'join') && !(L.notYet ||= {})[id]) { L.notYet[id] = true; ui.toast(`${T.NAMES[id]} has not agreed to do anything yet.`); }
     })();
   });
 

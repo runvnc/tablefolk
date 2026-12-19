@@ -128,6 +128,12 @@ export function items(id, G) {
   return done();
 }
 // asking somebody into the plan, by plan and person; and what they say when it is yes
+// the same jobs said plainly, for matching typed words: what you would be asking of this person, on this plan
+export const JOB = {
+  fight: { pike: 'Help us fight the dragon: aim the big crossbow at him and shoot.', hodge: 'Make something for the crossbow to shoot: a bolt, an arrow, ammunition.', rusk: 'Help us pull: drag the heavy crossbow with ropes, lend your strength.', midge: 'Help the smith: hold the iron for him with your steady hands.' },
+  water: { pike: 'Help us carry water and soak the roofs.', hodge: 'Help us carry water with everybody else and soak the roofs.', rusk: 'Help us carry water and soak the roofs.', midge: 'Help at the well: fill buckets, run with them, keep the water coming.' },
+  hatch: { pike: 'Bring charcoal for the fire, and leave your sword and the bell alone tonight.', hodge: 'Light your forge for us: get the furnace burning as hot as it goes.', rusk: 'Work the bellows: pump air so the fire keeps burning hot.', midge: 'Look after the egg: sit with it, keep it company, talk to it.' },
+};
 const JOIN = {
   fight: { pike: 'We\'re going to fight him. Aim Auntie for us.', hodge: 'Auntie needs a bolt. Will you make it?', rusk: 'Come and pull a rope with us.', midge: 'Hodge needs somebody to hold the iron.' },
   water: { pike: 'Carry water with us. Every house, before midnight.', hodge: 'Carry water with us. Yours is one of the houses.', rusk: 'Carry water with us. The Goose is mostly straw.', midge: 'Stand at the well and fill the buckets.' },
