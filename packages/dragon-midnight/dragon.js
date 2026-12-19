@@ -323,7 +323,7 @@ export default function (api) {
   async function model(sys, user, max = 60) {
     try { const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: max, temperature: .8, agentId: 'dragon', thinking: false, priority: 3 });
       const out = await Promise.race([call, sleep(14000).then(() => null)]); let t = String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
-      t = t.replace(/[,.]?["”]\s*(I|he|she|they) (reply|say|mutter|answer|whisper|replies|says|mutters|answers)\w*[^"“]*["“]?/gi, '. ').replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim(); note('model', t.slice(0, 120)); return t.length > 2 ? t.slice(0, 220) : null;
+      t = t.replace(/([,.?!]?)["”]\s*(I|he|she|they) \w+[^"“]*["“]?/g, (_, p) => (/[?!]/.test(p) ? p : '.') + ' ').replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim(); note('model', t.slice(0, 120)); return t.length > 2 ? t.slice(0, 220) : null;
     } catch (e) { console.warn('[dragon] model', e); return null; }
   }
   // who they are, and only what they know now (a secret the model has not been given cannot slip out)
@@ -338,7 +338,7 @@ export default function (api) {
   }
   async function freeTalk(id, text) {
     const g = byId(id); let line = null;
-    if (brain()) line = await model(who(id), `The porter says to you: "${String(text).slice(0, 240)}"`);
+    if (brain()) line = await model(who(id) + (T.REQUEST.test(text) ? ' The porter is asking you to do something. You will NOT do it. Say no, and give your own small, funny reason.' : ''), `The porter says to you: "${String(text).slice(0, 240)}"`);
     // a model says "I'll fetch the sacks" and stands there: only code gives work, so a promise in small talk is not said
     if (line) { const keep = line.split(/(?<=[.!?])\s+/).filter(s => !(T.PROMISE.test(s) && !T.HARMLESS.test(s))).join(' '); if (keep !== line) { note('promise cut', line); line = keep || T.NOTHING_DONE[id] || null; } }
     if (!line) { const s = T.SHRUG[id] || ['...']; line = s[count('shrug_' + id) % s.length]; }
@@ -400,6 +400,10 @@ export default function (api) {
   }
   function talkTo(id, text) {
     const g = byId(id); if (!g || ended) return; if (warp > 1) toggleWait(false);
+    if (api.state.firstPerson && dist(posOf(g), playerPos()) < 1.25) {   // nose to nose there is nobody to see: half a step back
+      const q = posOf(g), p = playerPos(); let best = null; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const c = { x: Math.round(q.x) + dx, z: Math.round(q.z) + dz }, d = dist(c, q); if (d < 1.3 || d > 2.3 || W.cellPassable?.(c.x, c.z, me()) === false || W.occupantAt(c.x, c.z, me())) continue; const s = dist(c, p); if (!best || s < best.s) best = { ...c, s }; }
+      if (best) go(me(), best, .2);
+    }
     stop(g); eye(g); W.selectCharacter?.(g); W.faceToward?.(g, me()); W.faceToward?.(me(), g, 3000); ui.hush();
     const pend = L.pendingLine?.[id]; if (pend) { delete L.pendingLine[id]; if (pend.includes(T.MARROW)) marrow(); }
     const greet = text || pend || T.opening(id, G); if (!text) say(g, greet);
@@ -629,12 +633,18 @@ export default function (api) {
     if (L.plan === 'water' && L.burned.length) { const t0 = performance.now(); while (performance.now() - t0 < 22000 && L.burned.length && live(t)) { drake.face(playerPos()); await sleep(500); } }
   }
   const voice = s => { ui.voice(s); things.sound.growl(); const g = byId('dragon'); eye(g, -.06, 5200); if (g) { g._said = []; try { api.say(g, s[0] + s.slice(1).toLowerCase(), true); for (const b of api.state.bubbles || []) if (b.agent === g) b.div.dataset.dm = '1'; } catch {} } note('dragon', s); };
+  // at eye level and under his wing: you step back until you can see his face
+  async function room(t) {
+    const p = playerPos(), q = drake.pos, l = dist(p, q) || 1; if (!api.state.firstPerson || L.phase !== 'midnight' || taproom(p) || inSmithy(p) || l >= 5.4) return;
+    const c = api.freeCell(Math.round(q.x + (p.x - q.x) / l * 6.4), Math.round(q.z + (p.z - q.z) / l * 6.4), 3); if (!c || dist(c, q) <= l) return;
+    go(me(), c, .5); for (let i = 0; i < 20 && live(t) && me().turnMove; i++) await sleep(150);
+  }
+  const lieDown = async t => { if (api.state.firstPerson) { await room(t); drake.face(playerPos()); await drake.faced(); } if (live(t)) drake.rest(); };
   // "WHERE?" A menu and a text box; the words are read by dragon-core.js answer(), at every level of AI
   async function parley(t) {
     // at eye level you are where you can see him: at the window, or in the smithy door
     if (api.state.firstPerson && L.phase === 'midnight') { const p = playerPos(), to = taproom(p) ? { x: 13, z: 0 } : inSmithy(p) ? { x: -11, z: 4 } : null; if (to && dist(p, to) > 1.2) go(me(), to, .6); }
-    // and not under his wing: you step back until you can see his face
-    if (api.state.firstPerson && L.phase === 'midnight' && !taproom(playerPos()) && !inSmithy(playerPos())) { const p = playerPos(), q = drake.pos, l = dist(p, q) || 1; if (l < 5.4) { const c = api.freeCell(Math.round(q.x + (p.x - q.x) / l * 6.4), Math.round(q.z + (p.z - q.z) / l * 6.4), 3); if (c && dist(c, q) > l) { go(me(), c, .5); for (let i = 0; i < 20 && live(t) && me().turnMove; i++) await sleep(150); } } }
+    await room(t);
     await drake.toPlayer(playerPos, L.phase === 'opening'); await quiet(); if (!live(t) || L.dead) return false;
     L.facing = true; let told = null, named = false, asked = 0, pleaded = false, line = 'WHERE?';
     for (let turn = 0; turn < 6 && drake.patience > 0; turn++) {
@@ -679,7 +689,8 @@ export default function (api) {
   }
   // the end of the evenings: the egg in the forge, everybody round it, and somebody who was asked a question and had an answer
   async function hatch(t) {
-    drake.face(P.forge); things.sound.heart(); ui.caption('You stand aside. He puts his head in at the smithy door, and all the light in the room goes into his eye.', 5500); await drake.look(3600); if (!live(t)) return true; L.shot = { x: P.forge.x + .8, z: P.forge.z + .4, alpha: 1.15, radius: 7.5 }; await sleep(1500); if (!live(t)) return true;
+    drake.face(P.forge); things.sound.heart(); ui.caption('You stand aside. He puts his head in at the smithy door, and all the light in the room goes into his eye.', 5500); await drake.look(3600); if (!live(t)) return true; if (api.state.firstPerson) W.tablefolk.setCameraView('follow');   // what comes out of the egg is seen by everyone, wherever you stood
+    L.shot = { x: P.forge.x + .8, z: P.forge.z + .4, alpha: 1.15, radius: 7.5 }; await sleep(1500); if (!live(t)) return true;
     things.sound.crack(); ui.caption('A crack. Another. Nobody breathes.', 3500); await sleep(3200); if (!live(t)) return true; say('rusk', L.jobs.rusk.bellows ? 'One for the table... and one for the door...' : 'Oh. Oh, look at that.'); await sleep(3000); if (!live(t)) return true;
     things.sound.crack(); await sleep(900); L.egg.where = 'hatched'; things.hatched(P.forge); hatchling(P.forge, .95); await sleep(1500); if (!live(t)) return true;
     const w = byId('hatchling'); ui.caption('It sits down in the coals, looks at everyone in turn, and sneezes.', 5000); try { W.playRig?.(w, 'idle', true); } catch {} things.sneeze(P.forge); await sleep(4600); if (!live(t)) return true;
@@ -698,9 +709,9 @@ export default function (api) {
       drake.die(); ui.caption('He goes down across the green.', 3500); things.sound.roar(); await sleep(3800); say('rusk', 'WE DID IT!'); for (const id of ['pike', 'hodge', 'rusk']) { const g = byId(id); if (g) W.playRig(g, 'cheer', true); }
       await sleep(2600); say('hodge', 'It was straight! Did you see? It was *straight!*'); await sleep(3600); things.sound.cry(); ui.caption('Under the cheering, there is a small sound.', 4000); await sleep(3600); things.sound.cry(); ui.caption('One by one, they stop.', 3500); await sleep(3200); ui.caption('Midge is the first to go and see.', 3000); await sleep(2800);
       K.killed++; K.awake.midge = true; learn('kill');
-    } else if (v.end === 'cold') { learn('warm_hint'); ui.caption('He curls round it, and closes his eyes. He burns nothing. He waits for it to move.', 6000); drake.rest(); await sleep(6500); }
-    else if (v.end === 'asleep') { ui.caption('He lies down round it, on the green, with his chin on the ground. He burns nothing. Everyone comes out to look.', 6000); drake.rest(); await sleep(6500); if (!live(t)) return; ui.caption('It is very quiet. Then, somewhere, the first stroke of midnight.', 4500); things.sound.bell(.4); await sleep(4200); }
-    else if (v.end === 'stood') { ui.caption('There is nothing left here that will burn. He lies down on the green, and puts his chin on the ground, and closes his eyes.', 6000); drake.rest(); await sleep(6500); if (!live(t)) return; say('rusk', 'We did it! ...Did we do it?'); await sleep(3400); voice('WHERE?'); await sleep(3600); }
+    } else if (v.end === 'cold') { learn('warm_hint'); ui.caption('He curls round it, and closes his eyes. He burns nothing. He waits for it to move.', 6000); await lieDown(t); await sleep(6500); }
+    else if (v.end === 'asleep') { ui.caption('He lies down round it, on the green, with his chin on the ground. He burns nothing. Everyone comes out to look.', 6000); await lieDown(t); await sleep(6500); if (!live(t)) return; ui.caption('It is very quiet. Then, somewhere, the first stroke of midnight.', 4500); things.sound.bell(.4); await sleep(4200); }
+    else if (v.end === 'stood') { ui.caption('There is nothing left here that will burn. He lies down on the green, and puts his chin on the ground, and closes his eyes.', 6000); await lieDown(t); await sleep(6500); if (!live(t)) return; say('rusk', 'We did it! ...Did we do it?'); await sleep(3400); voice('WHERE?'); await sleep(3600); }
     else if (v.end === 'burned') { drake.face(playerPos()); drake.breathe(); await sleep(1400); }
     else { ui.caption('In his mouth, very small, it begins to cry.', 4500); things.sound.cry(); await sleep(4500); }
     if (!live(t)) return; await round(v);

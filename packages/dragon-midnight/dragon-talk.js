@@ -42,6 +42,7 @@ export function items(id, G) {
 
   // ---- somebody on the plan, asked for another job of it: found by typed words only (rank 20: never on the menu)
   if (L.plan && L.crew[id]) for (const job of JOBS_OF[L.plan]) add(20, 'task_' + job, TASK[job], TASK_WORDS[job], () => { const r = assign(L, id, job); if (r.yes && r.why !== 'already') G.assigned?.(id, job); return taskLine(id, job, r); });
+  if (BELIEVES[id]) add(20, 'task_believe', 'Do you believe me?', ['believe me', 'trust me', 'think i am mad', "think i'm mad", 'are you sure of me'], () => BELIEVES[id][Math.min(2, b)]);
   if (awake && REMEMBERS[id]) add(20, 'task_last', 'Do you remember last night?', ['remember', 'last night', 'yesterday', 'same evening'], () => REMEMBERS[id]);
   // ---- everyone: a hand on the egg
   if (G.player.egg && id !== 'dragon' && id !== 'farthing' && !L.touched?.[id]) add(6, 'touch', 'Put your bare hand on this.', ['touch', 'hand on', 'egg', 'feel'], () => G.touch(id));
@@ -110,7 +111,7 @@ export function items(id, G) {
     add(9, 'small', 'Quiet forge.', ['quiet', 'forge cold', 'nail', 'how are you'], () => { const k = G.count('small_hodge'); if (k % 2) { G.learn('hands'); return 'You\'ve got steady hands. Must be nice. (His own are under his apron. The apron is shaking.)'; } return 'That\'s a good nail. Don\'t look at it.'; });
   }
   if (id === 'rusk') {
-    if (b >= 1 && !L.key.rusk && !awake) add(1.3, 'company', "I'll be right beside you. All night.", ['beside', 'company', 'with you', 'together', 'alone'], () => { L.key.rusk = true; L.ruskHid = false; return 'Will you? All of it? (He takes his apron off. He puts it on again.) It\'s not cowardice, it\'s *stock-taking*. But with two of us it would just be... standing. I can stand.'; });
+    if ((b >= 1 || L.crew.rusk || L.ruskHid) && !L.key.rusk && !awake) add(L.ruskHid ? .2 : 1.3, 'company', "I'll be right beside you. All night.", ['beside', 'company', 'with you', 'together', 'alone'], () => { L.key.rusk = true; L.ruskHid = false; return 'Will you? All of it? (He takes his apron off. He puts it on again.) It\'s not cowardice, it\'s *stock-taking*. But with two of us it would just be... standing. I can stand.'; });
     if (!L.plate) add(6, 'plate', 'Could I have a plate of cold supper?', ['plate', 'cold supper', 'food', 'hungry', 'something to eat'], () => { L.plate = 1; return '(A whole cold goose, on a plate the size of a shield.) You\'ll not finish it. Nobody finishes it.'; });
     if (K.facts.grace && K.facts.supper && !K.facts.name) add(2.2, 'who_marigold', 'The plate at the back door. Is it for Marigold?', ['marigold', 'plate', 'who is'], () => { G.learn('name'); return '(He sits down on a barrel.) One for the table, one for the door... My grandfather said *he*. "He comes if you say it nicely." Who puts a cow on a moor and calls her *he?*'; });
     if (!K.facts.grace && !K.facts.name) add(7, 'grace', 'Is there a grace before supper?', ['grace', 'prayer', 'rhyme', 'song'], () => { G.learn('grace'); return 'Family one. "One for the table and one for the door, and one for Marigold, up on the moor." She was a cow, I think.'; });
@@ -133,6 +134,11 @@ export function items(id, G) {
   }
   return done();
 }
+const BELIEVES = {
+  pike: ['No. Tell me something that hasn\'t happened yet, with a time, and I\'ll go and stand there.', 'You\'ve been right once. I\'ve started writing it down. Be right again.', 'Twice right. I don\'t have to like it. Yes. What do we do?'],
+  hodge: ['I believe in nails.', 'Once. Could be luck. Could be you dropped the tray.', 'Aye. I wish I didn\'t.'],
+  rusk: ['I believe everybody! It\'s a terrible habit, for an innkeeper.', 'The fifth one *bounced*. You said it would bounce. I\'ve gone cold all over.', 'Yes. Yes! Should I be running?'],
+};
 const REMEMBERS = { pike: 'Every minute. I\'ve written it down twice, and tonight the page is blank. ...What do we do differently?', hodge: 'Aye. I remember it stopped. (He holds one hand up and looks at it. It shakes.) For as long as I was touching it, it stopped.', rusk: 'I remember the *goose!* I\'ve cooked that goose before! And then I remember the rest of it.', midge: 'Course I do. I\'m the one who remembered *first*.' };
 const TASK = { coal: 'Fetch some sacks of charcoal for the forge.', bellows: 'Work the bellows: pump.', sit: 'Sit with the egg.', forge: 'Keep the forge burning.', water: 'Carry water.', fill: 'Fill the buckets.', haul: 'Pull on the ropes.', bolt: 'Make a bolt.', hands: 'Hold the iron for Hodge.' };
 export const TASK_WORDS = { coal: ['charcoal', 'coal', 'sack', 'sacks', 'fuel'], bellows: ['bellows', 'pump', 'pumping'], sit: ['sit with', 'sing', 'talk to it'], forge: ['light the forge', 'light it', 'keep it white'], water: ['carry water', 'fetch water', 'bucket', 'buckets'], fill: ['fill'], haul: ['pull', 'haul', 'ropes'], bolt: ['bolt', 'bolts'], hands: ['hold the iron'] };
@@ -145,7 +151,8 @@ export function taskLine(id, job, r) {
   return id === 'midge' ? 'That\'s not a me job.' : 'Not me. Ask somebody who can.';
 }
 // the typed words a free line must not promise: only code gives work (dragon.js, freeTalk)
-export const PROMISE = /\b(I'?ll|I will|I shall|we'?ll|let me|I'?m (off|going|on it|coming)|I can (get|fetch|bring|go|do)|leave it (to|with) me|right away|on my way|consider it done)\b/i, HARMLESS = /\b(I'?ll|I will|I shall|we'?ll) (be (here|there|honest|glad|sorry)|see|think|believe|say|tell you|remember|have (the|a|some)|never|not|need|want|die|burn)\b/i;
+export const PROMISE = /\b(I'?ll|I will|I shall|we'?ll|let me|I'?m (off|going|on it|coming)|I can (get|fetch|bring|go|do)|leave it (to|with) me|I suppose I (can|could)|of course|certainly|gladly|very well|right away|on my way|consider it done)\b/i, HARMLESS = /\b(I'?ll|I will|I shall|we'?ll) (be (here|there|honest|glad|sorry)|see|think|believe|say|tell you|remember|have (the|a|some)|never|not|need|want|die|burn)\b/i;
+export const REQUEST = /^\s*(\w+,\s*)?(please|can you|could you|will you|would you|bring|fetch|get|make|give|go|help|lend|build|carry|send|put|take)\b|\b(can|could|will|would) you (please )?(\w+ )?(go|get|bring|fetch|make|give|help|lend|build|carry|send|watch|dig|tie|climb|put|take|keep|guard|find|pack|open|close|stay|come)\b|\bplease\b/i;
 export const NOTHING_DONE = { pike: 'Ask me plainly, and I\'ll tell you yes or no.', hodge: 'If you want something doing, say what.', rusk: 'Is there something you want me to *do?* You\'ll have to say it slowly.', midge: 'Is that a job? Say it like a job.', farthing: 'You would like something of me. Do say what.' };
 // said after it happened: no use as a proof
 export const TOO_LATE = { pike: 'That\'s *happened*. Anybody can tell me what happened. Tell me something that hasn\'t.', hodge: 'Everybody heard that. Tell me the next thing.', rusk: 'Yes! I was there! I was holding the tray!' };
