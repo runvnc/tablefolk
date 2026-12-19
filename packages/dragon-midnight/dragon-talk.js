@@ -37,11 +37,11 @@ export function items(id, G) {
 
   if (id === 'farthing') {
     if (L.crate === 'player' && !G.player.egg) {
-      add('give', "Here's your crate.", ['crate', 'cheese', 'here you', 'deliver'], () => { G.giveCrate(); return L.n <= 2 ? '(He counts out four gold. You were promised three.) Keep it. Keep it! What would I do with it *tomorrow?*' : '(He pays without counting.) Lovely. Run along.'; });
-      add('what', "It's not cheese, is it?", ['not cheese', 'what is in', "what's in", 'inside'], () => { G.learn('crateOdd'); return 'It is a very *private* cheese.'; });
+      add('give', "Here's your crate.", ['here is your', "here's your", 'your crate', 'your cheese', 'deliver', 'take it'], () => { G.giveCrate(); return L.n <= 2 ? '(He counts out four gold. You were promised three.) Keep it. Keep it! What would I do with it *tomorrow?*' : '(He pays without counting.) Lovely. Run along.'; });
+      add('what', "It's not cheese, is it?", ['not cheese', 'what is in', "what's in", 'really in', 'inside', 'this box', 'the box'], () => { G.learn('crateOdd'); return 'It is a very *private* cheese.'; });
       add('keep', "I'm keeping it tonight.", ['keep', 'mine', 'not giving', 'no'], () => { L.crateKept = true; return L.n <= 3 ? 'You... I shall have to tell the Captain. I shan\'t tell the Captain. Please be careful with it. *Please.*' : 'Ah. You\'ve looked, then. Don\'t let it get cold. I let it get cold.'; });
     } else if (L.crate === 'farthing' || L.crate === 'hidden') add('crate', 'What was in that crate?', ['crate', 'cheese'], () => (G.learn('crateOdd'), 'Cheese. A sort of round one. Warm. (He looks at his hands.) They can be warm.'));
-    add('yesterday', 'What did you do yesterday, Mr. Farthing?', ['yesterday', 'remember', 'last night', 'again', 'thursday'], () => {
+    add('yesterday', 'What did you do yesterday, Mr. Farthing?', ['yesterday', 'remember', 'last night', 'this day', 'lived', 'again', 'thursday', 'same evening'], () => {
       if (L.n <= 2 && !K.facts.farthing) { G.learn('farthingOdd'); return 'Yesterday! I was... travelling. One travels. (He has gone quite white.) Why would you ask a person that?'; }
       G.learn('farthing'); return L.n === 3 ? 'The same as you. (He shuts his mouth, as if something had got out of it.)' : 'I had the goose. And the day before, the goose. You do see. You\'re the first one who\'s ever *asked*.';
     });
@@ -60,7 +60,7 @@ export function items(id, G) {
       L.belief[id] = 3; if (id === 'rusk') L.key.rusk = true;
       return { pike: '(She puts the apple down.) I never told anyone that. I haven\'t told *me* that. ...What time does it come?', hodge: '(He looks round for who\'s listening.) ...All right. All right! What is it you want, and is it heavy?', rusk: '(Very quietly.) My father put it out. And his. I\'ve never once missed. ...What\'s coming, then?' }[id];
     });
-    if (b < 2) for (const e of EVENTS) if (K.preds[e.id] && !L.done[e.id] && !L.told[id]?.[e.id] && !(id === 'rusk' && e.id === 'plate')) add('pred_' + e.id, e.say, { tray: ['tray', 'mug', 'bounce'], cow: ['cow', 'bishop'], rope: ['rope', 'bell'], forge: ['forge'], plate: ['plate', 'supper'] }[e.id], () => {
+    if (b < 2) for (const e of EVENTS.filter(e => K.preds[e.id] && !L.done[e.id] && !L.told[id]?.[e.id] && !(id === 'rusk' && e.id === 'plate')).slice(0, 2)) add('pred_' + e.id, e.say, { tray: ['tray', 'mug', 'bounce'], cow: ['cow', 'bishop'], rope: ['rope', 'bell'], forge: ['forge'], plate: ['plate', 'supper'] }[e.id], () => {
       tell(L, id, e.id);
       return { pike: ['Gave you a time, did it? Fine. I\'ll stand there and look foolish.', 'I\'ll write that in the log. Under "porter".'], hodge: ['And I\'ll grow wings.', 'If it does, I\'ll listen. It won\'t.'], rusk: ['Will it! Well, I never. I\'ll keep an eye out. Goose?', 'You\'re a caution, you are.'] }[id][(L.n + Object.keys(L.told[id]).length) % 2];
     });
@@ -96,7 +96,7 @@ export function items(id, G) {
     if (b >= 1 && !L.key.rusk && !awake) add('company', "I'll be right beside you. All night.", ['beside', 'company', 'with you', 'together', 'alone'], () => { L.key.rusk = true; return 'Will you? All of it? (He takes his apron off. He puts it on again.) It\'s not cowardice, it\'s *stock-taking*. But with two of us it would just be... standing. I can stand.'; });
     if (!L.jobs.rusk.haul && L.haul < 1) add('haul', 'Come and pull a rope with me.', ['haul', 'auntie', 'rope', 'drag', 'pull'], () => { const r = want('haul'); return r.yes ? 'With you? Oh, well, *with* you! I\'ll bring pie.' : no(id, r.why); });
     if (!L.jobs.rusk.wind) add('wind', 'Wind Auntie for the Captain at midnight.', ['wind', 'winch', 'crank'], () => { const r = want('wind'); return r.yes ? 'Next to the Captain? Right next to her? Yes. Yes, I could do that.' : no(id, r.why); });
-    if (!L.plate) add('plate', 'Could I have a plate of cold supper?', ['plate', 'supper', 'goose', 'food', 'hungry', 'eat'], () => { L.plate = 1; return '(A whole cold goose, on a plate the size of a shield.) You\'ll not finish it. Nobody finishes it.'; });
+    if (!L.plate) add('plate', 'Could I have a plate of cold supper?', ['plate', 'cold supper', 'food', 'hungry', 'something to eat'], () => { L.plate = 1; return '(A whole cold goose, on a plate the size of a shield.) You\'ll not finish it. Nobody finishes it.'; });
     add('grace', 'Is there a grace before supper?', ['grace', 'prayer', 'rhyme', 'song'], () => { G.learn('name'); return 'Family one. "One for the table and one for the door, and one for Marigold, up on the moor." She was a cow, I think.'; });
     add('small', 'Are you ever afraid, Rusk?', ['afraid', 'brave', 'scared', 'how are you'], () => pick(['Brave? I once told a bishop his soup was finished.', 'Not of anything with the lights on.', 'Only the floor\'s been warm, these last nights, out the back. Lovely for the herring. Can\'t account for it.'], G.count('small_rusk')));
   }

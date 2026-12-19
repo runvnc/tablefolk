@@ -17,8 +17,8 @@ const CSS = `
 #dmKeys{display:flex;gap:8px}#dmKeys button{background:rgba(20,16,14,.86);border:1px solid rgba(240,210,150,.3);border-radius:8px;padding:6px 11px;font-size:14px}#dmKeys button.on{background:#7a3f14}
 #dmToasts{position:absolute;left:62px;top:200px;width:290px;display:flex;flex-direction:column;gap:6px}#dmToasts div{background:rgba(20,16,14,.9);border-radius:7px;padding:7px 11px;font-size:14.5px;line-height:1.35}#dmToasts .l{background:#efe2c4;color:#2a2017}
 #dmWhite{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .7s}#dmWhite.on{opacity:1;pointer-events:auto}
-#dmCard{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(10,8,7,.5)}#dmCard.white{background:none}
-#dmCard .in{width:min(640px,88vw);max-height:80vh;overflow:auto;padding:24px 32px;font-size:17px;line-height:1.5}
+#dmCard{position:absolute;inset:0;padding-top:170px;box-sizing:border-box;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(10,8,7,.5)}#dmCard.white{background:none}
+#dmCard .in{width:min(640px,88vw);max-height:calc(100vh - 260px);overflow:auto;padding:24px 32px;font-size:17px;line-height:1.5}
 #dmCard .chalk{background:#25302d;border:10px solid #5a4029;color:#eef0e6}#dmCard .paper{background:#efe2c4;color:#2a2017;border-radius:3px}
 #dmCard h2{font-size:25px;font-weight:600;margin:0 0 10px;text-wrap:balance}#dmCard h3{font-size:17px;margin:16px 0 4px}#dmCard p{margin:0 0 10px}#dmCard ul{margin:0;padding-left:20px}#dmCard .lead{color:#ffd592}#dmCard .go{margin-top:12px;background:none;border:1px solid currentColor;border-radius:6px;padding:7px 18px}
 /* the game's menu sits low and to the left of the chat box, so whoever you talk to stays in view */

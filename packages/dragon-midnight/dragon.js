@@ -221,19 +221,22 @@ export default function (api) {
     ui.talkingTo = id; talkAt[id] = performance.now() + 5000;
     W.tablefolkMenu.open({ id: 'dm_' + id, title: T.NAMES[id], text: clean(greet), other: true, items: [...list.map(i => ({ id: i.id, label: i.label, keywords: i.keywords, say: strip(i.label), set: { dm_pick: i.id } })), { id: 'bye', label: 'Leave' }] }, { agentId: id }).then(r => { if (!r || r.item?.id === 'bye') { ui.talkingTo = null; talkAt[id] = performance.now() + 900; } }).catch(() => { ui.talkingTo = null; });
   }
-  function choose(id, iid, { typed = false, text = '' } = {}) {
+  function choose(id, iid, { typed = false } = {}) {
     const it = (current?.id === id ? current.list : withPlan(id, T.items(id, G))).find(i => i.id === iid); if (!it) return false;
     const was = L, line = it.run(); note('pick', id, iid); ui.slate(L, C); talkAt[id] = performance.now() + 6000;
     (async () => {
-      let out = line; if (typed && brain() && line) out = await model(who(id), `The porter says: "${text.slice(0, 200)}" You answer, and what you mean is exactly this: "${aloud(line)}" Say that in your own words, in one or two short sentences. Keep every fact, name and yes or no.`) || line;
+      const out = line;   // the written answer, at once (Gemma 4 E2B saying it its own way took 5 to 10 s and was worse: 2026-12-19)
       await sleep(typed ? 100 : 650); if (L !== was) return; say(id, out); if (L.phase === 'evening' && dist(posOf(byId(id)), playerPos()) < 4) { await sleep(150); if (!W.tablefolkMenu.active && L === was) talkTo(id, out); } else ui.talkingTo = null;
     })();
     return true;
   }
+  // A choice found only by its meaning (not by a word of it) may be wrong: it may open a subject, not commit you to anything
+  const OPEN = /^(yesterday|crate|what|why|cold|tomorrow|where|hodge|cry|wants|grace|slate|again|truth|warn|pred_.*|midge)$/, loose = (how, iid, text) => /^(meaning|model|unsure)/.test(how || '') && (!OPEN.test(iid) || (/^(pred_|warn|truth)/.test(iid) && /\?\s*$/.test(text)));
   api.on('tablefolk-menu', e => {
     const d = e.detail; if (!d?.agentId || !String(d.menu?.id || '').startsWith('dm_')) return;
     if (d.menu.id === 'dm_marigold') return;
-    if (d.item && d.item.id !== 'bye') choose(d.agentId, d.item.id, { typed: d.how !== 'click' && d.how !== 'key' && !!d.text && !/^\d+$/.test(d.text), text: String(d.text || '') });
+    if (d.item && loose(d.how, d.item.id, d.text || '')) { talkAt[d.agentId] = performance.now() + 15000; freeTalk(d.agentId, d.text).then(() => { ui.talkingTo = null; }); return; }
+    if (d.item && d.item.id !== 'bye') choose(d.agentId, d.item.id, { typed: d.how !== 'click' && d.how !== 'key' && !!d.text && !/^\d+$/.test(d.text) });
   });
   api.on('tablefolk-player-chat', e => {
     const d = e.detail; if (!d || d.claimed || !started) return; d.claimed = true; setTimeout(() => document.getElementById('chatInput')?.blur(), 30);   // back to walking
@@ -245,7 +248,7 @@ export default function (api) {
     (async () => {
       const list = withPlan(id, T.items(id, G)); current = { id, list };
       const m = await W.tablefolkMenu.match({ id: 'dm_' + id, title: '', items: list.map(i => ({ id: i.id, label: i.label, keywords: i.keywords })) }, text).catch(() => null);
-      if (m?.item && list.some(i => i.id === m.item.id)) { choose(id, m.item.id, { typed: true, text }); return; }
+      if (m?.item && list.some(i => i.id === m.item.id) && !loose(m.by, m.item.id, text)) { choose(id, m.item.id, { typed: true }); return; }
       await freeTalk(id, text); ui.talkingTo = null;
     })();
   });
@@ -375,7 +378,7 @@ export default function (api) {
     return new Promise(done => {
       drake.onWords = text => { drake.onWords = null; done(C.answer(text)); };
       W.selectCharacter?.(byId('marigold'));
-      W.tablefolkMenu.open({ id: 'dm_marigold', title: 'The dragon', text: line, other: true, items: items.map(i => ({ ...i, keywords: [], set: { dm_pick: i.id } })) }, { agentId: 'marigold' }).then(r => { if (r?.item) { drake.onWords = null; done(r.how === 'text' && r.text ? (C.answer(r.text) === 'here' || C.answer(r.text) === 'name' ? C.answer(r.text) : r.item.id) : r.item.id); } else if (!r?.other) setTimeout(() => { if (drake.onWords) { drake.onWords = null; done('deny'); } }, 400); });
+      W.tablefolkMenu.open({ id: 'dm_marigold', title: 'The dragon', text: line, other: true, items: items.map(i => ({ ...i, keywords: [], set: { dm_pick: i.id } })) }, { agentId: 'marigold' }).then(r => { if (r?.item) { drake.onWords = null; done(r.text && !/^(number|label|click|key)/.test(r.how) ? C.answer(r.text) : r.item.id); } else if (!r?.other) setTimeout(() => { if (drake.onWords) { drake.onWords = null; done('deny'); } }, 400); });
     });
   }
   async function give(t) {
