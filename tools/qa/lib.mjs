@@ -54,7 +54,7 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
 // Headless Chrome's page pictures and recordings leave a WebGPU canvas blank, and so does drawImage of it (a whole
 // tour was filmed blank on 2026-12-18, every clip "ok"). Each rendered frame is read back from the GPU and drawn on an
 // ordinary 2D canvas laid exactly over it, under the HUD. CAPTURE must be in the page before its own scripts.
-const CAPTURE = () => {
+export const CAPTURE = () => {
   if (!window.GPUCanvasContext || window.__qaGpu) return;
   const g = window.__qaGpu = { tex: null, device: null, format: '' }, P = GPUCanvasContext.prototype, conf = P.configure, get = P.getCurrentTexture;
   P.configure = function (c) { if (this.canvas.id === 'renderCanvas') { c = { ...c, usage: (c.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC }; g.device = c.device; g.format = c.format; } return conf.call(this, c); };

@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- A first download no longer ends in a brain that answers nothing: a character that thought while a LiteRT model (Gemma)
+  was still downloading started a second load that counted as done.
+- The capability check also measures whether a brain does what it says (`tablefolkAgency.acting()`: none, small, middle,
+  strong), and its times no longer include the characters' own thinking. For testers: `tools/qa/acting-eval.mjs`, `beside-test.mjs`.
 - The Keeper, after the second playthrough: fights have health bars, a camera that goes to them and slower blows;
   a hero and a creature no longer chase each other round the rock for minutes (a hero hunts only what it can see), heroes
   at the heart strike it (they stopped two squares away, out of their own reach), and a creature whose nearest square

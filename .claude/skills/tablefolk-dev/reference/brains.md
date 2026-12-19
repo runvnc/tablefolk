@@ -2516,6 +2516,42 @@ would move Bonsai 2 9B from assisted to guided, against its measured days). Noti
 reads 0 tokens/s (v2 on the 3090 and v4 here: its 150-token answer comes back empty); harmless while it
 scores rails, not chased.
 
+### Acting: does the brain do what it says? (2026-12-19)
+
+The check's ten items are calibrated on villages' days and cannot tell a brain that keeps a promise from one that only
+says "Aye, I'll see to it". A game that hangs a rescue on a promise needs to know. `tools/qa/acting-eval.mjs` asks 40
+things (`acting-cases.json`, 21 of them held out) in the games' own prompts where there is one: sort a free request, pick
+from a menu, say a line, refuse in character, keep a secret, a villager's turn, and "plan": a request answered with a
+reply and steps, which code then runs through a small village (`app/acting-core.js`) to see whether it came true.
+
+Percent of cases passed (96 answers a run; plan = passes of 42):
+
+| brain (as the app loads it) | card | all / held out | plan | median / p90 of an answer | check v5: score, Auto, acting |
+|---|---|---|---|---|---|
+| Gemma 4 E2B, Chrome | RTX 3080 10 GB | 54 / 56 | 9 | 0.6 / 1.2 s | 5/10 assisted, 2/6 **small** (twice) |
+| Bonsai 2 9B, Chrome | RTX 3080 10 GB | 57 / 54 | 14 | 0.6 / 1.5 s | 5/10 assisted, 2/6 and 1/6 **small** |
+| Gemma 4 E4B, Chrome | RTX 3080 10 GB | 65 / 70 | 20 | 0.9 / 2.6 s | 7/10 guided, 3/6 **middle** |
+| Gemma 4 E4B, Chrome | RTX 4070 Ti S 16 GB | 63 / 60 | 15 | 0.5 / 1.6 s | 7/10 guided, 2/6 **small** |
+| Gemma 4 12B, Chrome | RTX 4070 Ti S 16 GB | 81 / 86 | 30 | 1.0 / 7.2 s | 7/10 guided, 6/6 **strong** |
+| Bonsai 2.5 27B, Chrome | RTX 4070 Ti S 16 GB | 84 / 84 | 33 | 1.7 / 3.1 s | 6/10 guided, 5/6 **strong** |
+| Qwen 4 35B A3B UD-IQ4_XS, a test server | RTX 3080 10 GB | 83-86 / 78-84 | 34-36 | 0.4-0.7 / 0.8-1.1 s | 9/10 free, 5/6 **strong** |
+
+- E2B, the 9B and E4B agree and then give no steps, or half of them (the hammer in a locked chest, two events in one
+  request: 0/3 each). No wording of a game's prompt should rest on their yes: code decides, the model words it.
+- Even the strong ones fail some: "keep the gate shut until the horn" (Qwen 0/9), a starving
+  villager who should eat first (0/3 for the 27B and Qwen). Code checks the steps before anyone is told the promise stands.
+- Six of the plan cases are asked after the check (`PROBE_V` 5; temperature 0, beside the score, not in it):
+  `tablefolkAgency.acting()` is 'none' (no model), 'small' (under half, and before it is measured), 'middle' (half) or
+  'strong' (four fifths). The line between small and middle is soft: E4B falls on either side. They are the seen cases;
+  the held-out column is the test of them. The plan prompt got its worked example after one set of answers had been read.
+- The check's questions now go before the characters' own calls (priority 2): their thinking was in its times.
+- Beside a server on the same 10 GB card (`beside-test.mjs`, 1920x1080, high): with the server's own default memory the
+  game lost its graphics device and drew nothing, at "60 frames a second" (so the test now says what is drawn). With
+  2.5 GB left free both ran: The Keeper's Lair 60 frames, the dragon 43-46 while it wrote (55 alone), 91-114 tokens/s.
+- A first download of a LiteRT model: a character that thought meanwhile started a second load, the worker answered
+  "busy", and that counted as loaded ("LiteRT-LM engine not loaded" for every answer until a reload). `load()` in
+  `agent-brain.js` is one load at a time now; checked with Gemma 4 12B from empty storage.
+
 ### Scenarios suited to free (2026-11-22, not measured yet)
 
 Free's losses above are mostly scale and pace: eight villagers sharing one

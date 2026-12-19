@@ -3,6 +3,7 @@
 // (2026-12-19). A test machine only. Run it ON the box (frames and the server's clock without a tunnel):
 //   node tools/qa/beside-test.mjs --run=off                                         the game alone (stop the server first)
 //   node tools/qa/beside-test.mjs --run=on --url=http://127.0.0.1:8080/v1 --model=m the server idle, then writing
+//   node tools/qa/beside-test.mjs --run=own --url=... --model=m                     the server IS the characters' brain (it must allow the page's origin)
 //     [--cdp=9223] [--world=keeper-lair] [--gfx=high] [--seconds=20] [--size=1920x1080] [--shots=<dir>]
 // Prints one JSON line a phase: frames a second, frame time p50 / p95 / worst, graphics memory (peak of the phase, MiB,
 // the whole card), and for "writing": tokens a second, first token, over back-to-back game prompts.
@@ -10,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CAPTURE, mirror } from './lib.mjs';
 const { chromium } = createRequire(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../browser-test/x.js'))('playwright-core');
 const arg = (k, d = null) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const SECONDS = +arg('seconds', 20), [W, H] = arg('size', '1920x1080').split('x').map(Number), URL0 = arg('url'), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -18,9 +20,9 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + arg('cdp', '9223')
 for (const p of ctx.pages()) if (p !== page) await p.close().catch(() => {});
 await page.setViewportSize({ width: W, height: H });
 const errors = []; page.on('pageerror', e => errors.push(String(e).slice(0, 160)));
-await page.addInitScript(() => { try { localStorage.setItem('tablefolkTtsEnabled', '0'); } catch {} });
+await page.addInitScript(CAPTURE); await page.addInitScript(() => { try { localStorage.setItem('tablefolkTtsEnabled', '0'); } catch {} });
 // (the game has no brain of its own here: what is measured is the drawing beside the server, with the server's work set by this script)
-await page.goto(`http://localhost:8000/app/?model=none&play=1&intro=0&gfx=${arg('gfx', 'high')}&scenario=../scenarios/${arg('world', 'keeper-lair')}.json&t=${Date.now()}`);
+await page.goto(`http://localhost:8000/app/?${arg('run') === 'own' ? `model=endpoint&probe=0&llm=${encodeURIComponent(URL0)}&llmModel=${encodeURIComponent(arg('model'))}` : 'model=none'}&play=1&intro=0&gfx=${arg('gfx', 'high')}&scenario=../scenarios/${arg('world', 'keeper-lair')}.json&t=${Date.now()}`);
 await page.waitForFunction(() => window.TABLEFOLK_SCENE_READY && window.TABLEFOLK_STATE?.characters?.length, null, { timeout: 150000 });
 await sleep(12000);
 async function phase(name, work = null) {
@@ -30,7 +32,6 @@ async function phase(name, work = null) {
   on = false; await watch; const w = await busy;
   // what is drawn, so a game that fell back to less is not taken for a fast one
   const drawn = await page.evaluate(() => { const e = window.engine || window.BABYLON?.Engine?.LastCreatedEngine || window.BABYLON?.EngineStore?.LastCreatedEngine, s = window.BABYLON?.EngineStore?.LastCreatedScene; return { mode: window.tablefolkGfxMode, why: String(window.tablefolkGfxWhy || '').slice(0, 160), engine: e?.name || e?.constructor?.name, px: e ? e.getRenderWidth() + 'x' + e.getRenderHeight() : null, meshes: s?.getActiveMeshes?.()?.length, quality: (() => { try { return JSON.parse(localStorage.getItem('tablefolkGfxSettings') || '{}').quality; } catch {} })(), url: location.search.slice(0, 60), dead: !document.getElementById('compatibilityScreen')?.hidden }; }).catch(e => ({ err: String(e).slice(0, 80) }));
-  if (arg('shots')) await page.screenshot({ path: `${arg('shots')}/${arg('world', 'keeper-lair')}-${arg('gfx', 'high')}-${name.replace(/ /g, '-')}.jpg`, type: 'jpeg', quality: 70 }).catch(() => {});
   const lost = !!drawn.err || /lost|OOM/i.test(drawn.mode || '') || !drawn.meshes;   // (a lost device still "runs" at 60 frames of nothing: RTX 3080 10 GB, 2026-12-19)
   console.log(JSON.stringify({ ...(lost ? { NOT_DRAWN: 'the numbers are of an empty screen' } : {}), phase: name, world: arg('world', 'keeper-lair'), gfx: arg('gfx', 'high'), size: `${W}x${H}`, ...f, vramPeak: peak, ...(w || {}), drawn }));
 }
@@ -50,6 +51,16 @@ const write = async on => {   // one answer after another, the length of a game 
   return { answers: rates.length, failed: bad, tokS: +(med(rates) || 0).toFixed(1), firstMs: Math.round(med(firsts) || 0) };
 };
 if (arg('run') === 'off') await phase('game alone');
+else if (arg('run') === 'own') {
+  let calls = 0, failed = 0; const ms = [], chat = q => /chat\/completions/.test(q.url()) && q.method() === 'POST';
+  page.on('requestfinished', q => { if (chat(q)) { calls++; ms.push(q.timing().responseEnd); } }); page.on('requestfailed', q => { if (chat(q)) failed++; });
+  await page.waitForFunction(() => window.tablefolk?.brainReady?.(), null, { timeout: 40000 });
+  // one after another through the game's own queue: the promises a game asks for (app/acting-core.js), and whatever the characters ask meanwhile
+  await phase('the brain of this game', on => page.evaluate(async S => { const A = window.TablefolkActing, end = performance.now() + S * 1000; let n = 0, kept = 0; while (performance.now() < end) { const t = A.ITEMS[n++ % A.ITEMS.length]; const r = await window.tablefolkLLM.chat.completions.create({ messages: A.prompt(A.village, t), max_tokens: 300, temperature: 0, priority: 2, agentId: 'beside' }).catch(() => null); let ok = false; try { ok = !!t.score(r.choices[0].message.content); } catch {} if (ok) kept++; } return { asked: n, kept }; }, SECONDS)); ms.sort((a, b) => a - b);
+  console.log(JSON.stringify({ calls, failed, medianMs: Math.round(ms[ms.length >> 1] || 0), seconds: SECONDS }));
+}
 else { await phase('server idle'); await phase('server writing', write); await phase('server idle again'); }
+// one picture after the measuring, read back from the GPU (lib.mjs mirror: a plain screenshot leaves the world black)
+if (arg('shots')) { await mirror(page).catch(e => console.log('no picture of the world: ' + e.message)); await sleep(2500); await page.screenshot({ path: `${arg('shots')}/${arg('world', 'keeper-lair')}-${arg('gfx', 'high')}.jpg`, type: 'jpeg', quality: 75 }).catch(() => {}); }
 if (errors.length) console.log('page errors:', errors.slice(0, 5));
 await page.close(); await b.close(); process.exit(0);
