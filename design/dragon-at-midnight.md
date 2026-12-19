@@ -589,6 +589,18 @@ who guessed that the egg belongs by the fire.
 - **One line says what to do next**, with an arrow over it. It never says what will happen if you do.
 - **He no longer searches every house** unless Auntie's crew needs the time: ninety seconds of watching became about thirty.
 
+Measured on the second version (2026-12-19, rented box):
+
+| What | Number |
+|---|---|
+| His planted feet slipping | about 1.0 squares a second at an even pace; 0.5 (fore) and 0.7 (hind) since the planted feet carry the body and the hind legs' keys are put back a twelfth of a cycle |
+| Typed recruiting, Gemma 4 E2B, lines not seen before | 13 of 16, then 7 of 12, then 11 of 12, each batch written after the last had been learnt from |
+| The same without a model | 5 of 16 (first batch, before the plain job meanings) |
+| A newcomer who only follows the hint line | wins on evening four, with no model and with E2B (played in segments) |
+
+Typed words are matched on what the job is (`JOB`, `MEANS` in `dragon-talk.js`), not on the button's words. When small talk
+from the model could pass for a yes, the game says once that the person has not agreed to anything.
+
 ### Then, in this order
 
 1. Agnes, the forge and the **hatching**.
