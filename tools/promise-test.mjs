@@ -29,7 +29,7 @@ is('hang about with snik for a bit', 'follow snik for a while'); is('pop the sku
 is('good work. Now guard the heart', 'guard the heart');
 is('I want you on the door of the treasury', 'guard the treasury');
 is('scrub the floors until they shine', 'unclear'); is('Like the food here, the heart is cold', 'talk'); is('leave the heart and come train instead', 'train'); is("nip over to the portal and see if anyone's coming", 'wait at the portal'); is('pop over to the treasury', 'wait at the treasury');
-is('have a bite to eat and then look after the heart', 'eat, guard the heart');
+is('have a bite to eat and then look after the heart', 'eat THEN guard the heart');
 // the rest
 is('follow snik', 'follow snik'); is('stick with yip', 'follow yip'); is('follow me', 'follow you'); is('come with me', 'follow you'); is('keep snik company', 'follow snik'); is('follow bob', 'cannot who');
 is('go to the cavern and wait there', 'wait at the cavern'); is('go wait by the portal', 'wait at the portal'); is('wait here', 'wait at this spot'); is("don't move", 'wait at this spot'); is('stay in the lair', 'wait at the lair'); is('go to the library', 'wait at the library'); is('go to the swamp', 'cannot where'); is('come here', 'wait by you'); is('follow the goblin', 'follow snik'); is('guard the heart grub', 'guard the heart');
