@@ -39,7 +39,7 @@ export const SUPPER = 20 * 60, SUPPER_ENDS = 20 * 60 + 40;
 
 // ---- the three things a village can do about a dragon. Who does what in each, and the words for it.
 export const PLANS = {
-  keep: { name: 'Give it back warm', does: 'Keep the egg by the fire in the Goose, and give it to him at midnight.', jobs: { pike: ['gate'], rusk: ['tend'], midge: ['sit'], hodge: [] } },
+  keep: { name: 'Give it back warm', does: 'Keep the egg by the fire in the Goose, and give it to him at midnight.', jobs: { pike: ['gate'], rusk: ['tend'], midge: ['sit'], hodge: ['mind'] } },
   fight: { name: 'Fight him', does: 'Drag Auntie on to the green, forge a bolt, and shoot him.', jobs: { pike: ['haul', 'aim'], rusk: ['haul', 'wind'], hodge: ['bolt'], midge: ['hands'] } },
   water: { name: 'Soak the houses', does: 'Carry water from the well until nothing here will burn.', jobs: { pike: ['water'], rusk: ['water'], hodge: ['water'], midge: ['fill'] } },
   hatch: { name: 'Hatch the egg', does: "Keep Hodge's forge white until midnight, with the egg in it.", jobs: { hodge: ['forge'], rusk: ['bellows'], pike: ['coal', 'gate'], midge: ['sit'], farthing: ['coal'] } },
@@ -47,7 +47,7 @@ export const PLANS = {
 export const knowsHatch = K => !!(K.facts.egg && K.facts.forge);
 // who gets up from the table when you say it. The Captain's word carries: she keeps a log.
 export function willJoin(L, id, plan, { supper = false, keep = null } = {}) {
-  if (id === 'midge') return { yes: true, why: 'yes' };
+  if (id === 'midge' || L.pledge?.[id] === plan && !(id === 'pike' && L.lied)) return { yes: true, why: 'yes' };
   if (id === 'farthing') return { yes: plan === 'hatch' && !!L.farthingIn, why: 'no' };
   const b = L.belief[id], awake = !!keep?.awake?.[id], pikeIn = L.belief.pike >= 2 && id !== 'pike' && !L.lied;
   if (id === 'pike') return b >= 2 && !L.lied ? { yes: true, why: 'yes' } : { yes: false, why: L.lied ? 'lied' : b ? 'nearly' : 'lunatic' };
@@ -102,7 +102,7 @@ export const newKeep = () => ({ v: 1, n: 1, facts: {}, preds: {}, secrets: {}, a
 // One evening: forgotten at midnight.
 export const newLoop = (n, keep) => {
   const L = { n, min: START, phase: 'evening', done: {}, told: {}, belief: { pike: 0, hodge: 0, rusk: 0 }, key: {}, jobs: { pike: {}, hodge: {}, rusk: {}, midge: {}, farthing: {} }, pikeKnows: false, lied: false,
-    plan: null, crew: {}, sheets: true, haul: 0, wet: { goose: 0, smithy: 0, watch: 0 }, forge: { heat: 0, coal: 2, lit: false }, farthingIn: false, stuck: 0, bolts: { straight: 0, bent: 0 }, boltWork: 0, crate: n === 1 ? 'none' : 'player', egg: { where: 'crate', warm: .12 }, tongs: false, plate: 0, supper: null, stops: [], pagesLeft: 3, learned: [], shots: [], burned: [], cause: '', farthing: {} };
+    plan: null, crew: {}, pledge: {}, asked: {}, lines: {}, sheets: true, haul: 0, wet: { goose: 0, smithy: 0, watch: 0 }, forge: { heat: 0, coal: 2, lit: false }, farthingIn: false, stuck: 0, bolts: { straight: 0, bent: 0 }, boltWork: 0, crate: n === 1 ? 'none' : 'player', egg: { where: 'crate', warm: .12 }, tongs: false, plate: 0, supper: null, stops: [], pagesLeft: 3, learned: [], shots: [], burned: [], cause: '', farthing: {} };
   // whoever has laid a bare hand on the egg remembers: no persuading
   for (const id of Object.keys(keep?.awake || {})) if (keep.awake[id]) { L.belief[id] = 3; L.key[id] = true; }
   return L;
@@ -175,7 +175,7 @@ export function verdict(L) {
   return L.n > 1 && !L.burned.length ? { end: 'stood', win: false } : { end: 'burned', win: false };
 }
 // one honest cause, the first that holds
-export function cause(L, v) {
+export function cause(L, v, K = null) {
   if (v.end === 'hatched') return 'It hatched.';
   if (v.end === 'asleep') {
     const F = L.forge;
@@ -183,11 +183,13 @@ export function cause(L, v) {
     if (L.bellRang) return 'It was so nearly ready. Then Captain Pike rang the bell, as anybody would, and something in the forge flinched.';
     if ((F.lostCoal || 0) > 12 && (F.lostCoal || 0) >= (F.lostAir || 0)) return 'It was in the forge, and it was nearly ready. The charcoal ran out, and nobody had gone for more.';
     if ((F.lostAir || 0) > 12) return 'It was in the forge, and it was nearly ready. But there was nobody on the bellows, and the fire went red.';
-    return 'It was in the forge, and it was nearly ready. It needed to go in sooner, or burn whiter.';
+    const pct = Math.round(L.given.warm * 100); return `It was in the forge, and it was ${pct}% ready. ${pct >= 80 ? 'It had begun to knock on the shell.' : pct >= 60 ? 'It had turned right over, and then it was midnight.' : 'It had stopped shivering, and no more than that.'} ${(F.lostAir || 0) > 4 ? 'The fire went red more than once.' : 'It wanted to go in sooner.'}`;
   }
   if (v.end === 'stood') return 'Everything was wet and nothing burned. He asked until the last stroke, and nobody had an answer, and it was six o\'clock.';
+  if (v.end === 'cold' && L.given?.forge) return `He had it out of the forge at ${Math.round(L.given.warm * 100)}%: not cold any more, and not warm. It had only just stopped shivering. That fire was never white for long.`;
   if (v.end === 'cold' && L.roadEnd) return 'He found Midge on the south road, holding it up in both arms. He burned nothing. It had been out in the cold for three hours, and it did not move.';
   if (v.end === 'cold' && L.thief) return 'Mr. Farthing ran for the road with it under his coat. He did not run fast enough, and it was cold.';
+  if (v.end === 'cold' && K && K.reckonings?.some(r => r.end === 'cold')) return L.plan === 'fight' ? 'You gave it back while the village was getting ready to shoot him. He took it from you as if you were the only one there. It was cold.' : L.crate === 'open' || L.egg.where === 'given' ? 'He had it back, and it was cold again. He breathed on it, very carefully, and nothing in it moved. Nobody had lit it a fire.' : 'He opened the crate himself, and it was cold in there.';
   if (v.end === 'cold') return 'You gave him what he came for. It was cold. He curled round it and waited for it to move, and it was still six o\'clock afterwards.';
   if (v.end === 'weapon') return 'He had his egg, and it was warm. But you had shot at him in the dark with it listening, and it was afraid.';
   if (v.end === 'late') return 'He had his egg, and it was warm. But the village was already burning, and it could hear.';
@@ -212,7 +214,10 @@ export function lead(K, L, v = {}) {
   const f = K.facts, ends = K.reckonings.map(r => r.end);
   if (K.n === 1) return 'You know what happens this evening before it does. Nobody else can say that. Captain Pike keeps a log.';
   if (knowsHatch(K)) {
-    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? 'It was so close. Was that fire ever really *white?*' : 'It was not in the fire for long.';
+    const asked = Object.keys(L.asked || {}).filter(i => /hatch|forge|bellows|coal/.test(L.asked[i]) && !L.crew[i]), N = { pike: 'Captain Pike', hodge: 'Hodge', rusk: 'Rusk', midge: 'Midge', farthing: 'Mr. Farthing' };
+    if (L.plan === 'hatch' && !L.given?.forge && L.egg.where !== 'forge') return L.crew.hodge ? 'The fire was lit, and the egg was not in it. It is nailed up in that crate, and the tongs are on Hodge\'s bench.' : 'The plan was right. Hodge is the one who can light it, and Hodge had a reason not to. Ask him when he is alone.';
+    if (L.plan !== 'hatch' && asked.length) return `You asked ${asked.map(i => N[i]).join(' and ')}, and it was the right thing to ask. ${asked.includes('hodge') && !L.key.hodge ? 'A no from Hodge is about his hands, not about the egg. Let him touch it, or be kind about them, alone.' : 'At eight they are all in one room. One of them standing up moves the others.'}`;
+    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? (L.given?.warm || L.egg.warm) > .75 ? 'It was so close. Half an hour sooner would do it. Pike can call supper early, if she believes you.' : 'Two on the bellows make it white. One only makes it orange.' : 'It was not in the fire for long.';
     return K.facts.hands ? 'You know what it needs. You cannot do it on your own, and nobody has been asked.' : 'A smith\'s fire, the book says. There is a smith. Why is his forge always cold?';
   }
   if (f.egg && f.searching) return ends.includes('asleep') ? 'What fire is hotter than a kitchen\'s?' : f.coldGift || f.warm ? '"It is cold," he said. It need not be.' : 'You know what he is looking for, and you know where it is.';

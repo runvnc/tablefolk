@@ -107,7 +107,7 @@ export function items(id, G) {
   }
   if (id === 'hodge') {
     if (K.facts.hands && !L.key.hodge && !L.hodgeShut) add(.5, 'hands', 'I know about your hands. You could borrow mine.', ['your hands', 'shake', 'shaking', 'steady', 'tremble'], () => { if (hands(L, G.aloneWith('hodge')) !== 'open') return "(He looks at who else is here.) Don't know what you're talking about. (He's lost for the evening. He won't talk about it with anyone listening.)"; G.learn('hodgeKey'); return '(He doesn\'t say anything for a while.) ...I say where. You hold it. You don\'t tell anybody, and you don\'t say "there, there".'; });
-    if (K.facts.egg && !K.facts.forge && (b >= 1 || L.key.hodge)) add(2.5, 'hot', 'What is the hottest fire there is?', ['hottest', 'hot fire', 'white', 'heat', 'how hot'], () => { G.learn('forge'); return 'Mine. When it\'s white. Not red: any fool can do red. Somebody on the bellows, somebody fetching charcoal, two hours, and you could bend the moon. (He looks at the cold forge.) Could.'; });
+    if (K.facts.egg && !K.facts.forge && (b >= 1 || L.key.hodge)) add(2.5, 'hot', 'What is the hottest fire there is?', ['hottest', 'hot fire', 'white', 'heat', 'how hot'], () => { G.learn('forge'); return 'Mine. When it\'s white. Not red: any fool can do red. Somebody on the bellows, somebody fetching charcoal, two hours, and you could bend the moon.' + (L.forge.lit ? '' : ' (He looks at the cold forge.) Could.'); });
     add(9, 'small', 'Quiet forge.', ['quiet', 'forge cold', 'nail', 'how are you'], () => { const k = G.count('small_hodge'); if (k % 2) { G.learn('hands'); return 'You\'ve got steady hands. Must be nice. (His own are under his apron. The apron is shaking.)'; } return 'That\'s a good nail. Don\'t look at it.'; });
   }
   if (id === 'rusk') {
@@ -134,12 +134,12 @@ export function items(id, G) {
   }
   return done();
 }
-const BELIEVES = {
+export const BELIEVES = {
   pike: ['No. Tell me something that hasn\'t happened yet, with a time, and I\'ll go and stand there.', 'You\'ve been right once. I\'ve started writing it down. Be right again.', 'Twice right. I don\'t have to like it. Yes. What do we do?'],
   hodge: ['I believe in nails.', 'Once. Could be luck. Could be you dropped the tray.', 'Aye. I wish I didn\'t.'],
   rusk: ['I believe everybody! It\'s a terrible habit, for an innkeeper.', 'The fifth one *bounced*. You said it would bounce. I\'ve gone cold all over.', 'Yes. Yes! Should I be running?'],
 };
-const REMEMBERS = { pike: 'Every minute. I\'ve written it down twice, and tonight the page is blank. ...What do we do differently?', hodge: 'Aye. I remember it stopped. (He holds one hand up and looks at it. It shakes.) For as long as I was touching it, it stopped.', rusk: 'I remember the *goose!* I\'ve cooked that goose before! And then I remember the rest of it.', midge: 'Course I do. I\'m the one who remembered *first*.' };
+export const REMEMBERS = { pike: 'Every minute. I\'ve written it down twice, and tonight the page is blank. ...What do we do differently?', hodge: 'Aye. I remember it stopped. (He holds one hand up and looks at it. It shakes.) For as long as I was touching it, it stopped.', rusk: 'I remember the *goose!* I\'ve cooked that goose before! And then I remember the rest of it.', midge: 'Course I do. I\'m the one who remembered *first*.' };
 const TASK = { coal: 'Fetch some sacks of charcoal for the forge.', bellows: 'Work the bellows: pump.', sit: 'Sit with the egg.', forge: 'Keep the forge burning.', water: 'Carry water.', fill: 'Fill the buckets.', haul: 'Pull on the ropes.', bolt: 'Make a bolt.', hands: 'Hold the iron for Hodge.' };
 export const TASK_WORDS = { coal: ['charcoal', 'coal', 'sack', 'sacks', 'fuel'], bellows: ['bellows', 'pump', 'pumping'], sit: ['sit with', 'sing', 'talk to it'], forge: ['light the forge', 'light it', 'keep it white'], water: ['carry water', 'fetch water', 'bucket', 'buckets'], fill: ['fill'], haul: ['pull', 'haul', 'ropes'], bolt: ['bolt', 'bolts'], hands: ['hold the iron'] };
 // every yes here is a job code has just given; every no says why, and who could
@@ -171,7 +171,7 @@ const JOIN = {
   water: { pike: 'Carry water with us. Every house, before midnight.', hodge: 'Carry water with us. Yours is one of the houses.', rusk: 'Carry water with us. The Goose is mostly straw.', midge: 'Stand at the well and fill the buckets.' },
   hatch: { pike: 'Fetch charcoal for us. And at midnight, no bell and no sword.', hodge: 'Light your forge. White hot, till midnight. I\'ll be next to you.', rusk: 'Hodge needs somebody on the bellows.', midge: 'Sit with the egg. Tell it things.' },
 };
-const YES = {
+export const YES = {
   keep: { pike: 'No bell, then. I\'ll put the sword down where he can see it. You had better be right.', hodge: 'That fire keeps soup warm. It\'ll do that. I don\'t say it\'ll do more.', rusk: 'By my fire? I\'ll bank it myself!', midge: 'I\'ll sit with it. I won\'t let it be bored.' },
   fight: { pike: 'I\'m the only one here who can hit anything. But I need to know where Midge is. If I don\'t, I won\'t be at my post, and I\'m telling you so now.', hodge: 'If it\'s my bolt, I want to see where it goes. (He puts his hands in his apron.) It might not come out... straight.', rusk: 'With you? Oh, well, *with* you! I\'ll bring pie.', midge: 'I\'ve got very steady hands. I once held a wasp.' },
   water: { pike: 'One well, three houses. I\'ll start with the Goose.', hodge: 'My back. My knees. My *evening*. Give me that bucket.', rusk: 'Water! On my own roof! My father would... well. He\'d hold the ladder.', midge: 'I can do forty an hour. I\'ve *practised*.' },

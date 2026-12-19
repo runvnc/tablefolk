@@ -160,6 +160,7 @@ window.tablefolkMenu = {
   open, close: () => box.close(), pick,
   match: (menu, text) => libMatch(resolve(menu), text, { log, ...matchOptions() }),
   resolve, perform,
-  offer: text => bypass ? Promise.resolve(false) : box.offer(text),
+  // menu.take(text): a game that reads typed words itself gets them first, and returns true when it has them
+  offer: text => bypass ? Promise.resolve(false) : typeof box.active?.take === 'function' && box.active.take(text) ? Promise.resolve(true) : box.offer(text),
   get active() { return box.active; },
 };
