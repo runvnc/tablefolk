@@ -105,7 +105,7 @@ export function createMarigold(api, { things, sound }) {
     enterOpening() { show(1, 11, 0); walk(3, 6, .3, 1.5).then(() => walk(6.2, 0, .12, 1.25)).then(() => { want = -Math.PI / 2; sinkTo = .95; }); },
     async atWindow() { const t0 = performance.now(); while (performance.now() - t0 < 14000 && !(still && !path && Math.hypot(pos().x - 6, pos().z) < .7)) await sleep(120); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); },
     async toPlayer(where, window = false) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (window && hidden === false) { face(p); return; } if (p.x < -9 && p.z > -1 && p.z < 9) { await walk(-5.5, 4, .4); want = yawTo(pos(), { x: -14, z: 3 }); clip('Idle_2_HeadLow'); await sleep(600); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(6.2, 0, .3); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); return; } else { const near = api.state.firstPerson ? 6.4 : 4.6; if (l > near + .6) await walk(p.x, p.z, near); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); await faced(); },
-    take() { clip('Eating', false); things.held(g()); }, rest() { clip('Idle_2_HeadLow'); sinkTo = .5; },
+    take() { clip('Eating', false); things.held(() => { const p = pos(); return [p.x - Math.sin(yaw) * 3.1, .36, p.z - Math.cos(yaw) * 3.1]; }); }, rest() { clip('Idle_2_HeadLow'); sinkTo = .5; },
     die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
     leave(up) { patience = 4; up?.(); walk(0, 15, .3, 1.3).then(() => hide()); },
     // between his ears: where the small one rides home
