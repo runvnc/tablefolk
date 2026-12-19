@@ -168,7 +168,7 @@ Bard. Lift a prisoner with ✋ and drop them in the chamber. A device wears them
 down each game quarter hour.
 
 - **Questioning.** Type to the captive: your words are a tactic (threaten,
-  bribe, flatter, reason, mock, kindness, or a plain question). Each kind of hero
+  bribe (an offer of anything, gold or a pie), flatter, reason, mock, kindness, or a plain question). Each kind of hero
   has a weakness that works three times as well and a dislike that hardens them
   (adventurers: bribes, they hate flattery; knights: reason or flattery, they hate
   mockery; mages: mockery or reason, they hate threats). A spoken turn counts

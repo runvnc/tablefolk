@@ -565,3 +565,9 @@ Measuring: live-eval `--autonomy=`; `interest-report.mjs`; `judge.mjs`
 4. Run the evals again and compare; tune.
 5. Later: EmbeddingGemma retrieval (after approval for the download),
    schedules (day and night), relationships between characters.
+
+## Turns that cannot wait (live.js)
+
+`live.js` serves characters with words waiting only after a quiet gap, so a chatty fight could leave one out of it altogether. A package
+sets `window.tablefolkPressing = c => boolean` to say its code must act for `c` now; the words keep until it is over (the Keeper's staff in
+a raid, 2026-12-19). Clear it on dispose.
