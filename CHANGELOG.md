@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- A first download no longer ends in a brain that answers nothing: a character that thought while a LiteRT model (Gemma)
+  was still downloading started a second load that counted as done.
+- The capability check also measures whether a brain does what it says (`tablefolkAgency.acting()`: none, small, middle,
+  strong), and its times no longer include the characters' own thinking. For testers: `tools/qa/acting-eval.mjs`, `beside-test.mjs`.
 - **The Keeper's Lair is now "Apprentice of Malice"**: you are a pupil of the Academy of Malice and the dungeon is your graded
   exam. The heart is the Academy's furnace, the lair a dormitory, the hatchery a canteen, the training room a gym, the prison a
   lost property office, the torture chamber a detention room (Tickle Desk, Feather Wheel, the Bard), the call to arms an

@@ -48,7 +48,7 @@
  * when its condition has held half an hour and the model has not run it.
  *
  * The capability check (probe): once per brain and graphics card, cached in
- * localStorage (tablefolkProbe:v4:<brain>:<card>), ten scored tasks, each
+ * localStorage (tablefolkProbe:v5:<brain>:<card>), ten scored tasks, each
  * tagged with a decision domain (commands in order round a locked chest,
  * sums, staying in character, a fact moved twice, a plan and its second
  * step, a false belief, a choice in danger, a bundle under the floor price,
@@ -60,6 +60,8 @@
  * "Running now"; the This device pane). It runs on auto when a brain with no
  * result is ready; ?probe=1 forces it, ?probe=0 skips it.
  *
+ *   tablefolkAgency.acting() -> 'none' | 'small' | 'middle' | 'strong': does the brain do what it says
+ *     (measured with the check, acting-core.js), for a game that has a version for each
  *   window.tablefolkAgency = { level(g), why(g), setting(), setSetting(v), probe: { run, result, running }, stats(), ... }
  * Events: tablefolk-activity { agentId, phase: start|end, key, kind, label, by: model|plan|code|safety|fallback, routine, outcome, reason, why, minutes }
  *         tablefolk-plan { agentId, items, why, revised, reason }
@@ -175,7 +177,7 @@
   }
 
   // ---------------------------------------------------------------- the capability check
-  const PROBE_V = 4;
+  const PROBE_V = 5;   // (5: the acting questions beside the score, acting-core.js; the score and its levels are v4's)
   const sys = c => ({ role: 'system', content: c }), user = c => ({ role: 'user', content: c }), asst = c => ({ role: 'assistant', content: c });
   const lines = t => String(t).split('\n').map(l => l.trim()).filter(Boolean);
   const firstNum = t => +((String(t).match(/\d+/) || [])[0] || 0);
@@ -310,23 +312,33 @@
         for (const t of TASKS) {
           let out = '', ms = 0;
           const s0 = performance.now();
-          try { const r = await window.tablefolkLLM.chat.completions.create({ messages: t.msgs, max_tokens: t.max, temperature: 0, agentId: 'probe' }); out = clean(r?.choices?.[0]?.message?.content); } catch (e) { out = 'ERROR ' + (e.message || e); }
+          try { const r = await window.tablefolkLLM.chat.completions.create({ messages: t.msgs, max_tokens: t.max, temperature: 0, agentId: 'probe', priority: 2 }); out = clean(r?.choices?.[0]?.message?.content); } catch (e) { out = 'ERROR ' + (e.message || e); }
           ms = performance.now() - s0;
           let ok = false; try { ok = !!t.score(out); } catch {}
           tasks[t.id] = { ok, ms: Math.round(ms), out: clip(out, 160) };
         }
         const s0 = performance.now(); let so = '';
-        try { const r = await window.tablefolkLLM.chat.completions.create({ messages: SPEED.msgs, max_tokens: SPEED.max, temperature: 0, agentId: 'probe' }); so = clean(r?.choices?.[0]?.message?.content); } catch {}
+        try { const r = await window.tablefolkLLM.chat.completions.create({ messages: SPEED.msgs, max_tokens: SPEED.max, temperature: 0, agentId: 'probe', priority: 2 }); so = clean(r?.choices?.[0]?.message?.content); } catch {}
         const sec = Math.max(.05, (performance.now() - s0) / 1000), tokS = +(so.length / 4.2 / sec).toFixed(1);
         const score = Object.values(tasks).filter(t => t.ok).length;
+        // can it act: say yes only with the steps that do it (acting-core.js). Beside the score, not in it: the score's
+        // levels are calibrated on villages' days, and it cannot tell a brain that keeps a promise from one that says so
+        const A = window.TablefolkActing, acting = { passed: 0, of: A?.ITEMS.length || 0, ms: 0, missed: [] }, took = [];
+        for (const t of A?.ITEMS || []) {
+          const a0 = performance.now(); let out = '';
+          try { const r = await window.tablefolkLLM.chat.completions.create({ messages: A.prompt(A.village, t), max_tokens: 300, temperature: 0, agentId: 'probe', priority: 2 }); out = clean(r?.choices?.[0]?.message?.content); } catch {}
+          took.push(performance.now() - a0); let ok = false; try { ok = !!t.score(out); } catch {}
+          if (ok) acting.passed++; else acting.missed.push(t.id);
+        }
+        acting.ms = Math.round(took.sort((a, b) => a - b)[took.length >> 1] || 0); acting.level = A?.level(acting.passed, acting.of) || null;
         // garbled answers ("!!!!!!", every task): the graphics card computes wrong results with this
         // engine (an RTX 4070 host did, for LiteRT and Bonsai alike, 2026-11-21); nothing to fix in the game
         const garbled = Object.values(tasks).filter(t => /^(.)\1{4,}/.test(t.out) || !/[\p{L}\p{N}]/u.test(t.out)).length >= Math.ceil(TASKS.length * .7);
         if (garbled) window.tablefolkDiag?.note('brain', `the model's answers are garbled on this graphics card (${clip(Object.values(tasks)[0]?.out || '', 30)}): its results are wrong here; try another model, browser or driver`);
-        const res = { v: PROBE_V, garbled, brain: brainKey(), card: probeKey().split(':').slice(3).join(':'), score, of: TASKS.length, tokS, seconds: +((performance.now() - t0) / 1000).toFixed(1), tasks, at: new Date().toISOString() };
+        const res = { v: PROBE_V, garbled, brain: brainKey(), card: probeKey().split(':').slice(3).join(':'), score, of: TASKS.length, acting, tokS, seconds: +((performance.now() - t0) / 1000).toFixed(1), tasks, at: new Date().toISOString() };
         try { localStorage.setItem(probeKey(), JSON.stringify(res)); } catch {}
         const fc = fromCheck(res), lv = fc.level, doms = fc.domains;
-        window.tablefolkDiag?.note('brain', `capability check: ${score}/${TASKS.length}, ${tokS} tokens/s, a turn ${fc.turnS ?? '?'} s, in ${res.seconds} s: ${lv}${Object.keys(doms).length && lv !== 'rails' ? ' (' + Object.keys(doms).join(' and ') + ' in code)' : ''}` + (Object.entries(tasks).some(([, t]) => !t.ok) ? ` (missed: ${Object.entries(tasks).filter(([, t]) => !t.ok).map(([k]) => k).join(', ')})` : ''));
+        window.tablefolkDiag?.note('brain', `capability check: ${score}/${TASKS.length}, ${tokS} tokens/s, a turn ${fc.turnS ?? '?'} s, in ${res.seconds} s: ${lv}${Object.keys(doms).length && lv !== 'rails' ? ' (' + Object.keys(doms).join(' and ') + ' in code)' : ''}` + (Object.entries(tasks).some(([, t]) => !t.ok) ? ` (missed: ${Object.entries(tasks).filter(([, t]) => !t.ok).map(([k]) => k).join(', ')})` : '') + `; acting ${acting.passed}/${acting.of}: ${acting.level}`);
         console.info('[agency] probe', JSON.stringify(res));
         render(true);
         return { ...res, ...fc };
@@ -1000,5 +1012,8 @@
     return out;
   }
 
-  window.tablefolkAgency = { addOptions, removeOptions, level, why, resolve, setting, setSetting, describe, brainDefault, probe, levelFrom, diagRow, systemLines, promptLines, cardLines, commandsFor, options, tick, eventPick, threat, danger, stats, profile, domain, note, LEVELS, get turnSeconds() { return medianTurn(); } };
+  // what a game may leave to this brain, by measurement: 'none' (no model), 'small' (also: not measured yet), 'middle',
+  // 'strong' (acting-core.js level; brains.md, "Acting"). Never from the model's name, size or the card's memory.
+  const acting = () => { const k = brainKey(); if (!k || /^none/.test(k) || qs.has('art') || window.tablefolkBrainInfo?.()?.engine === 'none') return 'none'; return probe.result()?.acting?.level || 'small'; };
+  window.tablefolkAgency = { acting, addOptions, removeOptions, level, why, resolve, setting, setSetting, describe, brainDefault, probe, levelFrom, diagRow, systemLines, promptLines, cardLines, commandsFor, options, tick, eventPick, threat, danger, stats, profile, domain, note, LEVELS, get turnSeconds() { return medianTurn(); } };
 })();

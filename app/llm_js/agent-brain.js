@@ -225,7 +225,20 @@ export function createAgentBrainManager(config = {}) {
     return SUPPORTED_MODELS[currentModelKey]?.engine || 'webllm';
   }
 
+  // One load at a time: whoever asks while it runs waits for it. A character that thought during a first download
+  // called load() again, the worker answered "busy", and that counted as loaded: every answer then failed with
+  // "engine not loaded" (Gemma 4 12B, 2026-12-19).
+  let inFlight = null;
   async function load() {
+    while (inFlight) {
+      const f = inFlight;
+      if (f.key === currentModelKey) return f.promise;
+      await f.promise.catch(() => {});   // another model is still loading: after it
+    }
+    const f = inFlight = { key: currentModelKey, promise: loadNow() };
+    try { return await f.promise; } finally { if (inFlight === f) inFlight = null; }
+  }
+  async function loadNow() {
     if (loaded && engine) return engine;
     warmTurns = 0;
     if (getEngineType() === 'lfm3') {
