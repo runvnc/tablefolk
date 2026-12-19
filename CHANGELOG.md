@@ -23,6 +23,13 @@ skill (internals); `git log` has every commit.
   a captured hero comes round in the cell and can be clicked and spoken to; speech bubbles stay on the page; the
   Headmaster's box keeps clear of an open Messages panel; detention and its secrets are kept over a reload.
 
+- Every in-browser LiteRT model now comes from a fixed Hugging Face revision. Gemma 4 E4B with sight had been replaced
+  there on 2026-12-14 by a file not tried here, and two hidden Bonsai entries pointed at names that no longer existed.
+  (Links checked; the models were not downloaded and run again.)
+- **Start-up failures say what happened.** When the graphics system hangs or is gone, a plain page says so with what to do
+  and a Try again button (it was a blank page, or "Error: WebGL not supported" with a stack trace). An AI engine that
+  does not answer within 15 seconds is started afresh by itself, and a load that stands still for 4 minutes is given up
+  with a reason (it could say "checking WebGPU..." for ten minutes). Checked by faking each failure in Chrome on a rented box.
 - The Keeper, after the second playthrough: fights have health bars, a camera that goes to them and slower blows;
   a hero and a creature no longer chase each other round the rock for minutes (a hero hunts only what it can see), heroes
   at the heart strike it (they stopped two squares away, out of their own reach), and a creature whose nearest square

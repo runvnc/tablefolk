@@ -62,18 +62,20 @@ const MODEL_CONFIG = {
   },
   // Gemma 4 E4B and 12B with sight: the full multimodal files (vision on the
   // GPU like the E2B's). Not mirrored on R2 yet: Hugging Face only.
+  // Pinned: Hugging Face's main has another E4B file under this name since 2026-12-14 (3,486,040,064
+  // bytes, not 3,659,530,240), not tried here yet.
   'gemma4-e4b-vision': {
     label: 'Gemma 4 E4B with sight (LiteRT-LM)',
-    modelUrl: 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm',
-    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm',
+    modelUrl: 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/28299f30ee4d43294517a4ac93abd6163412f07f/gemma-4-E4B-it.litertlm',
+    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/28299f30ee4d43294517a4ac93abd6163412f07f/gemma-4-E4B-it.litertlm',
     vram: '~3 GB',
     lib: '0.19.0-nightly.20261023',
     vision: true,
   },
   'gemma4-12b-vision': {
     label: 'Gemma 4 12B with sight (LiteRT-LM)',
-    modelUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it.litertlm',
-    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it.litertlm',
+    modelUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/605165c0f60f56592983fdf2a4a46af608ff37a0/gemma-4-12B-it.litertlm',
+    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/605165c0f60f56592983fdf2a4a46af608ff37a0/gemma-4-12B-it.litertlm',
     vram: '~7 GB',
     lib: '0.19.0-nightly.20261023',
     vision: true,
@@ -96,8 +98,8 @@ const MODEL_CONFIG = {
   // for graphics cards with 10 GB or more. Not mirrored on R2 yet.
   'gemma4-12b-litert': {
     label: 'Gemma 4 12B (LiteRT-LM)',
-    modelUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it-web.litertlm',
-    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it-web.litertlm',
+    modelUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/605165c0f60f56592983fdf2a4a46af608ff37a0/gemma-4-12B-it-web.litertlm',
+    fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/605165c0f60f56592983fdf2a4a46af608ff37a0/gemma-4-12B-it-web.litertlm',
     vram: '~6-7 GB',
   },
   'nemotron-bolt-e4b-litert': {
@@ -105,11 +107,12 @@ const MODEL_CONFIG = {
     modelUrl: 'https://geebr-models.mindroot.io/nemotron-3.5-bolt-e4b-web.litertlm',
     vram: 'larger; PLE memory-mapped',
   },
+  // (Pinned: these names were removed from main on 2026-11-09, and main's later files have another chat template.)
   // Prism ML's ternary (INT2) Bonsai, as LiteRT-LM bundles
   // (litert-community/Ternary-Bonsai-*): Qwen3 chat template inside.
   'bonsai-1.7b-litert': {
     label: 'Ternary Bonsai 1.7B (LiteRT-LM)',
-    modelUrl: 'https://huggingface.co/litert-community/Ternary-Bonsai-1.7B/resolve/main/bonsai-1.7b-int2pc-32k-crashfix.litertlm',   // not mirrored on R2 yet
+    modelUrl: 'https://huggingface.co/litert-community/Ternary-Bonsai-1.7B/resolve/9fd8eb3e90f6ed7ab08889d33c02c5b6513cecfa/bonsai-1.7b-int2pc-32k-crashfix.litertlm',   // not mirrored on R2 yet
     vram: '~1 GB',
     lib: '0.19.0',   // the 0.14 web engine can't stream these (tf_lite_prefill_decode) bundles
     plainContent: true,
@@ -120,7 +123,7 @@ const MODEL_CONFIG = {
   // unless asked to think). Smaller than Gemma E2B, to leave room for Breeze.
   'minicpm5-2b-litert': {
     label: 'MiniCPM5 2B (LiteRT-LM, int4)',
-    modelUrl: 'https://huggingface.co/mlboydaisuke/MiniCPM5-2B-LiteRT/resolve/main/MiniCPM5-2B_int4.litertlm',   // not mirrored on R2 yet
+    modelUrl: 'https://huggingface.co/mlboydaisuke/MiniCPM5-2B-LiteRT/resolve/3a698cbe845b3cce16cb5e68cefc27795c401b2b/MiniCPM5-2B_int4.litertlm',   // not mirrored on R2 yet
     vram: '~1.6 GB',
     lib: '0.19.0-nightly.20261024',   // 0.19.0 stable made it speak random tokens and <s><s><s> (2026-10-30); this nightly works
   },
@@ -144,7 +147,7 @@ const MODEL_CONFIG = {
   },
   'bonsai-8b-litert': {
     label: 'Ternary Bonsai 8B (LiteRT-LM)',
-    modelUrl: 'https://huggingface.co/litert-community/Ternary-Bonsai-8B/resolve/main/bonsai-8b-int2pc-32k-crashfix.litertlm',   // not mirrored on R2 yet
+    modelUrl: 'https://huggingface.co/litert-community/Ternary-Bonsai-8B/resolve/a6d30d2afb7b494d5a69113dd85d32da8370fa1d/bonsai-8b-int2pc-32k-crashfix.litertlm',   // not mirrored on R2 yet
     vram: '~3 GB',
     lib: '0.19.0',   // the 0.14 web engine can't stream these (tf_lite_prefill_decode) bundles
     plainContent: true,

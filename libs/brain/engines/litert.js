@@ -46,7 +46,9 @@ const pending = new Map(); // id -> {resolve, reject, onProgress, onToken}
 let currentModel = null;
 let loaded = false;
 
+let heard = false;   // whether this worker has answered anything yet
 function onReply(e) {
+  heard = true;
   const { id, type } = e.data;
   const p = pending.get(id);
   if (!p) return;
@@ -62,6 +64,7 @@ function failAll(e) {
 }
 function getWorker(noShared = false) {
   if (!worker) {
+    heard = false;
     // Classic (not module) workers on purpose - see the comment at the top of
     // litert-worker.js for why a module worker breaks the library's own
     // importScripts()-based WASM glue loader.
@@ -95,7 +98,47 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 // signal (an AbortSignal): when it aborts, the worker is asked to stop this request (a generation:
 // cancelled while it writes, skipped while it waits behind another); the promise still settles only
 // when the worker answers, so a caller waiting on it knows when the engine has really let go
-function call(type, payload = {}, { onProgress, onToken, signal } = {}) {
+function call(type, payload = {}, opts = {}) {
+  const ms = type === 'load' ? STALL_MS : QUICK.has(type) ? QUICK_MS : 0;
+  return ms ? watched(type, payload, opts, ms) : send(type, payload, opts);
+}
+
+// A worker can hang without an error: a shared one left over from a page that died, or a graphics driver that never
+// answers. The game then said "checking WebGPU..." for ten minutes (QA, 2026-12-19). A question that takes no time, not
+// answered in QUICK_MS by a worker that has never spoken, goes once more to a new worker of this page's own; a load
+// that reports nothing for STALL_MS is given up with a reason (loadModel tries it again without the shared worker).
+const QUICK = new Set(['capabilityInfo', 'hasCached']), QUICK_MS = 15000, STALL_MS = 240000;
+function dropWorker(why) {
+  const w = worker, wasShared = shared; worker = null; loaded = false; currentModel = null;
+  try { wasShared ? w?.close() : w?.terminate(); } catch {}
+  for (const [id, p] of pending) { pending.delete(id); p.reject(new Error(why)); }
+}
+async function watched(type, payload, opts, ms) {
+  for (let attempt = 0; ; attempt++) {
+    const w = getWorker(); let timer = null, late = false, last = performance.now(), tick = last;
+    const progress = p => { last = performance.now(); opts.onProgress?.(p); };
+    const stuck = new Promise(resolve => {
+      const look = () => {
+        const now = performance.now(); if (now - tick > 90000) last = now; tick = now;   // the computer slept
+        // (a hidden page's timers are held back, and a worker that has spoken may only be busy)
+        if (type !== 'load' && heard) last = performance.now();
+        if (performance.now() - last < ms) { timer = setTimeout(look, 1000); return; }
+        late = true; resolve();
+      };
+      timer = setTimeout(look, 1000);
+    });
+    const asked = send(type, payload, { ...opts, onProgress: progress });
+    asked.catch(() => {});
+    try { await Promise.race([asked, stuck]); } finally { clearTimeout(timer); }
+    if (!late) return asked;
+    if (worker === w || !worker) dropWorker(type === 'load' ? `nothing happened for ${STALL_MS / 60000} minutes while it was being set up` : 'the AI engine did not answer');
+    console.warn(`[model-loader-litert] no answer to "${type}" in ${ms / 1000} s${attempt ? '' : ': a new worker'}`);
+    if (type === 'load' || attempt) throw new Error(type === 'load' ? `nothing happened for ${STALL_MS / 60000} minutes while it was being set up` : 'the AI engine did not answer. Close other tabs of this site, or restart the browser');
+    getWorker(true);
+  }
+}
+
+function send(type, payload = {}, { onProgress, onToken, signal } = {}) {
   const id = nextId++;
   const w = getWorker();
   return new Promise((resolve, reject) => {
