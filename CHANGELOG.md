@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- A player's own server with a model that reasons whatever it is told (Muse Glimmer 1.5): short answers no longer come back empty; the
+  game notices, asks for little thinking and leaves room for it (`app/llm_js/thinks-anyway.js`).
 - Apprentice of Malice, after a first-time player's notes (saved games of it start again once: the kobolds have names now, Snag, Tibb and
   Mook, and the lessons changed):
   - A prisoner in the lost property office answers; before, only one in a detention room did. The Academy makes up the gold for that lesson.

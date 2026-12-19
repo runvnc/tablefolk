@@ -2588,6 +2588,9 @@ drafts: 40), beside Qwen 4 35B A3B above (83-86%, plan 34-36) and Gemma 4 31B ho
   RTX 4060 Ti 16 GB (3 bits): Keeper 60, the dragon 60 while it wrote; 13.9 and 15.9 GB at the peak of 16.4, the device
   kept, 14-17 tokens/s. With drafts on that card the game lost its graphics device.
 
+Since then `app/llm_js/thinks-anyway.js` gives a model that thinks regardless the room for it, in every request to a player's server
+(so `acting()`'s check and the game's short answers get the same). Tested with a fake model only, not yet with Muse itself.
+
 ### Scenarios suited to free (2026-11-22, not measured yet)
 
 Free's losses above are mostly scale and pace: eight villagers sharing one

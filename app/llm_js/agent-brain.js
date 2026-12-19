@@ -1,3 +1,4 @@
+import { askWithRoom } from './thinks-anyway.js?v=20261219a';
 import { loadModel as loadModelWebLLM, getCapabilityInfo as getCapWebLLM } from './model-loader.js?v=20261127a';
 import { generate as generateWebLLM } from './gpt-runner.js?v=20261018a';
 import { loadModel as loadModelTJS, getCapabilityInfo as getCapTJS } from './model-loader-tjs-v2.js?v=20261030g';
@@ -145,7 +146,9 @@ async function generateEndpoint(engine, _prompt, opts = {}) {
   if (samplingFor(fresh.model)) body.stream_options = { include_usage: true };
   const started = performance.now();
   let thought = 0, thoughtTail = '';
-  const out = await collect(await engine.client.chat.completions.create(body), opts.onToken ? text => opts.onToken(text, true) : null, (n, tail) => { thought = n; thoughtTail = tail; });
+  const send = async b => { thought = 0; thoughtTail = ''; const r = await collect(await engine.client.chat.completions.create(b), opts.onToken ? text => opts.onToken(text, true) : null, (n, tail) => { thought = n; thoughtTail = tail; }); return { ...r, thought }; };
+  // (a model that reasons whatever it is told gets room for it: short answers came back empty)
+  const out = await askWithRoom(send, body, { key: `${fresh.baseURL}|${fresh.model}`, wantsThinking: !!opts.enableThinking, openRouter: isOpenRouter, strict: isStrictOpenAI });
   const ms = Math.round(performance.now() - started);
   opts.debugLog?.('endpoint finished', { ms, finish: out.finish_reason, usage: out.usage });
   // Per-turn numbers for sizing the thinking budget (evals read these): a turn
