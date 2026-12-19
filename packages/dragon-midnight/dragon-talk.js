@@ -42,6 +42,7 @@ export function items(id, G) {
 
   // ---- somebody on the plan, asked for another job of it: found by typed words only (rank 20: never on the menu)
   if (L.plan && L.crew[id]) for (const job of JOBS_OF[L.plan]) add(20, 'task_' + job, TASK[job], TASK_WORDS[job], () => { const r = assign(L, id, job); if (r.yes && r.why !== 'already') G.assigned?.(id, job); return taskLine(id, job, r); });
+  if (awake && REMEMBERS[id]) add(20, 'task_last', 'Do you remember last night?', ['remember', 'last night', 'yesterday', 'same evening'], () => REMEMBERS[id]);
   // ---- everyone: a hand on the egg
   if (G.player.egg && id !== 'dragon' && id !== 'farthing' && !L.touched?.[id]) add(6, 'touch', 'Put your bare hand on this.', ['touch', 'hand on', 'egg', 'feel'], () => G.touch(id));
 
@@ -132,6 +133,7 @@ export function items(id, G) {
   }
   return done();
 }
+const REMEMBERS = { pike: 'Every minute. I\'ve written it down twice, and tonight the page is blank. ...What do we do differently?', hodge: 'Aye. I remember it stopped. (He holds one hand up and looks at it. It shakes.) For as long as I was touching it, it stopped.', rusk: 'I remember the *goose!* I\'ve cooked that goose before! And then I remember the rest of it.', midge: 'Course I do. I\'m the one who remembered *first*.' };
 const TASK = { coal: 'Fetch some sacks of charcoal for the forge.', bellows: 'Work the bellows: pump.', sit: 'Sit with the egg.', forge: 'Keep the forge burning.', water: 'Carry water.', fill: 'Fill the buckets.', haul: 'Pull on the ropes.', bolt: 'Make a bolt.', hands: 'Hold the iron for Hodge.' };
 export const TASK_WORDS = { coal: ['charcoal', 'coal', 'sack', 'sacks', 'fuel'], bellows: ['bellows', 'pump', 'pumping'], sit: ['sit with', 'sing', 'talk to it'], forge: ['light the forge', 'light it', 'keep it white'], water: ['carry water', 'fetch water', 'bucket', 'buckets'], fill: ['fill'], haul: ['pull', 'haul', 'ropes'], bolt: ['bolt', 'bolts'], hands: ['hold the iron'] };
 // every yes here is a job code has just given; every no says why, and who could
@@ -180,6 +182,7 @@ export function supperLines(L, K, plan) {
 const MOVED = {
   pike: (by, plan) => by === 'hodge' ? `(She looks at Hodge, who is on his feet.) Hodge doesn't stand up. He hasn't stood up since spring. ...${plan === 'hatch' || plan === 'keep' ? 'All right. No bell, no sword.' : 'All right. Get the buckets. Get *everything*.'}` : 'Well, I\'m not sitting here on my own.',
   rusk: () => 'Everybody\'s standing up! I\'ll stand up!',
+  hodge: () => 'If the Captain\'s up, I\'m up. (He looks at his hands, and picks something up with them, so that they have something to do.)',
 };
 // a no at the table says why, and what would change it
 const SUPPER_NO = (id, why, plan, L) => id === 'pike' ? (why === 'nearly' ? (plan === 'keep' ? 'Let him walk in, and no bell, because of one tray of mugs? You\'ve been right *once*. Be right twice, and I\'ll hold the gate open for him.' : 'You\'ve been right once. So\'s the dog. Be right twice, and I\'ll get up.') : why === 'lunatic' ? (plan === 'keep' ? 'His egg. And we\'re to leave the bell alone, on your word. Tell me two things before they happen. *Then* tell me about the egg.' : 'On whose word? Tell me two things before they happen, with times, and I\'ll stand up.') : refuse(id, why))

@@ -601,6 +601,17 @@ Measured on the second version (2026-12-19, rented box):
 Typed words are matched on what the job is (`JOB`, `MEANS` in `dragon-talk.js`), not on the button's words. When small talk
 from the model could pass for a yes, the game says once that the person has not agreed to anything.
 
+### What a first-time player changed (2026-12-19, 41 minutes, four evenings)
+
+- Typing is safe (no cut, no pick, no clock while somebody writes), and a prepared and a free reply leave the box the same way.
+- Supper answers the plan you state, and a no says why and what would change it. "Keep it warm and give it back" is a plan. When Hodge
+  stands up, a half-persuaded Pike follows, and Rusk follows anybody.
+- The dragon's name is learned (the book's margin, or Rusk once the grace and the plate are both known). Until then he is "the dragon".
+- Once Pike believes, she gives the sentence that convinces her next time, and can call supper at once: nobody proves the cow twice.
+- The bellows have a beat (E as the ring closes: in time, two people's air) and the fire asks three things: sing or be quiet; Hodge's
+  hands; hotter or easier.
+- The boards at the end hint and do not instruct. The first burning is shown from above. Things heard from across the green are captioned.
+
 ### Then, in this order
 
 1. Agnes, the forge and the **hatching**.

@@ -61,7 +61,7 @@ export function willJoin(L, id, plan, { supper = false, keep = null } = {}) {
 // -> [{ id, yes, why, moved }], those who need no persuading first
 export function table(L, plan, keep = null) {
   const all = ['pike', 'hodge', 'rusk', 'midge'].map(id => ({ id, ...willJoin(L, id, plan, { supper: true, keep }) })), up = all.filter(r => r.yes && r.id !== 'midge').map(r => r.id);
-  if (up.length) for (const r of all) if (!r.yes) { const b = L.belief[r.id] ?? 0; if (r.id === 'pike' && b >= 1 && !L.lied || r.id === 'rusk') { r.yes = true; r.why = 'yes'; r.moved = up.find(x => x !== r.id); } }
+  if (up.length) for (const r of all) if (!r.yes) { const b = L.belief[r.id] ?? 0; if (r.id === 'pike' && b >= 1 && !L.lied || r.id === 'rusk' || r.id === 'hodge' && plan !== 'hatch' && plan !== 'fight' && up.includes('pike')) { r.yes = true; r.why = 'yes'; r.moved = up.find(x => x !== r.id); } }
   return [...all.filter(r => r.yes && !r.moved && r.id !== 'midge'), ...all.filter(r => r.moved), ...all.filter(r => !r.yes), ...all.filter(r => r.yes && r.id === 'midge')];
 }
 // Somebody on the plan is asked for another job of it. -> { yes, why }
