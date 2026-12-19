@@ -6788,7 +6788,9 @@ function updateBubbles(dt){
     // the history card lists these lines too, in their place
     // in the card, or its speaker hidden (indoors under a building shell, in the fog of war): not shown
     const inCard=HIST.who?.root===b.node && !b.thought, gone=b.node?.isEnabled && !b.node.isEnabled(); b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
-    b.div.style.left=p.x+'px'; b.div.style.top=(p.y-42-up)+'px';
+    // (a speaker in view near the edge: the whole bubble stays on the page)
+    const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=0&&p.x<=vw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
+    b.div.style.left=bx+'px'; b.div.style.top=(p.y-42-up)+'px';
     stack.set(b.node,up+b.div.offsetHeight+6);
   }
   updateSpeechHistory(project,stack);
@@ -7411,4 +7413,7 @@ async function main(){ window.TABLEFOLK_STATE=state; window.TABLEFOLK_WORLD=WORL
   window.TABLEFOLK_SCENE_READY=true;
   window.dispatchEvent(new CustomEvent('tablefolk-scene-ready',{detail:{meshes:scene.meshes.length,materials:scene.materials.length}}));
   log('v14.5 loaded: fixed north-up perception UI + blank hidden cells + facing cone + LOS'); updatePerceptionUI(); }
-main().catch(err=>{ console.error(err); document.body.innerHTML='<pre style="color:white;padding:20px;white-space:pre-wrap">'+err.stack+'</pre>'; });
+main().catch(err=>{ console.error(err); const m=String(err?.message||err), gfx=/webgl|webgpu|gpu|context|adapter|device/i.test(m);
+  try{ window.tablefolkLoading?.hide?.(); }catch{}
+  window.tablefolkCannotStart?.(gfx?'The graphics stopped working, so the world cannot be drawn.':'Something went wrong while the world was being set up.',
+    (gfx?'Close the browser completely and open it again: that usually brings the graphics back. Then try again here. ':'Try again. ')+'('+m.slice(0,200)+')'); });

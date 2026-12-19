@@ -7,6 +7,7 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#111
 .model-load-notice.hidden { opacity:0; transform:translateY(-8px); max-height:0; margin:0; padding-top:0; padding-bottom:0; border-width:0; pointer-events:none; }
 .model-load-notice.ready { border-color:rgba(139,239,174,.48); }
 .model-load-notice.error { border-color:rgba(255,119,102,.58); }
+.model-load-notice.error #modelLoadText { white-space:normal; overflow:visible; text-overflow:clip; font:12px/1.4 system-ui; }
 .model-load-head { display:flex; align-items:center; gap:9px; }
 .model-load-head > div { flex:1; min-width:0; display:flex; flex-direction:column; }
 .model-load-head strong { font-size:12px; color:#efffe8; }
@@ -271,7 +272,7 @@ code { color:#ffe0a0; }
 #chatDock { left:auto; right:18px; bottom:16px; width:360px; }
 #hint { right:auto; left:50%; transform:translateX(-50%); bottom:14px; top:auto; max-width:420px; font-size:12px; text-align:center; }
 #compassHud { top:64px; }
-#toastStack { bottom:auto; top:120px; }
+#toastStack { bottom:auto; top:120px; left:68px; }   /* beside the round buttons, not on them */
 
 /* LFM2.5-230M demo chat panel (copied from test demo) */
 .demo-panel {

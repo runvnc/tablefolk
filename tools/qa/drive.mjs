@@ -1,6 +1,7 @@
 // drive.mjs: play the game like a person: look at the screen, use the mouse and the keyboard, nothing else.
 // For agent players (tablefolk-qa skill). One command a call; the game runs on between calls, in the box's Chrome.
 //   node tools/qa/drive.mjs open keeper-lair --run=first1 [--model=<key>] [--params=mirror=0]   a fresh start
+//   node tools/qa/drive.mjs resume keeper-lair --run=first1 [...]   the same world again, going on from its saved progress
 //   node tools/qa/drive.mjs look [--run=]             a screenshot (its path is printed), and any page errors since
 //   node tools/qa/drive.mjs click 640 360 [--right] [--double]   ·  move 640 360  ·  drag 100 200 300 400
 //   node tools/qa/drive.mjs type "dig out the gold"   ·  key Enter  ·  hold w 1200 (ms)  ·  scroll -300  ·  wait 10
@@ -15,9 +16,9 @@ const write = o => fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOS
 if (cmd === 'note') { write({ cmd, text: a.join(' '), shot: lines().filter(l => l.shot).at(-1)?.shot }); console.log('noted'); process.exit(0); }
 const { page, close } = await connect({ width: 1280, height: 720 }), n = a.map(Number);
 try {
-  if (cmd === 'open') {
-    fs.rmSync(LOG, { force: true });
-    const problems = await openWorld(page, a[0] || 'keeper-lair', { model: String(arg('model', 'none')), params: String(arg('params', '')), timeout: 240000 });
+  if (cmd === 'open' || cmd === 'resume') {
+    if (cmd === 'open') fs.rmSync(LOG, { force: true });
+    const problems = await openWorld(page, a[0] || 'keeper-lair', { model: String(arg('model', 'none')), params: String(arg('params', '')), timeout: 240000, fresh: cmd === 'open' });
     await page.evaluate(() => { window.__qaErr = []; addEventListener('error', e => __qaErr.push('error: ' + e.message)); addEventListener('unhandledrejection', e => __qaErr.push('rejection: ' + (e.reason?.message || e.reason))); const ce = console.error; console.error = (...x) => { __qaErr.push('console: ' + x.map(String).join(' ').slice(0, 300)); ce(...x); }; });
     write({ cmd: 'problems', problems });
   } else if (cmd === 'click') await page.mouse.click(n[0], n[1], { button: arg('right') ? 'right' : 'left', clickCount: arg('double') ? 2 : 1, delay: 60 });

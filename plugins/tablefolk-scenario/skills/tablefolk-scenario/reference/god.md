@@ -1,6 +1,6 @@
 # The God game (`packages/god`)
 
-A game made only of content on the God / Dungeon Keeper foundations
+A game made only of content on the God and dungeon foundations
 ([api.md](api.md#powers-resources-designations-demands-weather),
 [living.md](living.md#marks-orders-and-demands-the-players-say)): the player
 is a village's god. `scenarios/god-village.json` ("God of Ashford") plays it;
@@ -213,7 +213,7 @@ purpose, 3.2 surprise. Tools: `tools/browser-test/god-player.mjs` beside
   { council, anger })`, `readDecree`, `council()`, `sick()`, `makeSick(g)`,
   `cure(g)`, `runPower(name, target)`, `shrine()`, `showPanel(tab)`.
 
-## A Dungeon Keeper variant
+## The dungeon variant
 
 Built on the same foundations: the `keeper` package and
 `scenarios/keeper-lair.json` ([keeper.md](keeper.md)): rock dug for gold,

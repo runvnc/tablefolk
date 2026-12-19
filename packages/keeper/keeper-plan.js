@@ -9,18 +9,10 @@
 //     map: { isRock(x,z), isVein(x,z), isEdge(x,z), isFloor(x,z) (open, no room, no fixture), isOpen(x,z) (not rock), places: [{ id, kind, x0, x1, z0, z1 }] }
 //
 // Board directions (the game's): north is -z, south +z, east -x, west +x.
-const roomWord = k => k === 'torture' ? 'torture chamber' : k;
-export const ROOM_WORDS = {
-  lair: /\b(lairs?|bed ?rooms?|beds|dormitor(y|ies)|barracks|sleeping (room|quarters|place))\b/,
-  hatchery: /\b(hatcher(y|ies)|chickens?|kitchens?|food|larder|farm|feeding)\b/,
-  treasury: /\b(treasur(y|ies)|treasure ?rooms?|vaults?|gold ?rooms?|bank)\b/,
-  training: /\b(training( rooms?| grounds?)?|gym|dojo|arena|drill ?(hall|room)?)\b/,
-  library: /\b(librar(y|ies)|study|studies|research( room)?|archives?|books?)\b/,
-  workshop: /\b(workshops?|forges?|smithy|smithies|crafting|factory)\b/,
-  prison: /\b(prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
-  torture: /\b(torture( chamber| room)?|persuasion( chamber| room)?|interrogation( room)?|questioning room)\b/,
-};
-const DIG = /\b(dig|digs|digging|mine|mining|tunnel|excavate|clear (out|away)|carve|hollow|break through|open up)\b/;
+import { ROOM_LABEL, ROOM_WORDS, HEART, PLACE_WORDS, placeName, roomKindOf } from './keeper-words.js';
+export { ROOM_WORDS };
+const roomWord = k => ROOM_LABEL[k] || k;
+const DIG = /\b(dig|digs|digging|mine|mining|tunnel|excavate|clear (out|away)|carve|hollow|break through|open up|(open|make|clear|cut|find|get us) (up )?(me |us )?(the |a |your |our )?(way|path|passage|road|route)|connect)\b/;
 const BUILD = /\b(build|make|lay|put|place|set up|create|claim|turn .{0,20} into|want|need|give me|i'?d like)\b/;
 const SIDES = { north: 'n', south: 's', east: 'e', west: 'w', n: 'n', s: 's', e: 'e', w: 'w', up: 'n', down: 's' };
 const NEAR = /\b(next to|near|beside|by|alongside|close to|off|behind|in front of|around|at|from|toward|towards|to)\b/;
@@ -64,18 +56,18 @@ function sideOf(t) { const m = t.match(/\b(north|south|east|west|up|down)(?:ward
 // the place the words name (its id, its kind, or "the heart"), the longest match
 function placeIn(t, places, not = null) {
   let best = null;
-  for (const p of places) for (const lab of [p.id, p.kind, p.label].filter(Boolean).map(norm)) {
-    if (lab === not) continue;
+  for (const p of places) for (const lab of [p.id, String(p.id).replace(/_/g, ' '), p.kind, p.label, placeName(p.id, p.kind), ...(/ \d+$/.test(p.id) ? [] : PLACE_WORDS[p.kind] || [])].filter(Boolean).map(norm)) {
+    if (not && (lab === not || roomKindOf(lab) === not)) continue;
     const re = new RegExp(`\\b${lab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}s?\\b`);
     const m = t.match(re); if (m && (!best || lab.length > best.len)) best = { id: p.id, len: lab.length, i: m.index };
   }
-  if (!best && /\b(dungeon )?heart\b/.test(t)) return 'heart';
+  if (!best && HEART.test(t)) return places.find(p => p.kind === 'heart')?.id || 'heart';
   return best?.id || null;
 }
 
 export function parseOrder(text, { places = [] } = {}) {
   const t = forbids(text).rest; if (!t.trim()) return null;
-  if (DIG.test(t) && /\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t)) return { act: 'dig', near: 'heart', error: 'bedrock cannot be dug, the edge of the world is as far as picks go' };
+  if (DIG.test(t) && /\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t)) return { act: 'dig', near: 'heart', error: 'bedrock cannot be dug, the edge of the map is as far as picks go' };
   const side = sideOf(t), size = sizeOf(t);
   const kind = BUILD.test(t) || !DIG.test(t) || Object.values(ROOM_WORDS).some(re => re.test(t)) ? roomKind(t) : null;
   // the anchor: a place named after "near/next to/by...", else any place named that is not the room itself
@@ -95,8 +87,8 @@ export function parseOrder(text, { places = [] } = {}) {
 // a model reads what code could not: the same intent as JSON
 export function modelPrompt(text, places) {
   return [
-    { role: 'system', content: 'You turn a dungeon keeper\'s order to the kobolds into JSON. Answer with one JSON object only.' },
-    { role: 'user', content: `Places in the dungeon:\n${places.map(p => `- ${p.id}${p.kind && p.kind !== p.id ? ` (${p.kind})` : ''}`).join('\n')}\n\nRoom kinds: ${Object.keys(ROOM_WORDS).join(', ')}.\nDirections: north, south, east, west.\n\nOrder: "${String(text).slice(0, 300)}"\n\nAnswer with one of:\n{"act":"gold","near":"<place>","side":"<direction or null>"}  (dig out gold veins)\n{"act":"dig","near":"<place>","side":"<direction>","w":3,"h":3}  (dig out an area of rock)\n{"act":"tunnel","to":"<place>"}  (dig a passage to a place)\n{"act":"room","kind":"<room kind>","w":3,"h":3,"near":"<place or null>","side":"<direction or null>"}\n{"act":"none"}  (not an order for digging or building)` },
+    { role: 'system', content: 'You turn an apprentice villain\'s order to the kobolds into JSON. Answer with one JSON object only.' },
+    { role: 'user', content: `Places in the dungeon:\n${places.map(p => `- ${placeName(p.id, p.kind)}`).join('\n')}\n\nRoom kinds: ${Object.values(ROOM_LABEL).join(', ')}.\nDirections: north, south, east, west.\n\nOrder: "${String(text).slice(0, 300)}"\n\nAnswer with one of:\n{"act":"gold","near":"<place>","side":"<direction or null>"}  (dig out gold veins)\n{"act":"dig","near":"<place>","side":"<direction>","w":3,"h":3}  (dig out an area of rock)\n{"act":"tunnel","to":"<place>"}  (dig a passage to a place)\n{"act":"room","kind":"<room kind>","w":3,"h":3,"near":"<place or null>","side":"<direction or null>"}\n{"act":"none"}  (not an order for digging or building)` },
   ];
 }
 export function parseModel(answer) {
@@ -104,7 +96,7 @@ export function parseModel(answer) {
   let o; try { o = JSON.parse(m[0]); } catch { return null; }
   if (!o || !['gold', 'dig', 'tunnel', 'room'].includes(o.act)) return null;
   const side = SIDES[norm(o.side)] || null, w = Math.max(1, Math.min(9, +o.w || 3)), h = Math.max(1, Math.min(9, +o.h || 3));
-  if (o.act === 'room') return ROOM_WORDS[o.kind] ? { act: 'room', kind: o.kind, w, h, near: o.near || null, side } : null;
+  if (o.act === 'room') return roomKindOf(o.kind) ? { act: 'room', kind: roomKindOf(o.kind), w, h, near: o.near || null, side } : null;
   if (o.act === 'tunnel') return o.to ? { act: 'tunnel', to: o.to } : null;
   if (o.act === 'dig') return { act: 'dig', near: o.near || 'heart', side, w, h };
   return { act: 'gold', near: o.near || 'heart', side };
@@ -113,7 +105,8 @@ export function parseModel(answer) {
 // ---------------------------------------------------------------- intent -> squares
 const centreOf = p => ({ x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2 });
 const K = (x, z) => x + ',' + z;
-function anchor(map, id) { const p = map.places.find(q => q.id === id) || map.places.find(q => q.kind === id); return p ? { ...centreOf(p), p } : null; }
+// (by its id, its kind, or any word for it: a model answers "furnace" or "the dormitory")
+function anchor(map, id) { const t = norm(id).replace(/^the /, ''), p = map.places.find(q => q.id === id) || map.places.find(q => q.kind === id) || map.places.find(q => q.id === placeIn(t, map.places)) || (roomKindOf(t) && map.places.find(q => q.kind === roomKindOf(t))); return p ? { ...centreOf(p), p } : null; }
 // is (x, z) on the given side of the anchor place (beyond its edge, within a cone)?
 function onSide(a, side, x, z) {
   if (!side) return true;
@@ -146,8 +139,8 @@ export function plan(intent, map) {
   if (!intent) return { dig: [], room: null, error: 'no order' };
   if (intent.error) return { dig: [], room: null, error: intent.error };
   const B = boundsOf(map), inB = (x, z) => x >= B.x0 && x <= B.x1 && z >= B.z0 && z <= B.z1;
-  const a = intent.near ? anchor(map, intent.near) : null;
-  if (intent.near && !a && intent.act !== 'room') return { dig: [], room: null, error: `there is no place called "${intent.near}"` };
+  const a = intent.near ? anchor(map, intent.near) : null, near = placeName(a?.p.id || intent.near || 'heart', a?.p.kind);
+  if (intent.near && !a && intent.act !== 'room') return { dig: [], room: null, error: `there is no place called "${placeName(intent.near)}"` };
   if (intent.act === 'gold') {
     // the vein squares, grouped; the group nearest the anchor on that side; with the tunnel to it
     const veins = []; for (let x = B.x0; x <= B.x1; x++) for (let z = B.z0; z <= B.z1; z++) if (map.isVein(x, z)) veins.push({ x, z });
@@ -155,21 +148,21 @@ export function plan(intent, map) {
     for (const v of veins) { if (seen.has(K(v.x, v.z))) continue; const g = [], st = [v]; seen.add(K(v.x, v.z)); while (st.length) { const c = st.pop(); g.push(c); for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = K(c.x + ex, c.z + ez); if (!seen.has(k) && map.isVein(c.x + ex, c.z + ez)) { seen.add(k); st.push({ x: c.x + ex, z: c.z + ez }); } } } groups.push(g); }
     const at = a || { x: 0, z: 0 };
     const cand = groups.filter(g => g.some(c => onSide(at, intent.side, c.x, c.z))).map(g => ({ g, d: Math.min(...g.map(c => Math.hypot(c.x - at.x, c.z - at.z))) })).sort((p, q) => p.d - q.d);
-    if (!cand.length) return { dig: [], room: null, error: intent.side ? `no gold to the ${sideName(intent.side)} of the ${intent.near || 'heart'}` : 'no gold left to dig' };
+    if (!cand.length) return { dig: [], room: null, error: intent.side ? `no gold to the ${sideName(intent.side)} of the ${near}` : 'no gold left to dig' };
     const g = cand[0].g, path = tunnel(map, g, B);
     if (!path) return { dig: [], room: null, error: 'the gold cannot be reached' };
     const dig = [...new Map([...path, ...g].map(c => [K(c.x, c.z), c])).values()];
-    return { dig, room: null, text: `dig out ${g.length} square${g.length > 1 ? 's' : ''} of gold${intent.side ? ` ${sideName(intent.side)} of the ${intent.near || 'heart'}` : ''}${path.length > g.length ? ` (with a tunnel of ${dig.length - g.length})` : ''}` };
+    return { dig, room: null, text: `dig out ${g.length} square${g.length > 1 ? 's' : ''} of gold${intent.side ? ` ${sideName(intent.side)} of the ${near}` : ''}${path.length > g.length ? ` (with a tunnel of ${dig.length - g.length})` : ''}` };
   }
   if (intent.act === 'tunnel') {
-    const to = anchor(map, intent.to); if (!to) return { dig: [], room: null, error: `there is no place called "${intent.to}"` };
+    const to = anchor(map, intent.to); if (!to) return { dig: [], room: null, error: `there is no place called "${placeName(intent.to)}"` };
     const goals = []; for (let x = Math.floor(to.p.x0); x <= Math.ceil(to.p.x1); x++) for (let z = Math.floor(to.p.z0); z <= Math.ceil(to.p.z1); z++) goals.push({ x, z });
     // the squares around the place (rock) are the goal: the place itself is open floor
     const ring = []; for (const c of goals) for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (map.isRock(c.x + ex, c.z + ez)) ring.push({ x: c.x + ex, z: c.z + ez });
-    if (goals.some(c => map.isFloor(c.x, c.z)) && !ring.length) return { dig: [], room: null, error: `the ${intent.to} is already open to the dungeon` };
+    if (goals.some(c => map.isFloor(c.x, c.z)) && !ring.length) return { dig: [], room: null, error: `the ${placeName(intent.to)} is already open to the dungeon` };
     const path = tunnel(map, ring.length ? ring : goals, B);
-    if (!path || !path.length) return { dig: [], room: null, error: `the ${intent.to} is already reachable` };
-    return { dig: path, room: null, text: `dig a tunnel to the ${intent.to} (${path.length} squares)` };
+    if (!path || !path.length) return { dig: [], room: null, error: `the ${placeName(intent.to)} is already reachable` };
+    return { dig: path, room: null, text: `dig a tunnel to the ${placeName(intent.to)} (${path.length} squares)` };
   }
   // a rectangle w x h: on open floor if one fits near the anchor, else dug out of the rock beside the dungeon
   const w = intent.w || 3, h = intent.h || 3, at = a || anchor(map, 'heart') || { x: 0, z: 0 };
@@ -189,12 +182,12 @@ export function plan(intent, map) {
   if (intent.act === 'dig') {
     const r = rects.filter(q => q.rock === w * h).sort((p, q) => p.score - q.score)[0];
     if (!r) return { dig: [], room: null, error: `no solid rock ${w}×${h} there to dig` };
-    return { dig: r.cells, room: null, text: `dig out a ${w}×${h} space${intent.side ? ` ${sideName(intent.side)} of the ${intent.near || 'heart'}` : ''}` };
+    return { dig: r.cells, room: null, text: `dig out a ${w}×${h} space${intent.side ? ` ${sideName(intent.side)} of the ${near}` : ''}` };
   }
   const r = rects.sort((p, q) => p.score - q.score)[0];
   // "in the cavern" means there or right beside it, not solid rock on the far side of the dungeon
   const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
-  if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${intent.near}` : 'there'}, try a smaller one` };
+  if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${intent.near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
 }

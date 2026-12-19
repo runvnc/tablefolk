@@ -1,31 +1,70 @@
-# The Keeper game (`packages/keeper`)
+# Apprentice of Malice (`packages/keeper`)
 
-A Dungeon Keeper game made only of content on the God / Dungeon Keeper
+A dungeon management game made only of content on the God and dungeon
 foundations ([api.md](api.md#powers-resources-designations-demands-weather),
 [living.md](living.md#marks-orders-and-demands-the-players-say)), the dungeon
-twin of the God game ([god.md](god.md)). `scenarios/keeper-lair.json` ("The
-Keeper's Lair") plays it.
+twin of the God game ([god.md](god.md)). `scenarios/keeper-lair.json`
+("Apprentice of Malice") plays it: you are a pupil of the Academy of Malice,
+and the dungeon is your graded examination.
+
+**Names on the screen and in the code.** The code, scenario fields and saves
+keep their first names; `packages/keeper/keeper-words.js` has what players and
+models read. Orders and promises understand both.
+
+| in the code | on the screen |
+|---|---|
+| `heart` | the furnace |
+| `lair` | dormitory |
+| `hatchery` | canteen |
+| `training` | gym |
+| `prison` | lost property office |
+| `torture` | detention room |
+| `hero_gate` | front gate |
+| `call_to_arms` | Assembly (🔔) |
+| `mistress` | the Matron |
+| the council | the staff meeting |
+| the Lord | the Inspector, from St Merrimoor's School for Heroes |
 
 ## How it plays
 
 The keeper has no body (`"player": { "avatar": false }`): the camera starts
-high over the dungeon heart (drag to look, wheel to zoom), and the player acts
+high over the furnace (drag to look, wheel to zoom), and the player acts
 through the power bar at the bottom left:
 
 - **⏸ Pause / ▶ Go on** and **×1 / ×2 / ×4** (time, as in the God game).
-- **👹 Creatures**: everyone in your service (kind, level, wage, a happiness
+- **👹 Staff**: everyone in your service (kind, level, wage, a happiness
   bar, on strike or leaving, what it is doing; 👁 looks at it), the kobolds, and a
-  line for the dungeon: the rooms and their sizes, gold and how much the heart
+  line for the dungeon: the rooms and their sizes, gold and how much the furnace
   and treasury hold, the wages a pay day, the next pay day (or what is owed),
-  research, traps ready, the heart's health.
+  research, traps ready, the furnace's health.
 - **▦ Mark**: the core Mark tool with the package's kinds: **dig** (drag over
   rock: the glittering squares are gold veins) and the seven rooms (drag over
   open floor), and **trap**.
 - **💰 Pay wages** (while a pay day is open), **👇 Drop** (while the hand
-  holds someone), **🏳 Call off** (while a call to arms stands).
+  holds someone), **🏳 Call off** (while a assembly stands).
 - **The powers** (below), paid in gold.
 
-The HUD shows **Gold** and the **Heart** (its health; at 0 the dungeon falls:
+### Job notices: `"keeper": { "adverts": true }`
+
+With `adverts` on, rooms no longer bring creatures by themselves: a notice by the portal does, and each applicant is interviewed.
+Without it (the default) creatures arrive hired, as before.
+
+- **📌 Notice** (the button needs `"unlock": ["notice"]` in a lesson, or no lessons): free words or a ready-made one. Kinds named
+  or hinted at ("big brave fighters", "clever"), a sum of gold and promises (good food, a bed of their own, no cold water, wages on
+  time, a gym, a library, a workshop, no heroes) are read by code; a model reads a notice code finds nobody in. "No goblins" bars
+  them. The Headmaster's dull notice hangs there at the start and brings whom the rooms attract.
+- **Who comes:** someone the notice asks for, if the gold is enough for their kind, now and then whom a new room attracts; only
+  with a free bed, a canteen and no raid. More gold brings experienced, sturdy, loyal staff; little gold brings grumblers and big eaters.
+- **The interview:** a card (or talk to them): offers, questions ("why did you leave your last job?" lets their trait slip), promises
+  (each lowers the price and is remembered), manners (each kind likes one tone and hates another). Three dots of patience.
+- **Afterwards:** the agreed wage is owed every pay day. Promises are settled within half a day: kept +8 happiness, broken -18, and they
+  say so. 👹 Staff shows each one's trait and promises.
+- Lesson counts: `{notices}`, `{hired}`, `{interviews}`, `{promisesKept}`, `{promisesBroken}`.
+
+The furnace (`keeper-furnace.js`) shows its health in its face: a grin and orange embers when whole, drooping lids, a
+sullen red fire, soot and a wheeze when hurt; it chews when a kobold brings it gold.
+
+The HUD shows **Gold** and the **Furnace** (its health; at 0 the dungeon falls:
 the flag `keeper_fallen`).
 
 ## The rock and digging
@@ -38,40 +77,40 @@ rock (the Mark tool leaves out what is not rock and the edge); the kobolds take
 the squares nearest first, but only ones with an open side to stand on (the
 kind's `ready`), so a deep tunnel is dug from the mouth in. Rock takes three
 blows, a vein four; a vein gives the kobold 30 gold, which it carries to the
-nearest treasury square, else to the heart. The heart holds 100 gold, every
+nearest treasury square, else to the furnace. The heart holds 100 gold, every
 treasury square 40 more; gold that does not fit is lost (a toast says so).
 
 ## Rooms
 
 Mark a room over open floor (dug squares, the cavern; not rock, another room,
-the heart, the portal or the gate). The kobolds claim it square by square (its
-floor laid); when the last square is done the room is a place (`lair`,
-`hatchery 2`...), lit, and furnished on every other square so the paths stay
+the furnace, the portal or the gate). The kobolds claim it square by square (its
+floor laid); when the last square is done the room is a place (`dormitory`,
+`canteen 2`...; its kind stays `lair`, `hatchery`), lit, and furnished on every other square so the paths stay
 open:
 
 | room | furniture | what it does | draws (squares) |
 |---|---|---|---|
-| lair | beds (two squares long) down every other column | a bed for each creature; no free bed, no newcomers | goblins (9) |
-| hatchery | crates and barrels of food | a meal for every 2 squares, one back an hour for every 3 squares | (needed by all) |
+| dormitory | beds (two squares long) down every other column | a bed for each creature; no free bed, no newcomers | goblins (9) |
+| canteen | crates and barrels of food | a meal for every 2 squares, one back an hour for every 3 squares | (needed by all) |
 | treasury | gold piles as it fills | 40 gold a square | gnolls (9) |
-| training room | dummies | training: a session every game hour at a dummy, 1 gold and 1 xp; levels 2-5 at 4, 10, 18, 30 xp (+3 health, +25% wage each) | orc warriors (9) |
+| gym | dummies | training: a session every game hour at a dummy, 1 gold and 1 xp; levels 2-5 at 4, 10, 18, 30 xp (+3 health, +25% wage each) | orc warriors (9) |
 | library | bookcases, lecterns | research: a session every 45 game minutes, 2 points per level; 20 unlocks ⚡ Lightning | warlocks (9) |
 | workshop | anvils, workbenches | crafting: a session every game hour, 1 point per level; a trap every 6 | dark dwarves (9) |
-| prison | cages, chains | a hero struck down is dragged here (one per square) and rises as a skeleton in your service two game hours later | spiders (6) |
-| torture chamber | chains; a device beside each captive | questioning prisoners (below) | a dark mistress (9) |
+| lost property office | cages, chains | a hero struck down is dragged here (one per square) and rises as a skeleton in your service two game hours later | spiders (6) |
+| detention room | chains; a device beside each captive | questioning prisoners (below) | the Matron (9) |
 
-Rooms cost gold a square as the kobolds claim them (lair 3, hatchery 3, treasury 2,
-training 4, library 5, workshop 5, prison 4, torture 6); short of gold, the kobolds
+Rooms cost gold a square as the kobolds claim them (dormitory 3, canteen 3, treasury 2,
+gym 4, library 5, workshop 5, lost property 4, detention 6); short of gold, the kobolds
 wait and a toast says so.
 
 ## Orders in words
 
 Type to a kobold (or into the Mark box) what to dig or build: "dig out the gold
-east of the heart", "a 3 by 3 library next to the lair", "dig a tunnel to the
-portal", "a big treasury west of the heart". Code reads it first
+east of the furnace", "a 3 by 3 library next to the dormitory", "dig a tunnel to the
+portal", "a big treasury west of the furnace". Code reads it first
 (`packages/keeper/keeper-plan.js`), and a model only when code can't. The plan
 becomes marks; the kobold says what it marked, or asks where. Tunnels and rooms
-start only from ground joined to the heart.
+start only from ground joined to the furnace.
 
 ## Asking a creature: promises it keeps
 
@@ -85,27 +124,27 @@ promises nothing.
 | guard a place or someone | "keep an eye on the portal", "don't let anyone near my gold", "protect mogg": stands there, fights heroes who come within 7 squares |
 | follow | "stick with grub", "follow me" (where you look: the keeper has no body) |
 | go and wait | "wait by the portal until I say" |
-| patrol | "walk back and forth between the treasury and the lair", "patrol the dungeon" |
-| fetch, carry | "bring grub something to eat", "take the skull to the heart" |
+| patrol | "walk back and forth between the treasury and the dormitory", "patrol the dungeon" |
+| fetch, carry | "bring grub something to eat", "take the skull to the furnace" |
 | train, study, craft, sleep, eat, dance, take it easy | study is for warlocks, crafting for dark dwarves |
-| heroes | "if a hero comes, protect the heart", "attack them when they come", "stay out of the fighting" |
-| one after the other, for how long | "eat, then guard the heart", "for two hours", "until the heroes are gone" |
-| leaving off | "stop", "never mind", "don't guard the heart", "go back to work" |
+| heroes | "if a hero comes, protect the furnace", "attack them when they come", "stay out of the fighting" |
+| one after the other, for how long | "eat, then guard the furnace", "for two hours", "until the heroes are gone" |
+| leaving off | "stop", "never mind", "don't guard the furnace", "go back to work" |
 
 - The words become a small task record (`packages/keeper/promise-core.js`): code
   reads clear words, the model the rest, code checks that it can be done (a way
-  there, a room built, food in the hatchery), and the answer follows from that.
+  there, a room built, food in the canteen), and the answer follows from that.
   With no model the clear phrases work, with written answers.
 - A promise made in free talk ("The heart looks lonely." "I'll guard it!") is kept too.
-- Hunger, sleep, the council and a call to arms come first; it goes back to its
+- Hunger, sleep, the staff meeting and a assembly come first; it goes back to its
   task afterwards. A raid interrupts tasks that are not about heroes.
 - A creature on strike, badly unhappy, or unpaid and sour says no, or asks for its wages.
-- The label under a creature (point at it, or select it) and the 👹 Creatures
+- The label under a creature (point at it, or select it) and the 👹 Staff
   panel show the promise, with a button to call it off. Promises are saved.
 
 ## The Headmaster: lessons
 
-`"keeper": { "realm": "Merrimoor", "unlocked": ["dig"], "lord": { "name": "Sir Pleasance" }, "lessons": [...] }`
+`"keeper": { "realm": "St Merrimoor's", "unlocked": ["dig"], "lord": { "name": "Sir Pleasance" }, "lessons": [...] }`
 turns a realm into a guided one (`packages/keeper/keeper-mentor.js`). The
 Headmaster of the Academy of Malice gives one lesson at a time. The lesson line
 is at the top (click it to read the lesson again), with his message at the
@@ -113,18 +152,18 @@ bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
-- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
 
 With a model, he also answers "Ask the Headmaster…", seeing the dungeon, the
 lesson and the rules. He makes an aside about events, at most one a minute,
-and writes a report card when the realm is won. With no model, the lessons
+and writes a report card when the examination is passed. With no model, the lessons
 and hints still run, and a question gets the lesson's hint.
 
-## The torture chamber
+## The detention room
 
-PG-13 and comic: the devices are the Tickle Rack, the Feather Wheel and the
+PG-13 and comic: the devices are the Tickle Desk, the Feather Wheel and the
 Bard. Lift a prisoner with ✋ and drop them in the chamber. A device wears them
 down each game quarter hour.
 
@@ -135,13 +174,13 @@ down each game quarter hour.
   mockery; mages: mockery or reason, they hate threats). A spoken turn counts
   for about half a device turn, at most one every 8 seconds.
 - **Breaking.** Broken, a hero tells a secret that code chose and code
-  applies: the Lord's armour is on back to front (the Lord comes at half
-  health), a walled-up seam of gold (gold veins appear), or the village pays
-  its heroes late (prisoners are easier to win over). The model only puts it
+  applies: the Inspector's armour is on back to front (the Inspector comes at half
+  health), a walled-up seam of gold (gold veins appear), or the school pays
+  its heroes in house points (prisoners are easier to win over). The model only puts it
   into words. It is told not to give anything away before the code says the
   hero broke.
 - **Afterwards.** A broken hero with weak faith, worn down further, changes
-  sides as a renegade. One whose stamina runs out on the rack gives up the ghost
+  sides as a renegade. One whose stamina runs out on the desk gives up the ghost
   and serves you as a ghost.
 - **Your own creatures.** They can go in too: they lose happiness, and the
   rest work faster for an hour out of fear.
@@ -151,8 +190,8 @@ down each game quarter hour.
 ## Creatures
 
 They come through the **portal** (a turning purple ring) when a room big
-enough for their kind is finished, a bed is free in a lair and there is a
-hatchery: at once after the room is done, then at most one a game hour, the
+enough for their kind is finished, a bed is free in a dormitory and there is a
+canteen: at once after the room is done, then at most one a game hour, the
 first a goblin, then the specialists (orc, warlock, dark dwarf, gnoll, spider), then more goblins. Each
 kind's limit is one per its room's size (9 squares: one, 18: two) up to 3
 goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 gnolls, 2 spiders.
@@ -164,17 +203,17 @@ goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 gnolls, 2 spiders.
 | warlock | cultist | 10 | 9 | studies in the library |
 | dark dwarf | dwarf | 7 | 14 | crafts in the workshop |
 | gnoll | gnoll | 6 | 8 | guards the treasury |
-| spider | spider | 3 | 8 | keeps the prison |
+| spider | spider | 3 | 8 | minds lost property |
 | skeleton | skeleton | 2 | 10 | trains |
 
-On rails (code, no model) a creature's day is: the council or a call to arms
+On rails (code, no model) a creature's day is: the staff meeting or a assembly
 first (each to its own square: bodies never stack in a one-square tunnel); then heroes
-(it musters at the heart, then goes for the nearest with the others and strikes: code closes in itself, since the
+(it musters at the furnace, then goes for the nearest with the others and strikes: code closes in itself, since the
 core's fighters wait for a line of sight a tunnel's corner hides); on strike, it
-sulks in the lair; hungry (0.55), it eats in the hatchery; tired (0.7), it
-sleeps in a lair bed until rested; else its work. Kobolds are always on rails (in a raid they flee: see Heroes):
+sulks in the dormitory; hungry (0.55), it eats in the canteen; tired (0.7), it
+sleeps in a dormitory bed until rested; else its work. Kobolds are always on rails (in a raid they flee: see Heroes):
 gold in hand to the treasury, then marked work (digging, claiming, traps),
-else back to the heart. Above rails (a brain loaded; the scenario's
+else back to the furnace. Above rails (a brain loaded; the scenario's
 `creatures` group is `"guided"`) only the urgent needs (hunger 0.85,
 tiredness 0.9) are taken by code; their work, eating, sleeping, complaining
 and going on strike are activities they choose among the others.
@@ -187,14 +226,14 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 |---|---|---|
 | wages paid / paid within half an hour of the demand | +12 / +15 | +5 |
 | a pay day missed | -25 | -15 |
-| slapped / picked up by the hand | -6 / -2 | |
+| soaked / picked up by the crane | -6 / -2 | |
 | healed / ate / slept / a work session | +3 / +2 / +2 / +2 | |
 | a level gained | +6 | +5 |
-| an hour hungry with an empty hatchery / tired with no bed | -4 / -4 | |
+| an hour hungry with an empty canteen / tired with no bed | -4 / -4 | |
 | a comrade killed / a hero struck down near it | -5 / +3 | |
 
 Below 45 it complains now and then (a templated line by its grievance: wages,
-food, a bed, slaps; above rails its own words); below 30 it may go on strike;
+food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
 leaves through the portal. **Pay day** comes every 8 game hours from the
 start: the highest-level creature says the demand aloud ("Pay day! We want our
@@ -202,7 +241,7 @@ wages: 37 gold by 18:00."), a core demand of the player (`"of": "player"`,
 met by the flag `keeper_paid_<n>`), with two game hours to pay. **💰 Pay
 wages** pays it from the treasury (each creature gets its wage in its purse).
 Missed: everyone -25 happiness and -15 loyalty, the bitterest leave at once,
-and the **council** gathers at the heart: up to five speak (the unhappiest
+and the **staff meeting** gathers at the furnace: up to five speak (the unhappiest
 first), each for waiting, a strike or leaving (on rails by its mood; above
 rails its own words, read by `stanceOf`). The most votes win (a tie goes to
 the milder): wait (those who said leave may still go, one at most), strike
@@ -226,15 +265,15 @@ strength (health x damage) is 42% of the creatures' on day 1, 6% more each day (
 of 6 health on day 1 and 1 more each day (at most 14); it is set on the threat kind every quarter hour while no
 raid is on.
 
-- **The creatures muster at the heart** and go in together: once most of them (60%) stand there, or a hero comes
-  within 5 squares of the heart, they all fall on the nearest hero (the charge holds for the rest of the raid).
-  A creature a hero reaches on its way fights back. A call to arms overrides the muster (they fight at the flag).
-- **The kobolds flee**: behind the heart while the heroes are far from it, else to the open square farthest from
+- **The creatures muster at the furnace** and go in together: once most of them (60%) stand there, or a hero comes
+  within 5 squares of the furnace, they all fall on the nearest hero (the charge holds for the rest of the raid).
+  A creature a hero reaches on its way fights back. A assembly overrides the muster (they fight at the flag).
+- **The kobolds flee**: behind the furnace while the heroes are far from it, else to the open square farthest from
   them; one a hero catches strikes back.
 - **Heroes** go for the creatures within 6.5 squares (kobolds only when no creature is near, or one is in reach),
-  else for the heart, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
+  else for the furnace, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
 
-A spike trap does 5 to the first hero on it. A hero struck down goes to the prison if there is room, else the
+A spike trap does 5 to the first hero on it. A hero struck down goes to lost property if there is room, else the
 kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids with no game;
 `tools/browser-test/keeper-raid-test.mjs` measures them in the game.
 
@@ -242,10 +281,10 @@ kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids w
 
 | power | cost | target | what it does |
 |---|---|---|---|
-| ✋ Hand | free | a creature or kobold | lifts it out of the world (up to 8 held, -2 happiness); 👇 Drop puts them down around a square |
-| 👋 Slap | free | anyone | 1 damage; a creature or kobold works about twice as fast for a game hour, a creature -6 happiness (and may say so) |
+| 🪝 Crane (id `hand`) | free | a creature, kobold or prisoner | the claw lifts it and it dangles under the pointer (up to 8, -2 happiness); click a square to drop, or 👇 Drop later |
+| 🪣 Cold water (id `slap`) | free | anyone but prisoners | the soaked one works about twice as fast for a game hour, a creature -6 happiness (and may say so); those within 1.6 squares half of both; wakes sleepers, frees those the Inspector's whistle froze, a hero's next blow comes 2.5 s later |
 | ✚ Heal | 10 | a creature or kobold | full health, +3 happiness |
-| 🚩 Call to arms | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the heart), for two game hours or until 🏳 Call off |
+| 🔔 Assembly | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the furnace), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |
 
 Possession is not built.
@@ -253,8 +292,8 @@ Possession is not built.
 ## For authors
 
 - `"packages": ["keeper"]`, a grid of rock (`#`) with open floor (`:` `^`),
-  gold veins `g` with `"legend": { "g": "wall" }`, `"places"` named `heart`,
-  `portal` and `hero_gate` (an exact layout keeps its places), kobolds as agents
+  gold veins `g` with `"legend": { "g": "wall" }`, `"places"` of the kinds `heart`,
+  `portal` and `hero_gate` (their ids are their names on the screen) (an exact layout keeps its places), kobolds as agents
   (`"model": "kobold", "hostile": false, "job": "keeper_imp"`), a group
   `creatures` (its `"autonomy"` is theirs) and `"threats": [{ "kind": "heroes" }]`.
 - `"flags": { "keeper_rooms": [{ "kind": "lair", "x0": -13, "x1": -9, "z0": -7, "z1": -2 }] }`:

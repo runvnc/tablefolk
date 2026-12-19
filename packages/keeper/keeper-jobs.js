@@ -1,0 +1,182 @@
+// keeper-jobs.js: staff found by advertisement (the scenario's "keeper": { "adverts": true }): 📌 Notice, the notice board
+// by the portal, the applicant who turns up, the interview card, and the promises kept or broken afterwards. The rules
+// (who answers a notice, the haggling) are keeper-hire.js; a model, when there is one, reads notices code finds nobody in and
+// words what the applicants say. createJobs(ctx) -> { start(on), on(), tick(), soon(), is(g), hear(g, words), slapped(g),
+// hour(facts), panel(), card(g), data(), load(x), clear(), state() }
+import { KINDS } from './keeper-core.js';
+import * as H from './keeper-hire.js';
+
+export function createJobs(ctx) {
+  const { api, R, gm, portal, byId, spawnBody, hire, attract, brainUsable, esc, tally } = ctx, W = window, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
+  const ICON = { goblin: '👺', orc: '👹', warlock: '🧙', dwarf: '🧔', gnoll: '🐺', spider: '🕷', mistress: '🧛' };
+  let active = false, notice = null, nextAt = 0, app = null, board = null, busy = false, seq = 0, own = false;
+  const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w, cap = s => String(s).replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+  const post = text => { notice = H.readNotice(text); drawBoard(); return notice; };
+
+  // why nobody can come yet, or ''
+  const lack = () => !R.cells('hatchery') ? 'Nobody comes until there is a canteen.' : R.freeBeds() > 0 ? '' : R.beds() ? `Nobody comes yet: ${R.beds() > 1 ? `all ${R.beds()} beds are` : 'the only bed is'} taken. Mark more dormitory.` : 'Nobody comes until there is a dormitory.';
+  let told = false;
+  // ---- the notice
+  async function pin(text) {
+    const n = post(text), mine = ++seq; own = true; tally.notices++; nextAt = gm() + 15;
+    api.sound('keeper_pin'); B()?.pick?.(null); B()?.render?.();
+    if (app) leaveNow('The notice has changed. I preferred the old one.');
+    api.toast(`Notice pinned up. ${lack() || 'Someone will read it soon.'}`, lack() ? 'warn' : 'success'); told = false;
+    // words code finds nobody in ("someone who enjoys hitting things"): the model says which of our kinds is meant
+    if (!n.kinds.length && n.text.split(' ').length > 3 && brainUsable()) {
+      const out = await ask([{ role: 'system', content: 'You sort job notices. The possible applicants: goblin (cheap, cheerful), orc (fighter), warlock (clever, books), dwarf (builds traps), gnoll (guards gold), spider (guards prisoners), matron (strict, runs detention). Answer only with JSON: {"kinds":["orc"]}, one or two names, or {"kinds":[]} if the notice fits nobody.' }, { role: 'user', content: n.text }], 30, 'keeper_notice', 0);
+      const kinds = H.checkReading(out); if (mine === seq && kinds.length) { n.kinds = kinds.filter(k => !n.barred.includes(k)); n.by = 'model'; }
+    }
+  }
+  async function ask(messages, max, agentId, temperature = .8) {
+    try {
+      const call = W.tablefolkLLM.chat.completions.create({ messages, max_tokens: max, temperature, agentId, thinking: false, priority: 2 });
+      const out = await Promise.race([call, new Promise(r => setTimeout(() => r(null), 9000))]);
+      return String(out?.choices?.[0]?.message?.content || '');
+    } catch { return ''; }
+  }
+  function panel() {
+    const on = { close: () => B().pick(null), cancel: () => B().pick(null), pin: () => { const t = document.getElementById('kNotice')?.value.trim(); if (t) pin(t).catch(e => console.warn('[keeper] notice', e)); } };
+    const look = () => { const t = document.getElementById('kNotice'), o = document.getElementById('kNoticeSays'); if (t && o) o.textContent = `${H.preview(H.readNotice(t.value))}${lack() ? ' ' + lack() : ''}`; };
+    H.READY.forEach((r, i) => { on['r' + i] = () => { const t = document.getElementById('kNotice'); if (t) { t.value = r.text; look(); } }; });
+    const el = B().pick(`<div class="keeperPanel kJobs"><div class="ktabs"><b>📌 The notice by the portal</b><span style="flex:1"></span><button type="button" data-pick="close">close</button></div>
+<textarea id="kNotice" rows="2" maxlength="240" placeholder="WANTED: who, for how much gold, and what you promise them">${esc(own ? notice?.text : '')}</textarea>
+<div class="kp"><small id="kNoticeSays"></small></div>
+<div class="ktabs"><small>ready made:</small>${H.READY.map((r, i) => `<button type="button" data-pick="r${i}">${r.label}</button>`).join('')}<span style="flex:1"></span><button type="button" class="go" data-pick="pin">Pin it up</button></div></div>`, on);
+    const t = document.getElementById('kNotice'); if (t) { t.addEventListener('input', look); t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); on.pin(); } }); t.focus(); }
+    look(); return el;
+  }
+
+  // ---- the board: two posts, a plank and the notice on it, beside the portal
+  function drawBoard() {
+    if (!active || !api.state.scene) return; const S = api.state.scene, M = BAB(), p = portal(); if (!p) return;
+    if (!board || board.plane.isDisposed()) {
+      const root = new M.TransformNode('keeper_board', S), wood = new M.StandardMaterial('keeper_board_m', S); wood.diffuseColor = new M.Color3(.3, .19, .1); wood.specularColor = new M.Color3(0, 0, 0); wood.emissiveColor = new M.Color3(.06, .04, .02);
+      const box = (w, h, d, x, y, z) => { const b = M.MeshBuilder.CreateBox('keeper_board_w', { width: w, height: h, depth: d }, S); b.parent = root; b.position.set(x, y, z); b.material = wood; return b; };
+      box(.1, 2.1, .1, -.62, 1.05, 0); box(.1, 2.1, .1, .62, 1.05, 0); box(1.4, .95, .06, 0, 1.8, .1).rotation.x = -.45;
+      const tex = new M.DynamicTexture('keeper_board_t', { width: 512, height: 320 }, S, true), mat = new M.StandardMaterial('keeper_board_p', S); mat.diffuseTexture = tex; mat.diffuseColor = new M.Color3(.6, .6, .6); mat.specularColor = new M.Color3(0, 0, 0); mat.emissiveColor = new M.Color3(.35, .33, .28); mat.backFaceCulling = false;
+      const plane = M.MeshBuilder.CreatePlane('keeper_board_notice', { width: 1.25, height: .8 }, S); plane.parent = root; plane.rotation.y = Math.PI; plane.rotation.x = .45; plane.position.set(0, 1.82, .16); plane.material = mat;
+      root.position.set(p.x - 1.45, 0, p.z - 1.4); board = { root, plane, tex, mat, wood };
+    }
+    const c = board.tex.getContext(); c.fillStyle = '#d9c79a'; c.fillRect(0, 0, 512, 320); c.strokeStyle = '#8a6f3e'; c.lineWidth = 8; c.strokeRect(6, 6, 500, 308);
+    c.fillStyle = '#3a2413'; c.textAlign = 'center'; const t = notice?.text || ''; let size = 46, lines;
+    do { c.font = `bold ${size}px Georgia,serif`; lines = []; let l = ''; for (const w of t.split(' ')) { if (l && c.measureText(l + ' ' + w).width > 460) { lines.push(l); l = w; } else l = l ? l + ' ' + w : w; } lines.push(l); size -= 4; } while (lines.length * (size + 10) > 280 && size > 18);
+    lines.forEach((l, i) => c.fillText(l, 256, 160 + (i - (lines.length - 1) / 2) * (size + 10) + size / 3)); board.tex.update();
+  }
+  function dropBoard() { if (board) { try { board.root.dispose(); board.tex.dispose(); board.mat.dispose(); board.wood.dispose(); } catch {} board = null; } }
+
+  // ---- an applicant
+  async function tick() {
+    if (!active || busy) return;
+    if (app) {
+      if (app.over) return;
+      if (!byId(app.id)) { app = null; hideCard(); return; }
+      if (ctx.heroes().length) return leaveNow('Are those heroes? The notice said nothing about heroes.');
+      if (gm() > app.until) return leaveNow('I have been standing here for hours. Good day.');
+      return;
+    }
+    if (gm() < nextAt || ctx.heroes().length) return;
+    if (lack()) { if (own && !told && R.count()) { told = true; api.toast(`Someone read your notice and went away again. ${lack()}`, 'warn'); } return; }
+    told = false;
+    const kind = H.whoComes(notice, { drawn: attract(), count: k => R.count(k) }); if (!kind) return;
+    busy = true;
+    try {
+      const g = await spawnBody(kind); if (!g) return;
+      app = { ...H.makeApplicant(kind, notice), id: g.id, until: gm() + 240, log: [] };
+      ctx.puff(g); api.sound('keeper_arrive', g); api.narrator(`${cap(g.id)}, ${an(KINDS[kind].label)}, has come about the notice.`);
+      W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'applicant', id: g.id, kind } }));
+      showCard(); await speak(g, app, { act: 'greet', why: [] }, null);
+    } finally { busy = false; }
+  }
+  // what it says: the model's words when they agree with what was decided, else code's
+  async function speak(g, a, r, words) {
+    const mine = a.turn = (a.turn || 0) + 1; let text = null;
+    if (brainUsable()) {
+      const says = app === a && card?.querySelector('.kSays'); if (says) says.textContent = '…';
+      const out = await ask([{ role: 'system', content: `You are ${cap(a.id)}, ${an(KINDS[a.kind].label)} at a job interview with an apprentice villain, at the Academy of Malice, a comic boarding school for villains (PG-13). Your boast: "${H.TRAITS[a.trait].boast}". The notice you answered: "${notice.text}". Speak only your own words, one or two short funny sentences, no stage directions. Always write sums of gold in digits.` },
+        ...a.log.slice(-4), { role: 'user', content: `${words ? `The apprentice says: "${words}"\n` : ''}[${H.briefFor(a, r)}]` }], 70, a.id);
+      const t = out.replace(/\*[^*]*\*|\([^)]*\)|\[[^\]]*\]/g, '').replace(/^\s*[\w ]{1,24}:\s*/, '').replace(/\s+/g, ' ').replace(/^["“\s]+|["”\s]+$/g, '');
+      const ok = H.lineOk(t, a, r); tally[ok ? 'interviewModel' : 'interviewCode']++; if (ok) text = t;
+    }
+    text ||= H.lineFor(a, r);
+    a.log.push({ role: 'user', content: words || 'Next, please.' }, { role: 'assistant', content: text });
+    // (an answer overtaken by the next question is not said)
+    if (a.turn !== mine) return text;
+    a.says = text; if (byId(g.id)) api.say(g, text, true);
+    if (app === a) showCard();
+    return text;
+  }
+  async function hear(g, words) {
+    if (!app || app.over || app.id !== g.id || !String(words || '').trim()) return false;
+    const a = app, r = H.haggle(a, words); tally.interviews++; a.note = r.why.join(', '); a.until = Math.max(a.until, gm() + 90);
+    if (r.act === 'hired') { settle(g, a, r); await speak(g, a, r, words); return true; }
+    if (r.act === 'walk' || r.act === 'away') { gone(g, r.act === 'walk' ? `${cap(g.id)} walks out of the interview.` : `${cap(g.id)} is sent away.`); await speak(g, a, r, words); return true; }
+    showCard(); await speak(g, a, r, words); return true;
+  }
+  function settle(g, a, r) {
+    const T = H.TRAITS[a.trait]; a.over = true; app = null; hideCard(); nextAt = gm() + 80; tally.hired++;
+    hire(g, a.kind, { wage: a.wage, level: T.level || 1, happy: (T.happy || 0) + (r.generous ? 6 : 0), loyal: T.loyal || 0, hp: T.hp || 0, job: { at: gm(), wage: a.wage, trait: a.trait, promised: a.promised, settled: {} } });
+    api.narrator(`${cap(g.id)} the ${KINDS[a.kind].label} is hired for ${a.wage} gold a pay day. It turns out to be ${T.label}.${a.promised.length ? ` You promised: ${a.promised.map(p => H.PROMISES[p].label).join(', ')}.` : ''}`);
+  }
+  function gone(g, line) { if (app) app.over = true; app = null; nextAt = gm() + 30; hideCard(); api.narrator(line); setTimeout(() => { if (byId(g.id) && !R.get(g.id)) { ctx.puff(g); api.despawn(g); } }, 6000); }
+  function leaveNow(line) { const g = byId(app.id); if (!g) { app = null; return hideCard(); } api.say(g, line, true); gone(g, `${cap(g.id)} goes back through the portal.`); }
+  // a slap (or a soaking) at an interview
+  function slapped(g) {
+    if (!app || app.id !== g.id) return false;
+    if (--app.patience <= 0) leaveNow('I have had worse interviews, but not many. Good day.');
+    else { app.ask = Math.max(app.floor, app.ask - 1); app.note = 'frightened'; app.turn = (app.turn || 0) + 1; app.says = `All right, all right! ${app.ask} gold.`; api.say(g, app.says, true); showCard(); }
+    return true;
+  }
+
+  // ---- the interview card
+  let card = null;
+  function showCard() {
+    if (!app || app.over) return; const a = app, K0 = KINDS[a.kind];
+    if (!card) {
+      card = document.createElement('div'); card.id = 'kHire'; document.body.appendChild(card);
+      card.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') send(); }); card.addEventListener('keyup', e => e.stopPropagation());
+      card.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) return say(b.dataset.say); if (e.target.closest('.kSend')) send(); else if (e.target.closest('.kLook')) ctx.look(byId(app?.id)); });
+    }
+    const typed = card.querySelector('input')?.value || '', focus = !!card.querySelector('input:focus'), low = Math.max(1, Math.round(a.ask * .7));
+    card.innerHTML = `<div class="kTop"><button type="button" class="kLook" title="Show me">${ICON[a.kind] || '👤'}</button><div><b>${esc(cap(a.id))}</b> <i>${esc(K0.label)}</i><br><small>wants <b class="kAsk">${a.ask} gold</b> a pay day · patience <span title="when it runs out, they walk out">${'●'.repeat(Math.max(0, a.patience))}${'○'.repeat(Math.max(0, 3 - a.patience))}</span></small></div></div>
+<p class="kSays">${esc(a.says || '…')}</p>
+<small class="kFacts">${[a.asked.truth ? `You found out: ${H.TRAITS[a.trait].label}` : '', a.asked.wish ? `Wants most: ${H.PROMISES[a.wish].label}` : '', a.promised.length ? `Promised: ${a.promised.map(p => H.PROMISES[p].label).join(', ')}` : '', a.note || ''].filter(Boolean).map(esc).join(' · ')}</small>
+<div class="kBtns"><button type="button" class="go" data-say="You are hired">Hire for ${a.ask}</button>${low < a.ask ? `<button type="button" data-say="I offer ${low} gold">Offer ${low}</button>` : ''}${a.asked.truth ? '' : '<button type="button" data-say="Why did you leave your last job?">Last job?</button>'}${a.asked.wish ? '' : '<button type="button" data-say="What do you want most?">What do you want?</button>'}<button type="button" data-say="Go away">Send away</button></div>
+<div class="kRow"><input type="text" maxlength="160" placeholder="or say anything: an offer, a question, a promise"><button type="button" class="kSend">Say</button></div>`;
+    const i = card.querySelector('input'); i.value = typed; if (focus) i.focus();
+  }
+  function say(text) { const g = byId(app?.id); if (g) hear(g, text).catch(e => console.warn('[keeper] interview', e)); }
+  function send() { const i = card?.querySelector('input'), t = i?.value.trim(); if (!t) return; i.value = ''; say(t); }
+  function hideCard() {
+    // (the card went while they were typing: the rest of the word must not press the world's keys; a "p" paused it)
+    if (card?.querySelector('input:focus')) { const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); }; addEventListener('keydown', eat, true); setTimeout(() => removeEventListener('keydown', eat, true), 1500); }
+    card?.remove(); card = null;
+  }
+  if (!document.getElementById('kHireCss')) { const s = document.createElement('style'); s.id = 'kHireCss'; s.textContent = `#kHire{position:fixed;right:18px;top:236px;z-index:38;width:min(360px,calc(100vw - 36px));box-sizing:border-box;padding:10px 12px;border-radius:14px;border:1px solid #9a7a44;background:linear-gradient(160deg,rgba(44,28,18,.97),rgba(21,13,9,.97));color:#f1e2c0;font:13px/1.4 system-ui;box-shadow:0 8px 30px #000a}
+#kHire .kTop{display:flex;gap:10px;align-items:center}#kHire i{font-style:normal;opacity:.75}#kHire .kAsk{color:#ffcf6a}#kHire .kSays{margin:8px 0 4px;font:15px/1.4 Georgia,serif}#kHire .kFacts{display:block;opacity:.8;min-height:1.2em}
+#kHire button{flex:0 0 auto;min-width:0;min-height:0;width:auto;padding:5px 9px;border-radius:8px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12px system-ui;cursor:pointer}#kHire .kLook{font-size:24px;width:44px;height:44px;padding:0;border-radius:50%}#kHire .go,#tfPickBar .kJobs .go{background:#7a3b1c}#kHire .kBtns{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#kHire .kRow{display:flex;gap:5px}#kHire input{flex:1 1 auto;width:auto;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #6b5432;background:#140d09;color:#f1e2c0;font:13px system-ui}
+html.keeper-raid #kHire{display:none}#tfPickBar .kJobs textarea{width:100%;box-sizing:border-box;resize:none;padding:7px 9px;border-radius:8px;border:1px solid #8a6f3e;background:#d9c79a;color:#3a2413;font:600 14px Georgia,serif}@media (max-width:760px){#kHire{top:110px}}`; document.head.appendChild(s); }
+
+  // ---- afterwards: every game hour, promises kept please and broken ones rankle, and they say which
+  function hour({ hungry, sleepless }) {
+    if (!active) return; const last = R.lastPay(), rooms = { training: R.cells('training'), library: R.cells('library'), workshop: R.cells('workshop') };
+    for (const c of R.list()) {
+      const j = c.job; if (!j || c.leaving) continue; const g = byId(c.id), since = last && last.at > j.at;
+      for (const s of H.settlePromises(j, { hours: (gm() - j.at) / 60, hungry: hungry.has(c.id), sleepless: sleepless.has(c.id), food: R.cells('hatchery') >= 9, bed: R.beds() >= R.count(), rooms, slapped: !!j.slapped, missedPay: since && last.how === 'missed', paid: since && last.how === 'paid', raid: !!j.raid })) {
+        R.adjust(c.id, s.kept ? 8 : -18, s.kept ? `promised ${s.label}, and got it` : `promised ${s.label}, and it was a lie`); R.loyal(c.id, s.kept ? 8 : -12); tally[s.kept ? 'promisesKept' : 'promisesBroken']++;
+        if (!s.kept) api.narrator(`${cap(c.id)} was promised ${s.label}, and has noticed.`);
+        if (g) { ctx.badge(g, s.kept ? '🙂 promise kept' : '💔 promise broken'); ctx.say(g, s.kept ? `You promised me ${s.label}, and there it is. I had my doubts.` : `You promised me ${s.label}. I have it in writing, you know.`, `When you were hired your boss promised you ${s.label}. ${s.kept ? 'It was true. Say you are pleased, in one short sentence.' : 'It was a lie. Complain about exactly that in one short sentence.'}`); }
+      }
+    }
+  }
+  const job = id => R.get(id)?.job;
+  return {
+    start(v) { active = !!v; own = false; app = null; hideCard(); dropBoard(); nextAt = gm(); if (active) post(H.DEFAULT_NOTICE); },
+    on: () => active, tick, soon: () => { nextAt = Math.min(nextAt, gm()); }, is: g => !!app && !!g && app.id === g.id, hear, slapped, hour, panel,
+    raid() { for (const c of R.list()) if (c.job) c.job.raid = true; }, slap: g => { const j = job(g.id); if (j) j.slapped = true; },
+    card: g => { const j = job(g.id); return j?.promised?.length ? `When you were hired your boss promised you: ${j.promised.map(p => H.PROMISES[p].label + (j.settled[p] ? ` (${j.settled[p]})` : '')).join(', ')}.` : ''; },
+    note: id => { const j = job(id); return j ? [H.TRAITS[j.trait]?.label, ...j.promised.map(p => `${j.settled[p] === 'broken' ? '💔' : j.settled[p] === 'kept' ? '✓' : '…'} ${H.PROMISES[p].label}`)].join(' · ') : ''; },
+    data: () => ({ notice, own }), load(x) { if (!active || !x?.notice) return; notice = x.notice; own = !!x.own; app = null; hideCard(); nextAt = gm() + 10; drawBoard(); },
+    clear() { app = null; hideCard(); dropBoard(); active = false; }, state: () => ({ active, notice, app, nextAt, now: gm() }),
+  };
+}

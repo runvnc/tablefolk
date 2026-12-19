@@ -370,6 +370,10 @@ is the scenario skill's `server.md`; this is how it works inside.
   from +z at 58 degrees, 128 px a metre, transparent, anchor at the
   footprint's middle), one at a time; `map-editor.js` customTiles() asks for
   it per GLB (cached by the file) and shows the item's `preview` meanwhile.
+- **Sculta from the command line** (`node tools/sculta.mjs prop.sculta out.glb`, 2026-12-19): the same module with
+  no browser, graphics card or network, about 0.1 s a model; writes the GLB and a four-view PNG to look at, prints each
+  part's size and the lint. `--help-lang` prints the language. Good for hard, made things (carts, engines, furniture,
+  stoves); keep the `.sculta` beside the GLB. A `def` parameter called x, y or z breaks `axis=x`: name it px.
 - **3D Prop Studio, Sculta** (`app/builder-assets.js` generateWithSculta,
   the Assets & Packs tab): an agent. The system prompt carries the engine's
   own spec (`engine.spec()` plus the `curves`, `deform` and `scene` topics;

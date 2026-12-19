@@ -1,6 +1,6 @@
 # God: a village's god, as a package
 
-A whole game made of content on the God / Dungeon Keeper foundations: the
+A whole game made of content on the God and dungeon foundations: the
 player is a god with no body, the village's belief makes its mana, and the
 village answers to it: prayers, decrees, a council, conversion between the
 faithful and the doubters. `scenarios/god-village.json` ("God of Ashford")

@@ -1,4 +1,4 @@
-// keeper-test.mjs: the Dungeon Keeper game (packages/keeper, scenarios/keeper-lair.json) with no model
+// keeper-test.mjs: the dungeon game (packages/keeper, scenarios/keeper-lair.json) with no model
 // (?art=1&model=none: live.js waits for a brain there, so the test runs everyone's turns itself: drive()).
 // Checks: no avatar, the overhead camera; the bar and the HUD; the rock and its gold veins drawn; the Mark tool
 // (dig, by dragging); kobolds dig marked rock (gold from the veins, carried to the heart / the treasury); every room

@@ -1,6 +1,6 @@
 // promise-test.mjs: what a player asks of a creature, in words -> a task (packages/keeper/promise-core.js).
 //   node tools/promise-test.mjs
-import { readTask, readPromise, parseModel, describe, agrees, refuses } from '../packages/keeper/promise-core.js';
+import { mayAsk, readTask, readPromise, parseModel, describe, agrees, refuses } from '../packages/keeper/promise-core.js';
 const ctx = { self: 'grub', selfNames: ['goblin'], me: 'you',
   people: [{ id: 'snik', names: ['goblin'], side: 'own' }, { id: 'yip', names: ['gnoll'], side: 'own' }, { id: 'kobold1', names: ['kobold'], side: 'own' }, { id: 'sir_pleasance', names: [], side: 'foe' }],
   places: [{ id: 'heart', label: 'the heart', names: ['dungeon heart', 'heart'] }, { id: 'portal', label: 'the portal', names: ['portal'] }, { id: 'hero_gate', label: "the heroes' gate", names: ['gate', 'hero gate', 'entrance'] }, { id: 'cavern', label: 'the cavern', names: ['cavern', 'cave'] },
@@ -10,6 +10,9 @@ let fails = 0, n = 0;
 const brief = r => !r ? 'talk' : r.do === 'task' ? r.tasks.map(t => describe(t, ctx)).join(' THEN ') + (r.all ? ' (all)' : '') : r.do === 'not' ? 'not: ' + describe(r, ctx) : r.do === 'cannot' ? `cannot ${r.why}` : r.do + (r.work ? ' work' : '');
 const is = (text, want) => { n++; const got = brief(readTask(text, ctx)); if (got !== want) { fails++; console.log(`FAIL "${text}"\n       want: ${want}\n       got:  ${got}`); } };
 
+// said sideways: a model is asked; questions, orders' own words and small talk are not sent
+for (const [t, w] of [['snik could do with a friend today', true], ['the portal looks awfully unguarded', true], ['you have been on your feet since dawn', true], ['lovely weather we are having', false], ['do you like the portal?', false], ['good morning', false]]) { n++; if (mayAsk(t, ctx) !== w) { fails++; console.log('FAIL mayAsk', t); } }
+is('you have bags under your eyes, grub', 'talk');
 // guarding
 is('guard the heart', 'guard the heart'); is('Guard the heart!', 'guard the heart'); is('grub, please guard the dungeon heart for me', 'guard the heart');
 is('could you maybe keep an eye on the portal?', 'guard the portal'); is('I want you to protect the heart', 'guard the heart'); is('I need you to stand guard at the gate', "guard the heroes' gate");
@@ -54,6 +57,17 @@ pr('I will guard the heart, keeper!', 'guard the heart'); pr("Aye! I'll follow s
 // a model's JSON
 const md = (a, want) => { n++; const got = brief(parseModel(a, ctx)); if (got !== want) { fails++; console.log(`FAIL model ${a}\n       want: ${want}\n       got:  ${got}`); } };
 md('{"act":"guard","place":"treasury","when":null}', 'guard the treasury'); md('```json\n{"act":"guard","place":"heart","when":"heroes"}\n```', 'guard the heart when heroes come'); md('{"act":"follow","who":"snik"}', 'follow snik'); md('{"act":"cannot"}', 'cannot other'); md('{"act":"guard","place":"moon"}', 'cannot where'); md('nonsense', 'talk'); md('{"act":"attack","who":"snik"}', 'cannot friend');
-n++; if (!agrees("Aye, I'll do it!") || agrees("I won't do it.") || !refuses('I refuse to dig.')) { fails++; console.log('FAIL agrees / refuses'); }
+n++; if (!agrees("Aye, I'll do it!") || agrees("I won't do it.") || !refuses('I refuse to dig.') || agrees("Aye, I'll not be doing that.") || !refuses("I'll never work for free.")) { fails++; console.log('FAIL agrees / refuses'); }
+// the Academy's words, with the places as keeper-promise.js names them: new and old ones (2026-12-19)
+{ const { PLACE_WORDS } = await import('../packages/keeper/keeper-words.js'), P = (id, kind) => ({ id, label: 'the ' + id.replace(/_/g, ' '), names: [id.replace(/_/g, ' '), ...PLACE_WORDS[kind]] });
+  ctx.places = [P('furnace', 'heart'), P('portal', 'portal'), P('front_gate', 'hero_gate'), P('cavern', 'cavern'), P('dormitory', 'lair'), P('canteen', 'hatchery'), P('gym', 'training'), P('detention room', 'torture'), P('lost property office', 'prison')];
+  for (const w of ['furnace', 'boiler', 'heart', 'dungeon heart']) is(`guard the ${w}`, 'guard the furnace');
+  is('if a hero comes, protect the furnace', 'guard the furnace when heroes come'); is('do your rounds: dormitory, canteen, then the furnace', 'patrol between the dormitory, the canteen and the furnace');
+  is('patrol between the lair and the hatchery', 'patrol between the dormitory and the canteen'); is('go to the dormitory and sleep', 'sleep'); is('stand guard at the front gate', 'guard the front gate'); is('guard the gate', 'guard the front gate');
+  is('keep an eye on the detention room', 'guard the detention room'); is('guard the torture chamber', 'guard the detention room'); is('guard the lost property office', 'guard the lost property office'); is('guard the prison', 'guard the lost property office');
+  is('wait in the canteen', 'wait at the canteen'); is('guard the furnace until the inspector is gone', 'guard the furnace until the heroes are gone');
+  md('{"act":"guard","place":"furnace","when":"heroes"}', 'guard the furnace when heroes come'); md('{"act":"guard","place":"heart","when":null}', 'guard the furnace'); pr('I will guard the furnace, boss!', 'guard the furnace'); pr('Yes, boss! I will go and train in the gym.', 'train');
+}
+is('would you stand at the portal and stop anyone who comes?', 'guard the portal'); is('stay close to snik and fight beside him', 'guard snik'); is('wait by the front gate and kill any hero', 'guard the front gate');
 console.log(fails ? `${fails} of ${n} FAILED` : `all ${n} ok`);
 process.exit(fails ? 1 : 0);

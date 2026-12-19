@@ -37,6 +37,8 @@ working tree (uncommitted edits included); a watchdog on the laptop destroys it 
 (default 4). `sync` after edits, `tunnel` (9231 → its Chrome, 8031 → its game), `down` when done. Only
 `OPENROUTER_API_KEY` is copied to the box's `.env`; tests set the browser's own key themselves.
 
+`PLAYBOX_GEO=ES,DE` looks in other countries (default `US,CA`); `PLAYBOX_NOKEY=1` sends no key to the box.
+
 A second box (`PLAYBOX=<name>`, its own state, `PLAYBOX_CDP`/`PLAYBOX_GAME` for its tunnel's ports) for a
 local AI server beside the game, e.g. Strata with Qwen 4 35B A3B at 3 bits on a 24 GB card (2026-12-13):
 

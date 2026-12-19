@@ -1057,7 +1057,7 @@
       fights: ['realtime', 'turns'].includes(s.fights) ? s.fights : null,   // modes.js fightTurns: a fight in turn mode, or real time (the default)
       turnMoves: Number.isFinite(+s.turnMoves) && +s.turnMoves >= 1 ? Math.min(30, Math.round(+s.turnMoves)) : null,
       turnMinutes: Number.isFinite(+s.turnMinutes) && s.turnMinutes !== null && s.turnMinutes !== '' ? Math.max(0, Math.min(240, +s.turnMinutes)) : null,
-      // God / Dungeon Keeper play (orders.js, designate.js, powers.js, weather.js): named groups of characters
+      // God and dungeon play (orders.js, designate.js, powers.js, weather.js): named groups of characters
       // ({ "faithful": { "name", "members", "autonomy", "demands" } }; agents' "group" joins them), squares marked for
       // work at the start (plans by relation or cells), standing orders (rules or words), demands, resources' starts, the weather
       groups: s.groups && typeof s.groups === 'object' ? s.groups : null,

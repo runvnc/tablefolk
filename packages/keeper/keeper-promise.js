@@ -12,24 +12,21 @@
 //   P.give(g, task) -> null | why not;  P.drop(g);  P.of(g) -> the tasks;  P.label(g)
 // Saved with the world (tablefolkSaveHooks.keeper_promises). The label under a creature (pointed at, or selected with a
 // promise) says who it is, what it does and what it has promised, with a ✕ to call it off.
-import { readTask, readPromise, modelPrompt, parseModel, describe, refuses, mention, placeLabel } from './promise-core.js';
+import { readTask, readPromise, modelPrompt, parseModel, mayAsk, describe, refuses, mention, placeLabel } from './promise-core.js';
+import { PLACE_WORDS as NAMES, placeName } from './keeper-words.js';
 
-const NAMES = {   // what the player may call a place
-  heart: ['dungeon heart', 'heart', 'core'], portal: ['portal', 'purple ring'], gate: ['heroes gate', "heroes' gate", 'hero gate', 'gate', 'entrance', 'front door', 'way in'], cavern: ['cavern', 'cave'],
-  lair: ['lair', 'beds', 'bedroom', 'sleeping quarters', 'dormitory', 'sleep', 'sleeps', 'sleeping'], hatchery: ['hatchery', 'kitchen', 'larder', 'food store', 'food', 'chickens'], treasury: ['treasury', 'treasure room', 'vault'], training: ['training room', 'training', 'gym', 'dummies'],
-  library: ['library', 'books', 'bookcases'], workshop: ['workshop', 'forge', 'anvil'], prison: ['prison', 'jail', 'cells'], torture: ['torture chamber', 'torture room', 'chamber'],
-};
 const SAY = {   // {do}: "guard the heart when heroes come"
-  cheerful: ["Heh, right you are, keeper! I'll {do}.", "I'll {do}, keeper! Easy.", "Me? Ooh, yes! I'll {do}."],
-  gruff: ["Hmph. I'll {do}.", "Fine. I'll {do}, keeper.", "Aye. I'll {do}."],
+  cheerful: ["Heh, right you are, boss! I'll {do}.", "I'll {do}, boss! Easy.", "Me? Ooh, yes! I'll {do}."],
+  gruff: ["Hmph. I'll {do}.", "Fine. I'll {do}, boss.", "Aye. I'll {do}."],
   greedy: ["I'll {do}. I trust that counts towards my wages.", "Yes, yes, I'll {do}."],
-  plain: ["As you wish, keeper. I will {do}.", "I will {do}, keeper."],
-  kobold: ["Yes, keeper! I'll {do}!", "Yip! I'll {do}, keeper!"],
+  plain: ["As you wish, boss. I will {do}.", "I will {do}, boss."],
+  kobold: ["Yes, boss! I'll {do}!", "Yip! I'll {do}, boss!"],
 };
+const J0 = id => (window.tablefolkJobs?.places?.placeNamed?.(id)?.kind) || id;   // a place's kind, from its id
 const FIGHT_R = 7;   // how far from its post a guard goes for a hero
 
 export function createPromises({ api, game }) {
-  const { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch, kit, brainUsable, isOrder, work, eat, rest, flee, strike, capacity, busyElsewhere, changed } = game;
+  const { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch, kit, brainUsable, isOrder, work, eat, rest, flee, strike, capacity, busyElsewhere, changed, captives = () => [], captiveNote = () => '' } = game;
   const W = window, BAB = () => W.BABYLON, V3 = (x, z) => new (BAB().Vector3)(x, 0, z);
   const book = new Map();     // character id -> [task, ...] (the first is the one it is on)
   const talked = new Map();   // character id -> when the player last just talked to it
@@ -44,13 +41,13 @@ export function createPromises({ api, game }) {
 
   // ---------------------------------------------------------------- the places, people and things its words can name
   const places = () => {
-    const out = (api.state.places || []).filter(p => p.x0 != null && !p.keeper).map(p => ({ id: p.id, kind: p.kind, label: p.kind === 'gate' ? "the heroes' gate" : 'the ' + String(p.id).replace(/_/g, ' '), names: NAMES[p.kind] || NAMES[p.id] || [], rect: p }));
+    const out = (api.state.places || []).filter(p => p.x0 != null && !p.keeper).map(p => ({ id: p.id, kind: p.kind, label: 'the ' + placeName(p.id, p.kind), names: NAMES[p.kind] || NAMES[p.id] || [], rect: p }));
     for (const [kind, spec] of Object.entries(ROOM)) {
       const rs = roomsOf(kind); rs.forEach((r, i) => out.push({ id: r.id, kind, label: 'the ' + (i ? r.id : spec.label), names: i ? [] : [spec.label, ...(NAMES[kind] || [])], cells: r.cells }));
       if (!rs.length) out.push({ id: kind, kind, label: 'the ' + spec.label, names: [spec.label, ...(NAMES[kind] || [])], missing: true });
     }
     // "my gold": where it lies
-    (out.find(p => p.kind === 'treasury' && !p.missing) || out.find(p => p.id === 'heart'))?.names.push('gold', 'treasure', 'money');
+    (out.find(p => p.kind === 'treasury' && !p.missing) || out.find(p => p.kind === 'heart'))?.names.push('gold', 'treasure', 'money');
     return out;
   };
   const FIXED = /^(wall|door|torch|light|crystals?|tile|hole|bed|hay|chest|dummy|target|bookcase|lectern|anvil|workbench|cage|chains|coin_pile|bear_trap|.*_crate|.*_barrel|note)$/;
@@ -102,7 +99,7 @@ export function createPromises({ api, game }) {
     if (t.act === 'study') return R.get(g.id)?.kind !== 'warlock' ? 'I cannot read: that is warlock work' : need('library', 'to study in');
     if (t.act === 'craft') return R.get(g.id)?.kind !== 'dwarf' ? 'that is dark dwarf work, I would only hit my thumb' : need('workshop', 'to work in');
     if (t.act === 'rest') return need('lair', 'with a bed in it');
-    if (t.act === 'eat' || t.item === 'food') return need('hatchery', 'to eat from') || (roomsOf('hatchery').some(r => (hatch().get(r.id)?.food || 0) > 0) ? null : 'the hatchery is empty just now');
+    if (t.act === 'eat' || t.item === 'food') return need('hatchery', 'to eat from') || (roomsOf('hatchery').some(r => (hatch().get(r.id)?.food || 0) > 0) ? null : 'the canteen is empty just now');
     if (t.item === 'gold') return isImp(g) ? 'all the gold we dig goes to the hoard by itself: tell me where to dig for more' : 'carrying gold is kobold work, and the hoard is counted';
     if (t.act === 'fetch') { const o = things().filter(o => o.type === t.item).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g))).find(o => free(g, around(o, 1), null, 8)); return o ? null : `I can get to no ${String(t.item).replace(/_/g, ' ')}`; }
     return null;
@@ -113,20 +110,20 @@ export function createPromises({ api, game }) {
     if (c.leaving) return 'you are leaving this dungeon for good';
     if (R.striking(g.id)) return 'you are on strike until you are paid';
     if (R.pending() && c.happy < 45) return `you want your ${R.wageOf(g.id)} gold wages paid first; then you might`;
-    if (R.lastPay()?.how === 'missed' && c.happy < 50) return 'the keeper did not pay you last pay day; you do no favours until you are paid';
-    if (c.happy < 28) return 'you are too unhappy here to do the keeper any favours';
+    if (R.lastPay()?.how === 'missed' && c.happy < 50) return 'the boss did not pay you last pay day; you do no favours until you are paid';
+    if (c.happy < 28) return 'you are too unhappy here to do the boss any favours';
     return null;
   }
 
   // ---------------------------------------------------------------- what it says: from the decision, in its own words when a model can
-  async function line(g, said, { ok, tasks = null, about = null, task = null, why = '', fallback }) {
+  async function line(g, said, { ok, tasks = null, about = null, task = null, why = '', plain = false, fallback }) {
     let text = fallback, by = 'code';
-    if (brainUsable()) {
+    if (!plain && brainUsable()) {
       const c = R.get(g.id), cfg = api.getBrainConfig(g.id) || {}, ctx = ctxFor(g), K = kindOf(g);
-      const sys = `You are ${g.id}, a ${isImp(g) ? 'kobold digger' : K?.label || 'creature'} in an evil dungeon keeper's service. ${String(cfg.personality || '').slice(0, 200)}${c ? ` Happiness ${Math.round(c.happy)} of 100.` : ''} Comic dark fantasy.`;
-      const user = `The keeper says to you: "${String(said).slice(0, 200).replace(/"/g, "'")}"\n` + (ok
-        ? `You agree. What you will do, exactly: ${task}. Answer the keeper in one short sentence that says you will ${task}. Promise nothing else.`
-        : `You will NOT do it, because ${why}. Answer the keeper in one short sentence: say no, and why. Do not offer to do it or anything else.`);
+      const sys = `You are ${g.id}, a ${isImp(g) ? 'kobold digger' : K?.label || 'creature'} on the staff of an apprentice villain, your boss. ${String(cfg.personality || '').slice(0, 200)}${c ? ` Happiness ${Math.round(c.happy)} of 100.` : ''} Comic dark fantasy.`;
+      const user = `Your boss says to you: "${String(said).slice(0, 200).replace(/"/g, "'")}"\n` + (ok
+        ? `You agree. What you will do, exactly: ${task}. Answer in one short sentence that says you will ${task}. Promise nothing else.`
+        : `You will NOT do it, because ${why}. Answer in one short sentence: say no, and why. Do not offer to do it or anything else.`);
       try {
         W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: 'promise' } }));
         const ask = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 50, temperature: .7, agentId: g.id, thinking: false, priority: 3 });
@@ -138,7 +135,7 @@ export function createPromises({ api, game }) {
         const named = id => { const q = ctx.places.find(q => q.id === id); return q ? q.names.some(n => low.includes(` ${n} `)) : low.includes(` ${String(id).replace(/_/g, ' ').toLowerCase()} `); };
         const mine = list.flatMap(x => [x.place, x.to, x.who, x.toWho, x.item, ...(x.places || [])]).filter(x => x && !['here', 'me', 'dungeon', 'food'].includes(x));
         // (a refusal gives the true reason: a word of it at least)
-        const because = t => (why.toLowerCase().match(/[a-z]{4,}/g) || []).some(w => !/^(that|this|here|there|have|with|from|your|they|just|only|until|keeper|like|know|first|want|them|then|what)$/.test(w) && t.toLowerCase().includes(w.slice(0, 5)));
+        const because = t => (why.toLowerCase().match(/[a-z]{4,}/g) || []).some(w => !/^(that|this|here|there|have|with|from|your|they|just|only|until|keeper|boss|like|know|first|want|them|then|what)$/.test(w) && t.toLowerCase().includes(w.slice(0, 5)));
         // (every place, person and thing of the task is in it, and no place that is not)
         const right = (!tasks || mine.every(named) && (tasks[0].when !== 'heroes' || /hero|intruder|\b(they|them|anyone|come|comes)\b/i.test(t))) && (!list.length || !ctx.places.some(q => named(q.id) && !mine.includes(q.id) && !list.some(x => x.places?.[0] === 'dungeon')));
         const fits = t.length > 3 && (tasks ? !refuses(t) && right && (!p || tasks.some(x => x.act === p.act)) : ok ? !p && right : !p && because(t) && !/\b(yes|aye|of course|right away|at once|gladly|as you (wish|command))\b/i.test(t));
@@ -150,9 +147,10 @@ export function createPromises({ api, game }) {
     return text;
   }
   const refuse = (g, said, why, { own = false } = {}) => {
-    const me = own ? why.replace(/\byou are\b/g, "I'm").replace(/\byou want your\b/g, 'I want my').replace(/\byou might\b/g, 'I might').replace(/\byou do\b/g, 'I do').replace(/\bthe keeper did not pay you\b/g, 'you did not pay me').replace(/\buntil you are\b/g, "until I'm").replace(/\bthe keeper\b/g, 'you') : why;
+    const me = own ? why.replace(/\byou are\b/g, "I'm").replace(/\byou want your\b/g, 'I want my').replace(/\byou might\b/g, 'I might').replace(/\byou do\b/g, 'I do').replace(/\bthe boss did not pay you\b/g, 'you did not pay me').replace(/\buntil you are\b/g, "until I'm").replace(/\bthe (keeper|boss)\b/g, 'you') : why;
     log(g, 'refuses', { said, why });
-    return line(g, said, { ok: false, why, fallback: `${pick(own ? ['No, keeper:', 'Not now, keeper:'] : ["Can't, keeper:", "No good, keeper:"])} ${me}.` });
+    // (what cannot be done is said plainly: the small model made "rocks are stubborn" of "there is no way there", 2026-12-19)
+    return line(g, said, { ok: false, why, plain: !own, fallback: `${pick(own ? ['No, boss:', 'Not now, boss:'] : ["Can't, boss:", "No good, boss:"])} ${me}.` });
   };
 
   // ---------------------------------------------------------------- taking a task on, finishing it, calling it off
@@ -166,7 +164,7 @@ export function createPromises({ api, game }) {
     // it drops what it was at, and gets up
     const s = kit().S(g); if (g.pose?.mode === 'lie' && tasks[0].act !== 'rest') kit().wake(g, s);
     s.sub = {}; s.dz = null; try { W.tablefolkDesignate?.board?.release?.(g.id); } catch {}
-    try { const cfg = api.getBrainConfig(g.id); if (cfg) W.tablefolkMind?.addMemory?.(g, `I promised the keeper to ${describe(tasks[0], ctxFor(g))}.`, 2); } catch {}
+    try { const cfg = api.getBrainConfig(g.id); if (cfg) W.tablefolkMind?.addMemory?.(g, `I promised the boss to ${describe(tasks[0], ctxFor(g))}.`, 2); } catch {}
     badge(g, '📌 ' + describe(tasks[0], ctxFor(g))); log(g, 'takes', { said, tasks: tasks.map(t => describe(t, ctxFor(g))) }); redraw();
   }
   function let_go(g) { const s = kit()?.S(g); if (s) s.sub = {}; if (api.state.held?.get?.(g.id)) try { W.drop(g, false); } catch {} const had = of(g); book.delete(g.id); redraw(); return had; }
@@ -179,7 +177,7 @@ export function createPromises({ api, game }) {
   }
   function giveUp(g, t, why) {
     log(g, 'gives up', { task: describe(t, ctxFor(g)), why }); book.delete(g.id); redraw();
-    speaking.add(g.id); try { api.say(g, `I can't ${describe({ ...t, when: null, until: null, mins: 0 }, ctxFor(g))} any more, keeper: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50);
+    speaking.add(g.id); try { api.say(g, `I can't ${describe({ ...t, when: null, until: null, mins: 0 }, ctxFor(g))} any more, boss: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50);
   }
   function callOff(id) { const g = byId(id); if (!g || !of(g).length) return; const t = of(g)[0]; let_go(g); log(g, 'called off', { task: describe(t, ctxFor(g)) }); badge(g, 'called off'); }
 
@@ -192,10 +190,18 @@ export function createPromises({ api, game }) {
       const ours = r && (r.do === 'stop' && of(g).length || r.do === 'not' && r.act !== 'dig' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
       if (!ours) { if (isOrder(text) && of(g).length && r?.do !== 'not') { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
     }
+    // said sideways ("snik could do with a friend today"): the model says whether it asks for something; else it is talk
+    if (!r && !imp && brainUsable() && mayAsk(text, ctx)) { sideways(g, text, ctx).catch(e => console.warn('[promise]', e)); return true; }
     if (!r) { talk(g, text); return false; }
     talked.delete(g.id);
     answer(g, text, r, ctx).catch(e => console.warn('[promise]', e));
     return true;
+  }
+  async function sideways(g, text, ctx) {
+    const m = await askModel(g, text, ctx); if (m?.do !== 'task') return chat(g, text);
+    // (what it cannot do was only a remark: no refusal for something nobody asked)
+    if (unwilling(g, m.tasks[0]) || m.tasks.some(t => impossible(g, t, ctx))) return chat(g, text);
+    talked.delete(g.id); return accept(g, text, m.tasks, ctx);
   }
   async function answer(g, text, r, ctx) {
     log(g, 'hears', { text, read: r.do === 'task' ? r.tasks.map(t => describe(t, ctx)) : r.do + (r.why ? ': ' + r.why : '') });
@@ -220,13 +226,13 @@ export function createPromises({ api, game }) {
     if (r.do === 'stop' || r.do === 'not') {
       // "don't guard the heart": the promise that fits it ends; a thing it does by nature it leaves off
       const hits = cur && (r.do === 'stop' || cur.act === r.act && (!r.place || r.place === 'here' || cur.place === r.place) && (!r.who || cur.who === r.who) || (r.act === 'go' && (cur.place === r.place || cur.places?.includes(r.place))) || (r.act === 'guard' && cur.act === 'go' && cur.place === r.place));
-      if (hits) { const was = describe({ ...cur, when: null, until: null, mins: 0 }, ctx, 'ing'); let_go(g); log(g, 'stops', { text, was }); return line(g, text, { ok: true, about: cur, task: `stop ${was} and go back to your own business`, fallback: pick([`Right, keeper: no more ${was}.`, `As you say. I'll stop ${was}.`]) }); }
+      if (hits) { const was = describe({ ...cur, when: null, until: null, mins: 0 }, ctx, 'ing'); let_go(g); log(g, 'stops', { text, was }); return line(g, text, { ok: true, about: cur, task: `stop ${was} and go back to your own business`, fallback: pick([`Right, boss: no more ${was}.`, `As you say. I'll stop ${was}.`]) }); }
       if (r.do === 'not' && r.act === 'attack' && !r.who) return accept(g, text, [{ act: 'hide', when: null }], ctx);
       const nat = kindOf(g), room = nat?.wants && roomsOf(nat.wants)[0];
       const natural = imp ? r.act === 'dig' || r.do === 'stop' : r.do === 'stop' && !r.work ? false : r.act === { train: 'train', research: 'study', craft: 'craft', guard: 'guard' }[nat?.work] && (nat?.work !== 'guard' || !r.place || r.place === room?.id);
       if (natural) return accept(g, text, [{ act: 'idle' }], ctx);
       const ow = r.do === 'not' ? describe(r, ctx, 'ing') : '';
-      return line(g, text, { ok: true, task: ow ? `not be ${ow}: you were not doing it anyway` : 'go on with your own work: you had promised the keeper nothing', fallback: ow ? `I wasn't ${ow}, keeper, and I won't be.` : pick(["I'd promised you nothing, keeper. Back to my own work.", 'Nothing to stop, keeper. I was only at my own work.']) });
+      return line(g, text, { ok: true, task: ow ? `not be ${ow}: you were not doing it anyway` : 'go on with your own work: you had promised the boss nothing', fallback: ow ? `I wasn't ${ow}, boss, and I won't be.` : pick(["I'd promised you nothing, boss. Back to my own work.", 'Nothing to stop, boss. I was only at my own work.']) });
     }
     return accept(g, text, r.tasks, ctx, r.all);
   }
@@ -253,7 +259,7 @@ export function createPromises({ api, game }) {
   }
   // it was talk after all: the words go to the character's own turn, as the chat box sends them
   async function chat(g, text) {
-    const w = W.tablefolk, cfg = api.getBrainConfig(g.id) || {}, name = document.getElementById('chatName')?.value || 'the Keeper';
+    const w = W.tablefolk, cfg = api.getBrainConfig(g.id) || {}, name = document.getElementById('chatName')?.value || 'the Apprentice';
     talk(g, text, true); g._heard = { who: null, at: performance.now() };
     w.setBrainConfig(g.id, { pendingChat: (cfg.pendingChat || []).concat([`${name} says: ${text}`]).slice(-5) });
     try { await w.runAgentTurn?.(g); } catch (e) { console.warn('[promise] chat', e); }
@@ -261,14 +267,14 @@ export function createPromises({ api, game }) {
   const own = (g, text) => { speaking.add(g.id); try { api.say(g, text, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); };
   const HOLLOW = /\b(i can do that|can do|on it|i'?ll (?:do|handle|see to|sort) (?:it|that)|i do it|you got it|no problem|consider it done|will do|right away|at once|as you (?:wish|command|say))\b/i;
   const talk = (g, text, asked = false) => talked.set(g.id, { at: performance.now(), text, asked: asked || /\b(can|could|will|would) you\b|\bplease\b/i.test(text) });
-  // what it promises in free talk binds it too ("The heart looks lonely." "I'll guard it, keeper!")
+  // what it promises in free talk binds it too ("The heart looks lonely." "I'll guard it, boss!")
   api.on('tablefolk-say', e => {
     const d = e.detail || {}; if (!d.voiced || speaking.has(d.agentId) || !(performance.now() - (talked.get(d.agentId)?.at ?? -1e9) < 60000)) return;
     const g = byId(d.agentId); if (!g || of(g).length || !(R.get(g.id) || isImp(g))) return;
     const ctx = ctxFor(g), was = talked.get(g.id), it = mention(was.text, ctx);
     const t = readPromise(d.text, ctx) || it && readPromise(d.text.replace(/\b(it|him|her|them|there)\b/i, it), ctx) || null;   // ("The portal? I'll watch it.")
     // "yeah, I can do that", to something asked that came to no task: it owns up
-    if (!t) { if ((was.asked && HOLLOW.test(d.text) || /\bi'?ll (fix|handle|see to|sort(?: out)?|take care of) (it|that)\b/i.test(d.text)) && d.text.length < 160 && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, keeper. Say it like \"guard the heart\" or \"follow snik\"."); } }, 2200); } return; }
+    if (!t) { if ((was.asked && HOLLOW.test(d.text) || /\bi'?ll (fix|handle|see to|sort(?: out)?|take care of) (it|that)\b/i.test(d.text)) && d.text.length < 160 && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, boss. Say it like \"guard the furnace\" or \"follow snik\"."); } }, 2200); } return; }
     talked.delete(g.id);
     const why = unwilling(g, t) || impossible(g, t, ctx); if (why) { log(g, 'cannot keep its word', { text: d.text, why }); if (!unwilling(g, t)) setTimeout(() => { speaking.add(g.id); try { api.say(g, `Hm. No: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }, 2500); return; }
     if (t.act === 'attack' && !heroes().length) t.when = 'heroes';
@@ -285,7 +291,7 @@ export function createPromises({ api, game }) {
       if (raid.length) t.seen = true;
       const over = t.ends && gm() >= t.ends || t.until === 'heroes' && raid.length || t.until === 'clear' && t.seen && !raid.length || t.until === 'night' && dark() && gm() - t.since > 10 || t.until === 'day' && !dark() && gm() - t.since > 60;
       if (!over) return due(g, t, raid) ? t : null;
-      next(g, t, of(g).length > 1 ? '' : `That's ${describe({ ...t, until: null, mins: 0, when: null }, ctxFor(g), 'ing')} done, keeper.`);
+      next(g, t, of(g).length > 1 ? '' : `That's ${describe({ ...t, until: null, mins: 0, when: null }, ctxFor(g), 'ing')} done, boss.`);
     }
     return null;
   }
@@ -303,7 +309,7 @@ export function createPromises({ api, game }) {
 
   async function stand(g, s, t, raid, ctx) {   // guard, follow, go and wait
     const label = t.who ? (t.who === 'me' ? 'where you look' : t.who) : placeLabel(t.place, ctx), moving = t.who && t.act !== 'go', text = describe(t, ctx, 'ing');
-    if (t.who && t.who !== 'me') { const o = byId(t.who); if (!o || o.defeated) { next(g, t, `${t.who.replace(/_/g, ' ')} is gone, keeper. I've nobody to ${t.act === 'follow' ? 'follow' : 'guard'}.`); return { ms: 1500 }; } if (busyElsewhere(o)) return { ms: 1500 }; }
+    if (t.who && t.who !== 'me') { const o = byId(t.who); if (!o || o.defeated) { next(g, t, `${t.who.replace(/_/g, ' ')} is gone, boss. I've nobody to ${t.act === 'follow' ? 'follow' : 'guard'}.`); return { ms: 1500 }; } if (busyElsewhere(o)) return { ms: 1500 }; }
     const c = centreOf(t);
     if (raid.length && t.act !== 'go') { const foe = foeNear(raid, posOf(g), 2) || foeNear(raid, c, t.act === 'follow' ? 4.5 : FIGHT_R); if (foe) return hit(g, s, foe, `, ${text}`); }
     if (moving) {
@@ -331,9 +337,9 @@ export function createPromises({ api, game }) {
     const item = t.item === 'food' ? 'food' : 'the ' + t.item.replace(/_/g, ' '), to = t.toWho ? t.toWho.replace(/_/g, ' ') : t.drop ? 'you' : placeLabel(t.to, ctx), label = `bringing ${item} to ${to}`;
     if (!t.got) {
       if (t.item === 'food') {
-        const room = roomsOf('hatchery').find(r => (hatch().get(r.id)?.food || 0) > 0); if (!room) { giveUp(g, t, 'the hatchery is empty'); return { ms: 1500 }; }
-        doing(g, s, `${label}: off to the hatchery`); t.post ||= free(g, cellsOf(room.id)); if (!t.post) { giveUp(g, t, 'I can find no way into the hatchery'); return { ms: 1500 }; }
-        const w = await walk(g, s, t, t.post, 'the hatchery'); if (w) return w;
+        const room = roomsOf('hatchery').find(r => (hatch().get(r.id)?.food || 0) > 0); if (!room) { giveUp(g, t, 'the canteen is empty'); return { ms: 1500 }; }
+        doing(g, s, `${label}: off to the canteen`); t.post ||= free(g, cellsOf(room.id)); if (!t.post) { giveUp(g, t, 'I can find no way into the canteen'); return { ms: 1500 }; }
+        const w = await walk(g, s, t, t.post, 'the canteen'); if (w) return w;
         hatch().get(room.id).food--; try { api.playClip(g, 'pickup', { loop: false }); api.sound('pickup', g); } catch {} badge(g, 'takes food'); t.got = true; t.post = null; return { ms: 1600 };
       }
       const o = things().filter(o => o.type === t.item && ![...(api.state.held?.values?.() || [])].includes(o.mesh)).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g))).find(o => dist(o, posOf(g)) < 1.7 || free(g, around(o, 1), null, 8));
@@ -348,7 +354,7 @@ export function createPromises({ api, game }) {
     // (put down in between, by a fight or a nap: it goes back for it)
     if (t.item !== 'food' && !api.state.held?.get?.(g.id)) { t.got = false; return { ms: 500 }; }
     doing(g, s, label);
-    const o = t.toWho && byId(t.toWho); if (t.toWho && (!o || o.defeated)) { next(g, t, `${to} is gone, keeper.`); return { ms: 1500 }; }
+    const o = t.toWho && byId(t.toWho); if (t.toWho && (!o || o.defeated)) { next(g, t, `${to} is gone, boss.`); return { ms: 1500 }; }
     if (o ? dist(posOf(g), posOf(o)) > 1.9 : true) {
       if (!t.post || o && dist(t.post, posOf(o)) > 2) t.post = o ? free(g, around(posOf(o), 1), posOf(o)) : t.drop ? free(g, [t.drop, ...around(t.drop, 3)], t.drop) : free(g, cellsOf(t.to));
       if (!t.post) { if (++t.fails >= 5) giveUp(g, t, `I can find no way to ${to}`); return { ms: 1800 }; }
@@ -356,7 +362,7 @@ export function createPromises({ api, game }) {
     }
     if (t.item === 'food') { try { api.playClip(g, 'pickup', { loop: false }); } catch {} if (o) { const m = m0(o); if (m) m.hunger = 0; R.adjust(o.id, R.rules.ate, 'ate'); badge(o, 'eats'); } else badge(g, 'leaves the food'); }
     else try { W.drop(g, false); } catch (e) { console.warn('[promise] drop', e); }
-    next(g, t, o ? `Here, ${to}: ${item}.` : `${item.replace(/^./, c => c.toUpperCase())}, keeper, as you asked.`); return { ms: 1800 };
+    next(g, t, o ? `Here, ${to}: ${item}.` : `${item.replace(/^./, c => c.toUpperCase())}, boss, as you asked.`); return { ms: 1800 };
   }
   async function run(g, s, t, raid) {
     const ctx = ctxFor(g);
@@ -371,7 +377,7 @@ export function createPromises({ api, game }) {
         const foe = t.who ? raid.find(h => h.id === t.who) : raid.slice().sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
         if (foe) { t.fought = true; return hit(g, s, foe, ', as you asked'); }
         if (t.when) return null;
-        if (t.who || t.fought) { next(g, t, t.fought ? "That's the last of them, keeper." : `I can't find ${t.who.replace(/_/g, ' ')}, keeper.`); return { ms: 1500 }; }
+        if (t.who || t.fought) { next(g, t, t.fought ? "That's the last of them, boss." : `I can't find ${t.who.replace(/_/g, ' ')}, boss.`); return { ms: 1500 }; }
         t.when = 'heroes'; return null;
       }
       case 'hide': return raid.length ? flee(g, s) : null;
@@ -381,11 +387,11 @@ export function createPromises({ api, game }) {
         const r = await rest(g, s); if (!r) { giveUp(g, t, 'there is no bed for me'); return { ms: 1500 }; }
         if (g.pose?.mode === 'lie') t.lay = true; else if (++t.fails > 25) giveUp(g, t, 'I can find no free bed'); return r;
       }
-      case 'eat': { const m = m0(g); const r = await eat(g, s); if (!r) { giveUp(g, t, 'there is nothing in the hatchery'); return { ms: 1500 }; } if (/^eating/.test(s.doing || '')) { if (!t.when) next(g, t); } return r; }
+      case 'eat': { const m = m0(g); const r = await eat(g, s); if (!r) { giveUp(g, t, 'there is nothing in the canteen'); return { ms: 1500 }; } if (/^eating/.test(s.doing || '')) { if (!t.when) next(g, t); } return r; }
       case 'idle': {
         const lair = roomsOf('lair')[0]; doing(g, s, 'taking it easy, as you said');
         if (!t.post) { t.post = free(g, lair ? lair.cells.filter(c => passable(c.x, c.z)) : around(heart(), 2)); if (!t.post) return { ms: 4000 }; }
-        return (await walk(g, s, t, t.post, lair ? 'the lair' : 'the heart')) || { ms: 3500 };
+        return (await walk(g, s, t, t.post, lair ? 'the dormitory' : 'the furnace')) || { ms: 3500 };
       }
       case 'show': {
         doing(g, s, `${t.show === 'jig' ? 'dance' : t.show} for you`); t.times = (t.times || 0) + 1;
@@ -398,14 +404,14 @@ export function createPromises({ api, game }) {
   async function turn(g, s) { const t = current(g, []); if (!t) return null; if (g.pose?.mode === 'lie' && t.act !== 'rest') kit().wake(g, s); return run(g, s, t, []); }
   const OWN = new Set(['guard', 'follow', 'attack', 'hide', 'patrol']);   // the rest wait for the raid to end, and are gone back to
   async function fight(g, s, raid) { const t = current(g, raid); if (!t || !OWN.has(t.act)) return null; if (g.pose?.mode === 'lie') kit().wake(g, s); return run(g, s, t, raid); }
-  const away = g => { const t = of(g)[0]; return !!t && OWN.has(t.act) && t.act !== 'patrol' && t.place !== 'heart' && (!t.when || t.when === 'heroes'); };
+  const away = g => { const t = of(g)[0]; return !!t && OWN.has(t.act) && t.act !== 'patrol' && J0(t.place) !== 'heart' && (!t.when || t.when === 'heroes'); };
 
   // ---------------------------------------------------------------- where the player sees it
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const label = g => { const ctx = ctxFor(g); return of(g).map(t => describe(t, ctx)).join(', then '); };
   let dirty = 0; function redraw() { dirty++; try { changed?.(); } catch {} }
   function row(g, on) { if (!of(g).length) return ''; on['promise:' + g.id] = () => { callOff(g.id); }; return ` <small class="promised">📌 promised: <b>${esc(label(g))}</b></small><button type="button" data-pick="promise:${esc(g.id)}" title="call it off">call off</button>`; }
-  const card = g => of(g).length ? `!You have promised the keeper: ${label(g)}. Now: ${g._job?.doing || 'on your way'}.` : 'You have promised the keeper nothing at present: do not claim that you are guarding, following or fetching anything.';
+  const card = g => of(g).length ? `!You have promised the boss: ${label(g)}. Now: ${g._job?.doing || 'on your way'}.` : 'You have promised the boss nothing at present: do not claim that you are guarding, following or fetching anything.';
   const tags = new Map();   // character id -> its label
   const mouse = { x: -1, y: -1, on: false };
   const move = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = e.target?.id === 'renderCanvas' && !e.buttons; };
@@ -416,16 +422,16 @@ export function createPromises({ api, game }) {
     const S = api.scene, cam = S?.activeCamera, eng = S?.getEngine?.(), canvas = eng?.getRenderingCanvas?.(); if (!cam || !canvas) return;
     const box = canvas.getBoundingClientRect(), sx = box.width / eng.getRenderWidth(), sy = box.height / eng.getRenderHeight(), vp = cam.viewport.toGlobal(eng.getRenderWidth(), eng.getRenderHeight()), tm = S.getTransformMatrix();
     const at = (g, dy) => { const p = BAB().Vector3.Project(g.root.getAbsolutePosition().add(new (BAB().Vector3)(0, dy, 0)), BAB().Matrix.IdentityReadOnly, tm, vp); return { x: box.left + p.x * sx, y: box.top + p.y * sy, z: p.z }; };
-    const all = creatures().concat(kobolds()).filter(g => g.root?.isEnabled?.() !== false), seen = new Set();
+    const locked = captives(), all = creatures().concat(kobolds(), locked).filter(g => g.root?.isEnabled?.() !== false), seen = new Set();
     if (mouse.on) { hover = null; let bz = Infinity; for (const g of all) { const f = at(g, 0), h = at(g, g.height || 1.2); if (f.z < 0 || f.z > 1) continue; const w = Math.max(14, (f.y - h.y) * .4); if (Math.abs(mouse.x - f.x) <= w && mouse.y >= h.y - 8 && mouse.y <= f.y + 8 && f.z < bz) { bz = f.z; hover = g; } } }
     else if (hover && !tags.get(hover.id)?.matches(':hover')) hover = null;
     for (const g of all) {
-      const has = of(g).length > 0; if (g !== hover && !(has && api.state.selected === g)) continue;
+      const has = of(g).length > 0; if (g !== hover && !((has || locked.includes(g)) && api.state.selected === g)) continue;
       seen.add(g.id); let el = tags.get(g.id);
       if (!el) { el = document.createElement('div'); el.className = 'kpTag'; el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('button')) callOff(g.id); }); document.body.appendChild(el); tags.set(g.id, el); }
-      const c = R.get(g.id), html = `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br>` + (has && g._job?.doing === describe(of(g)[0], ctxFor(g), 'ing') && of(g).length < 2 ? '' : `<span>${esc(g._job?.doing || 'idle')}</span>${has ? '<br>' : ''}`) + (has ? `<span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
+      const c = R.get(g.id), html = locked.includes(g) ? `<b>${esc(g.id.replace(/\d+$/, '').replace(/_/g, ' '))}</b><br><span>${esc(captiveNote(g))}</span>` : `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br>` + (has && g._job?.doing === describe(of(g)[0], ctxFor(g), 'ing') && of(g).length < 2 ? '' : `<span>${esc(g._job?.doing || 'idle')}</span>${has ? '<br>' : ''}`) + (has ? `<span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
       if (el._html !== html) el.innerHTML = el._html = html;
-      const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1; // (clear of the chat box and the screen's edges: above the creature when there is no room under it)
+      const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1 || p.x < -20 || p.x > innerWidth + 20 || p.y < 0 || p.y > innerHeight + 40; // (clear of the chat box and the screen's edges: above the creature when there is no room under it)
       const w = el.offsetWidth / 2, h = el.offsetHeight, d = document.getElementById('chatDock')?.getBoundingClientRect(), x = Math.max(w + 4, Math.min(innerWidth - w - 4, p.x)); let y = p.y + 10;
       if (y + h > innerHeight - 4 || d?.width && x + w > d.left && x - w < d.right && y + h > d.top && y < d.bottom) y = at(g, g.height || 1.2).y - h - 34;
       el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(Math.max(54, y)) + 'px';

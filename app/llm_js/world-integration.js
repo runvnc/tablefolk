@@ -1,7 +1,7 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
-import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261212a';
+import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261219b';
 import { localClient } from '../../libs/brain/engines/openai.js';
-import { installDevConsole } from './dev-console.js?v=20261212a';
+import { installDevConsole } from './dev-console.js?v=20261219c';
 import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached, litertClient } from '../../libs/brain/engines/litert.js';
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261030g';
 import { hasBonsai2Cached, clearBonsai2Cache, bonsaiSees } from '../../libs/brain/engines/bonsai2.js';
@@ -84,7 +84,7 @@ function updateModelNotice(status, state = 'loading') {
   const consent = el('modelConsent');
   if (consent) consent.hidden = true;
   if (title) title.textContent = state === 'ready' ? 'The characters are awake'
-    : state === 'error' ? 'Local brain could not load'
+    : state === 'error' ? 'The characters\u2019 brain did not load'
     : progress.phase === 'download' || /download|caching/i.test(text) ? 'Downloading the characters\u2019 brain'
     : 'Waking the characters\u2026';
   if (detail) detail.textContent = text;
@@ -1135,7 +1135,7 @@ async function main() {
     brainDone();
     console.error('[character] auto-load FAILED:', err);
     window.tablefolkDiag?.note('brain', 'failed to load: ' + err.message);
-    setStatus('Auto-load failed: ' + err.message + ' Open Agent brains to retry.', 'error');
+    setStatus('The characters\u2019 model failed to load (' + String(err.message || err).replace(/\.$/, '') + '). Reload the page to try again, or play on without it.', 'error');
     el('loadBrains').disabled = false;
     appendLog('auto-load failed: ' + err.message);
     // The model this device was given could not run in this browser (a
@@ -1814,7 +1814,7 @@ async function main() {
     try {
       let rounds = 0;
       do {
-        g._replyAgain = false;
+        g._replyAgain = false; g._answersPlayer = playerSpokeTo(g);   // (modes.js holds a pause for an answer to the player only)
         // its own turn already under way (live.js, above rails): this one follows it
         while (g._turnRunning) await sleep(50);
         await withTurnLock(g, async lock => {
@@ -1827,7 +1827,7 @@ async function main() {
           tr('turn done');
         });
       } while ((g._replyAgain || playerSpokeTo(g)) && ++rounds < 4);
-    } finally { g._replying = false; g._replyAgain = false; }
+    } finally { g._replying = false; g._replyAgain = false; g._answersPlayer = false; }
   }
   // Programmatic chat for the scenario tactic tester (scenario.js): queue a
   // message exactly like the chat box does, run that character's turn, and

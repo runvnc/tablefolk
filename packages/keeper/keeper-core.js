@@ -1,4 +1,4 @@
-// keeper-core.js: the Dungeon Keeper game's rules with no game in them: creatures and what draws them,
+// keeper-core.js: the dungeon game's rules with no game in them: creatures and what draws them,
 // happiness and loyalty, wages and pay day, training levels, research and the workshop, the creature
 // council's vote, the dungeon heart. keeper.js wires them into the game; tools/keeper-rules-test.mjs runs
 // them in Node.
@@ -30,7 +30,7 @@ export const RULES = {
   strikeHours: 2,
   xpLevels: [0, 4, 10, 18, 30],                 // xp for levels 1-5 (a training session is 1 xp)
   wageStep: .25, hpStep: 3,                     // each level: +25% wage, +3 health
-  researchFor: { lightning: 20, possession: 60 }, trapEvery: 6,
+  researchFor: { lightning: 20 }, trapEvery: 6,
   prisonMinutes: 720,                           // a prisoner left alone so long rises as a skeleton (half a game day)
   goldPerVein: 30, heartGold: 100, treasuryPerCell: 40,
   heartHp: 100,
@@ -44,7 +44,7 @@ export const KINDS = {
   dwarf:    { body: 'dwarf',    label: 'dark dwarf',  wants: 'workshop', minSize: 9, limit: 2, wage: 7,  hp: 14, dmg: 4, work: 'craft',    temper: 'gruff' },
   gnoll:    { body: 'gnoll',    label: 'gnoll',       wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 12, dmg: 3, work: 'guard',    temper: 'greedy' },
   spider:   { body: 'spider',   label: 'spider',      wants: 'prison',   minSize: 9, limit: 2, wage: 3,  hp: 8,  dmg: 2, work: 'guard',    temper: 'plain' },
-  mistress: { body: 'vampire',  label: 'dark mistress', wants: 'torture', minSize: 9, limit: 1, wage: 9, hp: 11, dmg: 3, work: 'guard',  temper: 'plain' },
+  mistress: { body: 'vampire',  label: 'Matron', wants: 'torture', minSize: 9, limit: 1, wage: 9, hp: 11, dmg: 3, work: 'guard',  temper: 'plain' },
   // won over in the torture chamber, or given up the ghost there (keeper-torture.js): never drawn by a room
   renegade: { body: 'knight',   label: 'renegade',    wants: null,       minSize: 0, limit: 9, wage: 6,  hp: 12, dmg: 3, work: 'train',    temper: 'gruff' },
   ghost:    { body: 'ghost',    label: 'ghost',       wants: null,       minSize: 0, limit: 9, wage: 0,  hp: 6,  dmg: 1, work: 'guard',    temper: 'plain' },
@@ -80,9 +80,9 @@ export function musterReady({ atMuster = 0, total = 0, heroToHeart = 99, rules =
 }
 
 // what a creature's words at the council mean
-const LEAVE = /\b(leav(e|ing)|quit|go home|desert|walk out|find (another|a new|my own) (master|keeper|dungeon|place|way out)|way out of (here|this)|done with (you|this)|i'?m (off|gone|out of here)|be gone|pack (up|my)|depart(ing)?|seek(ing)? (my fortune|more|another|a better|work|employment)|elsewhere|take my leave|STAYNOT)\b/i;
+const LEAVE = /\b(leav(e|ing)|quit|go home|desert|walk out|find (another|a new|my own) (master|boss|keeper|dungeon|place|way out)|way out of (here|this)|done with (you|this)|i'?m (off|gone|out of here)|be gone|pack (up|my)|depart(ing)?|seek(ing)? (my fortune|more|another|a better|work|employment)|elsewhere|take my leave|STAYNOT)\b/i;
 const STRIKE = /\b(strike|stop(ping)? (all )?work(ing)?|down tools|lay down|refuse to work|no more work|no gold,? no work|(not|won'?t|will not) (lift|dig|train|work)|sit (here|idle)|work for nothing)\b/i;
-const WAIT = /\b(wait|patien(ce|t)|give (him|her|it|the keeper|them) time|one more (day|chance)|next pay ?day|trust|loyal|i'?ll stay|we stay|LEAVENOT)\b/i;
+const WAIT = /\b(wait|patien(ce|t)|give (him|her|it|the boss|the keeper|them) time|one more (day|chance)|next pay ?day|trust|loyal|i'?ll stay|we stay|LEAVENOT)\b/i;
 // a "no" before the word turns it: "I will not wait" takes no side, "I won't leave" waits, "I won't stay" leaves
 // (Gemma E2B at the council, 2026-11-28: "I will not wait. I'll stop working until my gold is in my hands" read as wait)
 const NOT = String.raw`\b(?:will not|won'?t|not|never|no longer|can'?t|cannot|refuse to|not going to)\s+(?:\w+\s+)?`;
@@ -110,9 +110,9 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
   const C = new Map(), rooms = new Map();
   let paySeq = 0, pay = null, last = null, research = 0, unlocked = [], craft = 0, traps = 0, heart = R.heartHp;
   const clamp = v => Math.max(0, Math.min(100, v));
-  function add(id, kind) {
+  function add(id, kind, x = {}) {   // x: what was agreed when it was hired (keeper-jobs.js): { wage, level, happy, loyal, job }
     const k = KINDS[kind]; if (!k) throw new Error(`no creature kind "${kind}"`);
-    const c = { id, kind, happy: R.happyStart, loyal: R.loyalStart, xp: 0, level: 1, arrived: now(), strikeUntil: 0, leaving: false, lastPaid: null, worked: 0, why: [] };
+    const c = { id, kind, happy: clamp(R.happyStart + (x.happy || 0)), loyal: clamp(R.loyalStart + (x.loyal || 0)), xp: R.xpLevels[(x.level || 1) - 1] || 0, level: x.level || 1, arrived: now(), strikeUntil: 0, leaving: false, lastPaid: null, worked: 0, why: [], ...(x.wage ? { wage: x.wage, hiredAt: x.level || 1 } : {}), ...(x.job ? { job: x.job } : {}) };
     C.set(id, c); return c;
   }
   const get = id => C.get(id) || null;
@@ -146,7 +146,7 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
     return null;
   }
   // wages
-  const wageOf = id => { const c = C.get(id); if (!c) return 0; const k = KINDS[c.kind]; return Math.round(k.wage * (1 + R.wageStep * (c.level - 1))); };
+  const wageOf = id => { const c = C.get(id); if (!c) return 0; return Math.round((c.wage ?? KINDS[c.kind].wage) * (1 + R.wageStep * (c.level - (c.hiredAt || 1)))); };
   const owed = () => list().filter(c => !c.leaving).reduce((a, c) => a + wageOf(c.id), 0);
   function payday() {
     if (pay && !pay.done) return pay;
@@ -202,7 +202,7 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
   // every game hour: hunger and sleeplessness hurt; the unhappiest may sulk, strike or leave
   function hour({ hungry = [], sleepless = [], rand = Math.random } = {}) {
     const changes = [], leave = [], sulk = [];
-    for (const id of hungry) changes.push({ id, d: adjust(id, R.hungry, 'hungry with nothing in the hatchery') });
+    for (const id of hungry) changes.push({ id, d: adjust(id, R.hungry, 'hungry with nothing in the canteen') });
     for (const id of sleepless) changes.push({ id, d: adjust(id, R.sleepless, 'no bed to sleep in') });
     for (const c of list()) {
       if (c.leaving) continue;

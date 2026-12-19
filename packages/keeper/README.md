@@ -1,6 +1,6 @@
-# Keeper: a Dungeon Keeper game, as a package
+# Keeper: a dungeon management game, as a package
 
-A whole game made of content on the God / Dungeon Keeper foundations: the
+A whole game made of content on the God and dungeon foundations: the
 player is a dungeon's keeper with no body. Imps dig the rock you mark (gold
 from the veins) and claim the rooms you mark; a finished room big enough
 draws a creature through the portal; the creatures eat, sleep, train, study,

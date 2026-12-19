@@ -1,4 +1,4 @@
-// god-test.mjs: the God / Dungeon Keeper foundations in the game, with no model
+// god-test.mjs: the God and dungeon foundations in the game, with no model
 // (?art=1, "brain": "none"; live.js waits for a brain there, so the test runs the
 // characters' job ticks itself, as package-test.mjs does). Plays
 // tools/browser-test/scenarios/hearth-spirit-none.json (scenarios/hearth-spirit.json
