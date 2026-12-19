@@ -39,6 +39,14 @@ C keeps A's hauling, digging and arguing, and takes from B a dragon you talk to.
 
 A heist film where the crew are idiots you love, the plan is "stop a dragon", and you get to run it again. Talk a smith who has lost his nerve into making a bolt. Get three people on the ropes of a siege engine called Auntie. Find out at 23:58 that one of them has gone to look for a cow.
 
+### The first goal, said plainly
+
+Within the first minute the player is told one thing, in these words, by a person and on the screen:
+
+> **Stop the village burning at midnight.**
+
+Pike says it as she leans in at the door ("If he gets past the green, we burn. It's midnight in six minutes."), and it stays in the corner under the clock for the whole game. The player always knows *what* they are for. The mystery is *how* and *why*: why the evening comes back, what he is looking for, and why killing him doesn't work. Every Reckoning measures the evening against this goal, and Morning is this goal met.
+
 ### The first three minutes
 
 The opening is scripted at every AI level, so it also covers a model still loading.

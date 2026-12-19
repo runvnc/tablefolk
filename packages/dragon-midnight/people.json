@@ -1,0 +1,15 @@
+[
+ { "id": "pike", "model": "swordswoman", "at": [7, 9], "facing": "e", "style": "captain of the watch", "ttsVoiceId": "pack:huntress_f", "hp": 20, "allowed": ["say"],
+   "personality": "Captain Ysolde Pike, the whole of the watch of Cold Supper. Short, dry, never asks twice. Midge is your daughter." },
+ { "id": "hodge", "model": "dwarf", "at": [-14, 3], "facing": "w", "style": "village smith", "ttsVoiceId": "pack:dwarf_m", "hp": 20, "allowed": ["say"],
+   "personality": "Hodge Grole, the smith of Cold Supper. You grumble in lists and are kind by accident." },
+ { "id": "rusk", "model": "farmer", "at": [15, 0], "facing": "s", "style": "innkeeper of the Patient Goose", "ttsVoiceId": "pack:tavern_m", "hp": 20, "allowed": ["say"],
+   "personality": "Bartholomew Rusk, innkeeper of the Patient Goose. Generous, unstoppable, afraid of the dark." },
+ { "id": "farthing", "model": "merchant", "at": [10, 1], "facing": "e", "style": "travelling merchant", "ttsVoiceId": "pack:rogue_m", "hp": 20, "allowed": ["say"],
+   "personality": "Mr. Tobit Farthing, a merchant. Polished, delighted with himself, with a crack down the middle." },
+ { "id": "midge", "model": "villager", "gender": "female", "scale": 0.75, "at": [13, 3], "facing": "s", "style": "a girl of nine", "ttsVoiceId": "pack:hero_young_f", "hp": 20, "allowed": ["say"],
+   "personality": "Midge Pike, nine years old. Literal, fast, keeps score. Captain Pike is your mother." },
+ { "id": "bishop", "model": "cow", "at": [16, 12], "facing": "s" },
+ { "id": "marigold", "model": "red_dragon", "at": [-15, 14], "facing": "n", "style": "an old dragon", "ttsVoiceId": "pack:dragon_m", "hp": 60, "hostile": false, "allowed": ["say"],
+   "personality": "A very old red dragon who has walked three days looking for something that was taken." }
+]
