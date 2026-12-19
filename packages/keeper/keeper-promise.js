@@ -267,7 +267,7 @@ export function createPromises({ api, game }) {
     const g = byId(d.agentId); if (!g || of(g).length || !(R.get(g.id) || isImp(g))) return;
     const ctx = ctxFor(g), t = readPromise(d.text, ctx), was = talked.get(g.id);
     // "yeah, I can do that", to something asked that came to no task: it owns up
-    if (!t) { if (was.asked && d.text.length < 130 && HOLLOW.test(d.text) && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, keeper. Say it like \"guard the heart\" or \"follow snik\"."); } }, 2200); } return; }
+    if (!t) { if ((was.asked && HOLLOW.test(d.text) || /\bi'?ll (fix|handle|see to|sort(?: out)?|take care of) (it|that)\b/i.test(d.text)) && d.text.length < 160 && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, keeper. Say it like \"guard the heart\" or \"follow snik\"."); } }, 2200); } return; }
     talked.delete(g.id);
     const why = unwilling(g, t) || impossible(g, t, ctx); if (why) { log(g, 'cannot keep its word', { text: d.text, why }); if (!unwilling(g, t)) setTimeout(() => { speaking.add(g.id); try { api.say(g, `Hm. No: ${why}.`, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }, 2500); return; }
     if (t.act === 'attack' && !heroes().length) t.when = 'heroes';

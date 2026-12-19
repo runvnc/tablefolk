@@ -144,6 +144,7 @@ function clause(t, ctx) {
   }
   if ((m = t.match(R.company))) { const v = target(m[1], ctx); return v?.who ? { act: 'follow', who: v.who } : v?.me ? { act: 'follow', who: 'me' } : { do: 'unclear' }; }
   if ((m = t.match(R.guard)) && !/^(tak(e|ing) care of (it|yourself)|watch(ing)? (out|your|it|me|this|how)|mind(ing)? your|hold(ing)? (on|still|it|your|position|this|that)|look(ing)? after yourself)\b/.test(t)) return m[1].trim() ? spot('guard', m[1]) : { act: 'guard', place: 'here' };
+  if ((m = t.match(/^(?:on|at|by|outside|near|in front of|over by|beside) (.+)$/)) && target(m[1], ctx)) return spot('guard', m[1]);   // "I want you on the door of the treasury"
   if ((m = t.match(R.post))) return spot('guard', m[1]);
   if ((m = t.match(R.idle))) return { act: 'idle' };
   if (R.work.test(t)) return { do: 'stop', work: true };
