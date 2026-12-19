@@ -2534,8 +2534,12 @@ Percent of cases passed (96 answers a run; plan = passes of 42):
 | Gemma 4 E4B, Chrome | RTX 4070 Ti S 16 GB | 63 / 60 | 15 | 0.5 / 1.6 s | 7/10 guided, 2/6 **small** |
 | Gemma 4 12B, Chrome | RTX 4070 Ti S 16 GB | 81 / 86 | 30 | 1.0 / 7.2 s | 7/10 guided, 6/6 **strong** |
 | Bonsai 2.5 27B, Chrome | RTX 4070 Ti S 16 GB | 84 / 84 | 33 | 1.7 / 3.1 s | 6/10 guided, 5/6 **strong** |
+| Gemma 4 12B, Chrome | RTX 3060 12 GB | 83 / 90 | 33 | 2.3 / 22.8 s | 7/10 guided, 6/6 **strong** |
+| Bonsai 2.5 27B, Chrome | RTX 3060 12 GB | 84 / 87 | 36 | 3.9 / 8.5 s | 6/10 guided, 4/6 **middle** |
 | Qwen 4 35B A3B UD-IQ4_XS, a test server | RTX 3080 10 GB | 83-86 / 78-84 | 34-36 | 0.4-0.7 / 0.8-1.1 s | 9/10 free, 5/6 **strong** |
 
+- On a 12 GB card the 12B and the 27B act as well as on 16 GB, but slowly (24 and 12 tokens/s): a villager's whole turn
+  takes the 12B 23 s. Run at light graphics, 10 frames a second: whether a game fits beside them was not measured.
 - E2B, the 9B and E4B agree and then give no steps, or half of them (the hammer in a locked chest, two events in one
   request: 0/3 each). No wording of a game's prompt should rest on their yes: code decides, the model words it.
 - Even the strong ones fail some: "keep the gate shut until the horn" (Qwen 0/9), a starving
@@ -2570,7 +2574,7 @@ drafts: 40), beside Qwen 4 35B A3B above (83-86%, plan 34-36) and Gemma 4 31B ho
 | 3 bits, low, drafts | RTX 4060 Ti 16 GB | 88 (87) | 39 | 2.9 / 6.2 / 8.3 s | 48 | 14.9 GB |
 
 - The total is a few points above Qwen's, within noise of it; the promises are better in all six full runs with thinking
-  (39 each, Qwen 34-36), and it passes the sorting, menu and porter cases every time. Its one plan failure is always `plan-change`: told
+  (39 each; Qwen 34-36 on the card, 38 hosted), and it passes the sorting, menu and porter cases every time. Its one plan failure is always `plan-change`: told
   that Odo has the children, it keeps its first promise. Without thinking the promises fall to Qwen's level or below.
 - The free turn is its weak side (2-4 of 15). Half of that is form: it opens with a sentence of commentary, and the server
   joins it to the command with no line break ("…before noon.do(deliver firewood"), which the game does not read as a
