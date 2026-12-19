@@ -123,7 +123,7 @@ export function createPromises({ api, game }) {
     let text = fallback, by = 'code';
     if (brainUsable()) {
       const c = R.get(g.id), cfg = api.getBrainConfig(g.id) || {}, ctx = ctxFor(g), K = kindOf(g);
-      const sys = `You are ${g.id}, a ${isImp(g) ? 'kobold digger' : K?.label || 'creature'} in an evil dungeon keeper's service. ${String(cfg.personality || '').slice(0, 200)}${c ? ` Happiness ${Math.round(c.happy)} of 100.` : ''} Comic dark fantasy.`;
+      const sys = `You are ${g.id}, a ${isImp(g) ? 'kobold digger' : K?.label || 'creature'} in an apprentice villain's service. ${String(cfg.personality || '').slice(0, 200)}${c ? ` Happiness ${Math.round(c.happy)} of 100.` : ''} Comic dark fantasy.`;
       const user = `The keeper says to you: "${String(said).slice(0, 200).replace(/"/g, "'")}"\n` + (ok
         ? `You agree. What you will do, exactly: ${task}. Answer the keeper in one short sentence that says you will ${task}. Promise nothing else.`
         : `You will NOT do it, because ${why}. Answer the keeper in one short sentence: say no, and why. Do not offer to do it or anything else.`);

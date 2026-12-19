@@ -1,6 +1,6 @@
 # Hearth Spirit: an example of the God-play extension points
 
-Not a game. One of each thing a God / Dungeon Keeper package adds, so the
+Not a game. One of each thing a God and dungeon package adds, so the
 next package can be pure content (the scenario skill's `api.md`, "Powers,
 resources, designations, demands, weather"):
 

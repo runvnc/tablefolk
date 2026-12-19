@@ -1,4 +1,4 @@
-// keeper.js: the Dungeon Keeper game (packages/keeper; the rules are keeper-core.js, the scenario
+// keeper.js: the dungeon game (packages/keeper; the rules are keeper-core.js, the scenario
 // scenarios/keeper-lair.json). The player is the dungeon's keeper with no body: an overhead camera, the
 // power bar, time controls, gold and the heart on the HUD. Kobolds dig marked rock (gold from veins) and claim
 // rooms; a finished room big enough draws a creature that wants it through the portal; creatures eat in the
@@ -275,7 +275,7 @@ export default function (api) {
       n.buffer = b; n.connect(f); f.connect(ng); ng.connect(out); n.start(t);
       setTimeout(() => { try { out.disconnect(); sp?.disconnect(); } catch {} }, 600);
     }
-    // the keeper's cursor light (Dungeon Keeper's): a warm pool that follows the pointer over the dungeon
+    // the keeper's cursor light: a warm pool that follows the pointer over the dungeon
     const cursor = api.light(h.x, h.z, { y: 2.4, color: [1, .78, .5], intensity: 1.6, range: 6.5 });
     const follow = S.onBeforeRenderObservable.add(() => {
       const cam = S.activeCamera; if (!cam || !cursor) return;
@@ -312,14 +312,14 @@ export default function (api) {
     torture: { label: 'torture chamber', icon: '🪶', color: '#8a3a5a', floor: 'flagstone', tint: '#4a2a36', light: [1, .4, .55], verb: 'claims the floor for the torture chamber', description: 'drop a prisoner in with the hand and question them: the Tickle Rack, the Feather Wheel and the Bard wear them down; broken heroes tell secrets, some change sides; a dark mistress comes to it' },
     prison: { label: 'prison', icon: '⛓', color: '#5a6070', floor: 'flagstone', tint: '#4a4a55', light: [.6, .7, .9], verb: 'claims the floor for the prison', description: 'heroes struck down are dragged here, and rise as skeletons; spiders come to keep it' },
   };
-  // what a square of each room costs as the kobolds claim it (Dungeon Keeper charges per tile)
+  // what a square of each room costs as the kobolds claim it (paid per square)
   const COST = { lair: 3, hatchery: 3, treasury: 2, training: 4, library: 5, workshop: 5, prison: 4, torture: 6 };
   let noGoldToast = 0;
   const roomOf = (x, z) => R.rooms().find(r => r.cells.some(c => c.x === x && c.z === z)) || null;
   const roomsOf = kind => R.rooms(kind);
   const lights = new Map();   // room id -> light
   const furniture = new Map();   // room id -> meshes
-  // a room's floor: the dungeon's flagstones in the room's colour, and a glowing trim round its edge (Dungeon Keeper's
+  // a room's floor: the dungeon's flagstones in the room's colour, and a glowing trim round its edge (the usual
   // rooms read at a glance by their tiles and border); one thin-instanced plane and one trim mesh per kind of room
   const roomDraw = new Map();   // kind -> { floor, trim, cells: [], edges: [] }
   function roomFloor(kind, cells) {
@@ -737,7 +737,7 @@ export default function (api) {
     const gr = grievance(c), pool = kind ? LINES[kind] : /wages/.test(gr) ? LINES.pay : /hatchery/.test(gr) ? LINES.hungry : /bed/.test(gr) ? LINES.sleep : /slapped/.test(gr) ? LINES.slap : LINES.general;
     await say(g, pick(pool), `You are unhappy in the keeper's dungeon (happiness ${Math.round(c.happy)} of 100). Complain about ${gr} in one short sentence, in your own words.`);
   }
-  const who = g => { const c = creature(g), cfg = api.getBrainConfig(g.id) || {}; return `You are ${g.id}, a ${KINDS[c?.kind]?.label || 'creature'} in a dungeon keeper's service. ${String(cfg.personality || '').slice(0, 200)} Your happiness is ${Math.round(c?.happy ?? 50)} of 100, your loyalty ${Math.round(c?.loyal ?? 50)}. Your wage is ${R.wageOf(g.id)} gold a pay day.`; };
+  const who = g => { const c = creature(g), cfg = api.getBrainConfig(g.id) || {}; return `You are ${g.id}, a ${KINDS[c?.kind]?.label || 'creature'} in an apprentice villain's service. ${String(cfg.personality || '').slice(0, 200)} Your happiness is ${Math.round(c?.happy ?? 50)} of 100, your loyalty ${Math.round(c?.loyal ?? 50)}. Your wage is ${R.wageOf(g.id)} gold a pay day.`; };
   async function say1(g, user, max = 50) {
     try {
       W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: 'keeper' } }));
@@ -1084,7 +1084,7 @@ export default function (api) {
     shaken: ['S-stop... let me think. Just make the kobold stop singing.', 'All right, that one stung. Metaphorically. Mostly.'],
     wavering: ['I... I don\'t know how much more of the lute I can take.', 'Please. Not the second verse. Anything but the second verse.'],
     tempted: ['You\'re... being nice to me? Is this a trick? Is the soup a trick?'],
-    suspicious: ['Kindness, from a dungeon keeper? I\'ll check that water for frogs.'],
+    suspicious: ['Kindness, from an apprentice villain? I\'ll check that water for frogs.'],
     broken: ['Fine! FINE! I\'ll talk!'],
     converted: ['...You know what? Your dungeon has better soup than Merrimoor. I\'m yours, keeper.'],
     own: ['What did I do?! I paid for that chicken!', 'This is a violation of my contract!', 'I\'ll work harder, I swear, just stop the wheel!'],
@@ -1095,7 +1095,7 @@ export default function (api) {
     let fallback = pick(LINES_T[mood] || LINES_T.defiant);
     if (r.broke && e.secret) fallback = `All right! All right! ${e.secret.fact.replace(/^\w/, c => c.toUpperCase())}. Now please, no more ${e.device === 'bard' ? 'lute' : e.device === 'wheel' ? 'spinning' : 'feathers'}.`;
     if (!brainUsable()) return { text: fallback, by: 'code' };
-    const who = s.hero ? `${g.id.replace(/_/g, ' ')}, a ${s.kind} of the village of Merrimoor, captured by an evil dungeon keeper` : `${g.id}, a ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} who works for the dungeon keeper and has been thrown into the torture chamber as a punishment`;
+    const who = s.hero ? `${g.id.replace(/_/g, ' ')}, a ${s.kind} of the village of Merrimoor, captured by an apprentice villain` : `${g.id}, a ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} who works for the keeper and has been thrown into the torture chamber as a punishment`;
     const sys = `You are ${who}. You are in the torture chamber on ${DEVICES[e.device].label}: you ${DEVICES[e.device].line.replace(/^is |^must /, '')}. This is a comic dark fantasy rated PG-13, like an old dungeon-management game: the devices are absurd (tickling, spinning, bad lute music), nobody bleeds, nothing is graphic or cruel. Stay in character and keep it funny.` +
       (s.hero ? ` What you dread most: ${s.fear}. Your mood now: ${r.mood}.` + (r.converted ? ' You have just given in completely: swear, grudgingly, to serve the keeper from now on.' : r.broke ? ` You have just broken. You MUST tell the keeper this, plainly, in your own words: ${e.secret.fact}.` : s.broke ? ' You already told the keeper your secret; you have nothing more to tell.' : ' You have NOT broken: do not reveal anything about Merrimoor, its lord, its plans or any secret. Refuse, boast, bargain, beg or whimper instead.') : ' You are frightened and outraged; you promise to work harder.') +
       ' Answer in one or two short sentences, spoken aloud. No stage directions, no asterisks, no narration.';
@@ -1398,7 +1398,7 @@ export default function (api) {
       return `You are ${g.name || g.id}, the kobold the keeper is speaking to: @ on the map, at column ${c}, row ${r}${facing ? `, facing ${facing}` : ''}.`; })() : 'The keeper wrote this order in the Mark box (no kobold in particular).';
     const unlocked = ROOM_KINDS.filter(k => mentor.unlocked(k));
     const past = (g && told.get(g.id)) || [];
-    const sys = `You are a kobold in a dungeon: you dig rock and claim rooms for the dungeon keeper, who gives you orders. You read the keeper's order against the map and decide exactly which squares to work. Answer with one JSON object only.`;
+    const sys = `You are a kobold in a dungeon: you dig rock and claim rooms for the keeper, who gives you orders. You read the keeper's order against the map and decide exactly which squares to work. Answer with one JSON object only.`;
     const user = `The dungeon (row numbers on the left, column numbers above; north is up, east is right):
 ${B.text}
 

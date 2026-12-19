@@ -1,4 +1,4 @@
-// keeper-mentor.js: the Headmaster, who teaches the keeper (Dungeon Keeper's first levels are its tutorial:
+// keeper-mentor.js: the Headmaster, who teaches the keeper (the first levels are the tutorial:
 // one lesson at a time, set off by what the player has done, never stopping the game). The lessons are the
 // scenario's ("keeper": { "lessons": [...] }) and run by code, so they work with no model at all; with a model
 // the Headmaster also answers questions, remarks on what happens, and writes the report card.
@@ -10,7 +10,7 @@
 //   start: { raid: { count, who, name, hp, announce } }, hint, after: seconds to wait first }
 // "done" and goal's {braces}: a stat name, a dotted one (rooms.treasury) and a comparison, joined by && or ||:
 //   "veinsDug >= 2", "rooms.lair >= 9 && creatures >= 1", "lordDown". No code from the scenario is run.
-export const PERSONA = 'You are the Headmaster of the Academy of Malice: an ancient, dry, sardonic schoolmaster of evil who trains apprentice dungeon keepers. You grade, scold, and now and then grudgingly praise. Dark humour, never cruel to the player, never more than PG-13. You call the player "apprentice". Never break character, never mention being an AI, never use lists or stage directions.';
+export const PERSONA = 'You are the Headmaster of the Academy of Malice: an ancient, dry, sardonic schoolmaster of evil who trains apprentice villains. You grade, scold, and now and then grudgingly praise. Dark humour, never cruel to the player, never more than PG-13. You call the player "apprentice". Never break character, never mention being an AI, never use lists or stage directions.';
 
 // ---- the tiny condition language (no eval)
 function val(stats, path) { return String(path).split('.').reduce((o, k) => (o == null ? undefined : o[k]), stats); }

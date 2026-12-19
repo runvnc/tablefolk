@@ -29,7 +29,7 @@ export default function (api) {
     effects:    { kindle(g, value, target, how, ctx) { return 'it flares up'; } },
     behaviours: { hammer: { on: 'tablefolk-player-turn', run(g) {} } },
     steps:      { refuel(g, step, ctx) { return { done: true, ms: 3000 }; } },
-    // God / Dungeon Keeper play (below, "Powers, resources, designations, demands, weather")
+    // God and dungeon play (below, "Powers, resources, designations, demands, weather")
     designations: { shrine_ground: { label: 'shrine ground', shape: 'rect', work: { paint: 'flagstone' } } },
     powers:     { bread_gift: { label: 'Gift of bread', icon: '🍞', cost: { favour: 3 }, target: 'character', run(t, ctx) { api.give(t.who, 'bread', 2); return 'Two loaves appear.'; } } },
     resources:  { favour: { label: 'Favour', icon: '✨', start: 10, max: 60, perHour: (v, ctx) => 1 + 0.5 * (ctx.groups.faithful || 0) } },
@@ -51,7 +51,7 @@ export default function (api) {
 | `effects` | `(g, value, target, how, ctx)` | an effect any skill entry can list (`{"kindle": 3}`); return a string to add to the result line. `target`: `{ who, thing, kind, pos }`. |
 | `behaviours` | `{ on: '<event>', run(g) }` | a routine run on a game event for characters whose role or skill lists it. |
 | `steps` | `(g, step, ctx)` | a job step kind (`{"refuel": true}` in a job's `steps`). Return `{ busy, ms }` (still at it), `{ done, ms, worked }`, `{ skip }`, `{ fail: "why" }` or `{ need: { item, n } }` (out of something: the job's fallbacks). `ctx`: `{ state, job, setDoing(text), goTo(x, z, label), goDo(thing, line), runLine(line), things(kind), nearest(list), count(item) }`. |
-| `designations`, `powers`, `resources`, `demands`, `weather` | objects | God / Dungeon Keeper play: new mark kinds with their work, player-side actions with a cost and a target, named world variables on a HUD, demand templates, weather kinds ([below](#powers-resources-designations-demands-weather)). All but `powers` may also be data in `tablefolk.json`. |
+| `designations`, `powers`, `resources`, `demands`, `weather` | objects | God and dungeon play: new mark kinds with their work, player-side actions with a cost and a target, named world variables on a HUD, demand templates, weather kinds ([below](#powers-resources-designations-demands-weather)). All but `powers` may also be data in `tablefolk.json`. |
 | `dispose` | `()` | the scenario that loaded the package has ended: remove what you made that is not part of the map (lights, particles). Listeners and timers made with `api.on` / `api.every` are removed for you. |
 
 A module is called once per scenario that loads its package (the file is
@@ -336,7 +336,7 @@ and `sound`. Start one from the scenario: `"triggers": [{ "on": "start",
 
 ## Powers, resources, designations, demands, weather
 
-The foundations for God / Dungeon Keeper play are in the game; what a
+The foundations for God and dungeon play are in the game; what a
 particular game adds (its powers, plagues, blights, weather, sacrifices,
 belief rules, lair rooms) is content in a package. `packages/hearth-spirit/`
 uses one of each below (its `README.md`); `scenarios/hearth-spirit.json`

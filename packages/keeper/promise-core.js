@@ -315,7 +315,7 @@ export const same = (a, b) => !!a && !!b && a.act === b.act && (a.place || '') =
 // ---------------------------------------------------------------- words code cannot read: a model fills the same record
 export function modelPrompt(text, ctx = {}) {
   const places = (ctx.places || []).filter(p => !p.missing).map(p => p.id), people = (ctx.people || []).map(p => p.id);
-  return [{ role: 'system', content: 'You sort what a dungeon keeper says to one of their creatures into one JSON object. Answer with the JSON only.' },
+  return [{ role: 'system', content: 'You sort what an apprentice villain says to one of their creatures into one JSON object. Answer with the JSON only.' },
     { role: 'user', content: `Places: ${places.join(', ')}.\nPeople: ${people.join(', ') || 'nobody else'}.\nThings lying about: food, ${(ctx.things || []).join(', ') || 'nothing'}.
 
 "act" is one of:

@@ -1,4 +1,4 @@
-// keeper-rules-test.mjs: the Dungeon Keeper rules (packages/keeper/keeper-core.js) with no game.
+// keeper-rules-test.mjs: the dungeon game's rules (packages/keeper/keeper-core.js) with no game.
 //   node tools/keeper-rules-test.mjs
 import { createKeeper, stanceOf, vote, KINDS, RULES, heroParty, musterReady, RAID } from '../packages/keeper/keeper-core.js';
 let fails = 0, n = 0;

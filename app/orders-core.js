@@ -1,4 +1,4 @@
-/* orders-core.js -- the rules behind God / Dungeon Keeper style play, with no
+/* orders-core.js -- the rules behind God and dungeon style play, with no
  * game in them: designations as a job board, demands (decrees, quests) and
  * their lifecycle, groups of characters, standing orders from words, and
  * resources. The game wires them in designate.js (marks, workers, the ghost

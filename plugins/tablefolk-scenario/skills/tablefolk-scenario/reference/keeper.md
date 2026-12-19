@@ -1,6 +1,6 @@
 # The Keeper game (`packages/keeper`)
 
-A Dungeon Keeper game made only of content on the God / Dungeon Keeper
+A dungeon management game made only of content on the God and dungeon
 foundations ([api.md](api.md#powers-resources-designations-demands-weather),
 [living.md](living.md#marks-orders-and-demands-the-players-say)), the dungeon
 twin of the God game ([god.md](god.md)). `scenarios/keeper-lair.json` ("The

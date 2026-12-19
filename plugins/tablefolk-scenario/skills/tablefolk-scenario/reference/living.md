@@ -452,7 +452,7 @@ walk-in world has no bar and M does nothing; `"commands": false` hides it in
 any world (and lets a walk-in world run interact-only), `"commands": true`
 shows it in any world.
 
-God and Dungeon Keeper style play on the same village: the player marks work
+God and dungeon style play on the same village: the player marks work
 on the map, gives standing orders and makes demands, and the characters carry
 them out by code (with no model at all) or, above rails, choose to. The power
 bar at the bottom holds **Mark** (M), **Orders** and the powers a package adds;

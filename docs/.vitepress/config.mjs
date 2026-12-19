@@ -47,7 +47,7 @@ export default defineConfig({
   base: '/docs/',
   cleanUrls: true,
   // internal planning notes stay in the repository
-  srcExclude: ['README.md', 'LAUNCH-PLAN.md', 'REQUESTS.md', 'KEEPER-PLAN.md'],
+  srcExclude: ['README.md', 'LAUNCH-PLAN.md', 'REQUESTS.md'],
   // chapters also link to repository files by name; they are not pages
   ignoreDeadLinks: true,
   markdown: {

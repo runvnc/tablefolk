@@ -34,7 +34,7 @@
  *   effects:    { name(g, value, target, how) {} }                      (skills' effect lists)
  *   uses:       { name(thing, who, ctx) { return true } }               (an item's "use": "name")
  *   threats:    { kind(c, ctx) { return true } }                       (a threat kind's behaviour, threats.js)
- *   designations, powers, resources, demands, weather: God / Dungeon Keeper play (designate.js, powers.js,
+ *   designations, powers, resources, demands, weather: God and dungeon play (designate.js, powers.js,
  *               orders.js, weather.js); all but powers may also be data in tablefolk.json
  * reset() (scenario.js, before a scenario's packages load) forgets what the
  * last scenario's packages brought: items, jobs, uses, threat kinds,
@@ -140,7 +140,7 @@
       // the nearest free, walkable cell to (x, z) within r cells, or null
       freeCell: (x, z, r = 4) => { for (let d = 0; d <= r; d++) for (let dx = -d; dx <= d; dx++) for (let dz = -d; dz <= d; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== d) continue; const cx = Math.round(x) + dx, cz = Math.round(z) + dz; if (cellPassable(cx, cz) && !occupantAt(cx, cz, null)) return { x: cx, z: cz }; } return null; },
       vec: (x, y, z) => new BABYLON.Vector3(x, y, z), scene: state.scene, BABYLON: window.BABYLON,
-      // God / Dungeon Keeper play (api.md "Powers, resources, designations, demands, weather"):
+      // God and dungeon play (api.md "Powers, resources, designations, demands, weather"):
       // a button on the power bar (removed with the scenario); a resource's value (and a change to it)
       bar: { add: b => window.tablefolkBar?.add({ ...b, from: b.from || 'package' }), remove: id => window.tablefolkBar?.remove(id) },
       resource: (name, delta) => delta == null ? window.tablefolkResources?.get(name) : window.tablefolkResources?.add(name, +delta || 0),
@@ -244,7 +244,7 @@
           catch (e) { warnings.push(`package ${m.id}: ${e.message}`); }
         }
       }
-      // God / Dungeon Keeper play, in data: designation kinds (designate.js), resources (powers.js), weather kinds (weather.js), demand templates (orders.js)
+      // God and dungeon play, in data: designation kinds (designate.js), resources (powers.js), weather kinds (weather.js), demand templates (orders.js)
       dataExtensions(m, m.id, warnings);
       // templated lines (chatter.js): { "sale": [...], "raid": { "gruff": [...] } }
       if (m.lines && typeof m.lines === 'object') window.tablefolkChatter?.add(m.lines, m.id);

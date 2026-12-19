@@ -1,5 +1,5 @@
 /* powers.js -- the player's action bar, named resources on a small HUD, and
- * powers: player-side actions packages declare (God / Dungeon Keeper play).
+ * powers: player-side actions packages declare (God and dungeon play).
  *
  * The bar (#powerBar, bottom middle): buttons the game and packages add.
  * Core puts "Mark" there (designate.js) and "Orders" (orders.js), shown only in a God / command-style

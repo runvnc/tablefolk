@@ -1,4 +1,4 @@
-// keeper-raid-sim.mjs: hero raids on a Dungeon Keeper dungeon, simulated with no game (packages/keeper/keeper-core.js
+// keeper-raid-sim.mjs: hero raids on a dungeon, simulated with no game (packages/keeper/keeper-core.js
 // supplies the hero party, the kinds and the tactics' numbers). A line from the hero gate (0) past the heart (20):
 // creatures and kobolds start about their rooms, heroes walk in, everyone strikes as the game does (combat.js: a blow every
 // 1.5 s within reach, 15% miss, a 35% chance of +1). Two policies:

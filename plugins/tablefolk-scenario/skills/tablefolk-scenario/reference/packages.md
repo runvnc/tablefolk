@@ -123,7 +123,7 @@ Every section is optional; paths are relative to the file.
   asking for and sharing food, an intruder told off), added to the shared
   pools ([living.md](living.md#spoken-life-templated-lines)); a job's own
   `lines` come first.
-- `designations`, `resources`, `weather`, `demands`: God / Dungeon Keeper
+- `designations`, `resources`, `weather`, `demands`: God and dungeon
   play in data: mark kinds with their work, named world variables on a
   HUD, weather kinds on top of the core's, demand templates; a module adds
   the same with code, and `powers` (player-side actions on the power bar)
@@ -138,7 +138,7 @@ back, a `picker` job and a `crows` threat (used by `scenarios/hearthvale.json`);
 `README.md` walks through it); `packages/hearth-spirit/` is the God-play
 example (`scenarios/hearth-spirit.json`); `packages/god/` is a whole God game
 (`scenarios/god-village.json`, [god.md](god.md)); `packages/keeper/` a whole
-Dungeon Keeper game (`scenarios/keeper-lair.json`, [keeper.md](keeper.md));
+dungeon management game (`scenarios/keeper-lair.json`, [keeper.md](keeper.md));
 `packages/homestead/` is living off the land for living worlds: thirst and
 water, foraging, planting, game for hunters, crafting and brewing
 (`scenarios/thornfield.json`, [homestead.md](homestead.md)).

@@ -1,4 +1,4 @@
-// keeper-core.js: the Dungeon Keeper game's rules with no game in them: creatures and what draws them,
+// keeper-core.js: the dungeon game's rules with no game in them: creatures and what draws them,
 // happiness and loyalty, wages and pay day, training levels, research and the workshop, the creature
 // council's vote, the dungeon heart. keeper.js wires them into the game; tools/keeper-rules-test.mjs runs
 // them in Node.

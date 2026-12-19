@@ -1,5 +1,5 @@
 // keeper-torture.js: the torture chamber's rules with no game in them (keeper.js wires them in; tools/keeper-torture-test.mjs
-// runs them in Node). Dungeon Keeper's chamber, PG-13: the devices are slapstick (the Tickle Rack, the Feather Wheel,
+// runs them in Node). A comic chamber, PG-13: the devices are slapstick (the Tickle Rack, the Feather Wheel,
 // the Bard), nobody bleeds, and what matters is what a prisoner says.
 //
 //   tacticOf(words)                       -> 'threaten' | 'bribe' | 'flatter' | 'reason' | 'mock' | 'kind' | 'ask' | null
