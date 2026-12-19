@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// beside-test.mjs: the game's frames while a local AI server on the same graphics card is idle and while it writes
+// (2026-12-19). A test machine only. Run it ON the box (frames and the server's clock without a tunnel):
+//   node tools/qa/beside-test.mjs --run=off                                         the game alone (stop the server first)
+//   node tools/qa/beside-test.mjs --run=on --url=http://127.0.0.1:8080/v1 --model=m the server idle, then writing
+//     [--cdp=9223] [--world=keeper-lair] [--gfx=high] [--seconds=20] [--size=1920x1080]
+// Prints one JSON line a phase: frames a second, frame time p50 / p95 / worst, graphics memory (peak of the phase, MiB,
+// the whole card), and for "writing": tokens a second, first token, over back-to-back game prompts.
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../browser-test/x.js'))('playwright-core');
+const arg = (k, d = null) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
+const SECONDS = +arg('seconds', 20), [W, H] = arg('size', '1920x1080').split('x').map(Number), URL0 = arg('url'), sleep = ms => new Promise(r => setTimeout(r, ms));
+const vram = () => +execFileSync('nvidia-smi', ['--query-gpu=memory.used', '--format=csv,noheader,nounits']).toString().trim().split('\n')[0];
+const b = await chromium.connectOverCDP('http://127.0.0.1:' + arg('cdp', '9223')), ctx = b.contexts()[0], page = await ctx.newPage();
+for (const p of ctx.pages()) if (p !== page) await p.close().catch(() => {});
+await page.setViewportSize({ width: W, height: H });
+const errors = []; page.on('pageerror', e => errors.push(String(e).slice(0, 160)));
+await page.addInitScript(() => { try { localStorage.setItem('tablefolkTtsEnabled', '0'); } catch {} });
+// (the game has no brain of its own here: what is measured is the drawing beside the server, with the server's work set by this script)
+await page.goto(`http://localhost:8000/app/?model=none&play=1&intro=0&gfx=${arg('gfx', 'high')}&scenario=../scenarios/${arg('world', 'keeper-lair')}.json&t=${Date.now()}`);
+await page.waitForFunction(() => window.TABLEFOLK_SCENE_READY && window.TABLEFOLK_STATE?.characters?.length, null, { timeout: 150000 });
+await sleep(12000);
+async function phase(name, work = null) {
+  let peak = vram(), on = true; const watch = (async () => { while (on) { peak = Math.max(peak, vram()); await sleep(500); } })();
+  const busy = work ? work(() => on) : null; if (work) await sleep(1500);
+  const f = await page.evaluate(async S => { const a = []; let last = performance.now(); const end = last + S * 1000; await new Promise(done => { const t = n => { const now = performance.now(); a.push(now - last); last = now; now < end ? requestAnimationFrame(t) : done(); }; requestAnimationFrame(t); }); a.sort((x, y) => x - y); const q = p => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1); return { fps: +(a.length / S).toFixed(1), p50: q(.5), p95: q(.95), worst: q(1), over50: a.filter(x => x > 50).length }; }, SECONDS);
+  on = false; await watch; const w = await busy;
+  console.log(JSON.stringify({ phase: name, world: arg('world', 'keeper-lair'), gfx: arg('gfx', 'high'), size: `${W}x${H}`, ...f, vramPeak: peak, ...(w || {}) }));
+}
+const write = async on => {   // one answer after another, the length of a game turn's prompt, 160 tokens each
+  const { readFileSync } = await import('node:fs'), m = readFileSync(new URL('../../app/agency.js', import.meta.url), 'utf8').match(/const BUSY_SYS = (\[[\s\S]*?\n  \])\.join/), rules = Function('return ' + m[1])().join('\n');
+  const firsts = [], rates = []; let n = 0, bad = 0;
+  while (on()) {
+    const t0 = performance.now(); let first = null, last = null, count = 0, usage = null;
+    try {
+      const r = await fetch(URL0 + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000), body: JSON.stringify({ model: arg('model'), stream: true, stream_options: { include_usage: true }, max_tokens: 160, temperature: .7, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'system', content: rules }, { role: 'user', content: `Day ${++n}. A traveller asks: "Tell me the whole story of number ${n * 37} on your list of troubles." Answer in eight sentences.` }] }) });
+      const dec = new TextDecoder(); let buf = '';
+      for await (const part of r.body) { buf += dec.decode(part, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; const d = JSON.parse(l.slice(5)); if (d.usage) usage = d.usage; if (d.choices?.[0]?.delta?.content) { first ??= performance.now() - t0; last = performance.now() - t0; count++; } } }
+      const toks = usage?.completion_tokens || count; if (first != null && last > first) { firsts.push(first); rates.push(toks / ((last - first) / 1000)); }
+    } catch (e) { bad++; if (bad > 3) break; }
+  }
+  const med = a => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  return { answers: rates.length, failed: bad, tokS: +(med(rates) || 0).toFixed(1), firstMs: Math.round(med(firsts) || 0) };
+};
+if (arg('run') === 'off') await phase('game alone');
+else { await phase('server idle'); await phase('server writing', write); await phase('server idle again'); }
+if (errors.length) console.log('page errors:', errors.slice(0, 5));
+await page.close(); await b.close(); process.exit(0);

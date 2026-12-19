@@ -198,7 +198,7 @@ async function viaPage(port) {   // the game page's own client (window.tablefolk
       for await (const c of r) { const x = c.choices?.[0]?.delta?.content || ''; if (x && first == null) first = performance.now() - t0; text += x; } })();
     await Promise.race([go, new Promise((_, no) => setTimeout(() => no(new Error('90 s')), 90000))]);
     return { text, first, ms: performance.now() - t0 };
-  }, [msgs, s]);
+  }, [msgs, { max: s.max, t: s.t }]);
   ask.close = () => b.close();
   ask.probe = () => page.evaluate(() => window.tablefolkAgency.probe.run({ force: true }));   // the game's own capability check, for comparison
   ask.brain = await page.evaluate(() => window.tablefolkBrainInfo?.()?.key); return ask;
