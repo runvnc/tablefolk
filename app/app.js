@@ -56,7 +56,7 @@ function npcLineNotForPlayer(s){
 // The player's log: a character turning to face somewhere stays out (the
 // dev log keeps it: ?dev=1, the console); the same action line again
 // ("thistle stirs the cauldron") becomes one line with a count (x8).
-function log(s){ try{ const t=(window.tablefolkLogTail||=[]); t.push(new Date().toTimeString().slice(0,8)+' '+s); if(t.length>400) t.splice(0,t.length-400); }catch{} if(/^[\w-]+: facing \w+$/.test(s) && !window.TABLEFOLK_DEV){ console.debug('[log]',s); return; } try{ window.tablefolkPlay?.remember(s); }catch{} const box=document.getElementById('log'); const am=/^([\w-]+): \1 /.test(s), same=am && [...box.children].slice(0,5).find(d=>d.dataset.base===s); if(same){ const n=(+same.dataset.n||1)+1; same.dataset.n=n; same.textContent=s+' (x'+n+')'; box.prepend(same); return; } const div=document.createElement('div'); div.className='logline'; div.textContent=s; div.dataset.base=s; box.prepend(div); while(box.children.length>10) box.lastChild.remove(); try{ const muted=(window._tablefolkLogToastMuteUntil&&performance.now()<window._tablefolkLogToastMuteUntil)||s.startsWith('selected ')||(!window.TABLEFOLK_DEV && (ENGINE_LINE.test(s)||npcLineNotForPlayer(s))); if(!muted) window.tablefolkToast?.(s.length>180?s.slice(0,177)+'…':s,{type:'info'}); }catch{} }
+function log(s){ try{ const t=(window.tablefolkLogTail||=[]); t.push(new Date().toTimeString().slice(0,8)+' '+s); if(t.length>400) t.splice(0,t.length-400); }catch{} if(/^[\w-]+: facing \w+$|sending \d+ messages to LLM| brain -> |^v\d+\.\d+ loaded|raw call after/.test(s) && !window.TABLEFOLK_DEV){ console.debug('[log]',s); return; } try{ window.tablefolkPlay?.remember(s); }catch{} const box=document.getElementById('log'); const am=/^([\w-]+): \1 /.test(s), same=am && [...box.children].slice(0,5).find(d=>d.dataset.base===s); if(same){ const n=(+same.dataset.n||1)+1; same.dataset.n=n; same.textContent=s+' (x'+n+')'; box.prepend(same); return; } const div=document.createElement('div'); div.className='logline'; div.textContent=s; div.dataset.base=s; box.prepend(div); while(box.children.length>10) box.lastChild.remove(); try{ const muted=(window._tablefolkLogToastMuteUntil&&performance.now()<window._tablefolkLogToastMuteUntil)||s.startsWith('selected ')||(!window.TABLEFOLK_DEV && (ENGINE_LINE.test(s)||npcLineNotForPlayer(s))); if(!muted) window.tablefolkToast?.(s.length>180?s.slice(0,177)+'…':s,{type:'info'}); }catch{} }
 function pickRandom(a){ return a[Math.floor(Math.random()*a.length)] }
 function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
 // Dev escape hatch: ?norender=1 skips the render loop entirely (animate() and
@@ -6222,6 +6222,17 @@ function updateFirstPersonButton(){
   b.querySelector('span')&&(b.querySelector('span').textContent=state.firstPerson?'overview':'first person');
 }
 // Player chat appears as a bubble over the avatar (no voice, no history).
+// the answer also stands in the chat box, where the player is looking: over the head it fades to a small tab, and the
+// speaker may be off screen (a first player opened Messages to learn they had been answered, QA 2026-12-19)
+const ANSWER={from:null,until:0};
+window.addEventListener('tablefolk-player-chat',e=>{ ANSWER.from=e.detail?.agentId||null; ANSWER.until=performance.now()+60000; const el=document.getElementById('chatAnswer'); if(el) el.hidden=true; });
+window.addEventListener('tablefolk-say',e=>{
+  const d=e.detail||{}; if(!d.voiced || d.agentId!==ANSWER.from || performance.now()>ANSWER.until || !d.text.trim()) return;
+  let el=document.getElementById('chatAnswer');
+  if(!el){ const dock=document.getElementById('chatDock'), row=document.getElementById('chatInput')?.parentElement; if(!dock||!row) return; el=document.createElement('div'); el.id='chatAnswer'; el.setAttribute('aria-live','polite'); (row.parentElement===dock?dock:row.parentElement).insertBefore(el,row); }
+  const who=document.createElement('b'); who.textContent=d.agentId+': '; el.replaceChildren(who,d.text.slice(0,280)); el.hidden=false;
+  clearTimeout(ANSWER.t); ANSWER.t=setTimeout(()=>{ el.hidden=true; },Math.max(15000,d.text.length*120));
+});
 window.addEventListener('tablefolk-player-chat',e=>{
   const g=state.playerAvatar, to=state.characters.find(c=>c.id===e.detail?.agentId);
   if(to && g){ to._heard={who:g,at:performance.now()}; if(!to.turnMove) faceToward(to,g); faceToward(g,to,4000); }

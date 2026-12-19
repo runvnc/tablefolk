@@ -802,3 +802,5 @@ body.user-mode #playerHp { font-size:11px; }
 body.user-mode.gfx-fine #tfGfxBadge { display:none !important; }
 /* the model's download line never covers the load button or pushes the controls off the bar (the card below says it all) */
 body.user-mode #topBar #brainStatus { max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+#chatAnswer { margin: 4px 0 6px; padding: 6px 9px; border-radius: 9px; background: rgba(255, 233, 180, .12); color: #f6ead0; font: 500 13px/1.35 system-ui, sans-serif; max-height: 74px; overflow: auto; }
+#chatAnswer[hidden] { display: none; }

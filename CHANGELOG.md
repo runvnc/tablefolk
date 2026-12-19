@@ -14,6 +14,8 @@ skill (internals); `git log` has every commit.
 - "plan it" and kobolds build the room that was asked for when the small model answers with plain digging (a treasury became 9 squares of rock). Standing orders know heroes and named attackers ("when a hero comes, grub and yip attack him", "everyone attack"). Room floors keep their colour in bright light.
 - The dungeon is always night, with enough soft light to read it (`"lightHour": 23`, the new `"nightFill"`).
 - From the breaker's run: kobolds no longer give up on rock because somebody stands in the only place to dig from (digs stalled for minutes); "don't dig" and "stop digging" take marks off instead of adding them; 40 by 40 and bedrock are refused with the reason; the same order twice is one mark; calling off a room's digging calls off the room; the Mark bar's counts follow the work; the Headmaster answers common questions without a model.
+- Digs that stalled for minutes, the real cause: "arrived" meant within 1.6 squares of the spot, so a kobold standing diagonally never touched the rock and gave the square up. It walks right up to it now.
+- What a character answers also stands in the chat box for a while; technical lines (model calls, versions) stay out of the messages; the Mark bar keeps clear of the chat box; an insult to a kobold is not read as a dig order.
 
 ## 2026-12-18
 

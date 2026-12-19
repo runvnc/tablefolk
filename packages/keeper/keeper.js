@@ -416,7 +416,11 @@ export default function (api) {
   const digging = new Map();   // kobold id -> { k, hits }
   const slapped = new Map();   // id -> until (game minute)
   const quick = (g, ms) => (slapped.get(g.id) || 0) > gm() ? Math.round(ms * .45) : ms;
-  async function goNear(g, ctx, c, label) { const st = standFor(g, c.x, c.z) || c; const r = await ctx.goTo(st.x, st.z, label); if (r.fail) return r; return r.done ? null : { busy: true, ms: r.ms || 1500 }; }
+  async function goNear(g, ctx, c, label) { const st = standFor(g, c.x, c.z) || c; const r = await ctx.goTo(st.x, st.z, label); if (r.fail) return r; if (!r.done) return { busy: true, ms: r.ms || 1500 };
+    // (goTo is satisfied 1.6 squares from the spot: from a diagonal one the rock was still out of reach, and the dig
+    // failed three times from the same place and was given up, QA 2026-12-19: walk right onto it)
+    if (near1(g, c) || (Math.round(posOf(g).x) === st.x && Math.round(posOf(g).z) === st.z)) return null;
+    return K()?.walkTo?.(g, st.x, st.z) ? { busy: true, ms: Math.min(9000, (g.turnMove?.dur || .6) * 1000 + 250) } : { fail: `no way to ${label}` }; }
   function dug(x, z, g) {
     const b = wallAt(x, z); if (b) { try { W.tablefolk.disposeWorldObject(b); } catch {} api.state.blocks = api.state.blocks.filter(m => m !== b); api.state.props = api.state.props.filter(m => m !== b); }
     const k = key(x, z), gold = veins.has(k); rock.delete(k); veins.delete(k);
@@ -1374,13 +1378,15 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
         if (r.error) why = r.error; else { dig = r.dig || []; room = r.room || null; }
       }
     }
-    const reply = String(o.reply || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+    const reply = String(o.reply || '').replace(/(the |some |those |these )?\$ ?(signs?|marks?|symbols?|squares?)/gi, (m, a) => (a || '') + 'glittering rock').replace(/\s+/g, ' ')   // (the map's own marks are not for the player)
+     .trim().slice(0, 240);
     return { dig, room, reply, onlyMe: !!g && (!!o.only_me || w0?.act === 'from_me' || w0?.near === 'me'), why, asked: !!w0 };
   }
   // the model's squares -> marks (the same as code's orders: a room on rock waits for its digging)
   function applyModelOrder(g, text, r) {
     const D = W.tablefolkDesignate, made = [];
     const label = r.room ? `${r.room.kind} ${r.room.cells.length} squares` : `dig ${r.dig.length} square${r.dig.length > 1 ? 's' : ''}`;
+    const same = r.dig.length ? already('dig', r.dig) : r.room && already(r.room.kind, r.room.cells); if (same) return { text: label, made: [same], again: true, room: r.room };
     if (r.dig.length) made.push(D.add({ kind: 'dig', cells: r.dig, priority: r.onlyMe ? 5 : 4, by: 'player', text: r.room ? `dig out the ${r.room.kind}` : `${label}: ${String(text).slice(0, 40)}`, ...(r.onlyMe ? { who: [g.id] } : {}) }));
     if (r.room) {
       const onFloor = r.room.cells.filter(c => !isRock(c.x, c.z));
@@ -1396,8 +1402,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   // the heart, QA 2026-12-19). Code reads the words itself then.
   function misread(r, text) {
     if (!r || !isOrder(text)) return false;
-    if (!r.dig.length && !r.room) return !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
     const want = parseOrder(text, { places: planMap().places }); if (want?.error) return true;   // bedrock, 40 by 40: code says why not
+    if (!r.dig.length && !r.room) return !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
     return want?.act === 'room' && r.room?.kind !== want.kind;
   }
   async function orderFrom(g, text) {
@@ -1443,7 +1449,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     const g = byId(d.agentId);
     if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
     // (a strong model also gets what follows an order to the same kobold within two minutes: "no, the other wall")
-    const followOn = g && brainReads() && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);
+    const followOn = g && brainReads() && /\b(no|not|wrong|other|there|here|left|right|north|south|east|west|instead|more|bigger|smaller|wider|longer|further|also|too|again|same|yes|that|this)\b/i.test(d.text) && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);
     const off = g && isImp(g) ? callOff(d.text) : null;
     if (off) { d.claimed = true; api.say(g, off.n ? pick(['Picks down, keeper. That mark is gone.', 'As you say: we leave it be.']) : 'We won\'t, keeper.', true); return; }
     if (!g || !isImp(g) || !(isOrder(d.text) || followOn)) return;
@@ -1581,15 +1587,15 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   }
   if (!document.getElementById('tfKeeperCss')) {
     const css = document.createElement('style'); css.id = 'tfKeeperCss';
-    css.textContent = `#tfPickBar .keeperPanel{display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto;min-width:min(720px,90vw)}
+    css.textContent = `#tfPickBar .keeperPanel{display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto;min-width:min(720px,100%)}
 #tfPickBar .ktabs{display:flex;gap:6px;align-items:center}#tfPickBar .keeperPanel button{flex:0 0 auto;width:auto}
 #tfPickBar .kp{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:4px 6px;border-radius:9px;background:rgba(255,255,255,.05);font-weight:500}
 #tfPickBar .kp i{opacity:.75;font-style:normal;font-size:11.5px}#tfPickBar .kp small{opacity:.8}
 #tfPickBar .kp .bar{display:inline-block;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}#tfPickBar .kp .bar span{display:block;height:100%}
 html.keeper-game #powerBar{left:12px;transform:none;bottom:12px;flex-wrap:wrap;max-width:min(760px,calc(100vw - 420px));overflow:visible;justify-content:flex-start}
 html.keeper-game #powerBar button{flex:0 0 auto;min-width:50px;padding:3px 5px;font-size:10.5px}html.keeper-game #powerBar button .ic{font-size:17px}
-html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content:flex-start;max-width:min(900px,calc(100vw - 24px))}
-@media (max-width:760px){html.keeper-game #powerBar{max-width:calc(100vw - 24px);flex-wrap:nowrap;overflow-x:auto;bottom:150px}html.keeper-game #tfPickBar{bottom:222px}#tfPickBar .keeperPanel{max-height:40vh;min-width:0}}`;
+html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content:flex-start;max-width:min(900px,calc(100vw - 424px))}
+@media (max-width:760px){html.keeper-game #powerBar{max-width:calc(100vw - 24px);flex-wrap:nowrap;overflow-x:auto;bottom:150px}html.keeper-game #tfPickBar{bottom:222px;max-width:calc(100vw - 24px)}#tfPickBar .keeperPanel{max-height:40vh;min-width:0}}`;
     document.head.appendChild(css);
   }
   const hooks = { urgent, options };
