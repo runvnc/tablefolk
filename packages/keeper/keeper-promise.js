@@ -408,7 +408,7 @@ export function createPromises({ api, game }) {
       const has = of(g).length > 0; if (g !== hover && !(has && api.state.selected === g)) continue;
       seen.add(g.id); let el = tags.get(g.id);
       if (!el) { el = document.createElement('div'); el.className = 'kpTag'; el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('button')) callOff(g.id); }); document.body.appendChild(el); tags.set(g.id, el); }
-      const c = R.get(g.id), html = `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br><span>${esc(g._job?.doing || 'idle')}</span>` + (has ? `<br><span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
+      const c = R.get(g.id), html = `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br>` + (has && g._job?.doing === describe(of(g)[0], ctxFor(g), 'ing') && of(g).length < 2 ? '' : `<span>${esc(g._job?.doing || 'idle')}</span>${has ? '<br>' : ''}`) + (has ? `<span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
       if (el._html !== html) el.innerHTML = el._html = html;
       const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1; el.style.left = Math.round(p.x) + 'px'; el.style.top = Math.round(p.y + 10) + 'px';
     }
