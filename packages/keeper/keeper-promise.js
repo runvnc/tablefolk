@@ -79,13 +79,15 @@ export function createPromises({ api, game }) {
     for (const c of list.slice(0, tries)) if (route(g, c)) return c;
     return null;
   }
+  // (someone on the way somewhere: where they are going, or a follower only ever reaches where they were)
+  const bound = o => { const e = o.turnMove?.end; return e ? { x: e.x, z: e.z } : posOf(o); };
   // the square to stand on for a task, or null: no way there
   function postFor(g, t) {
-    if (t.who) { const c = t.who === 'me' ? lookAt() : posOf(byId(t.who) || g); return free(g, t.who === 'me' ? [{ x: c.x, z: c.z }, ...around(c, 3)] : around(c, 1).concat(around(c, 2)), c); }
+    if (t.who) { const c = t.who === 'me' ? lookAt() : bound(byId(t.who) || g); return free(g, t.who === 'me' ? [{ x: c.x, z: c.z }, ...around(c, 3)] : around(c, 1).concat(around(c, 2)), c); }
     if (t.at) return free(g, [t.at, ...around(t.at, 2)], t.at);
     const cs = cellsOf(t.place); return cs.length ? free(g, cs) : null;
   }
-  const centreOf = t => t.who && t.who !== 'me' ? posOf(byId(t.who) || { root: { position: heart() } }) : t.at || (t.who === 'me' ? lookAt() : middle(cellsOf(t.place)) || heart());
+  const centreOf = t => t.who && t.who !== 'me' ? (byId(t.who) ? bound(byId(t.who)) : heart()) : t.at || (t.who === 'me' ? lookAt() : middle(cellsOf(t.place)) || heart());
 
   // ---------------------------------------------------------------- can it, and will it
   // -> null (yes) or the reason, as words the creature can say after "I can't" ("there is no library yet")
@@ -304,7 +306,7 @@ export function createPromises({ api, game }) {
     const c = centreOf(t);
     if (raid.length && t.act !== 'go') { const foe = foeNear(raid, posOf(g), 2) || foeNear(raid, c, t.act === 'follow' ? 4.5 : FIGHT_R); if (foe) return hit(g, s, foe, `, ${text}`); }
     if (moving) {
-      const far = dist(posOf(g), c); if (far > 2.4 || !t.post && far > 1.6) { t.post = postFor(g, t); if (!t.post) { if (++t.fails >= 6) giveUp(g, t, `I can find no way to ${label}`); return { ms: 2000 }; } doing(g, s, text); return (await walk(g, s, t, t.post, label)) || { ms: 900 }; }
+      const far = dist(posOf(g), c); if (far > 2.4 || !t.post && far > 1.6) { t.post = postFor(g, t); if (!t.post) { if (++t.fails >= 6) giveUp(g, t, `I can find no way to ${label}`); return { ms: 2000 }; } doing(g, s, text); const w = await walk(g, s, t, t.post, label); return { ms: Math.min(900, w?.ms || 900) }; }
       doing(g, s, text); if (!g.turnMove) face(g, t.act === 'guard' ? c : { x: 2 * posOf(g).x - c.x, z: 2 * posOf(g).z - c.z }); return { ms: 1100 };
     }
     // (a guard walks its post now and then; one told to wait stands still)
