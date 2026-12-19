@@ -57,7 +57,8 @@ function unwrap(t, ctx) {
   const self = [ctx.self, ...(ctx.selfNames || [])].filter(Boolean).map(norm).map(reEsc).join('|');
   do {
     before = t;
-    if (self) t = t.replace(new RegExp(`^(hey |oi |dear )?(${self})\\b[\\s,.!:-]+`), '').replace(new RegExp(`[\\s,]+(${self})[\\s.!?]*$`), '');
+    if (self) t = t.replace(new RegExp(`^(hey |oi |dear )?(${self})\\b[\\s,.!:-]+`), '').replace(new RegExp(`,\\s*(${self})[\\s.!?]*$`), '');
+    if (ctx.self) t = t.replace(new RegExp(`\\s+${reEsc(norm(ctx.self))}[\\s.!?]*$`), '');
     const ev = t.match(/^(everyone|everybody|all of you|you all|you lot|the (whole )?lot of you|all creatures|creatures|(tell|have|get|make) (everyone|everybody|them all)( to)?)\b[\s,:!-]*/); if (ev) { all = true; asked = true; t = t.slice(ev[0].length); }
     t = t.replace(FIRST, '');
     for (const re of POLITE) { const m = t.match(re); if (m && m[0].length) { if (re !== POLITE[0] || /^please|^pls|^kindly/.test(m[0])) asked = true; t = t.slice(m[0].length); } }
@@ -178,6 +179,7 @@ function clause(t, ctx) {
   if ((m = t.match(R.go)) && !/^get(ting)? (?!to\b|into\b|over\b|in\b|back\b|down\b)/.test(t)) {
     const w = m[1].replace(/\s*(and|,)?\s*(then )?(wait|stay|stand|stop)( there| here)?( for (me|us))?$/, '').trim();
     if (!w) return /^(come|go|move)\b/.test(t) ? { do: 'unclear' } : null;
+    if (/^(come|get over|return)\b/.test(t) && target(w, ctx)?.here) return { act: 'go', who: 'me' };
     return spot('go', w);
   }
   return undefined;
