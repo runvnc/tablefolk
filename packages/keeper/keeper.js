@@ -103,7 +103,14 @@ export default function (api) {
   }
   // a side to dig from: ours, free to stand on, and nobody else on it (one idle kobold on the only such square made the
   // others fail three times each, and the square was given up: digs stalled for minutes, QA 2026-12-19)
-  const openSide = (x, z, g = null) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => ourFloor().has(key(x + dx, z + dz)) && W.cellPassable?.(x + dx, z + dz) && !(g && W.occupantAt?.(x + dx, z + dz, g)));
+  // (a torch or a heap of bones on every open side: from the corner then, which a pick reaches; a marked square waited
+  // four minutes in full view, 2026-12-19)
+  const sides = (x, z) => {
+    const four = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: x + dx, z: z + dz })), ours = four.filter(c => ourFloor().has(key(c.x, c.z)));
+    if (!ours.length || ours.some(c => W.cellPassable?.(c.x, c.z))) return four;
+    return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dz]) => ({ x: x + dx, z: z + dz })).filter(c => ourFloor().has(key(c.x, c.z)));
+  };
+  const openSide = (x, z, g = null) => sides(x, z).some(c => ourFloor().has(key(c.x, c.z)) && W.cellPassable?.(c.x, c.z) && !(g && W.occupantAt?.(c.x, c.z, g)));
   // would these squares of rock be reached, through the other marks waiting to be dug?
   function digJoins(cells) {
     const all = new Set(cells.map(c => key(c.x, c.z)));
@@ -116,7 +123,7 @@ export default function (api) {
   // flies was once inside the sealed portal chamber, and the tunnel's far end failed for good)
   function standFor(g, x, z) {
     const p = posOf(g), from = new (BAB().Vector3)(Math.round(p.x), 0, Math.round(p.z));
-    const cand = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: x + dx, z: z + dz })).filter(c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g))
+    const cand = sides(x, z).filter(c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g))
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
     for (const c of cand) { if (Math.round(p.x) === c.x && Math.round(p.z) === c.z) return c; try { const r = W.findRoute?.(from, new (BAB().Vector3)(c.x, 0, c.z)); if (!W.findRoute || r?.length) return c; } catch { return c; } }
     return null;
@@ -1967,7 +1974,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
 #tfPickBar .kp .bar{display:inline-block;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}#tfPickBar .kp .bar span{display:block;height:100%}
 html.keeper-game #powerBar{left:12px;transform:none;bottom:12px;flex-wrap:nowrap;max-width:calc(100vw - 420px);overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
 html.keeper-game #powerBar button{flex:0 0 auto;min-width:48px;padding:3px 4px;font-size:10.5px}
-html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:138px}html.keeper-game #chatAnswer{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
+html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:138px}html.keeper-game .scn-meta{display:none}html.keeper-game #chatAnswer{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
 html.keeper-game #chatDock .chat-send-row:not(.dev-only){display:flex;flex-wrap:wrap}html.keeper-game #chatDock #chatInput{order:-2;flex:1 1 60%;min-width:0;font-size:14px}html.keeper-game #chatDock #chatSend{order:-1;flex:0 0 62px}html.keeper-game #powerBar button .ic{font-size:17px}
 html.keeper-raid #kMentor .kMsg.now{bottom:auto;top:104px;transform:translateX(-50%) scale(.86);transform-origin:top center}
 .kHp{position:fixed;left:0;top:0;z-index:29;width:44px;height:6px;border-radius:4px;background:#1a0d0a;border:1px solid #0009;box-shadow:0 1px 3px #000a;pointer-events:none;overflow:hidden}.kHp i{display:block;height:100%;background:#69c85a;transition:width .25s}.kHp.foe i{background:#e0503a}

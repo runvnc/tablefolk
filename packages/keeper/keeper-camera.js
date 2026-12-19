@@ -35,12 +35,13 @@ export function createCamera({ api, busy = () => false, bounds }) {
     if (easing) { const u = Math.min(1, (now - easing.t0) / 450), k = 1 - Math.pow(1 - u, 3); c.alpha = easing.from + (easing.to - easing.from) * k; if (u >= 1) easing = null; }
     let dx = 0, dy = 0; for (const k of keys) { const v = KEY[k]; if (v === 'left') c.alpha -= dt * 1.6; else if (v === 'right') c.alpha += dt * 1.6; else { dx += v[0]; dy += v[1]; } }
     if (dx || dy) {   // along the screen: up is away from the eye
-      const f = c.target.subtract(c.position); f.y = 0; f.normalize(); const r = B().Vector3.Cross(B().Vector3.Up(), f).scale(api.state.scene.useRightHandedSystem ? -1 : 1), v = Math.max(6, c.radius * .9) * dt;
+      const f = c.target.subtract(c.position); f.y = 0; f.normalize(); const r = B().Vector3.Cross(B().Vector3.Up(), f).scale(api.state.scene.useRightHandedSystem ? -1 : 1), v = Math.max(6, c.radius * .5) * dt;
       moveTo(c.target.x + (f.x * -dy + r.x * dx) * v, c.target.z + (f.z * -dy + r.z * dx) * v);
     }
     if (keys.size || easing) raf = requestAnimationFrame(step);
   }
   function north() { const c = cam(), to = Math.PI / 2, d = Math.atan2(Math.sin(to - c.alpha), Math.cos(to - c.alpha)); easing = { from: c.alpha, to: c.alpha + d, t0: performance.now() }; if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } did(); }
+  api.state.noClickPan = true; off.push(() => { api.state.noClickPan = false; });
   const rose = document.getElementById('compassHud');
   if (rose) { rose.style.pointerEvents = 'auto'; rose.style.cursor = 'pointer'; rose.title = 'Turn the view back to north'; listen(rose, 'click', e => { e.stopPropagation(); north(); }); off.push(() => { rose.style.pointerEvents = rose.style.cursor = rose.title = ''; }); }
   hint = document.createElement('div'); hint.id = 'kCamHint'; hint.innerHTML = '<b>Drag</b> to slide · <b>right-drag</b> to turn<br><b>wheel</b> to zoom · or <b>W A S D</b>'; hint.style.cssText = 'position:fixed;right:18px;top:146px;z-index:30;pointer-events:none;padding:6px 10px;border-radius:9px;background:rgba(20,13,9,.82);border:1px solid #7a5f38;color:#f3dca8;font:12px/1.5 system-ui;text-align:right';

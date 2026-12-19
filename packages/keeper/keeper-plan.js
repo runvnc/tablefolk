@@ -130,11 +130,20 @@ export function readOrder(text, { places = [] } = {}) {
   const none = { work: false, intent: null, sure: false, why: '' }, f = forbids(text);
   let t = f.rest.replace(/[“”"]/g, ' ').replace(/\brock face\b/g, 'rock').replace(/\btrea?sury\b/g, 'treasury').replace(/\s+/g, ' ').trim(); if (!t) return none;
   if (/\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t) && DIG2.test(t)) return { work: true, sure: true, intent: parseOrder(text, { places }), why: '' };
+  // a place told by what is done there: "next to where we keep the gold", "beside the place they eat": the room's name then,
+  // and when no purpose is known, a place nobody knows (asked about, not guessed: it costs gold)
+  let vague = '';
+  t = t.replace(/\b(next to|near|beside|by|close to|behind|opposite|(?:north|south|east|west|left|right) of) (?:(?:the |that )?(?:place|room|spot|bit) )?(?:where |that |which )?((?:we|they|you|the \w+|our \w+|everyone|everybody|monsters|goblins|heroes|staff) [^,.;!?]{2,40})/g, (m, prep, what) => {
+    if (!/\b(?:where|place|room|spot|bit)\b/.test(m.slice(prep.length, m.length - what.length))) return m;
+    const hit = Object.entries(PURPOSE).find(([, re]) => re.test(what)); if (hit) return `${prep} the ${ROOM_LABEL[hit[0]]}`;
+    vague = `where ${what}`; return m; });
   // (sentence by sentence: "the goblins are yawning all day. give them somewhere to crash")
   const parts = t.split(/[.!;:?]+\s+|,\s+|\s-+\s/).filter(x => x.trim());
   const wh = /^(?:\W|so|well|hey|and)*(?:what (?!about)|who|when|how (?!about)|why (?!don'?t|not)|is |are |do |did |does |have you)/.test(parts.at(-1) || '') && /\?\s*$/.test(t);
   // what is asked of their feet or eyes, not their picks: keeper-promise.js reads it
   if (/^(?:\W|please |now |and |ok(?:ay)? |hey |you |can you |could you |just )*(?:go (?:and |to |over |back |stand|wait|sit|hide)(?!.*\b(?:dig|tunnel|mine|open|clear|build|make|break|bash|smash|cut|gold|connect|knock|carve)\b)|stand|wait|sit|sleep|rest|guard|watch|protect|defend|patrol|follow|hide|run (?:to|away)|come|stay|keep (?:an eye|watch|quiet|guard)|look (?:after|at|out)|(?:take|have) a (?:break|rest|nap|seat|look|bath|walk)|eat|fight|attack|carry|deliver)\b/.test(t) && !/\b(?:room|somewhere)\b/.test(t)) return none;
+  // an offer or small talk put as a question ("would you like some soup?", "can you smell the gold?") is no order
+  if (/\b(?:can|could|would|will|do|did) (?:you|u|ya) (?:ever |really |still |even )?(?:like|love|care|fancy|enjoy|prefer|want|mind (?:if i|my)|tell|say|believe|see|hear|smell|remember|guess|explain|forgive|sing|eat|taste|share|imagine|feel|think|know|swim|read|count|cook|trust|keep a secret)\b/.test(t) && !/\b(?:build|make|mark|lay|put|set up|create|claim|construct|sort out|turn|get (?:me|us|it|the))\b/.test(t) && !DIG2.test(t)) return none;
   const asks = !wh && (ASKS.test(t) || parts.some(x => ASKS.test(x))), question = wh || /\?\s*$/.test(t) && !/\b(can|could|would|will|wld|cud) (you|u|ya|one of|someone|somebody|we)\b|\bhow about\b|\bwhat about\b|\bwhy (don'?t|not)\b|\bany chance\b|\bmind\b|\blet'?s\b|\bplease\b/.test(t), tells = parts.every(x => TELLS.test(x)) || parts.length < 3 && TELLS.test(t);
   let size = sizeOf(t); const noSize = t.replace(/\b\d{1,2}\s*(?:x|by|×|\*)\s*\d{1,2}\b/g, m => '#'.repeat(m.length));
   // two goes at what is named: first everything, to find the landmarks (after a preposition); then, with the landmarks' words
@@ -183,7 +192,7 @@ export function readOrder(text, { places = [] } = {}) {
   if (roomWanted) {
     if (kinds.length > 1) return out(mk(K1), false, 'both', { kinds });
     if (missing) return out(mk(K1), false, 'where', { said: roomWord(missing.room) });
-    if (unknown) return out(mk(K1), false, 'where', { said: unknown });
+    if (unknown || vague && !near) return out(mk(K1), false, 'where', { said: unknown || vague });
     return out(mk(K1), !!(asks || (size && !tells) || (!tells && !question)), asks ? '' : 'talk?');
   }
   if (gold && (dig || GET.test(rest) || asks)) {

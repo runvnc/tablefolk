@@ -37,9 +37,9 @@ ok('lesson 1 shown at the start: the Headmaster and the objective', l.id === 'go
 ok('only dig is unlocked: no room kinds on the Mark bar, no powers', await ev(() => { const k = tablefolkDesignate.kinds?.() || []; const bar = [...document.querySelectorAll('#powerBar button')].map(b => b.textContent).join('|'); return !/Hand|Slap|Heal/.test(bar); }));
 await shot('L1-start');
 // a room before its lesson: the kobold says the Headmaster has not taught it
-let said = await tell('kobold1', 'build a 3 by 3 lair in the cavern');
+let said = await tell('snag', 'build a 3 by 3 lair in the cavern');
 ok('a locked room is refused in words', /not taught/i.test(said), said);
-said = await tell('kobold1', 'dig out the gold east of the heart');
+said = await tell('snag', 'dig out the gold east of the heart');
 ok('lesson 1 by an order to a kobold', /gold/i.test(said), said);
 l = await until('treasury', 120000); ok(`lesson 2 (treasury) after ${secs()} s`, l.id === 'treasury', l.obj);
 await shot('L2-treasury');
@@ -51,17 +51,17 @@ if (!NOMODEL) {
   ok(`the Headmaster answers a question (${((Date.now() - a0) / 1000).toFixed(1)} s)`, ans.length > 60, ans.slice(0, 300));
   await shot('L2-asked');
 }
-said = await tell('kobold2', 'a 3 by 3 treasury in the cavern');
+said = await tell('tibb', 'a 3 by 3 treasury in the cavern');
 ok('treasury ordered', /treasury/i.test(said), said);
 l = await until('portal', 150000); ok(`lesson 3 (portal) after ${secs()} s`, l.id === 'portal', l.obj);
-said = await tell('kobold1', 'dig a tunnel to the portal');
+said = await tell('snag', 'dig a tunnel to the portal');
 ok('tunnel to the portal ordered', /portal/i.test(said), said);
 l = await until('lair', 120000); ok(`lesson 4 (lair) after ${secs()} s`, l.id === 'lair', l.obj);
 await shot('L4-lair');
-said = await tell('kobold3', 'a 3 by 3 lair in the cavern');
+said = await tell('mook', 'a 3 by 3 lair in the cavern');
 ok('lair ordered', /lair/i.test(said), said);
 l = await until('hatchery', 150000); ok(`lesson 5 (hatchery) after ${secs()} s`, l.id === 'hatchery', l.obj);
-said = await tell('kobold1', 'build a 3 by 3 hatchery next to the lair');
+said = await tell('snag', 'build a 3 by 3 hatchery next to the lair');
 ok('hatchery ordered', /hatchery/i.test(said), said);
 // gold may run short: the lesson's own lesson; dig more if it does
 // a player pays on pay day (lesson 7 says so)
@@ -71,11 +71,11 @@ await ev(() => tablefolkModes?.setSpeed?.(4));
 l = await until('hand', 240000); ok(`lesson 6 (hand and slap) after ${secs()} s`, l.id === 'hand', l.obj);
 await ev(() => tablefolkModes?.setSpeed?.(1));
 await shot('L6-hand');
-const pw = await ev(async () => { const g = state.characters.find(c => !c._threat && tablefolkKeeper.rules.get(c.id)) || state.characters.find(c => c._keeperImp); const kobold = state.characters.find(c => c.id === 'kobold2'); const p = g.logicalPos || g.root.position; const a = await tablefolkPowers.use('hand', { who: g, x: Math.round(p.x), z: Math.round(p.z) }); const d = tablefolkKeeper.drop(Math.round(p.x) + 1, Math.round(p.z)); const ip = kobold.logicalPos || kobold.root.position; const s = await tablefolkPowers.use('slap', { who: kobold, x: Math.round(ip.x), z: Math.round(ip.z) }); return JSON.stringify([a, d, s]).slice(0, 300); });
+const pw = await ev(async () => { const g = state.characters.find(c => !c._threat && tablefolkKeeper.rules.get(c.id)) || state.characters.find(c => c._keeperImp); const kobold = state.characters.find(c => c.id === 'tibb'); const p = g.logicalPos || g.root.position; const a = await tablefolkPowers.use('hand', { who: g, x: Math.round(p.x), z: Math.round(p.z) }); const d = tablefolkKeeper.drop(Math.round(p.x) + 1, Math.round(p.z)); const ip = kobold.logicalPos || kobold.root.position; const s = await tablefolkPowers.use('slap', { who: kobold, x: Math.round(ip.x), z: Math.round(ip.z) }); return JSON.stringify([a, d, s]).slice(0, 300); });
 l = await until('grow', 20000); ok('lesson 7 (two creatures) after the hand and a slap', l.id === 'grow', l.obj + ' ' + pw);
 await ev(() => tablefolkModes?.setSpeed?.(4));
 l = await until('prison', 300000); ok(`lesson 8 (prison) after ${secs()} s`, l.id === 'prison', l.obj);
-said = await tell('kobold2', 'a 3 by 3 prison next to the lair');
+said = await tell('tibb', 'a 3 by 3 prison next to the lair');
 ok('prison ordered', /prison/i.test(said), said);
 l = await until('heroes', 200000); ok(`lesson 9 (heroes) after ${secs()} s`, l.id === 'heroes', l.obj);
 await ev(() => tablefolkModes?.setSpeed?.(1));
@@ -84,7 +84,7 @@ await page.waitForTimeout(3000); await shot('L9-heroes');
 await ev(() => { const h = tablefolkKeeper.heart(); return tablefolkPowers.use('call_to_arms', { x: Math.round(h.x), z: Math.round(h.z) + 3 }); });
 l = await until('question', 240000); ok(`lesson 10 (question a prisoner) after ${secs()} s`, l.id === 'question' || l.id === 'lord', l.obj);
 if (l.id === 'question') {
-  said = await tell('kobold1', 'a 3 by 3 torture chamber in the cavern');
+  said = await tell('snag', 'a 3 by 3 torture chamber in the cavern');
   ok('torture chamber ordered', /torture/i.test(said), said);
   const end = Date.now() + 150000; let moved = '';
   while (Date.now() < end && !moved) { moved = await ev(async () => { const K = tablefolkKeeper, tc = K.rules.rooms('torture')[0], id = [...K.prisoners().keys()][0]; if (!tc || tc.size < 9 || !id) return ''; const g = state.characters.find(c => c.id === id), p = g.root.position; await tablefolkPowers.use('hand', { who: g, x: Math.round(p.x), z: Math.round(p.z) }); K.drop(tc.cells[4].x, tc.cells[4].z); return K.chamber.has(id) ? id : ''; }); if (!moved) await page.waitForTimeout(2000); }
