@@ -193,7 +193,7 @@ export function createPromises({ api, game }) {
     }
     // digging or building asked of one of the staff: passed on to a kobold ("a lost property office next to the canteen", said to
     // Grub, was Grub waiting at the canteen; 2026-12-19)
-    if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot' && ['dig', 'where', 'item'].includes(r.why)) && game.isWork?.(text) && game.relay?.(g, text)) return true;
+    if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot' && ['dig', 'where', 'item'].includes(r.why) || r.do === 'task' && r.tasks.some(t => t.item === 'gold')) && game.isWork?.(text) && game.relay?.(g, text)) return true;
     // said sideways ("snik could do with a friend today"): the model says whether it asks for something; else it is talk
     if (!r && !imp && brainUsable() && mayAsk(text, ctx)) { sideways(g, text, ctx).catch(e => console.warn('[promise]', e)); return true; }
     if (!r) { talk(g, text); return false; }

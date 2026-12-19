@@ -190,8 +190,15 @@ export function createMentor(ctx) {
     heldBack = false; const v = term.visits[Math.min(visit, term.visits.length - 1) === visit ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] || term.visits[0]; visit++; visitIn = +term.every || 240;
     ctx.raid({ ...v, grow: visit, warn: +term.warn || 30 }); if (v.say) say(fillStats(v.say, ctx.stats()), { now: true, lesson: true }); ctx.save?.();
   }
+  // an empty purse after the exam: said once in a while, with the way out of it (a hint about beds is no use without a coin)
+  let poorFor = 0, poorSaid = -1e9, poorAt = 0;
+  function purse() {
+    const now = performance.now(), dt = Math.min(2, (now - poorAt) / 1000); poorAt = now; if (phase === 'exam' || ctx.still?.() || ctx.raiding?.()) return;
+    const st = ctx.stats(); if (st.gold >= 15) { poorFor = 0; return; } if ((poorFor += dt) < 40 || now - poorSaid < 300000) return;
+    poorSaid = now; say(st.veins ? 'The purse is empty, apprentice. I shook it. There is still gold in the rock: tell a kobold to dig it out. They enjoy being asked; nobody else asks them anything.' : 'The purse is empty, and so is the rock. From here on you live as I do, on other people\'s hats: see off the next visit, and the Academy pays.', { now: true });
+  }
   function tick() {
-    visits(); if (phase === 'free') objective();
+    visits(); purse(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
     if (!l._shown) { if (performance.now() >= waitUntil) present(l); return; }
