@@ -52,3 +52,11 @@ A bug the owner finds that QA missed becomes a plant in `tools/qa/plants.mjs` or
 
 For each finding: what a player sees, the evidence (file and time), steps to repeat, how sure, how bad. Then what was
 covered and what was not. Fixes are checked again by the same test that found the problem.
+
+## The rented browser dies after about 17 minutes (measured 2026-12-19)
+
+Headless Chrome with Vulkan on the rented Linux boxes (NVIDIA 560) leaks one memory mapping per drawn frame, with any
+page: a bare WebGPU page that only clears its canvas does it too. At 65,530 mappings its graphics process dies
+("vkAllocateMemory failed", "Bad file descriptor"), and the game reloads itself or shows "WebGL not supported".
+It is not a finding about the game. Restart the box's Chrome before each long run, at the latest after 12 minutes of
+drawing; `wc -l /proc/<pid of type=gpu-process>/maps` shows how far it is.
