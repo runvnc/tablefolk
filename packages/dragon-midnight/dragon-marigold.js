@@ -18,10 +18,12 @@ export function createMarigold(api, { things, sound }) {
   const bones = {}; const bone = n => { const d = g(); if (!d) return null; if (bones.of !== d) { for (const k of Object.keys(bones)) delete bones[k]; bones.of = d; for (const t of d.rigRoot?.getDescendants?.(false) || d.root.getDescendants(false)) bones[t.name] ||= t; } return bones[n] || null; };
   // His walk clip swings the hind legs half as far again as the fore legs, so one pair always slides: the hind swing is
   // brought down to the fore legs' pace, once, in the clip's own keys.
-  let evened = null; const HIND = .62;
+  // They also step a twelfth of a cycle early, which no one speed of the body can suit: their keys are put back by that much.
+  let evened = null; const HIND = .62, LATE = 2 / 24;
+  const later = keys => { const a = keys[0].frame, len = keys.at(-1).frame - a, at = t => { const i = Math.max(1, keys.findIndex(k => k.frame >= t)), p = keys[i - 1], q = keys[i], u = (t - p.frame) / (q.frame - p.frame || 1); return p.value.w !== undefined ? B.Quaternion.Slerp(p.value, q.value, u) : B.Vector3.Lerp(p.value, q.value, u); }; return keys.map(k => ({ frame: k.frame, value: at(a + ((k.frame - a - len * LATE) % len + len) % len) })); };
   function evenGait() { const d = g(); if (!d || evened === d) return; evened = d; const ag = (d.owned?.groups || []).find(a => /(^|\|)Walk$/.test(a.name)); if (!ag) return; const seen = new Set(); for (const a of d.owned.groups) if (/(^|\|)Walk$/.test(a.name)) for (const ta of a.targetedAnimations) { if (seen.has(ta.animation) || !/^(BackShoulder|BackLeg|BackUpperLeg|BackLowerLeg|IKBackLeg|FFB)/.test(ta.target?.name || '')) continue; seen.add(ta.animation); const keys = ta.animation.getKeys(); if (keys.length < 3) continue;
-      if (keys[0].value.w !== undefined) { const m = keys[0].value.clone(); let n = 1; for (const k of keys.slice(1)) B.Quaternion.SlerpToRef(m, k.value, 1 / ++n, m); ta.animation.setKeys(keys.map(k => ({ frame: k.frame, value: B.Quaternion.Slerp(m, k.value, HIND) }))); }
-      else if (keys[0].value.subtract && /IKBack|FFB/.test(ta.target.name)) { const m = keys.reduce((a2, k) => a2.add(k.value), B.Vector3.Zero()).scale(1 / keys.length); ta.animation.setKeys(keys.map(k => ({ frame: k.frame, value: B.Vector3.Lerp(m, k.value, HIND) }))); } } }
+      if (keys[0].value.w !== undefined) { const m = keys[0].value.clone(); let n = 1; for (const k of keys.slice(1)) B.Quaternion.SlerpToRef(m, k.value, 1 / ++n, m); ta.animation.setKeys(later(keys.map(k => ({ frame: k.frame, value: B.Quaternion.Slerp(m, k.value, HIND) })))); }
+      else if (keys[0].value.subtract && /IKBack|FFB/.test(ta.target.name)) { const m = keys.reduce((a2, k) => a2.add(k.value), B.Vector3.Zero()).scale(1 / keys.length); ta.animation.setKeys(later(keys.map(k => ({ frame: k.frame, value: B.Vector3.Lerp(m, k.value, HIND) })))); } } }
   // the tail stays on the ground instead of in it: from the root to the tip, any joint whose end would go under is lifted
   const T8 = [1, 2, 3, 4, 5, 6, 7, 8], tmp = { q: null };
   // The tail hangs through the ground in his clips: bone by bone, the next joint is brought up to the height it needs, keeping its
@@ -38,7 +40,16 @@ export function createMarigold(api, { things, sound }) {
       m.base = a.rotationQuaternion.clone(); a.rotationQuaternion = r.multiply(m.base); m.out = a.rotationQuaternion.clone(); a.computeWorldMatrix(true); b.computeWorldMatrix(true);
     }
   }
-  const tailObs = api.scene.onAfterAnimationsObservable.add(() => { try { liftTail(); } catch (e) { if (!tmp.said) { tmp.said = true; console.warn('[dragon] tail', e); } } });
+  // His planted feet carry him: the clip moves a foot on the ground in a slow-fast-slow curve, so at an even pace it would slip
+  // under him. How fast the planted feet are going back, along his body, is how fast the body goes forward: he surges with each step.
+  const FEET = ['FF.L', 'FF.R', 'FFB.L', 'FFB.R'], was = {}; let carry = null;
+  function feet() {
+    const d = g(); if (!d || hidden || !path || d.rigMode !== 'dm_Walk') { carry = null; for (const n of FEET) delete was[n]; return; }
+    const dt = api.scene.getEngine().getDeltaTime() / 1000; if (dt < .002) return; const fx = -Math.sin(yaw), fz = -Math.cos(yaw), o = d.root.getAbsolutePosition(); let sum = 0, n = 0;
+    for (const id of FEET) { const b = bone(id); if (!b) continue; b.computeWorldMatrix(true); const p = b.getAbsolutePosition(), at = (p.x - o.x) * fx + (p.z - o.z) * fz, old = was[id]; was[id] = at; if (old === undefined || p.y - o.y > .135) continue; sum += (old - at) / dt; n++; }
+    if (n) { const v = Math.max(0, Math.min(3.4, sum / n)); carry = carry === null ? v : carry + (v - carry) * Math.min(1, dt * 14); }
+  }
+  const tailObs = api.scene.onAfterAnimationsObservable.add(() => { try { feet(); liftTail(); } catch (e) { if (!tmp.said) { tmp.said = true; console.warn('[dragon] tail', e); } } });
   const diff = (a, b) => { const d = a - b; return Math.atan2(Math.sin(d), Math.cos(d)); };
   function frame() {
     const d = g(); if (!d || hidden) return; const dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000), p = pos();
@@ -48,12 +59,12 @@ export function createMarigold(api, { things, sound }) {
       if (l < .18) { path.shift(); if (!path.length) { path = null; still = true; idle(); const a = arrive; arrive = null; a?.(); } }
       else {
         yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt * (speed > 1.6 ? 1.6 : 1));
-        const v = speed * Math.max(.12, Math.cos(Math.min(1.45, Math.abs(dy)))), step = Math.min(l, v * dt), off = Math.min(Math.abs(dy), .9) * Math.sign(dy);
+        const v = speed * Math.max(.12, Math.cos(Math.min(1.45, Math.abs(dy)))), step = Math.min(l, (carry === null ? v : v * .15 + carry * .85) * dt), off = Math.min(Math.abs(dy), .9) * Math.sign(dy);
         // forward along the body, bending toward the target (he never slides sideways more than a little)
         const a = yaw + off * .5; let x = p.x - Math.sin(a) * step, z = p.z - Math.cos(a) * step;
         if (Math.abs(dy) < .25) { x = p.x + (to.x - p.x) / l * step; z = p.z + (to.z - p.z) / l * step; }
         W.setCharacterLogicalPosition(d, new B.Vector3(x, 0, z)); stats.walked += step; stats.secs += dt;
-        if (d.rigMode !== 'dm_Walk') clip('Walk'); const ag = d.activeRigAnim || (d.owned?.groups || []).find(a2 => a2.isPlaying); if (ag) ag.speedRatio = Math.max(.3, v / CLIP_PACE);
+        if (d.rigMode !== 'dm_Walk') clip('Walk'); const ag = d.activeRigAnim || (d.owned?.groups || []).find(a2 => a2.isPlaying); if (ag) { const base = Math.max(.3, v / CLIP_PACE), foot1 = carry === null ? CLIP_PACE : carry / Math.max(.1, ag.speedRatio); ag.speedRatio = base * Math.max(.75, Math.min(1.7, CLIP_PACE / Math.max(.5, foot1))); }   // quicker through the slow ends of a step
         stepAt -= dt * v; if (stepAt <= 0) { stepAt = .95; const me = api.state.playerAvatar, q = me ? (me.logicalPos || me.root.position) : p; sound.thump(Math.max(.15, 1 - Math.hypot(q.x - p.x, q.z - p.z) / 26)); shake(Math.hypot(q.x - p.x, q.z - p.z)); }
       }
     } else if (want != null) { const dy = diff(want, yaw); if (Math.abs(dy) > .02) yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt); }

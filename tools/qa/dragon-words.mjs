@@ -55,6 +55,13 @@ const T3 = [
   ['farthing', { farthing: 1 }, "Nobody here will sell you out. Give us a hand tonight", 'L.farthingIn'],
   ['rusk', { plan: 'water', b: 2 }, "What do you put in the herring?", '!L.crew.rusk']];
 if (arg('set') === 'b') T.splice(0, T.length, ...T2);
+// (the one request that missed in both batches, in four new wordings)
+const T4 = [
+  ['hodge', { plan: 'hatch', b: 2 }, "Any chance you'd get your fire going? Really going?", J('hodge')],
+  ['hodge', { plan: 'hatch', b: 2 }, "We can't do it without your furnace", J('hodge')],
+  ['hodge', { plan: 'hatch', b: 2 }, "Stoke it up, old man. White hot, if you can", J('hodge')],
+  ['hodge', { plan: 'hatch', b: 2 }, "Has it always been this cold in here?", '!L.crew.hodge']];
+if (arg('set') === 'd') T.splice(0, T.length, ...T4);
 if (arg('set') === 'c') T.splice(0, T.length, ...T3);
 let ok = 0; const rows = [];
 for (const [who, b, words, want] of T) {
