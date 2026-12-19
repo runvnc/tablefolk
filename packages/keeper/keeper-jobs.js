@@ -35,15 +35,16 @@ export function createJobs(ctx) {
       return String(out?.choices?.[0]?.message?.content || '');
     } catch { return ''; }
   }
+  let draft = null;   // what is being written and not pinned yet: kept when the composer closes
   function panel() {
-    const on = { close: () => B().pick(null), cancel: () => B().pick(null), pin: () => { const t = document.getElementById('kNotice')?.value.trim(); if (t) pin(t).catch(e => console.warn('[keeper] notice', e)); } };
-    const look = () => { const t = document.getElementById('kNotice'), o = document.getElementById('kNoticeSays'); if (t && o) o.textContent = `${H.preview(H.readNotice(t.value))}${lack() ? ' ' + lack() : ''}`; };
+    const on = { close: () => B().pick(null), cancel: () => B().pick(null), pin: () => { const t = document.getElementById('kNotice')?.value.trim(); if (t) { draft = null; pin(t).catch(e => console.warn('[keeper] notice', e)); } } };
+    const look = () => { const t = document.getElementById('kNotice'), o = document.getElementById('kNoticeSays'); if (t) draft = t.value; if (t && o) o.textContent = `${H.preview(H.readNotice(t.value))}${lack() ? ' ' + lack() : ''}`; };
     H.READY.forEach((r, i) => { on['r' + i] = () => { const t = document.getElementById('kNotice'); if (t) { t.value = r.text; look(); } }; });
     const el = B().pick(`<div class="keeperPanel kJobs"><div class="ktabs"><b>📌 The notice by the portal</b><span style="flex:1"></span><button type="button" data-pick="close">close</button></div>
-<textarea id="kNotice" rows="2" maxlength="240" placeholder="WANTED: who, for how much gold, and what you promise them">${esc(own ? notice?.text : '')}</textarea>
+<textarea id="kNotice" rows="2" maxlength="240" placeholder="WANTED: who, for how much gold, and what you promise them">${esc(draft ?? (own ? notice?.text : ''))}</textarea>
 <div class="kp"><small id="kNoticeSays"></small></div>
 <div class="ktabs"><small>ready made:</small>${H.READY.map((r, i) => `<button type="button" data-pick="r${i}">${r.label}</button>`).join('')}<span style="flex:1"></span><button type="button" class="go" data-pick="pin">Pin it up</button></div></div>`, on);
-    const t = document.getElementById('kNotice'); if (t) { t.addEventListener('input', look); t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); on.pin(); } }); t.focus(); }
+    const t = document.getElementById('kNotice'); if (t) { for (const ev of ['input', 'change']) t.addEventListener(ev, look); t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); on.pin(); } }); t.focus(); }
     look(); return el;
   }
 
@@ -87,6 +88,10 @@ export function createJobs(ctx) {
       W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'applicant', id: g.id, kind } }));
       showCard(); await speak(g, app, { act: 'greet', why: [] }, null);
     } finally { busy = false; }
+  }
+  async function back(a) {
+    if (!active || app || busy) return; busy = true;
+    try { const old = byId(a.id), g = old && !R.get(a.id) ? old : await spawnBody(a.kind, null, a.id); if (!g) return; app = { ...a, id: g.id, over: false, until: gm() + Math.max(120, a.left || 0) }; showCard(); } finally { busy = false; }
   }
   // what it says: the model's words when they agree with what was decided, else code's
   async function speak(g, a, r, words) {
@@ -133,7 +138,7 @@ export function createJobs(ctx) {
   function showCard() {
     if (!app || app.over) return; const a = app, K0 = KINDS[a.kind];
     if (!card) {
-      card = document.createElement('div'); card.id = 'kHire'; document.body.appendChild(card);
+      card = document.createElement('div'); card.id = 'kHire'; document.body.appendChild(card); document.documentElement.classList.add('k-hiring');
       card.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') send(); }); card.addEventListener('keyup', e => e.stopPropagation());
       card.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) return say(b.dataset.say); if (e.target.closest('.kSend')) send(); else if (e.target.closest('.kLook')) ctx.look(byId(app?.id)); });
     }
@@ -150,12 +155,12 @@ export function createJobs(ctx) {
   function hideCard() {
     // (the card went while they were typing: the rest of the word must not press the world's keys; a "p" paused it)
     if (card?.querySelector('input:focus')) { const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); }; addEventListener('keydown', eat, true); setTimeout(() => removeEventListener('keydown', eat, true), 1500); }
-    card?.remove(); card = null;
+    card?.remove(); card = null; document.documentElement.classList.remove('k-hiring');
   }
   if (!document.getElementById('kHireCss')) { const s = document.createElement('style'); s.id = 'kHireCss'; s.textContent = `#kHire{position:fixed;right:18px;top:236px;z-index:38;width:min(360px,calc(100vw - 36px));box-sizing:border-box;padding:10px 12px;border-radius:14px;border:1px solid #9a7a44;background:linear-gradient(160deg,rgba(44,28,18,.97),rgba(21,13,9,.97));color:#f1e2c0;font:13px/1.4 system-ui;box-shadow:0 8px 30px #000a}
 #kHire .kTop{display:flex;gap:10px;align-items:center}#kHire i{font-style:normal;opacity:.75}#kHire .kAsk{color:#ffcf6a}#kHire .kSays{margin:8px 0 4px;font:15px/1.4 Georgia,serif}#kHire .kFacts{display:block;opacity:.8;min-height:1.2em}
 #kHire button{flex:0 0 auto;min-width:0;min-height:0;width:auto;padding:5px 9px;border-radius:8px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12px system-ui;cursor:pointer}#kHire .kLook{font-size:24px;width:44px;height:44px;padding:0;border-radius:50%}#kHire .go,#tfPickBar .kJobs .go{background:#7a3b1c}#kHire .kBtns{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#kHire .kRow{display:flex;gap:5px}#kHire input{flex:1 1 auto;width:auto;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #6b5432;background:#140d09;color:#f1e2c0;font:13px system-ui}
-html.keeper-raid #kHire{display:none}#tfPickBar .kJobs textarea{width:100%;box-sizing:border-box;resize:none;padding:7px 9px;border-radius:8px;border:1px solid #8a6f3e;background:#d9c79a;color:#3a2413;font:600 14px Georgia,serif}@media (max-width:760px){#kHire{top:110px}}`; document.head.appendChild(s); }
+html.keeper-raid #kHire{display:none}#tfPickBar .kJobs{width:min(640px,calc(100vw - 460px));min-width:340px}#tfPickBar .kJobs .kp{height:54px;overflow:auto;align-items:flex-start}#tfPickBar .kJobs textarea{width:100%;box-sizing:border-box;resize:none;padding:7px 9px;border-radius:8px;border:1px solid #8a6f3e;background:#d9c79a;color:#3a2413;font:600 14px Georgia,serif}@media (max-width:760px){#kHire{top:110px}}`; document.head.appendChild(s); }
 
   // ---- afterwards: every game hour, promises kept please and broken ones rankle, and they say which
   function hour({ hungry, sleepless }) {
@@ -176,7 +181,9 @@ html.keeper-raid #kHire{display:none}#tfPickBar .kJobs textarea{width:100%;box-s
     raid() { for (const c of R.list()) if (c.job) c.job.raid = true; }, slap: g => { const j = job(g.id); if (j) j.slapped = true; },
     card: g => { const j = job(g.id); return j?.promised?.length ? `When you were hired your boss promised you: ${j.promised.map(p => H.PROMISES[p].label + (j.settled[p] ? ` (${j.settled[p]})` : '')).join(', ')}.` : ''; },
     note: id => { const j = job(id); return j ? [H.TRAITS[j.trait]?.label, ...j.promised.map(p => `${j.settled[p] === 'broken' ? '💔' : j.settled[p] === 'kept' ? '✓' : '…'} ${H.PROMISES[p].label}`)].join(' · ') : ''; },
-    data: () => ({ notice, own }), load(x) { if (!active || !x?.notice) return; notice = x.notice; own = !!x.own; app = null; hideCard(); nextAt = gm() + 10; drawBoard(); },
+    data: () => ({ notice, own, app: app && !app.over ? { ...app, left: app.until - gm() } : null }), load(x) { if (!active || !x?.notice) return; notice = x.notice; own = !!x.own; app = null; hideCard(); nextAt = gm() + 10; drawBoard();
+      // the one at the interview comes back with the same price, promises and patience (it was 10 gold, and 7 after a reload)
+      if (x.app) setTimeout(() => back(x.app).catch(e => console.warn('[keeper] applicant', e)), 1500); },
     clear() { app = null; hideCard(); dropBoard(); active = false; }, state: () => ({ active, notice, app, nextAt, now: gm() }),
   };
 }

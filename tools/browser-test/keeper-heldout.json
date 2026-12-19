@@ -1,0 +1,725 @@
+{
+  "rooms": [
+    {
+      "text": "i need somewhere to keep all the shiny stuff we dig up, a big vault kinda thing",
+      "act": "room",
+      "kind": "treasury",
+      "near": null
+    },
+    {
+      "text": "make a place where the lads can kip down for the night",
+      "act": "room",
+      "kind": "lair",
+      "near": null
+    },
+    {
+      "text": "a feeding hall for the little blighters, somewhere they can scoff their dinner",
+      "act": "room",
+      "kind": "hatchery",
+      "near": null
+    },
+    {
+      "text": "a workout room by the furnace so the diggers can get strong",
+      "act": "room",
+      "kind": "training",
+      "near": "heart"
+    },
+    {
+      "text": "a study with bookshelves and candles, for my evil experiments, near the portal",
+      "act": "room",
+      "kind": "library",
+      "near": "portal"
+    },
+    {
+      "text": "a trap workshop by the gate, where we can cook up spiky traps",
+      "act": "room",
+      "kind": "workshop",
+      "near": "gate"
+    },
+    {
+      "text": "a cell for heroes we catch, somewhere near the board?",
+      "act": "room",
+      "kind": "prison",
+      "near": "board"
+    },
+    {
+      "text": "need a torture chamber, not the rack, the tickle one, down past the cavern",
+      "act": "room",
+      "kind": "torture",
+      "near": "cavern"
+    },
+    {
+      "text": "treasure hoard, put it wherever, just make it big",
+      "act": "room",
+      "kind": "treasury",
+      "near": null
+    },
+    {
+      "text": "bunkroom for the minions, somewhere near the portal",
+      "act": "room",
+      "kind": "lair",
+      "near": "portal"
+    },
+    {
+      "text": "dinner room for the monsters right beside the big furnace face",
+      "act": "room",
+      "kind": "hatchery",
+      "near": "heart"
+    },
+    {
+      "text": "a place to stash our loot, near the board",
+      "act": "room",
+      "kind": "treasury",
+      "near": "board"
+    },
+    {
+      "text": "a magic room where the kobolds can read spellbooks",
+      "act": "room",
+      "kind": "library",
+      "near": null
+    },
+    {
+      "text": "a room for spiky stuff, right beside the eating hall",
+      "act": "room",
+      "kind": "workshop",
+      "near": "hatchery"
+    },
+    {
+      "text": "a locked room for prisoners beside the furnace",
+      "act": "room",
+      "kind": "prison",
+      "near": "heart"
+    },
+    {
+      "text": "tickle room please, for interrogating the knights, close to the portal",
+      "act": "room",
+      "kind": "torture",
+      "near": "portal"
+    },
+    {
+      "text": "cozy sleeping quarters for the goblins",
+      "act": "room",
+      "kind": "lair",
+      "near": null
+    },
+    {
+      "text": "somewhere the grunts can eat, near the notice board",
+      "act": "room",
+      "kind": "hatchery",
+      "near": "board"
+    },
+    {
+      "text": "a tickling parlour for interrogating prisoners, nowhere specific",
+      "act": "room",
+      "kind": "torture",
+      "near": null
+    },
+    {
+      "text": "fitness room for the minions",
+      "act": "room",
+      "kind": "training",
+      "near": null
+    },
+    {
+      "text": "reading nook with scrolls for the wizard stuff",
+      "act": "room",
+      "kind": "library",
+      "near": null
+    },
+    {
+      "text": "a hall for traps and gadgets",
+      "act": "room",
+      "kind": "workshop",
+      "near": null
+    },
+    {
+      "text": "a cell where we chuck the adventurers we nabbed, by the cavern",
+      "act": "room",
+      "kind": "prison",
+      "near": "cavern"
+    },
+    {
+      "text": "strength training corner next to the furnace",
+      "act": "room",
+      "kind": "training",
+      "near": "heart"
+    },
+    {
+      "text": "a vault where the gold goes, near the portal",
+      "act": "room",
+      "kind": "treasury",
+      "near": "portal"
+    },
+    {
+      "text": "another sleeping den for the monsters, close to the gate",
+      "act": "room",
+      "kind": "lair",
+      "near": "gate"
+    },
+    {
+      "text": "eating hall right beside the cavern please",
+      "act": "room",
+      "kind": "hatchery",
+      "near": "cavern"
+    },
+    {
+      "text": "a school room for the boys, with books",
+      "act": "room",
+      "kind": "library",
+      "near": null
+    },
+    {
+      "text": "hand-to-hand combat training ring",
+      "act": "room",
+      "kind": "training",
+      "near": null
+    },
+    {
+      "text": "an interrogation tickle chamber near the furnace",
+      "act": "room",
+      "kind": "torture",
+      "near": "heart"
+    },
+    {
+      "text": "treasure room, lots of shelves for gold, next to the furnace",
+      "act": "room",
+      "kind": "treasury",
+      "near": "heart"
+    },
+    {
+      "text": "workshop where the diggers make bear traps",
+      "act": "room",
+      "kind": "workshop",
+      "near": null
+    },
+    {
+      "text": "a room with bars for heroes, just anywhere is fine",
+      "act": "room",
+      "kind": "prison",
+      "near": null
+    },
+    {
+      "text": "a dungeon sleeping area for when the minions are knackered",
+      "act": "room",
+      "kind": "lair",
+      "near": null
+    },
+    {
+      "text": "snack bar for the kobolds",
+      "act": "room",
+      "kind": "hatchery",
+      "near": null
+    }
+  ],
+  "places": [
+    {
+      "text": "hey kobolds, the rock next to that big grinning furnace needs digging out",
+      "act": "dig",
+      "kind": null,
+      "near": "heart"
+    },
+    {
+      "text": "dig a hole in the stone by the cavern, the big open one, go on",
+      "act": "dig",
+      "kind": null,
+      "near": "cavern"
+    },
+    {
+      "text": "could u dig down toward the purple swirly ring thing",
+      "act": "dig",
+      "kind": null,
+      "near": "portal"
+    },
+    {
+      "text": "start hacking at the rock beside the wooden sign on the posts",
+      "act": "dig",
+      "kind": null,
+      "near": "board"
+    },
+    {
+      "text": "chop into the wall next to the front gate where the heroes walk in",
+      "act": "dig",
+      "kind": null,
+      "near": "gate"
+    },
+    {
+      "text": "dig around the iron furnace with the grin, lads",
+      "act": "dig",
+      "kind": null,
+      "near": "heart"
+    },
+    {
+      "text": "lads, dig at the rock by the big open cave",
+      "act": "dig",
+      "kind": null,
+      "near": "cavern"
+    },
+    {
+      "text": "rock beside the sign board, dig it, dig it",
+      "act": "dig",
+      "kind": null,
+      "near": "board"
+    },
+    {
+      "text": "dig some stuff out near the portal chamber",
+      "act": "dig",
+      "kind": null,
+      "near": "portal"
+    },
+    {
+      "text": "mine the wall by the front entrance",
+      "act": "dig",
+      "kind": null,
+      "near": "gate"
+    },
+    {
+      "text": "rock right next to the treasure room, get digging",
+      "act": "dig",
+      "kind": null,
+      "near": "treasury"
+    },
+    {
+      "text": "dig into the rock beside the lair, my sleepy grunts",
+      "act": "dig",
+      "kind": null,
+      "near": "lair"
+    },
+    {
+      "text": "where's the shiny stuff in the walls, go get the gold by the furnace",
+      "act": "gold",
+      "kind": null,
+      "near": "heart"
+    },
+    {
+      "text": "yo kobolds mine some of that gold in the rock near the cavern",
+      "act": "gold",
+      "kind": null,
+      "near": "cavern"
+    },
+    {
+      "text": "the glittery seams near the portal, grab the gold",
+      "act": "gold",
+      "kind": null,
+      "near": "portal"
+    },
+    {
+      "text": "could you dig out gold from the stone by the sign board please",
+      "act": "gold",
+      "kind": null,
+      "near": "board"
+    },
+    {
+      "text": "collect the gold stuff in the wall next to the gate",
+      "act": "gold",
+      "kind": null,
+      "near": "gate"
+    },
+    {
+      "text": "i want gold. the bit of rock by the old dorm, get it",
+      "act": "gold",
+      "kind": null,
+      "near": "lair"
+    },
+    {
+      "text": "go grab the bling from the rock round the canteen",
+      "act": "gold",
+      "kind": null,
+      "near": "hatchery"
+    },
+    {
+      "text": "fancy some gold? the seams by the treasury",
+      "act": "gold",
+      "kind": null,
+      "near": "treasury"
+    },
+    {
+      "text": "bring me up the gold from the rock near the furnace, minion",
+      "act": "gold",
+      "kind": null,
+      "near": "heart"
+    },
+    {
+      "text": "gold! from the cavern wall, quick quick",
+      "act": "gold",
+      "kind": null,
+      "near": "cavern"
+    },
+    {
+      "text": "the glimmer in the stone by the notice board, get it",
+      "act": "gold",
+      "kind": null,
+      "near": "board"
+    },
+    {
+      "text": "build a treasury next to the furnace",
+      "act": "room",
+      "kind": "treasury",
+      "near": "heart"
+    },
+    {
+      "text": "build a library by the cavern",
+      "act": "room",
+      "kind": "library",
+      "near": "cavern"
+    },
+    {
+      "text": "make a workshop near the gate",
+      "act": "room",
+      "kind": "workshop",
+      "near": "gate"
+    },
+    {
+      "text": "please build a torture room by the portal",
+      "act": "room",
+      "kind": "torture",
+      "near": "portal"
+    },
+    {
+      "text": "build a prison by the board",
+      "act": "room",
+      "kind": "prison",
+      "near": "board"
+    },
+    {
+      "text": "put a lair beside the furnace",
+      "act": "room",
+      "kind": "lair",
+      "near": "heart"
+    },
+    {
+      "text": "build a hatchery next to the cavern",
+      "act": "room",
+      "kind": "hatchery",
+      "near": "cavern"
+    },
+    {
+      "text": "get a training room built near the gate",
+      "act": "room",
+      "kind": "training",
+      "near": "gate"
+    },
+    {
+      "text": "build a treasury in the cavern",
+      "act": "room",
+      "kind": "treasury",
+      "near": "cavern"
+    },
+    {
+      "text": "i want a library, near the board",
+      "act": "room",
+      "kind": "library",
+      "near": "board"
+    },
+    {
+      "text": "add a workshop next to the portal",
+      "act": "room",
+      "kind": "workshop",
+      "near": "portal"
+    },
+    {
+      "text": "build a lair by the gate",
+      "act": "room",
+      "kind": "lair",
+      "near": "gate"
+    }
+  ],
+  "tunnels": [
+    {
+      "text": "run a passage from here to the big iron furnace with the grin",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "connect us to the furnace, the one with the face on it",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "could you make a little tunnel over to the heart of the place, the furnace",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "lads, i need a way through to that grinning oven",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "give me a corridor to the furnace pls",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "burrow across to the cast-iron fire face",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "open a route through the dirt to the furnace thing",
+      "act": "tunnel",
+      "to": "heart"
+    },
+    {
+      "text": "make a path through to the big open cave",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "tunnel toward the natural cavern, the huge one",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "need a way to the cavern, quick",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "cut a shaft down into the vast hollow cave",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "could you link the hole to the open cavern please, mate",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "get a passage going to where the big cave is",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "burrow your way to the great open cavern room",
+      "act": "tunnel",
+      "to": "cavern"
+    },
+    {
+      "text": "a tunnel to the purple swirly ring, the monster door",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "dig us a way to the portal ring",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "need a route to the portal chamber, the sealed one",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "make a passage to the purple vortex in the sealed room",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "connect this to the monster gate thing, the purple ring",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "could u open a path through to the swirling portal",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "lead a corridor to the purple circle where the monsters come in",
+      "act": "tunnel",
+      "to": "portal"
+    },
+    {
+      "text": "tunnel over to the notice board",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "run a little way to the wooden sign on two posts",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "make a path to the board by the portal",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "burrow through to the noticeboard",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "could you get a way to the wooden message board",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "open a passage to the sign with the posts",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "dig through to where the announcements are pinned up",
+      "act": "tunnel",
+      "to": "board"
+    },
+    {
+      "text": "connect us to the front gate, the one the heroes use",
+      "act": "tunnel",
+      "to": "gate"
+    },
+    {
+      "text": "make a passage to the entrance where adventurers walk in",
+      "act": "tunnel",
+      "to": "gate"
+    },
+    {
+      "text": "tunnel to the gate pls",
+      "act": "tunnel",
+      "to": "gate"
+    },
+    {
+      "text": "run a way out toward the front door for the heroes",
+      "act": "tunnel",
+      "to": "gate"
+    },
+    {
+      "text": "need a route to where the knights come in",
+      "act": "tunnel",
+      "to": "gate"
+    },
+    {
+      "text": "bore a path to the main gateway",
+      "act": "tunnel",
+      "to": "gate"
+    },
+    {
+      "text": "dig a corridor to the place heroes enter the dungeon",
+      "act": "tunnel",
+      "to": "gate"
+    }
+  ],
+  "chat": [
+    {
+      "text": "morning minion, you look knackered"
+    },
+    {
+      "text": "how many of you are there actually"
+    },
+    {
+      "text": "wow you're tiny, are you ok"
+    },
+    {
+      "text": "lol the way u wobble when u walk"
+    },
+    {
+      "text": "i once had a hamster that looked just like you"
+    },
+    {
+      "text": "do kobolds dream about gold"
+    },
+    {
+      "text": "gold is the best thing ever, i think about it all day"
+    },
+    {
+      "text": "i'm bored, tell me a story about the old days"
+    },
+    {
+      "text": "you did great yesterday, really proud of you"
+    },
+    {
+      "text": "ugh the furnace is so hot today, i'm melting"
+    },
+    {
+      "text": "who taught you to talk?"
+    },
+    {
+      "text": "why do you always smell like soup"
+    },
+    {
+      "text": "can i ask, what's your favourite colour"
+    },
+    {
+      "text": "you're my favourite henchman, don't tell the others"
+    },
+    {
+      "text": "i had the worst dream last night, a hero with a banjo"
+    },
+    {
+      "text": "do you ever get tired of digging"
+    },
+    {
+      "text": "what's the weather like down there"
+    },
+    {
+      "text": "i'd kill for a cup of tea right now"
+    },
+    {
+      "text": "you lot always smell of cheese, what's that about"
+    },
+    {
+      "text": "when i was at uni my tutor said villains need better hats"
+    },
+    {
+      "text": "hahaha, did you see that hero trip over his own cloak"
+    },
+    {
+      "text": "meh, nothing worth doing today i reckon"
+    },
+    {
+      "text": "tell me something about yourself, be honest"
+    },
+    {
+      "text": "is it true kobolds are scared of the dark"
+    },
+    {
+      "text": "good job on the shiny thing you found, well done"
+    },
+    {
+      "text": "my head hurts, the portal noise is driving me mad"
+    },
+    {
+      "text": "rate my evil laugh, go on: mwahahaha"
+    },
+    {
+      "text": "how old are you in kobold years"
+    },
+    {
+      "text": "i'm so sorry, i forgot your name yesterday"
+    },
+    {
+      "text": "do you think we'll ever win, honestly"
+    },
+    {
+      "text": "the cavern echo is spooky at night, isn't it"
+    },
+    {
+      "text": "ha, you fell over again, classic"
+    },
+    {
+      "text": "what's the plan for later, no need to do anything yet, just curious"
+    },
+    {
+      "text": "i'm writing my memoirs as an evil overlord, want to hear the intro?"
+    },
+    {
+      "text": "careful, the board says heroes are coming, nervous much?"
+    },
+    {
+      "text": "tea break? nah i'm joking"
+    },
+    {
+      "text": "you're cuter than the goblins, don't tell them"
+    },
+    {
+      "text": "is anyone else grumpy this morning or is it just me"
+    },
+    {
+      "text": "do you miss your mum back in the mines"
+    },
+    {
+      "text": "honestly the best thing about this job is the snacks"
+    }
+  ]
+}

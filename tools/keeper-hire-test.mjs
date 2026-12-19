@@ -34,6 +34,11 @@ is('goblin', [gob().ask, gob().floor, gob().trait], [5, 3, 'loyal']);
 is('go away', H.haggle(gob(), 'Next!').act, 'away'); is('no thanks', H.haggle(gob(), 'no thank you').act, 'away');
 is('asking about pies is no promise', H.haggle(gob(), 'Do pies matter?').act, 'answer');
 is('notice wage', H.makeApplicant('goblin', H.readNotice('goblin, 9 gold'), { rand: () => .5 }).ask, 9);
+// a first-time player's deal (2026-12-19): no money is not a yes to the full wage, and a question mark is not a handshake
+{ const a = gob({ a: { ask: 7, floor: 4 } }), r = H.haggle(a, 'I have no money, but free cheese and I will tell everyone you are the scariest. deal?'); is('no money is not hired at 7', [r.act === 'hired' && a.wage >= 7, a.wage === 7], [false, false]); }
+{ const a = gob({ a: { ask: 7, floor: 4 } }); is('deal? is a question', H.haggle(a, 'deal?').act === 'hired', false); }
+is('free soup is a promise', H.readNotice('WANTED: something huge and grumpy. 4 gold. Free soup, no questions, bring your own club.').promises.includes('food'), true);
+is('no food promises nothing', H.readNotice('Guard wanted. No food.').promises.includes('food'), false);
 // never below 1, always ends
 for (let i = 0; i < 400; i++) { const a = H.makeApplicant(Object.keys(H.MANNERS)[i % 7], H.readNotice(H.READY[i % 4].text)); let r, k = 0; do { r = H.haggle(a, ['3 gold', 'pies and a bed', 'please', 'why?', '6 gold', 'less?'][Math.floor(Math.random() * 6)]); k++; } while (!/hired|walk/.test(r.act) && k < 60); if (k >= 60 || a.ask < 1 || a.floor > a.ask || (r.act === 'hired' && !(a.wage > 0))) { fails++; console.log('FAIL haggle', i, k, a, r); break; } if (!H.lineOk(H.lineFor(a, r), a, r)) { fails++; console.log('FAIL own line', H.lineFor(a, r), a, r); break; } } n++;
 { const a = gob(), r = { act: 'counter', ask: 5, offered: 3, why: [] }; is('line ok', H.lineOk('3 gold? No. Five gold.', a, r), true); is('line wrong sum', H.lineOk('I will take 4 gold.', a, r), false); is('line no sum', H.lineOk('Never!', a, r), false); }

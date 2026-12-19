@@ -32,7 +32,7 @@ await ev(() => { window.__says = []; addEventListener('tablefolk-say', e => __sa
 await page.mouse.click(5, 450);   // a gesture: the audio context may start
 
 // ---- 1. a new lesson is told once
-const said0 = await tell('kobold1', 'dig out the gold east of the heart');
+const said0 = await tell('snag', 'dig out the gold east of the heart');
 ok('lesson 1 ordered', /gold/i.test(said0), said0);
 const end = Date.now() + 150000; while (Date.now() < end && await ev(() => tablefolkKeeper.mentor.index()) < 1) await page.waitForTimeout(1000);
 const told = await ev(() => { const m = tablefolkKeeper.mentor, l = m.lesson(), key = String(l?.say || '').replace(/\{[^}]*\}/g, '').slice(0, 40); return { id: l?.id, n: m.history().filter(h => h.text.includes(key)).length, hist: m.history().slice(-3).map(h => h.text.slice(0, 90)) }; });
@@ -88,19 +88,19 @@ const spot = await ev(() => {
 });
 ok('a floor square facing rock', !!spot, JSON.stringify(spot));
 if (spot) {
-  // (the dungeon goes on now while you mark: kobold3 is held where it is put until the order is in)
-  await ev(s => { const g = state.characters.find(c => c.id === 'kobold3'); window.__hold = setInterval(() => { setCharacterLogicalPosition(g, new BABYLON.Vector3(s.x, 0, s.z)); g.dir = { x: s.fx, z: s.fz }; delete g.turnMove; }, 50); }, spot);
+  // (the dungeon goes on now while you mark: mook is held where it is put until the order is in)
+  await ev(s => { const g = state.characters.find(c => c.id === 'mook'); window.__hold = setInterval(() => { setCharacterLogicalPosition(g, new BABYLON.Vector3(s.x, 0, s.z)); g.dir = { x: s.fx, z: s.fz }; delete g.turnMove; }, 50); }, spot);
   await page.waitForTimeout(300);
-  const said = await tell('kobold3', 'dig into the wall in front of you');
+  const said = await tell('mook', 'dig into the wall in front of you');
   await ev(() => clearInterval(window.__hold));
   const d = await ev(() => { const d = tablefolkDesignate.list().slice(-1)[0]; return d && { text: d.text, who: d.who, cells: d.cells.map(c => [c.x, c.z]) }; });
   const first = d?.cells?.[0];
-  ok('"in front of you": dug from where kobold3 stands, the way it faces, for it', !!first && first[0] === spot.x + spot.fx && first[1] === spot.z + spot.fz && [].concat(d.who).includes('kobold3'), `${said} / ${JSON.stringify(d)}`);
-  const s2 = await tell('kobold3', 'dig here');
+  ok('"in front of you": dug from where mook stands, the way it faces, for it', !!first && first[0] === spot.x + spot.fx && first[1] === spot.z + spot.fz && [].concat(d.who).includes('mook'), `${said} / ${JSON.stringify(d)}`);
+  const s2 = await tell('mook', 'dig here');
   ok('"dig here" understood', /here|wall|rock/i.test(s2) && !/can't make that out/i.test(s2), s2);
   await page.waitForTimeout(20000);
   const dug = await ev(([x, z]) => !tablefolkKeeper.isRock(x, z), first || [0, 0]);
-  ok('kobold3 dug the square in front of it within 20 s', dug, JSON.stringify(first));
+  ok('mook dug the square in front of it within 20 s', dug, JSON.stringify(first));
 }
 
 // ---- 5. the heartbeat: faint at the usual view, loud close up

@@ -1,0 +1,7 @@
+// addressed-test.mjs: who a line calls by name (app/llm_js/addressed.js). node tools/addressed-test.mjs
+import { calledIn } from '../app/llm_js/addressed.js';
+const P = [{ id: 'rose', names: ['rose', 'Rose Tanner'] }, { id: 'will', names: ['will'] }, { id: 'grub', names: ['grub'] }, { id: 'old_tom', names: ['old_tom', 'old tom'] }, { id: 'wolf1', names: ['wolf1', 'wolf'], hostile: true }];
+const T = [['Grub, welcome! would you like some soup?', 'grub'], ['hey grub come here', 'grub'], ['Hello Rose', 'rose'], ['Rose, how are you?', 'rose'], ['rose: wait here', 'rose'], ['Old Tom, sit', 'old_tom'], ['Will, I need help', 'will'], ['Rose Tanner, a word', 'rose'], ['hi there, Rose!', 'rose'], ['Grub!', 'grub'],
+  ['Well, I never', null], ['Will you help me?', null], ['hey will you help me', null], ['ok will you dig?', null], ['Rose petals are lovely', null], ['Rose, lily or daisy?', null], ['Rose, Tom and I are leaving', null], ['Wolf! run!', null], ['So, what now?', null], ['Daisy, hello', null], ['Rosemary, hello', null], ['Hey, wait', null], ['Hello, rose petals?', null], ['rose', null], ['I told Rose, go home', null], ['Now, Grub', null], ['grub is up, everyone', null]];
+let bad = 0; for (const [t, w] of T) { const g = calledIn(t, P); if (g !== w) { bad++; console.log('FAIL', JSON.stringify(t), 'got', g, 'want', w); } }
+console.log(bad ? `${bad} of ${T.length} FAILED` : `addressed: ${T.length} ok`); process.exit(bad ? 1 : 0);

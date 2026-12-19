@@ -72,7 +72,11 @@
   // placeholder, a check before a mark is added (gold), and a note on the confirm bar (its cost)
   //   configure({ only: ['dig', ...] | null, words: async text => true (handled) | false, placeholder, beforeAdd: spec -> null | 'why not', note: spec -> '', instant: true (a drawn mark is made at once, no "Mark it" bar) })
   let CFG = {};
-  function configure(c) { CFG = c ? { ...CFG, ...c } : {}; const w = document.getElementById('tfMarkWords'); if (c && w && !w.value) setTimeout(() => { try { palette(); } catch {} }, 0); }   // (an open Mark bar offers a newly taught room at once)
+  function configure(c) { CFG = c ? { ...CFG, ...c } : {}; if (c) setTimeout(() => { try { refresh(); } catch {} }, 0); }
+  // (only a bar that is open, and not while the player's mouse or words are in it: it opened by itself after a hire, and
+  // its buttons moved under the pointer, 2026-12-19)
+  let refreshT = null;
+  function refresh() { const bar = document.getElementById('tfPickBar'), w = document.getElementById('tfMarkWords'); clearTimeout(refreshT); if (!bar || bar.hidden || !w) return; if (bar.matches(':hover') || w === document.activeElement && w.value) { refreshT = setTimeout(refresh, 800); return; } palette(); }   // (an open Mark bar offers a newly taught room at once)
 
   // ---------------------------------------------------------------- the board
   const board = OC().createBoard({ now: gm });
@@ -379,13 +383,15 @@
     // the mouse works at once: the last kind drawn (else the first) is armed, and a drag on the map marks it (the bar
     // alone armed nothing: a player dragged over the rock after pressing Mark, and nothing happened, 2026-12-14)
     const armed = ks.find(k => k.id === lastKind && !['posts', 'path'].includes(k.shape)) || ks.find(k => !['posts', 'path'].includes(k.shape));
-    B().pick(`<span>${armed ? `Drag on the map to mark <b style="color:${esc(armed.color)}">${esc(armed.label)}</b>, or pick:` : 'Mark:'}</span>` + ks.map(k => `<button type="button" data-pick="k:${esc(k.id)}" title="${esc(k.description || k.label)}" style="border-left:3px solid ${esc(k.color)}">${esc(k.label)}</button>`).join('')
-      + `<input id="tfMarkWords" type="text" placeholder="${esc(CFG.placeholder || 'or say it: a wall around the garden, gate toward the road')}" /><button type="button" data-pick="words">plan it</button>`
-      + (list.length ? `<span>marked:</span>` + list.map(d => { const p = board.progress(d); return `<button type="button" data-pick="x:${esc(d.id)}" title="cancel this">✕ ${esc(d.label)} ${d.standing ? '' : p.done + '/' + p.total}</button>`; }).join('') : '')
-      + `<button type="button" data-pick="close">close</button>`,
+    // in rows, the one that grows on top: the bar stands on its bottom edge, so a new mark moves no other button
+    const typed = document.getElementById('tfPickBar')?.hidden === false && document.getElementById('tfMarkWords')?.value || '';
+    const marks = list.length ? `<div class="tfMarks"><span>marked:</span>` + list.map(d => { const p = board.progress(d); return `<button type="button" data-pick="x:${esc(d.id)}" title="cancel this">✕ ${esc(d.label)} ${d.standing ? '' : p.done + '/' + p.total}</button>`; }).join('') + '</div>' : '';
+    B().pick(`${marks}<div class="tfKinds"><span>${armed ? `Drag on the map to mark <b style="color:${esc(armed.color)}">${esc(armed.label)}</b>, or pick:` : 'Mark:'}</span>` + ks.map(k => `<button type="button" data-pick="k:${esc(k.id)}" title="${esc(k.description || k.label)}" style="border-left:3px solid ${esc(k.color)}">${esc(k.label)}</button>`).join('')
+      + `</div><div class="tfWords"><input id="tfMarkWords" type="text" placeholder="${esc(CFG.placeholder || 'or say it: a wall around the garden, gate toward the road')}" /><button type="button" data-pick="words">plan it</button><button type="button" data-pick="close">close</button></div>`,
       Object.fromEntries([...ks.map(k => ['k:' + k.id, () => drawTool(k.id)]), ...list.map(d => ['x:' + d.id, () => { cancel(d.id); palette(); }]),
         ['words', () => fromWords(document.getElementById('tfMarkWords')?.value)], ['enter', el => fromWords(el.value)], ['close', () => { B().pick(null); B().useTool(null); ghost(null); }], ['cancel', () => { B().pick(null); B().useTool(null); ghost(null); }]]));
     if (armed) drawTool(armed.id, true); else B().useTool(null);
+    const words = document.getElementById('tfMarkWords'); if (words && typed) words.value = typed;
     setTimeout(() => document.getElementById('tfMarkWords')?.focus(), 30);
   }
   let lastKind = null;
@@ -393,7 +399,7 @@
   addEventListener('tablefolk-designation', () => {
     if (!CFG.instant) return;
     for (const el of document.querySelectorAll('[data-pick^="x:d"]')) {
-      const d = board.get(el.dataset.pick.slice(2)); if (!d || d.status !== 'open') { el.remove(); continue; }
+      const d = board.get(el.dataset.pick.slice(2)); if (!d || d.status !== 'open') { el.style.visibility = 'hidden'; continue; }   // (its place is kept: the others do not slide)
       const p = board.progress(d); if (!d.standing) el.textContent = `✕ ${d.label} ${p.done}/${p.total}`;
     }
   });
@@ -444,6 +450,7 @@
   }
   async function fromWords(text) {
     text = String(text || '').trim(); if (!text) return;
+    { const w = document.getElementById('tfMarkWords'); if (w) w.value = ''; }
     B().useTool(null);
     if (CFG.words) { try { if (await CFG.words(text)) return; } catch (e) { console.warn('[designate] words', e); } }
     B().pick(`<span>Planning “${esc(text.slice(0, 60))}”…</span>`, {});

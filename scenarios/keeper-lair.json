@@ -240,9 +240,9 @@
   "kobolds": {
    "name": "the kobolds",
    "members": [
-    "kobold1",
-    "kobold2",
-    "kobold3"
+    "snag",
+    "tibb",
+    "mook"
    ],
    "autonomy": "rails",
    "description": "the apprentice's diggers"
@@ -277,11 +277,11 @@
  ],
  "agents": [
   {
-   "id": "kobold1",
+   "id": "snag",
    "model": "kobold",
    "hostile": false,
    "job": "keeper_imp",
-   "personality": "A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works.",
+   "personality": "A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works. Bold, always first at the rock, and sure it is the best digger there ever was.",
    "at": [
     1,
     -5
@@ -289,11 +289,11 @@
    "ttsVoiceId": "pack:kobold"
   },
   {
-   "id": "kobold2",
+   "id": "tibb",
    "model": "kobold",
    "hostile": false,
    "job": "keeper_imp",
-   "personality": "A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works.",
+   "personality": "A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works. A worrier: it counts everything twice and is afraid of the dark, which is awkward down here.",
    "at": [
     -1,
     -5
@@ -301,11 +301,11 @@
    "ttsVoiceId": "pack:kobold"
   },
   {
-   "id": "kobold3",
+   "id": "mook",
    "model": "kobold",
    "hostile": false,
    "job": "keeper_imp",
-   "personality": "A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works.",
+   "personality": "A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works. Cheerful and not very bright; it names the rocks it digs.",
    "at": [
     0,
     -4
@@ -321,11 +321,14 @@
   "lessons": [
    {
     "id": "gold",
-    "show": "vein",
+    "show": [
+     -4,
+     -3
+    ],
     "say": "Ah. The new apprentice. I am the Headmaster, and this damp hole is your final examination. Question one: gold, the only thing your future staff will love you for. Your kobolds are standing about like ornaments. Click one and tell it to dig out the gold east of the furnace, or mark the glittering rock yourself with ▦ Mark, then dig.",
     "goal": "Dig out 2 squares of gold ({veinsDug}/2)",
     "done": "veinsDug >= 2",
-    "hint": "Still nothing? Click a kobold (the small scaly ones by the furnace), and in the box at the bottom type: dig out the gold east of the furnace.",
+    "hint": "{veinsDug} of 2 squares so far. Click a kobold (the small scaly ones by the furnace), and in the box on the right type: dig out the gold east of the furnace.",
     "praise": "Adequate. The kobolds carry the gold to the Academy's furnace, whose ash pan holds a pitiful 100."
    },
    {
@@ -425,15 +428,21 @@
        "adventurer",
        "knight"
       ],
-      "hp": 12,
-      "announce": "Prize pupils of St Merrimoor's have found the tunnel to the portal! They march on your furnace."
+      "hp": 16,
+      "announce": "Prize pupils of St Merrimoor's are through the front gate! They march on your furnace.",
+      "names": [
+       "prudence_pike",
+       "sir_rupert_hale"
+      ],
+      "warn": 14,
+      "warning": "St Merrimoor's is coming! Two heroes are at the front gate. Make ready."
      }
     },
-    "say": "Heroes. Two prize pupils of St Merrimoor's have smelled your gold and come down the tunnel past the portal, to put out your furnace. Your creatures fight on their own; 🔔 Assembly gathers them where you point. Strike the heroes down and they are handed in as lost property.",
+    "say": "Heroes. Two prize pupils of St Merrimoor's, Prudence Pike and Sir Rupert Hale, have smelled your gold and are coming in by the front gate and up past the portal to put out your furnace. Your creatures fight on their own; 🔔 Assembly gathers them where you point. Strike the heroes down and they are handed in as lost property.",
     "goal": "Drive off the heroes ({heroesDown} struck down)",
     "done": "heroesDown >= 2 || heroesDown >= 1 && heroes == 0",
     "hint": "Ring 🔔 Assembly on a square between the portal and the furnace: every creature gathers there and fights. ✚ Heal keeps them standing.",
-    "praise": "Two heroes fewer. St Merrimoor's will write to your parents."
+    "praise": "Quiet again. St Merrimoor's will write to your parents."
    },
    {
     "id": "question",
@@ -444,12 +453,16 @@
     "show": "prison",
     "skip": "captives == 0",
     "skipSay": "Nobody in lost property? Your creatures were thorough. A pity; I had a lesson about feathers.",
-    "say": "Now, a prisoner is a book that has not been read yet. Build a detention room, 3 by 3, at 6 gold a square. Pick your prisoner up with 🪝 the Crane and drop them in it. The Tickle Desk, the Feather Wheel and the Bard will do the rest, but you may also speak to them: click them and type. Threats, bribes, flattery, reason; each hero cracks differently. Find out what Sir Pleasance is hiding.",
-    "goal": "Make a prisoner talk ({secrets}/1)",
+    "say": "Now, a prisoner is a book that has not been read yet, and {captive} is sitting in your lost property office. Click them and talk: threats, bribes, flattery, reason; each hero cracks differently. It goes far quicker in a detention room, 3 by 3, at 6 gold a square: pick them up with 🪝 the Crane and drop them in it, and the Tickle Desk, the Feather Wheel and the Bard will do the rest. Find out what Sir Pleasance is hiding.",
+    "goal": "Make {captive} talk ({secrets}/1)",
     "done": "secrets >= 1",
-    "hint": "A 3 by 3 detention room, then 🪝 Crane on the prisoner in the lost property office, then click inside the detention room. Click them and talk: try a bribe, or reason with them.",
+    "hint": "Click {captive} and keep talking: try a bribe, or reason with them. Quicker: a 3 by 3 detention room, then 🪝 Crane on {captive}, then click inside the room.",
     "hintAfter": 200,
-    "praise": "There. Everyone talks eventually; the trick is listening."
+    "praise": "There. Everyone talks eventually; the trick is listening.",
+    "lend": {
+     "gold": 54,
+     "say": "You cannot pay for that, so the Academy advances you {n} gold. I shall remember it at prize-giving."
+    }
    },
    {
     "id": "lord",
@@ -462,9 +475,12 @@
        "knight"
       ],
       "name": "sir_pleasance",
-      "hp": 110,
+      "hp": 140,
+      "hpEach": 30,
       "lord": true,
-      "announce": "Sir Pleasance, Inspector of Dungeons, has come to inspect yours in person!"
+      "announce": "Sir Pleasance, Inspector of Dungeons, has come to inspect yours in person!",
+      "warn": 14,
+      "warning": "The Inspector is at the door!"
      }
     },
     "say": "And here he is: Sir Pleasance of St Merrimoor's, His Majesty's Inspector of Dungeons, in polished armour and a terrible moustache. If he fails you, the Academy loses its licence. Strike him down and you pass. Gather everything you have.",
