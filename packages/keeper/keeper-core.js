@@ -110,9 +110,9 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
   const C = new Map(), rooms = new Map();
   let paySeq = 0, pay = null, last = null, research = 0, unlocked = [], craft = 0, traps = 0, heart = R.heartHp;
   const clamp = v => Math.max(0, Math.min(100, v));
-  function add(id, kind) {
+  function add(id, kind, x = {}) {   // x: what was agreed when it was hired (keeper-jobs.js): { wage, level, happy, loyal, job }
     const k = KINDS[kind]; if (!k) throw new Error(`no creature kind "${kind}"`);
-    const c = { id, kind, happy: R.happyStart, loyal: R.loyalStart, xp: 0, level: 1, arrived: now(), strikeUntil: 0, leaving: false, lastPaid: null, worked: 0, why: [] };
+    const c = { id, kind, happy: clamp(R.happyStart + (x.happy || 0)), loyal: clamp(R.loyalStart + (x.loyal || 0)), xp: R.xpLevels[(x.level || 1) - 1] || 0, level: x.level || 1, arrived: now(), strikeUntil: 0, leaving: false, lastPaid: null, worked: 0, why: [], ...(x.wage ? { wage: x.wage, hiredAt: x.level || 1 } : {}), ...(x.job ? { job: x.job } : {}) };
     C.set(id, c); return c;
   }
   const get = id => C.get(id) || null;
@@ -146,7 +146,7 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
     return null;
   }
   // wages
-  const wageOf = id => { const c = C.get(id); if (!c) return 0; const k = KINDS[c.kind]; return Math.round(k.wage * (1 + R.wageStep * (c.level - 1))); };
+  const wageOf = id => { const c = C.get(id); if (!c) return 0; return Math.round((c.wage ?? KINDS[c.kind].wage) * (1 + R.wageStep * (c.level - (c.hiredAt || 1)))); };
   const owed = () => list().filter(c => !c.leaving).reduce((a, c) => a + wageOf(c.id), 0);
   function payday() {
     if (pay && !pay.done) return pay;

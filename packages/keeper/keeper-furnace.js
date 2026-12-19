@@ -90,7 +90,7 @@ export function breathSound(ctx, out, t, { strength = 1, hp = 1 } = {}) {
   const len = strength < 1 ? .5 : 1.5, n = ctx.createBufferSource(), b = ctx.createBuffer(1, Math.round(ctx.sampleRate * len), ctx.sampleRate), a = b.getChannelData(0); let lp = 0;
   for (let i = 0; i < a.length; i++) { const u = i / a.length; lp = lp * .965 + (Math.random() * 2 - 1) * .035; a[i] = lp * 9 * Math.sin(Math.PI * u) + (Math.random() < .0009 ? (Math.random() * 2 - 1) * .9 : 0); }
   const bad = hp < .5, f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = bad ? 3 : .7; f.frequency.setValueAtTime(bad ? 520 : 150, t); f.frequency.linearRampToValueAtTime(bad ? 900 : 330, t + len * .4); f.frequency.linearRampToValueAtTime(130, t + len);
-  const g = ctx.createGain(); g.gain.value = 1.5 * strength; n.buffer = b; n.connect(f); f.connect(g); g.connect(out); n.start(t);
+  const g = ctx.createGain(); g.gain.value = .75 * strength; n.buffer = b; n.connect(f); f.connect(g); g.connect(out); n.start(t);
   for (let k = 0; k < (bad ? 3 : 1); k++) { const o = ctx.createOscillator(), og = ctx.createGain(), s = t + .12 + k * .13; o.type = 'triangle'; o.frequency.setValueAtTime(96 - 20 * hp + k * 17, s); o.frequency.exponentialRampToValueAtTime(58, s + .3); og.gain.setValueAtTime(0, s); og.gain.linearRampToValueAtTime(.3 * strength, s + .02); og.gain.exponentialRampToValueAtTime(.001, s + .34); o.connect(og); og.connect(out); o.start(s); o.stop(s + .36); }
   return len;
 }

@@ -367,10 +367,10 @@
      "hatchery"
     ],
     "show": "cavern",
-    "say": "And food. A canteen, 3 by 3. I have eaten in ours for four hundred years and it has only killed me once. When the dormitory and the canteen stand, your first creature will come.",
-    "goal": "Build a canteen, then wait for a creature ({creatures}/1)",
+    "say": "And food. A canteen, 3 by 3. I have eaten in ours for four hundred years and it has only killed me once. I have pinned a notice by the portal: staff wanted. When the dormitory and the canteen stand, someone will come about it. Interview them. They will lie. So will you.",
+    "goal": "Build a canteen, then interview and hire someone ({creatures}/1)",
     "done": "creatures >= 1",
-    "hint": "A 3 by 3 canteen on open floor, then wait: a goblin comes through the portal once there is a bed and food.",
+    "hint": "A 3 by 3 canteen on open floor, then wait for an applicant by the portal. Their card opens on the right: press Hire, or haggle first.",
     "praise": "Your first member of staff. Try not to lose it."
    },
    {
@@ -389,13 +389,14 @@
    {
     "id": "grow",
     "unlock": [
-     "heal"
+     "heal",
+     "notice"
     ],
     "show": "cavern",
-    "say": "Staff work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a staff meeting, which is as tedious as it sounds. Now attract a second creature: more beds in the dormitory, or a bigger treasury draws a gnoll.",
-    "goal": "Have 2 creatures ({creatures}/2)",
-    "done": "creatures >= 2",
-    "hint": "A gnoll comes to a treasury of 9 squares or more, with a bed free. Make the dormitory bigger for more beds.",
+    "say": "Staff work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a staff meeting. Now write a notice of your own with 📌 Notice: whom you want, the gold, and what you promise. Promises bring staff cheaply, and they remember every word.",
+    "goal": "Pin up your own notice ({notices}/1) and have 2 creatures ({creatures}/2)",
+    "done": "notices >= 1 && creatures >= 2",
+    "hint": "Press 📌 Notice, pick a ready-made one or write your own, then Pin it up. An applicant comes when a bed is free: a dormitory of 9 squares sleeps four.",
     "praise": "Two. A faculty. I am almost proud."
    },
    {
@@ -476,7 +477,8 @@
   "lord": {
    "name": "Sir Pleasance"
   },
-  "voice": "pack:headmaster"
+  "voice": "pack:headmaster",
+  "adverts": true
  },
  "voices": [
   {
