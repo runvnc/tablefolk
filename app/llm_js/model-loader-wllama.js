@@ -1,7 +1,8 @@
 // wllama (llama.cpp -> WASM) model loader for MiniCPM5-1B.
 // CPU engine using GGUF weights from Hugging Face (openbmb/MiniCPM5-1B-GGUF).
 // This is the normal CPU version that works on GPUs without shader-f16.
-import { Wllama } from "https://cdn.jsdelivr.net/npm/@wllama/wllama@2.3.7/esm/index.js";
+// (fetched when a model of this kind is chosen: as an import at the top, a slow or absent CDN left every character mute,
+// whatever model they ran; QA 2026-12-19)
 
 const WLLAMA_BASE = "https://cdn.jsdelivr.net/npm/@wllama/wllama@2.3.7/";
 const CONFIG_PATHS = {
@@ -91,6 +92,7 @@ export async function loadModel(modelKey, onProgress) {
     '-> wasm build should be', self.crossOriginIsolated ? 'multi-thread' : 'single-thread (crossOriginIsolated is false, so multi-thread is unavailable regardless of n_threads)');
 
   try {
+    const { Wllama } = await import("https://cdn.jsdelivr.net/npm/@wllama/wllama@2.3.7/esm/index.js");
     wllama = new Wllama(CONFIG_PATHS, { allowOffline: false });
     await wllama.loadModelFromUrl(HF_BASE + cfg.file, {
       n_ctx: 8192,   // MiniCPM5-1B on the processor: its cache at 8k is small in system memory
