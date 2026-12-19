@@ -84,7 +84,7 @@ function updateModelNotice(status, state = 'loading') {
   const consent = el('modelConsent');
   if (consent) consent.hidden = true;
   if (title) title.textContent = state === 'ready' ? 'The characters are awake'
-    : state === 'error' ? 'Local brain could not load'
+    : state === 'error' ? 'The characters\u2019 brain did not load'
     : progress.phase === 'download' || /download|caching/i.test(text) ? 'Downloading the characters\u2019 brain'
     : 'Waking the characters\u2026';
   if (detail) detail.textContent = text;
@@ -1135,7 +1135,7 @@ async function main() {
     brainDone();
     console.error('[character] auto-load FAILED:', err);
     window.tablefolkDiag?.note('brain', 'failed to load: ' + err.message);
-    setStatus('Auto-load failed: ' + err.message + ' Open Agent brains to retry.', 'error');
+    setStatus('The characters\u2019 model failed to load (' + String(err.message || err).replace(/\.$/, '') + '). Reload the page to try again, or play on without it.', 'error');
     el('loadBrains').disabled = false;
     appendLog('auto-load failed: ' + err.message);
     // The model this device was given could not run in this browser (a

@@ -53,7 +53,7 @@
     ['graphics-settings.js?v=20261218a'],
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
-    ['app.js?v=20261219d'],
+    ['app.js?v=20261219f'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261213a'],
@@ -113,7 +113,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219b', 'module'],
+    ['llm_js/world-integration.js?v=20261219c', 'module'],
   ];
 
   function browserSummary() {
@@ -127,20 +127,31 @@
     return navigator.userAgentData?.brands?.map(x => `${x.brand} ${x.version}`).join(', ') || 'This browser';
   }
 
-  function showCompatibility(reason, detail) {
+  // title: something else than "this browser cannot" (then the list of browsers stays out of it)
+  function showCompatibility(reason, detail, title = '') {
+    if (title) {
+      const h = document.querySelector('#compatibilityScreen h1'), help = document.querySelector('#compatibilityScreen .compatibility-help');
+      if (h) h.textContent = title; if (help) help.hidden = true;
+    }
     document.body.classList.remove('tablefolk-preflight-pending');
     document.body.classList.add('tablefolk-incompatible');
     const screen = document.getElementById('compatibilityScreen');
     const reasonNode = document.getElementById('compatibilityReason');
     const detailNode = document.getElementById('compatibilityDetail');
-    if (reasonNode) reasonNode.textContent = reason;
+    if (reasonNode) reasonNode.textContent = title ? `${reason} ${detail}` : reason;
     // what was detected and which browsers work (browser-check.js)
     const bc = window.TablefolkBrowserCheck, r = bc?.publish(null);
     const hintNode = document.getElementById('compatibilityHint');
-    if (hintNode && r) { hintNode.textContent = bc.hint(r); hintNode.hidden = false; }
-    if (detailNode) detailNode.textContent = r ? `${bc.line(r)} · ${detail}` : `${browserSummary()} · ${detail}`;
+    if (hintNode && r && !title) { hintNode.textContent = bc.hint(r); hintNode.hidden = false; }
+    if (detailNode) detailNode.textContent = title ? (r ? bc.line(r) : browserSummary()) : r ? `${bc.line(r)} · ${detail}` : `${browserSummary()} · ${detail}`;
     if (screen) screen.hidden = false;
   }
+
+  // app.js: the game could not start, or its graphics are gone for good
+  window.tablefolkCannotStart = (reason, detail, title = 'The world could not start.') => {
+    showCompatibility(reason, detail, title);
+    const screen = document.getElementById('compatibilityScreen'); if (screen) document.body.appendChild(screen);
+  };
 
   // Local copies of the CDN libraries (tools/vendor-fetch.sh writes them and
   // vendor/manifest.json, CDN URL -> file). A listed URL loads from vendor/
@@ -194,7 +205,14 @@
     let adapter;
     if (!skipGpuCheck) {
       try {
-        adapter = await navigator.gpu.requestAdapter();
+        // (a graphics process that has hung never answers: the page stayed blank)
+        const late = {}, ask = () => Promise.race([navigator.gpu.requestAdapter(), new Promise(r => setTimeout(() => r(late), 12000))]);
+        adapter = await ask();
+        if (adapter === late) adapter = await ask();
+        if (adapter === late) {
+          showCompatibility('The graphics system is not answering.', 'This usually clears when you close the browser completely and open it again. If it keeps happening, restart the computer or update the graphics driver.', 'The world cannot be drawn just now.');
+          return;
+        }
       } catch (error) {
         showCompatibility(
           'WebGPU could not start on this device.',

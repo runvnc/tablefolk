@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- **Start-up failures say what happened.** When the graphics system hangs or is gone, a plain page says so with what to do
+  and a Try again button (it was a blank page, or "Error: WebGL not supported" with a stack trace). An AI engine that
+  does not answer within 15 seconds is started afresh by itself, and a load that stands still for 4 minutes is given up
+  with a reason (it could say "checking WebGPU..." for ten minutes). Checked by faking each failure in Chrome on a rented box.
 - The Keeper, after the second playthrough: fights have health bars, a camera that goes to them and slower blows;
   a hero and a creature no longer chase each other round the rock for minutes (a hero hunts only what it can see), heroes
   at the heart strike it (they stopped two squares away, out of their own reach), and a creature whose nearest square
