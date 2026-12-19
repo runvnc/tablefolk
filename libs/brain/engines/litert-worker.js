@@ -41,6 +41,9 @@ const MODEL_CONFIG = {
     modelUrl: 'https://geebr-models.mindroot.io/gemma-4-E2B-it-web.litertlm',
     fallbackUrl: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/73d35ec36cf24347ab4eec1a46f0aafbb9c3a89d/gemma-4-E2B-it-web.litertlm',
     sha256: '3a08e8d94e23b814ae5414469c370c503813949acb8ceaa17e4ebf8a35af35b5',
+    // the mirror also has it cut up, <modelUrl>.p000 ... .p007 (tools/r2-copy/split.mjs; the
+    // joined pieces have this sha256): Cloudflare caches files of 512 MB at most
+    pieces: { size: 2008432640, partSize: 268435456 },
     vram: '~0.8GB in-memory (PLE memory-mapped)',
   },
   // Gemma 4 E2B with sight: the full multimodal file (the web builds above
@@ -199,14 +202,21 @@ function mirrorUrls(modelUrl) {
 let downloadLib = null;
 const downloadModule = () => import(downloadLib || new URL('../../models/download.js', self.location.href).href);
 
-// urls: the sources, best first (more than one only with a sha256). Each progress report names
+// A file's sources: on the mirror its pieces first (cacheable), then the whole file; of one
+// place, so that they are never compared for speed, only one tried after the other failed.
+function sourcesFor(modelKey, url, sha256) {
+  const cfg = MODEL_CONFIG[modelKey], whole = { url, urls: mirrorUrls(url), place: new URL(url).host };
+  return sha256 && cfg?.pieces && url === cfg.modelUrl ? [{ ...whole, pieces: cfg.pieces }, whole] : [whole];
+}
+
+// urls: where from, best first (more than one only with a sha256). Each progress report names
 // the URL in use: litert.js words it with the source and a smoothed speed (@tablefolk/models).
 async function downloadModelToOPFS(modelKey, urls, sha256, onProgress) {
   const { downloadResumable, opfsStore } = await downloadModule();
   const store = opfsStore(`litert-${modelKey}.litertlm`);
   let lastReport = 0;
   const { total } = await downloadResumable({
-    sources: urls.map(url => ({ url, urls: mirrorUrls(url) })),
+    sources: urls.flatMap(url => sourcesFor(modelKey, url, sha256)),
     id: sha256 ? 'sha256:' + sha256 : null,
     store,
     onProgress: ({ loaded, total, url, force }) => {

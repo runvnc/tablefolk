@@ -144,7 +144,8 @@ export async function loadModel(modelKey, onProgress) {
     }
     if (p?.phase === 'download' && p.switched) {
       const { from, to, rate, newRate, loaded, total, reason } = p.switched, at = total ? ` from ${Math.floor(100 * loaded / total)}% on` : '';
-      note('brain', reason === 'slow'
+      note('brain', from === to ? `${what}: a piece of it was missing or wrong on ${sourceLabel(from)}: its whole file instead${at}`
+        : reason === 'slow'
         ? `${what}: ${sourceLabel(from)} ran at ${formatSpeed(rate)} and ${sourceLabel(to)} gave ${formatSpeed(newRate)} when tried: switched to ${sourceLabel(to)}${at}`
         : `${what}: ${sourceLabel(from)} stopped answering: switched to ${sourceLabel(to)}${at}`);
       return;

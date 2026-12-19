@@ -707,6 +707,21 @@ upload is the MD5 of its parts' MD5s joined, then `-<parts>`; compute it and the
 SHA-256 from any local copy, compare with the mirror's `ETag` and Hugging
 Face's `x-linked-etag`, then add `sha256`.
 
+**Pieces** (2026-12-19). Cloudflare caches files of 512 MB at most, and a cache is
+kept per hostname. Gemma 4 E2B's web build is therefore also on the mirror as
+`gemma-4-E2B-it-web.litertlm.p000` ... `.p007` (256 MiB each), cut inside R2 and
+checked by `tools/r2-copy/split.mjs`, which takes any mirrored file; the whole
+file stays. `pieces: { size, partSize }` in `MODEL_CONFIG` (beside `sha256`,
+which it needs) turns them on for the mirror, with no request for the
+`.parts.json`. Each request stays inside one piece, and piece n comes from
+hostname n modulo 4, so it is cached once; another hostname serves it only when
+its own does not answer, or gives under 1.5 MB/s and a quarter of the fastest.
+The four lanes take their own hostname's pieces first, then what is left, then
+half of the longest stretch still under way. Progress, the log, the comparison
+and the change of source count in the whole file's bytes. A piece missing or of
+another size: the mirror's whole file for the rest, then Hugging Face as above.
+Pieces and whole file are one place: never compared with each other for speed.
+
 **Resuming** (the same file, every LiteRT-LM model). The download is written to
 `litert-<key>.litertlm.part` in OPFS with a log beside it, `.part.log`: one JSON
 line a checkpoint (every 3 s or 64 MB, the data flushed first) with the

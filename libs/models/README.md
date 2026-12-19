@@ -18,7 +18,9 @@ const w = createWorker(new URL('./worker.js', import.meta.url))   // works from 
 private file system: `downloadResumable({ sources, id, store: opfsStore(name) })`.
 It goes on after a reload or a crash. With an `id`, your statement that all
 sources hold the same bytes, it changes source when the one in use crawls and
-another is measured to be clearly faster. It has no imports, so a classic
+another is measured to be clearly faster. A source can be served cut into
+pieces (`pieces: { size, partSize }`: `<url>.p000`, ...), for caches with a
+limit on a file's size. It has no imports, so a classic
 worker can `import()` it from `DOWNLOAD_URL`.
 
 Tablefolk's model mirror (Cloudflare R2) is for tablefolk.world. Other pages

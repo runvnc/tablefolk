@@ -11,6 +11,12 @@
 //     store, onProgress, onSwitch, onResume });
 //   const file = await store.finish();
 //
+// A source: { url, urls: the same file on several hosts (a lane each), place: sources of one
+// place are not compared for speed (default: each its own), pieces: { size, partSize } when it
+// is served cut up, as <url>.p000, .p001 ... (a cache with a limit on a file's size) }.
+// Everything else (progress, log, comparison) counts in the whole file's bytes, so a download
+// can change between pieces and whole files.
+//
 // Rules:
 // - Bytes of two sources are joined only when the caller gives `id`: its statement that
 //   all sources hold the same bytes (checked by SHA-256, not by size). Without it there is
@@ -18,6 +24,8 @@
 // - A source whose speed stays under minRate for slowMs is compared with the next one by a
 //   Range request (sampleBytes at most): same total, the same bytes where the request
 //   overlaps what is already here, and `factor` times faster, or nothing changes.
+// - A piece always comes from the same host (its number modulo the hosts), so a cache kept per
+//   host holds it once. Another host serves it only when its own fails or crawls.
 // - Only what was flushed counts after a crash: the store's log names the finished ranges
 //   (pieces land out of order) and is written after the data's flush.
 
@@ -53,9 +61,13 @@ function addRange(list, s, e) {
   list.splice(i, j - i, [s, e]);
 }
 const sumRanges = list => list.reduce((n, [s, e]) => n + e - s, 0);
-function gaps(list, total, piece) {
+// what is missing, in stretches of at most `piece` bytes, none across a multiple of `part`
+function gaps(list, total, piece, part = Infinity) {
   const out = []; let at = 0;
-  for (const [s, e] of [...list, [total, total]]) { for (; at < s; at += piece) out.push([at, Math.min(at + piece, s)]); at = e; }
+  for (const [s, e] of [...list, [total, total]]) {
+    while (at < s) { const end = Math.min(at + piece, s, part === Infinity ? s : (Math.floor(at / part) + 1) * part); out.push([at, end]); at = end; }
+    at = e;
+  }
   return out;
 }
 
@@ -86,7 +98,7 @@ const DEFAULTS = {
   pieceBytes: 64 * 2 ** 20, stallMs: 15000, retries: 5, retryMs: 500,
   minRate: 1.5e6, slowMs: 15000, factor: 1.5, maxSwitches: 2, maxSamples: 4, cooldownMs: 60000,
   minRemaining: 100e6, sampleBytes: 8 * 2 ** 20, sampleMs: 5000, sampleWaitMs: 10000, overlapBytes: 65536,
-  tickMs: 500, windowMs: 4000, flushBytes: 64 * 2 ** 20, flushMs: 3000,
+  minSteal: 4 * 2 ** 20, tickMs: 500, windowMs: 4000, flushBytes: 64 * 2 ** 20, flushMs: 3000,
 };
 
 // onProgress({ loaded, total, url, force }): force marks the first report of each source
@@ -96,10 +108,19 @@ const DEFAULTS = {
 // after network errors and removed when its content is in doubt.
 export async function downloadResumable({ sources, id = null, store, onProgress, onSwitch, onResume, tuning = {} }) {
   const T = { ...DEFAULTS, ...tuning };
-  const list = (id ? sources : sources.slice(0, 1)).map(s => ({ url: s.url, urls: s.urls?.length ? s.urls : [s.url], checked: false, unfit: false, failed: false }));
+  const list = (id ? sources : sources.slice(0, 1)).map(s => ({ url: s.url, urls: s.urls?.length ? s.urls : [s.url], place: s.place ?? s.url, pieces: s.pieces || null, checked: false, unfit: false, failed: false }));
   let total = 0, have = [], started = false, key = id, switches = 0, samples = 0, resumed = 0;
   const state = () => JSON.stringify({ v: 1, id: key, total, have });
   const other = cur => list.find(s => s !== cur && !s.unfit && !s.failed);
+  const elsewhere = cur => list.find(s => s.place !== cur.place && !s.unfit && !s.failed);
+  // the request for bytes [start, end) of the whole file (within one piece), from one of src's hosts
+  const pieceAt = (src, at) => src.pieces ? Math.floor(at / src.pieces.partSize) : null;
+  function request(src, host, start, end) {
+    const i = pieceAt(src, start), off = i == null ? 0 : i * src.pieces.partSize;
+    return { url: src.urls[host] + (i == null ? '' : '.p' + String(i).padStart(3, '0')), from: start - off, size: i == null ? total : Math.min(src.pieces.partSize, total - off),
+      headers: { Range: `bytes=${start - off}-${end - off - 1}` } };
+  }
+  const inRange = (r, q) => r.status === 206 && !!r.headers.get('Content-Range')?.startsWith(`bytes ${q.from}-`);
 
   // a fetch that gives up when nothing comes for stallMs (headers or bytes)
   async function* chunks(url, headers, signal) {
@@ -121,6 +142,7 @@ export async function downloadResumable({ sources, id = null, store, onProgress,
   }
   // size, and whether Range is honoured
   async function probe(src) {
+    if (src.pieces) return { total: src.pieces.size, etag: '' };   // known: each piece's answer is checked
     for await (const r of chunks(src.url, { Range: 'bytes=0-0' })) {
       if (!r.ok) throw new Error(`Download failed: ${r.status}`);
       return { total: r.status === 206 ? totalOf(r) : 0, etag: r.headers.get('ETag') || '' };
@@ -131,8 +153,8 @@ export async function downloadResumable({ sources, id = null, store, onProgress,
   }
 
   // A measured look at a source not in use: { rate }, { unfit: why } (never use it) or
-  // { error } (not now). What it reads is thrown away.
-  async function sample(src, signal) {
+  // { error } (not now). What it reads is thrown away. measure: false only checks it.
+  async function sample(src, signal, measure = true) {
     const ctl = new AbortController(), stop = () => ctl.abort();
     if (signal?.aborted) return { error: 'stopped' };
     signal?.addEventListener('abort', stop, { once: true });
@@ -141,20 +163,26 @@ export async function downloadResumable({ sources, id = null, store, onProgress,
       // from just before the end of a finished stretch, so it can be compared with it
       const open = have.filter(r => r[1] < total), run = open.reduce((a, r) => !a || r[1] - r[0] > a[1] - a[0] ? r : a, null);
       const pos = run ? run[1] : 0, over = run && store.read ? Math.min(T.overlapBytes, run[1] - run[0]) : 0;
-      const start = pos - over, end = Math.min(total, start + Math.max(T.sampleBytes, over + 1));
-      const r = await fetch(src.url, { cache: 'no-store', signal: ctl.signal, headers: { Range: `bytes=${start}-${end - 1}` } });
-      if (!r.ok) return { error: 'HTTP ' + r.status };
-      if (r.status !== 206 || !r.headers.get('Content-Range')?.startsWith(`bytes ${start}-`)) return { unfit: 'it ignores Range requests' };
-      if (totalOf(r) !== total) return { unfit: `its file has another size (${totalOf(r)} bytes, not ${total})` };
-      const reader = r.body.getReader(), mine = over ? store.read(start, over) : null;
+      const start = pos - over, end = Math.min(total, start + Math.max(measure ? T.sampleBytes : 0, over + 1));
+      const mine = over ? store.read(start, over) : null;
       let got = 0, first = 0;
-      while (got < end - start) {
-        let part; try { part = await reader.read(); } catch (e) { if (!timeUp) throw e; break; }
-        if (part.done) break;
-        const v = part.value;
-        if (mine) for (let i = 0; i < v.length && got + i < over; i++) if (v[i] !== mine[got + i]) return { unfit: 'its bytes differ' };
-        got += v.length;
-        if (!t1) { t1 = now(); first = got; clearTimeout(timer); timer = setTimeout(() => { timeUp = true; stop(); }, T.sampleMs); }
+      for (const [a, b] of gaps([[0, start]], end, Infinity, src.pieces?.partSize)) {
+        if (timeUp) break;
+        const q = request(src, (pieceAt(src, a) ?? 0) % src.urls.length, a, b);
+        let r; try { r = await fetch(q.url, { cache: 'no-store', signal: ctl.signal, headers: q.headers }); } catch (e) { if (!timeUp) throw e; break; }
+        if (!r.ok) return { error: 'HTTP ' + r.status };
+        if (!inRange(r, q)) return { unfit: 'it ignores Range requests' };
+        if (totalOf(r) !== q.size) return { unfit: `its file has another size (${totalOf(r)} bytes, not ${q.size})` };
+        const reader = r.body.getReader();
+        while (got < b - start) {
+          let part; try { part = await reader.read(); } catch (e) { if (!timeUp) throw e; break; }
+          if (part.done) break;
+          const v = part.value;
+          if (mine) for (let i = 0; i < v.length && got + i < over; i++) if (v[i] !== mine[got + i]) return { unfit: 'its bytes differ' };
+          got += v.length;
+          if (!t1) { t1 = now(); first = got; clearTimeout(timer); timer = setTimeout(() => { timeUp = true; stop(); }, T.sampleMs); }
+        }
+        if (got < b - start) break;
       }
       if (got < over) return { error: 'too slow' };
       if (got < end - start && !timeUp) return { error: 'it broke off' };
@@ -174,36 +202,76 @@ export async function downloadResumable({ sources, id = null, store, onProgress,
       dirty = 0; flushedAt = now();
       try { store.checkpoint(state()); } catch (e) { finish('failed', Object.assign(e, { doubt: true })); }
     };
-    // bytes [start, end) from url, retried from the last byte written
-    const range = async (url, start, end) => {
-      let pos = start;
-      for (let attempt = 0; pos < end && !why; attempt++) {
-        const from = pos;
+    // Work for the lanes, one a host: jobs { pos, end, piece }. A lane takes its own host's pieces
+    // first, then what is left, then the second half of the longest job under way, or all that is
+    // left of one whose host crawls.
+    const n = src.urls.length, active = new Set(), down = src.urls.map(() => false), speed = src.urls.map(() => ({ bytes: 0, ms: 0 }));
+    // One host: a single ranged stream is fastest. Several: stretches shared between them.
+    const queue = gaps(have, total, n > 1 ? T.pieceBytes : total, src.pieces?.partSize).map(([pos, end]) => ({ pos, end, piece: pieceAt(src, pos) }));
+    const take = lane => {
+      const own = queue.findIndex(j => j.piece == null || j.piece % n === lane);
+      if (queue.length) return queue.splice(own < 0 ? queue.length - 1 : own, 1)[0];
+      let long = null; for (const j of active) if (!long || j.end - j.pos > long.end - long.pos) long = j;
+      if (!long || long.end - long.pos < 2 * T.minSteal) {
+        for (const j of active) if (j.host != null && j.pos < j.end && faster(j.host) !== j.host) {
+          const job = { pos: j.pos, end: j.end, piece: j.piece };
+          j.end = j.pos; j.leave(); return job;
+        }
+        return null;
+      }
+      const job = { pos: long.pos + Math.ceil((long.end - long.pos) / 2), end: long.end, piece: long.piece };
+      long.end = job.pos; return job;
+    };
+    // h, or the fastest host when h crawls beside it
+    const perMs = h => speed[h].ms > 4 * T.tickMs ? speed[h].bytes / speed[h].ms : null;
+    const faster = h => {
+      if (down[h] || perMs(h) == null) return h;
+      let best = h; for (let i = 0; i < n; i++) if (!down[i] && perMs(i) > perMs(best)) best = i;
+      return perMs(h) * 1000 < T.minRate && perMs(h) * 4 < perMs(best) ? best : h;
+    };
+    // a piece's own host, unless it does not answer or crawls while another does not
+    const hostFor = (job, lane, attempt) => {
+      const home = job.piece == null ? lane : job.piece % n, best = faster(home);
+      if (!attempt && best !== home) return best;
+      for (let k = 0; k < n; k++) { const h = (home + attempt + k) % n; if (!down[h]) return h; }
+      return (home + attempt) % n;
+    };
+    // a job, retried from the last byte written; its end may come nearer meanwhile (take)
+    const work = async (job, lane) => {
+      const own = new AbortController(); job.leave = () => own.abort();
+      stop.signal.addEventListener('abort', job.leave, { once: true });
+      for (let attempt = 0; job.pos < job.end && !why; attempt++) {
+        const from = job.pos, host = job.host = hostFor(job, lane, attempt), q = request(src, host, from, job.end);
+        let head = null;
         try {
-          let head = null;
-          for await (const v of chunks(url, { Range: `bytes=${pos}-${end - 1}` }, stop.signal)) {
+          for await (const v of chunks(q.url, q.headers, own.signal)) {
             if (!head) {
               head = v;
-              if (v.status !== 206 || !v.headers.get('Content-Range')?.startsWith(`bytes ${pos}-`)) throw new Error(`Download failed: range ${pos}-${end - 1} returned ${v.status}`);
-              if (totalOf(v) !== total) throw doubt(`Download failed: the file changed size (${totalOf(v)} bytes, was ${total})`);
+              if (!inRange(v, q)) throw new Error(`Download failed: ${q.headers.Range} of ${q.url} returned ${v.status}`);
+              if (totalOf(v) !== q.size) {
+                const m = `Download failed: ${q.url} has ${totalOf(v)} bytes, not ${q.size}`;
+                throw src.pieces ? new Error(m) : doubt(m);   // a whole file that changed; a bad piece says nothing about the others
+              }
               continue;
             }
             if (why) return;
-            const data = v.length > end - pos ? v.subarray(0, end - pos) : v;
-            await write(data, pos);
-            addRange(have, pos, pos + data.length);
-            pos += data.length; got += data.length; dirty += data.length;
+            const data = v.length > job.end - job.pos ? v.subarray(0, job.end - job.pos) : v;
+            await write(data, job.pos);
+            addRange(have, job.pos, job.pos + data.length);
+            job.pos += data.length; got += data.length; dirty += data.length; speed[host].bytes += data.length; down[host] = false;
             if (dirty >= T.flushBytes) flush();
             report();
-            if (pos >= end) break;
+            if (job.pos >= job.end) break;
           }
-          if (pos < end) throw new Error(`Download failed: range ${start}-${end - 1} ended at ${pos}`);
+          if (job.pos < job.end) throw new Error(`Download failed: ${q.url} broke off at ${job.pos}`);
         } catch (e) {
-          if (why) return;
-          if (pos - from >= 2 ** 20) attempt = 0;   // it moved on: a line that drops now and then is not a dead source
+          if (why || job.pos >= job.end) return;
+          if (!head) down[host] = true;
+          // it moved on: a line that drops now and then is not a dead source (the same host again)
+          if (job.pos - from >= 2 ** 20) attempt = -1;
           // another source to go to: sooner
           if (e.doubt || attempt >= (other(src) ? Math.min(2, T.retries) : T.retries)) throw e;
-          await sleep(T.retryMs * 2 ** attempt, stop.signal);
+          await sleep(T.retryMs * 2 ** Math.max(0, attempt), own.signal);
         }
       }
     };
@@ -217,16 +285,20 @@ export async function downloadResumable({ sources, id = null, store, onProgress,
     };
     const tick = setInterval(() => {
       meter.update(got);
+      // each host's speed for one stream, over the last few seconds
+      for (const j of active) if (j.host != null) { const v = speed[j.host]; v.bytes *= .9; v.ms = v.ms * .9 + T.tickMs; }
       if (dirty && now() - flushedAt >= T.flushMs) flush();
-      const crawling = meter.ms > 1000 && slow.check(meter.rate), alt = other(src);
+      const crawling = meter.ms > 1000 && slow.check(meter.rate), alt = elsewhere(src);
       if (crawling && alt && !sampling && !why && switches < T.maxSwitches && samples < T.maxSamples && now() >= nextSample && total - sumRanges(have) >= T.minRemaining)
         sampling = compare(alt).finally(() => { sampling = null; });
     }, T.tickMs);
     report(true);
-    // One host: a single ranged stream is fastest. Several: pieces shared between them.
-    const queue = gaps(have, total, src.urls.length > 1 ? T.pieceBytes : total);
-    await Promise.all(src.urls.map(async url => {
-      try { while (!why && queue.length) await range(url, ...queue.shift()); } catch (e) { finish('failed', e); }
+    await Promise.all(src.urls.map(async (_, lane) => {
+      for (let job; !why && (job = take(lane));) {
+        active.add(job);
+        try { await work(job, lane); } catch (e) { finish('failed', e); }
+        active.delete(job);
+      }
     }));
     clearInterval(tick);
     finish('done');   // ends a comparison still under way
@@ -275,8 +347,8 @@ export async function downloadResumable({ sources, id = null, store, onProgress,
       if (r.error?.doubt) throw r.error;
       let to = r.to;
       if (r.why !== 'slow') {
-        src.failed = true; to = other(src);
-        if (to && !to.checked) { const s = await sample(to); if (s.rate == null) to = null; else to.checked = true; }
+        src.failed = true;
+        while ((to = other(src)) && !to.checked) { if ((await sample(to, null, false)).rate != null) to.checked = true; else to.failed = true; }
         if (!to) throw r.error || new Error(`Download incomplete: ${sumRanges(have)} of ${total} bytes`);
       }
       if (r.why === 'slow') switches++;

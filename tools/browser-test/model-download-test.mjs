@@ -60,7 +60,7 @@ function fakeOpfs(dir, { sync = true, quota = Infinity } = {}) {
 }
 const setOpfs = (dir, opts) => { const root = fakeOpfs(dir, opts); Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { storage: { getDirectory: async () => root } } }); };
 // seconds become tenths: slow is under 1.5 MB/s for 0.6 s here
-const FAST = { pieceBytes: 2 ** 20, stallMs: 1500, retries: 2, retryMs: 30, minRate: 1.5e6, slowMs: 600, cooldownMs: 500, minRemaining: 2e6, sampleBytes: 2 ** 20, sampleMs: 800, sampleWaitMs: 800, tickMs: 50, windowMs: 1200, flushBytes: 2 ** 20, flushMs: 100 };
+const FAST = { pieceBytes: 2 ** 20, stallMs: 1500, retries: 2, retryMs: 30, minRate: 1.5e6, slowMs: 600, cooldownMs: 500, minRemaining: 2e6, sampleBytes: 2 ** 20, sampleMs: 800, sampleWaitMs: 800, minSteal: 2 ** 18, tickMs: 50, windowMs: 1200, flushBytes: 2 ** 20, flushMs: 100 };
 
 // the process that gets killed (fork below)
 if (process.argv[2] === 'child') {
@@ -72,11 +72,14 @@ if (process.argv[2] === 'child') {
 
 // ---- a server: rate in bytes/s over all its connections, and what goes wrong
 const servers = [];
-async function server(data, { rate = Infinity, noRange = false, dieAfter = Infinity, status = 0, etag = '"e1"', size = data.length } = {}) {
-  const s = { hits: 0, sent: 0, ranges: [], rate, dieAfter, status };
+// pieces: also as <url>.p000, .p001 ... of that size; swap: { i: other bytes for piece i, or null: missing }
+async function server(whole, { pieces = 0, swap = {}, rate = Infinity, noRange = false, dieAfter = Infinity, status = 0, etag = '"e1"', size: sizeSaid } = {}) {
+  const s = { hits: 0, sent: 0, ranges: [], byPiece: {}, rate, dieAfter, status };
   let next = 0;
   s.http = http.createServer(async (req, res) => {
     s.hits++;
+    const i = /\.p(\d{3})$/.exec(req.url)?.[1], data = i == null ? whole : +i in swap ? swap[+i] : whole.subarray(+i * pieces, (+i + 1) * pieces), size = sizeSaid ?? data?.length;
+    if (!data?.length) { res.writeHead(404); res.end(); return; }
     if (s.status) { res.writeHead(s.status); res.end(); return; }
     if (s.sent >= s.dieAfter) { req.socket.destroy(); return; }
     const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
@@ -91,7 +94,7 @@ async function server(data, { rate = Infinity, noRange = false, dieAfter = Infin
       if (s.rate !== Infinity) { const t = Math.max(Date.now(), next); next = t + n / s.rate * 1000; await sleep(Math.max(0, t - Date.now())); }
       if (res.destroyed) return;
       if (b - a > 1 && s.sent >= s.dieAfter) { req.socket.destroy(); return; }
-      if (b - a > 1 || data.length === 1) s.sent += n;
+      if (b - a > 1 || data.length === 1) { s.sent += n; s.byPiece[i ?? 'whole'] = (s.byPiece[i ?? 'whole'] || 0) + n; }
       if (!res.write(data.subarray(a, a + n))) await new Promise(r => { const go = () => { res.off('drain', go); res.off('close', go); r(); }; res.on('drain', go); res.on('close', go); });
       a += n;
     }
@@ -224,11 +227,59 @@ try {
     t('another tab is downloading it: an error, its part untouched', [g2.error?.busy, g2.files], [true, ['m.part', 'm.part.log']]);
   }
 
+  // ---- the mirror's copy cut into pieces: 5 of 1.8 MB (the last 0.8), four hosts, then its whole file
+  const PART = 1.8e6, cutUp = { size: A.length, partSize: PART }, N = 5;
+  const hosts = (opts = {}) => Promise.all([0, 1, 2, 3].map(h => server(A, { pieces: PART, ...opts, ...opts[h] })));
+  const asPieces = hs => { const whole = { url: hs[0].url, urls: hs.map(h => h.url), place: 'mirror' }; return [{ ...whole, pieces: cutUp }, whole]; };
+  const sumOf = (hs, key) => hs.reduce((x, h) => x + (h.byPiece[key] || 0), 0);
+  const wanderers = hs => hs.flatMap((h, i) => Object.keys(h.byPiece).filter(p => p !== 'whole' && +p % 4 !== i).map(p => `${p}@${i}`));
+  {
+    const hs = await hosts({ rate: 4e6 }), h = await server(A), g = await go({ sources: [...asPieces(hs), { url: h.url }] });
+    t('pieces: the bytes right, each piece from its own host only, the whole file not asked', [g.sha === HASH, wanderers(hs), sumOf(hs, 'whole'), h.hits, g.switches.length], [true, [], 0, 0, 0]);
+    t('... no request goes past its piece', hs.every(x => x.ranges.every(([a, b]) => a < b && b <= PART)), true);
+  }
+  { // resumed with one gap over two boundaries and one inside a piece
+    const dir = freshDir(), hs = await hosts(), have = [[0, 1.7e6], [3.7e6, 5.5e6], [5.6e6, A.length]], part = Buffer.from(A);
+    part.fill(0, 1.7e6, 3.7e6); part.fill(0, 5.5e6, 5.6e6);
+    fs.writeFileSync(path.join(dir, 'm.part'), part); fs.writeFileSync(path.join(dir, 'm.part.log'), JSON.stringify({ v: 1, id: 'sha256:x', total: A.length, have }));
+    const g = await go({ dir, sources: asPieces(hs), tuning: { minSteal: 1e9 } });
+    t('pieces: resumed with a gap over two boundaries: only the gaps fetched, the bytes right', [g.sha === HASH, g.resumed, hs.reduce((x, h) => x + h.sent, 0), ['000', '001', '002', '003'].map(p => sumOf(hs, p))], [true, 5.9e6, 2.1e6, [1e5, 1.8e6, 1e5, 1e5]]);
+  }
+  for (const [name, swap] of [['missing', { 2: null }], ['of the wrong size', { 2: randomBytes(1e6) }]]) {
+    const hs = await hosts({ swap, rate: 8e6 }), h = await server(A), g = await go({ sources: [...asPieces(hs), { url: h.url }] }), s = g.switches[0] || {};
+    t(`a piece ${name}: the mirror's whole file for the rest, the bytes right, Hugging Face not asked`, [g.sha === HASH, g.switches.map(x => x.reason), s.from === s.to, s.loaded > 0, sumOf(hs, 'whole') > 0, h.hits], [true, ['failed'], true, true, true, 0]);
+  }
+  {
+    const hs = await hosts(), h = await server(A, { rate: 2e7 }); for (const x of hs) x.status = 503;
+    const g = await go({ sources: [...asPieces(hs), { url: h.url }] });
+    t('no pieces and no whole file: all from the other source', [g.sha === HASH, g.switches.length, g.switches[0]?.to === h.url], [true, 1, true]);
+    const g2 = await go({ sources: asPieces(hs) });
+    t('... and with no other source: an error', [!!g2.error, g2.files], [true, ['m.part', 'm.part.log']]);
+  }
+  {
+    const hs = await hosts({ rate: 1e5 }), h = await server(A, { rate: 2e7 }), g = await go({ sources: [...asPieces(hs), { url: h.url }] });
+    t('crawling pieces: switched to Hugging Face\'s whole file, the bytes right', [g.sha === HASH, g.switches.map(s => s.reason), g.switches[0]?.to === h.url, sumOf(hs, 'whole')], [true, ['slow'], true, 0]);
+    const hs2 = await hosts({ rate: 5e6 }), h2 = await server(A, { rate: 4e5 }), g2 = await go({ sources: [{ url: h2.url }, ...asPieces(hs2)] });
+    t('the other way, a whole file to pieces: the bytes right', [g2.sha === HASH, g2.switches.map(s => s.reason), sumOf(hs2, 'whole')], [true, ['slow'], 0]);
+    const hs3 = await hosts({ rate: 3e5 }), g3 = await go({ sources: asPieces(hs3) });
+    t('pieces and whole file of one mirror are not compared for speed', [g3.sha === HASH, g3.switches.length, sumOf(hs3, 'whole')], [true, 0, 0]);
+  }
+  {
+    const hs = await hosts({ rate: 4e6, 1: { status: 503 } }), g = await go({ sources: asPieces(hs) });
+    t('one host down: its pieces from the next host, still as pieces', [g.sha === HASH, g.switches.length, [...new Set(wanderers(hs).map(x => x.split('@')[0]))], sumOf(hs, 'whole')], [true, 0, ['001'], 0]);
+    const hs2 = await hosts({ rate: 4e6, 1: { rate: 5e4 } }), t0 = Date.now(), g2 = await go({ sources: asPieces(hs2) }), s = (Date.now() - t0) / 1000;
+    t(`one host crawling (36 s for its piece alone): the others take it over (${s.toFixed(1)} s)`, [g2.sha === HASH, s < 8, g2.switches.length], [true, true, 0]);
+  }
+
   // ---- litert-worker.js with it: which sources each choice of the player allows
   const ctx = { console: { log() {}, warn() {}, error() {}, info() {} }, setTimeout, clearTimeout, setInterval, clearInterval, performance, ReadableStream, TransformStream, URL, self: null };
   const posted = []; ctx.self = ctx; ctx.postMessage = m => posted.push(m); vm.createContext(ctx);
   const src = fs.readFileSync(new URL('../../libs/brain/engines/litert-worker.js', import.meta.url), 'utf8');
   vm.runInContext(src, ctx, { filename: 'litert-worker.js', importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
+  const layout = JSON.parse(vm.runInContext(`JSON.stringify(Object.entries(MODEL_CONFIG).map(([k, c]) => [k, sourcesFor(k, c.modelUrl, c.sha256).map(s => [!!s.pieces, s.urls.length, s.place]), c.fallbackUrl ? sourcesFor(k, c.fallbackUrl, c.sha256).map(s => !!s.pieces) : []]))`, ctx));
+  const R2 = 'geebr-models.mindroot.io';
+  t('worker: E2B on the mirror is pieces, then the whole file; Hugging Face\'s never in pieces', layout.find(x => x[0] === 'gemma4-e2b-litert').slice(1), [[[true, 4, R2], [false, 4, R2]], [false]]);
+  t('... and no other model has pieces', layout.filter(x => x[1].some(s => s[0])).map(x => x[0]), ['gemma4-e2b-litert']);
   const asked = vm.runInContext(`(() => { const asked = []; downloadModelToOPFS = async (key, urls, sha) => { asked.push([urls.map(u => new URL(u).host.startsWith('geebr') ? 'mirror' : 'hf'), !!sha]); throw new Error('stop'); }; return asked; })()`, ctx);
   const load = async msg => { asked.length = 0; await ctx.onmessage({ data: { id: 1, type: 'load', ...msg } }); return JSON.parse(JSON.stringify(asked)); };
   const E2B = 'gemma4-e2b-litert', E4B = 'gemma4-e4b-litert';
