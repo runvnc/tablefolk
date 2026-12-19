@@ -565,7 +565,7 @@ Built as `packages/dragon-midnight` (its README says what is where). Measured in
 | What is kept | the notebook, who touched the egg, and their plan. Everyone else's messages, memory and bubbles are cleared |
 | His walk | 1.25 squares a second. His walk clip at normal speed moves the planted fore feet 2.4 squares a second and the hind feet 3.9, so it plays at about half speed and the feet still slide a little |
 | His way through the village | his own path on open ground, not the engine's routes. Five legs of 5 to 19 squares in 5 to 19 s, 62 squares in all, none stuck |
-| From 23:50 to "WHERE?" | about 27 s when the egg is at the Goose, about 60 s when he has to look everywhere |
+| From 23:50 to "WHERE?" | about 31 s when the egg is at the Goose, about 55 s when he has to look everywhere |
 | Frame rate with him walking | 27 to 55 a second |
 | First goal told | about 12 s after Begin; he asks "WHERE?" after about 37 s |
 | Gemma 4 E2B answering typed words | 4 to 10 s from the first key. Saying a decided answer its own way was slower and worse than the written line, so decided answers are the written lines |
