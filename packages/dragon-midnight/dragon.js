@@ -425,7 +425,7 @@ export default function (api) {
   async function round(v) {
     const t = ++run; ended = true; ui.prompt(''); document.activeElement?.blur?.(); await ui.white(true);
     const c = C.cause(L, v), standing = Object.keys(C.BUILDINGS).filter(b => !L.burned.includes(b)).map(b => C.BUILDINGS[b].name);
-    const r = { n: L.n, end: v.end, cause: c, standing, shots: L.shots.length, learned: L.learned.filter(f => T.FACTS[f]).length + L.learned.filter(f => /^pred_/.test(f)).length };
+    const r = { n: L.n, end: v.end, cause: c, standing, shots: L.shots.length, learned: (L.n === 1 ? 2 : 0) + L.learned.filter(f => T.FACTS[f]).length + L.learned.filter(f => /^pred_/.test(f)).length };
     K.reckonings.push(r); const hint = C.lead(K, L); K.n++; if (K.n >= 7) K.awake.midge = true; if (K.n === 2) { K.preds.tray = K.preds.cow = true; learn('goal'); learn('searching'); }
     save(); const t0 = performance.now(); resetWorld(); const ms = performance.now() - t0; resetMs.push(+ms.toFixed(1)); note('reset', ms.toFixed(1));
     await ui.reckoning(r, hint, C); if (t !== run) return;
