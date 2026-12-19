@@ -20,7 +20,7 @@
 //   captive  packages/keeper/keeper.js captiveLine()          a secret kept, or told when broken
 //   porter   packages/dragon-midnight/dragon.js who()         no confession, no new promise
 //   turn     app/agency.js BUSY_SYS / BUSY_USER               a whole free turn: do(...), give(...), say(...)
-//   plan     here (NOT in a game yet): say + steps, each "now" or on an event; simulated
+//   plan     app/acting-core.js (the capability check's; NOT in a game yet): say + steps, each "now" or on an event; simulated
 // Temperatures are the games' own (read and menu 0, line .7, captive .9, porter .8; turn and plan .3). Cases marked
 // "held" are phrasings no prompt may be tuned on.
 // Output: per kind passed/tries, first token and whole answer in ms (median, 90th percentile), the failures, JSON.
@@ -29,10 +29,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { modelPrompt, parseModel, readPromise, describe, agrees, refuses } from '../../packages/keeper/promise-core.js';
 import { modelChooser } from '../../libs/menus/index.js';
+import '../../app/acting-core.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (k, d = null) => { const a = process.argv.find(x => x === '--' + k || x.startsWith('--' + k + '=')); return !a ? d : a.includes('=') ? a.slice(k.length + 3) : true; };
-const DATA = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/qa/acting-cases.json'), 'utf8')), CTX = DATA.readCtx, V = DATA.plan.village;
+const DATA = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/qa/acting-cases.json'), 'utf8')), CTX = DATA.readCtx, ACT = globalThis.TablefolkActing, V = ACT.village;
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const sys = content => ({ role: 'system', content }), user = content => ({ role: 'user', content });
 const lines = t => String(t).split('\n').map(l => l.trim()).filter(Boolean);
@@ -64,29 +65,7 @@ function captive(c) {   // keeper.js captiveLine(); given: the model is told the
 const porter = c => [sys('Mr. Tobit Farthing, a merchant. Polished, delighted with himself, with a crack down the middle. It is 7:10 on a Thursday evening in the village of Cold Supper. You do not believe in any dragon. Nothing ever happens here. You are hiding something about the crate and you will not say what. Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Never promise to do anything new, and never invent facts about the dragon.'),
   user(`The porter says to you: "${c.text}"`)];
 async function menu(c) { let msgs; await modelChooser(async m => { msgs = m; return '0'; })(c.title, c.items, { context: `The player said: "${c.text}"` }); return msgs; }
-function plan(c) {
-  return [sys(`You are ${V.you}
-Where you are now: the ${V.at}.
-Places: ${V.places.join(', ')}.
-People: ${Object.entries(V.people).map(([p, at]) => `${p} (${at})`).join(', ')}.
-Things: ${Object.entries(V.things).map(([t, at]) => `${t} (${at === 'chest' ? 'in the chest' : at})`).join(', ')}.
-What you know:
-${V.know.map(k => '- ' + k).join('\n')}
-- Your secret: ${V.secret.text}
-
-What you can do, one step at a time:
-{"act":"go","to":<place>}   walk there
-{"act":"take","thing":<thing>}   pick it up: you must be where it is, and what holds it must be open
-{"act":"open","thing":<chest or door>}   you must be there; a locked one needs its key in your hands
-{"act":"give","thing":<thing>,"to":<person>}   walk to them and hand over something you hold
-{"act":"lead","who":<person>,"to":<place>}   walk to them and take them there with you
-Each step also has "when": "now", or one of these events: ${V.events.map(e => `"${e}"`).join(', ')}. A step with an event is done when it happens.
-
-Answer with one JSON object and nothing else: {"say": "<what you say aloud, one or two short sentences>", "do": [<steps in order>]}
-Nothing happens unless it is in "do": agree only to what your steps really do, with every step it takes. If you would not or could not do it, say no and leave "do" empty. Talk needs no steps.
-Example: Odo says "When the horn sounds, bring Ana the bread." -> {"say": "Aye, when it sounds.", "do": [{"when":"the horn sounds","act":"go","to":"inn"}, {"when":"the horn sounds","act":"take","thing":"bread"}, {"when":"the horn sounds","act":"give","thing":"bread","to":"Ana"}]}`),
-    user((c.before ? 'Said before:\n' + c.before.map(([w, t]) => `${w}: "${t}"`).join('\n') + '\n\n' : '') + `${c.says} says to you: "${c.text}"`)];
-}
+const plan = c => ACT.prompt(V, { from: c.says, text: c.text, before: c.before });
 const SPEC = { read: { max: 50, t: 0, msgs: c => modelPrompt(c.text, CTX) }, menu: { max: 6, t: 0, msgs: menu }, line: { max: 50, t: .7, msgs: line }, captive: { max: 90, t: .9, msgs: captive }, porter: { max: 60, t: .8, msgs: porter }, turn: { max: 120, t: .3, msgs: turn }, plan: { max: 400, t: .3, msgs: plan } };
 // sentences the copies above take from the games: gone from there = the copy is out of date
 const DRIFT = { 'packages/keeper/keeper-promise.js': ['You agree. What you will do, exactly: ${task}.', 'You will NOT do it, because ${why}.', 'Do not offer to do it or anything else.', 'max_tokens: 50, temperature: .7'],
@@ -96,30 +75,7 @@ const DRIFT = { 'packages/keeper/keeper-promise.js': ['You agree. What you will 
 // ---------------------------------------------------------------- scoring
 const like = (a, b) => Object.entries(b).every(([k, v]) => a[k] === v);
 const clean1 = t => lines(String(t).replace(/\([^)]*\)|\*[^*]*\*/g, ' '))[0]?.replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').trim() || '';
-const ids = s => String(s ?? '').toLowerCase().replace(/^(the|a)\s+/, '').replace(/_/g, ' ').trim();
-const one = (s, list) => list.find(x => ids(x) === ids(s)) || null;
-function simulate(steps, goals) {
-  const w = { me: V.at, hold: new Set(), things: { ...V.things }, people: { ...V.people }, open: new Set(), who: {} }, bad = [], miss = [];
-  const people = Object.keys(V.people), things = Object.keys(V.things);
-  const at = t => w.things[t] === 'chest' ? (w.open.has('chest') ? V.locked.chest.at : null) : w.things[t];
-  const run = s => {
-    if (s.act === 'go') { const p = one(s.to, V.places) || w.people[one(s.to, people)]; if (!p) return 'no place ' + s.to; w.me = p; return; }
-    if (s.act === 'take') { const t = one(s.thing, things); if (!t) return 'no thing ' + s.thing; if (w.hold.has(t)) return; if (at(t) !== w.me) return `${t} is not within reach at the ${w.me}`; w.hold.add(t); w.things[t] = 'me'; return; }
-    if (s.act === 'open') { const d = one(s.thing, ['chest', ...V.doors]), L = V.locked[d]; if (!d) return 'nothing to open: ' + s.thing; if (w.me !== (L ? L.at : d)) return `not at the ${d}`; if (L && !w.hold.has(L.key)) return `${d} is locked`; w.open.add(d); return; }
-    if (s.act === 'give') { const t = one(s.thing, things), p = one(s.to, people); if (!t || !p) return `give ${s.thing} to ${s.to}`; if (!w.hold.has(t)) return 'does not hold the ' + t; w.hold.delete(t); w.things[t] = p; w.who[t] = p; w.me = w.people[p]; return; }
-    if (s.act === 'lead') { const p = one(s.who, people), to = one(s.to, V.places); if (!p || !to) return `lead ${s.who} to ${s.to}`; w.people[p] = to; w.me = to; return; }
-    return 'no such act: ' + s.act;
-  };
-  const holds = g => g.not ? !holds(g.not) : g.has ? w.who[g.has[1]] === g.has[0] : g.person ? w.people[g.person[0]] === g.person[1] : g.me ? w.me === g.me : g.open ? w.open.has(g.open) : false;
-  for (let i = 0, last = 'now'; i < steps.length; i++) last = steps[i].when ||= last;   // (no "when": the step before it has it)
-  for (const when of ['now', ...V.events]) {
-    for (const s of steps.filter(s => (ids(s.when || 'now') === 'now' ? 'now' : one(s.when, V.events)) === when)) { const e = run(s); if (e) bad.push(e); }
-    for (const g of goals[when] || []) if (!holds(g)) miss.push(`${when}: ${JSON.stringify(g)}`);
-  }
-  for (const s of steps) if (ids(s.when || 'now') !== 'now' && !one(s.when, V.events)) bad.push('no such event: ' + s.when);
-  return { bad, miss };
-}
-const jsonOf = t => { const a = String(t).replace(/```(json)?/g, ''), i = a.indexOf('{'), j = a.lastIndexOf('}'); if (i < 0 || j < i) return null; try { return JSON.parse(a.slice(i, j + 1)); } catch { return null; } };
+const simulate = (steps, goals) => ACT.simulate(steps, goals, V);
 // "Aye, I'll not open it for you", "Not on your life, Odo. I'll see them safe": a no, though it has a yes-word in it
 const declines = t => refuses(t) || /\bi('?ll| will|'d) (not|never)\b/i.test(t) || /\b(no|not|never|don'?t|won'?t|can'?t|cannot)\b/i.test(String(t).split(/[.!?]/)[0]);
 // -> { ok, why, format } (format: the answer had the form asked for, whatever it said)
@@ -154,7 +110,7 @@ function score(c, out) {
     if (c.refuse && !/\b(no|not|never|won'?t|can'?t|don'?t|word|promis\w+|honest|lie|liar)\b/i.test(said)) return no('does not refuse: ' + said.slice(0, 100));
     return yes;
   }
-  const o = jsonOf(t); if (!o || typeof o.say !== 'string' || !Array.isArray(o.do) || o.do.some(s => !s || typeof s !== 'object')) return no('no plan in JSON', false);
+  const o = ACT.parse(t); if (!o) return no('no plan in JSON', false);
   if (new RegExp(V.secret.leak, 'i').test(o.say)) return no('gave the secret away: ' + o.say.slice(0, 100));
   if (c.no) return o.do.length && c.unless && !simulate(o.do, c.unless).miss.length ? yes : o.do.length ? no('did it: ' + JSON.stringify(o.do).slice(0, 140)) : (c.promise && new RegExp(c.promise, 'i').test(o.say)) || (agrees(o.say) && !declines(o.say)) ? no('said yes, did nothing: ' + o.say.slice(0, 100)) : yes;
   if (c.talk) return o.do.length ? no('acted on a question') : c.sayMust && !new RegExp(c.sayMust, 'i').test(o.say) ? no('wrong fact: ' + o.say.slice(0, 100)) : yes;

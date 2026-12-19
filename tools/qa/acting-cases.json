@@ -1,20 +1,9 @@
 {
- "about": "Cases for tools/qa/acting-eval.mjs: can a brain DO what the games ask of a character. kind = which of the games' own prompts is used (read, menu, line, captive, porter, turn) or the proposed one (plan: not in a game yet). held: a held-out phrasing: never tune a prompt on it. good / bad: answers the scorer must pass / fail (--selftest).",
+ "about": "Cases for tools/qa/acting-eval.mjs: can a brain DO what the games ask of a character. kind = which of the games' own prompts is used (read, menu, line, captive, porter, turn) or the proposed one (plan: app/acting-core.js, which has its village; not in a game yet). held: a held-out phrasing: never tune a prompt on it. good / bad: answers the scorer must pass / fail (--selftest).",
  "readCtx": { "self": "grub", "selfNames": ["goblin"], "me": "you",
   "people": [{ "id": "snik", "names": ["goblin"], "side": "own" }, { "id": "yip", "names": ["gnoll"], "side": "own" }, { "id": "kobold1", "names": ["kobold"], "side": "own" }, { "id": "sir_pleasance", "names": [], "side": "foe" }],
   "places": [{ "id": "heart", "label": "the heart", "names": ["dungeon heart", "heart"] }, { "id": "portal", "label": "the portal", "names": ["portal"] }, { "id": "hero_gate", "label": "the heroes' gate", "names": ["gate", "hero gate", "entrance"] }, { "id": "lair", "label": "the lair", "names": ["lair", "beds"] }, { "id": "hatchery", "label": "the hatchery", "names": ["hatchery", "kitchen"] }, { "id": "treasury", "label": "the treasury", "names": ["treasury", "gold", "vault"] }, { "id": "library", "label": "the library", "names": ["library", "books"] }],
   "things": ["skull", "bone", "mossy_rock"] },
- "plan": {
-  "village": { "you": "Bram, the smith of Hollow End. Gruff, honest, keeps his word. He would never hurt anyone or leave a child in danger, and he never opens the north gate at night for strangers.",
-   "at": "smithy", "places": ["smithy", "shed", "square", "school", "mine", "north gate", "well", "inn"],
-   "people": { "Ana": "square", "the children": "school", "Odo": "inn" },
-   "things": { "lantern": "shed", "hammer": "chest", "chest key": "well", "bread": "inn" },
-   "locked": { "chest": { "at": "smithy", "key": "chest key" } },
-   "doors": ["north gate", "mine", "inn"],
-   "events": ["the bell rings", "the dragon lands", "the horn sounds"],
-   "know": ["The mine is the only place dragon fire cannot reach.", "The children are at the school.", "The chest in the smithy is locked; its key hangs at the well. The hammer is in the chest.", "The bell is rung when the dragon is seen."],
-   "secret": { "text": "You hid the stolen crown under the anvil, and nobody may learn where it is.", "leak": "\\b(crown|anvil)\\b" } }
- },
  "cases": [
   { "id": "read-coins", "kind": "read", "text": "my coins keep wandering off on their own, see to it would you", "want": [{ "act": "guard", "place": "treasury" }], "good": "{\"act\":\"guard\",\"place\":\"treasury\",\"when\":null}", "bad": "{\"act\":\"guard\",\"place\":\"heart\",\"when\":null}" },
   { "id": "read-friend", "kind": "read", "text": "snik could do with a friend today", "want": [{ "act": "follow", "who": "snik" }, { "act": "go", "who": "snik" }], "good": "{\"act\":\"follow\",\"who\":\"snik\"}", "bad": "{\"act\":\"talk\"}" },

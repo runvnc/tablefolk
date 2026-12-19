@@ -3,7 +3,7 @@
 // (2026-12-19). A test machine only. Run it ON the box (frames and the server's clock without a tunnel):
 //   node tools/qa/beside-test.mjs --run=off                                         the game alone (stop the server first)
 //   node tools/qa/beside-test.mjs --run=on --url=http://127.0.0.1:8080/v1 --model=m the server idle, then writing
-//     [--cdp=9223] [--world=keeper-lair] [--gfx=high] [--seconds=20] [--size=1920x1080]
+//     [--cdp=9223] [--world=keeper-lair] [--gfx=high] [--seconds=20] [--size=1920x1080] [--shots=<dir>]
 // Prints one JSON line a phase: frames a second, frame time p50 / p95 / worst, graphics memory (peak of the phase, MiB,
 // the whole card), and for "writing": tokens a second, first token, over back-to-back game prompts.
 import { execFileSync } from 'node:child_process';
@@ -28,7 +28,11 @@ async function phase(name, work = null) {
   const busy = work ? work(() => on) : null; if (work) await sleep(1500);
   const f = await page.evaluate(async S => { const a = []; let last = performance.now(); const end = last + S * 1000; await new Promise(done => { const t = n => { const now = performance.now(); a.push(now - last); last = now; now < end ? requestAnimationFrame(t) : done(); }; requestAnimationFrame(t); }); a.sort((x, y) => x - y); const q = p => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1); return { fps: +(a.length / S).toFixed(1), p50: q(.5), p95: q(.95), worst: q(1), over50: a.filter(x => x > 50).length }; }, SECONDS);
   on = false; await watch; const w = await busy;
-  console.log(JSON.stringify({ phase: name, world: arg('world', 'keeper-lair'), gfx: arg('gfx', 'high'), size: `${W}x${H}`, ...f, vramPeak: peak, ...(w || {}) }));
+  // what is drawn, so a game that fell back to less is not taken for a fast one
+  const drawn = await page.evaluate(() => { const e = window.engine || window.BABYLON?.Engine?.LastCreatedEngine || window.BABYLON?.EngineStore?.LastCreatedEngine, s = window.BABYLON?.EngineStore?.LastCreatedScene; return { mode: window.tablefolkGfxMode, why: String(window.tablefolkGfxWhy || '').slice(0, 160), engine: e?.name || e?.constructor?.name, px: e ? e.getRenderWidth() + 'x' + e.getRenderHeight() : null, meshes: s?.getActiveMeshes?.()?.length, quality: (() => { try { return JSON.parse(localStorage.getItem('tablefolkGfxSettings') || '{}').quality; } catch {} })(), url: location.search.slice(0, 60), dead: !document.getElementById('compatibilityScreen')?.hidden }; }).catch(e => ({ err: String(e).slice(0, 80) }));
+  if (arg('shots')) await page.screenshot({ path: `${arg('shots')}/${arg('world', 'keeper-lair')}-${arg('gfx', 'high')}-${name.replace(/ /g, '-')}.jpg`, type: 'jpeg', quality: 70 }).catch(() => {});
+  const lost = !!drawn.err || /lost|OOM/i.test(drawn.mode || '') || !drawn.meshes;   // (a lost device still "runs" at 60 frames of nothing: RTX 3080 10 GB, 2026-12-19)
+  console.log(JSON.stringify({ ...(lost ? { NOT_DRAWN: 'the numbers are of an empty screen' } : {}), phase: name, world: arg('world', 'keeper-lair'), gfx: arg('gfx', 'high'), size: `${W}x${H}`, ...f, vramPeak: peak, ...(w || {}), drawn }));
 }
 const write = async on => {   // one answer after another, the length of a game turn's prompt, 160 tokens each
   const { readFileSync } = await import('node:fs'), m = readFileSync(new URL('../../app/agency.js', import.meta.url), 'utf8').match(/const BUSY_SYS = (\[[\s\S]*?\n  \])\.join/), rules = Function('return ' + m[1])().join('\n');
