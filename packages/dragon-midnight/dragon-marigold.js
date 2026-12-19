@@ -1,8 +1,8 @@
 // dragon-marigold.js -- Marigold's body: he walks his own way (not the engine's routes, which know only squares):
 // along fixed open ground, turning slowly, his feet keeping pace with the ground. And what he does with his head.
 import { ARENA } from './dragon-core.js';
-const WALK = 1.05, TURN = 1.15;            // cells and radians a second: an old animal, seven and a half squares long
-const CLIP_PACE = 1.15;                    // cells a second his walk clip covers at normal speed (measured; see MEASURED in README.md)
+const WALK = 1.25, TURN = 1.15;            // cells and radians a second: an old animal, seven and a half squares long
+const CLIP_PACE = 2.6;                     // cells a second his walk clip covers at normal speed (measured: planted fore feet 2.4, hind 3.9)
 
 export function createMarigold(api, { things, sound }) {
   const W = window, B = api.BABYLON, g = () => api.state.characters.find(c => c.id === 'marigold');
@@ -29,11 +29,18 @@ export function createMarigold(api, { things, sound }) {
         const a = yaw + off * .5; let x = p.x - Math.sin(a) * step, z = p.z - Math.cos(a) * step;
         if (Math.abs(dy) < .25) { x = p.x + (to.x - p.x) / l * step; z = p.z + (to.z - p.z) / l * step; }
         W.setCharacterLogicalPosition(d, new B.Vector3(x, 0, z)); stats.walked += step; stats.secs += dt;
-        if (d.rigMode !== 'dm_Walk') clip('Walk'); const ag = d.activeRigAnim || (d.owned?.groups || []).find(a2 => a2.isPlaying); if (ag) ag.speedRatio = Math.max(.45, v / CLIP_PACE);
+        if (d.rigMode !== 'dm_Walk') clip('Walk'); const ag = d.activeRigAnim || (d.owned?.groups || []).find(a2 => a2.isPlaying); if (ag) ag.speedRatio = Math.max(.3, v / CLIP_PACE);
         stepAt -= dt * v; if (stepAt <= 0) { stepAt = .95; const me = api.state.playerAvatar, q = me ? (me.logicalPos || me.root.position) : p; sound.thump(Math.max(.15, 1 - Math.hypot(q.x - p.x, q.z - p.z) / 26)); shake(Math.hypot(q.x - p.x, q.z - p.z)); }
       }
     } else if (want != null) { const dy = diff(want, yaw); if (Math.abs(dy) > .02) yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt); }
+    if (path) nudge();
     d.root.rotation.y = yaw; d._faceAt = null; d.root.position.y = (api.state.terrainTopY ?? 0) - sink;
+  }
+  // he does not walk through you: you are moved out from under him, to the nearer side
+  function nudge() {
+    const me = api.state.playerAvatar; if (!me || api.state.firstPerson) return; const p = pos(), q = me.logicalPos || me.root.position, dx = q.x - p.x, dz = q.z - p.z, fx = -Math.sin(yaw), fz = -Math.cos(yaw), along = dx * fx + dz * fz, side = dx * fz * -1 + dz * fx;
+    if (along > 3.1 || along < -2.6 || Math.abs(side) > 1.25) return; const s = side < 0 ? -1 : 1, x = q.x - fz * s * .12, z = q.z + fx * s * .12;
+    for (const [a, b] of [[x, z], [q.x - fx * .12, q.z - fz * .12]]) if (W.cellPassable ? W.cellPassable(Math.round(a), Math.round(b), me) !== false : true) { delete me.turnMove; W.setCharacterLogicalPosition(me, new B.Vector3(a, 0, b)); return; }
   }
   function shake(far) { if (far > 14) return; const c = api.state.camera; if (!c || api.state.firstPerson) return; const k = (1 - far / 14) * .05, t0 = performance.now(); const o = api.scene.onBeforeRenderObservable.add(() => { const t = (performance.now() - t0) / 260; if (t >= 1) { c.targetScreenOffset.y = 0; api.scene.onBeforeRenderObservable.remove(o); return; } c.targetScreenOffset.y = Math.sin(t * 18) * k * (1 - t); }); }
   // smoke, a growl, a glow between the teeth: his patience, without a meter

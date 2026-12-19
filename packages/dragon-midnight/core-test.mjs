@@ -19,7 +19,7 @@ K.awake.rusk = true; assert.equal(C.newLoop(4, K).belief.rusk, 3);
 const v = o => C.verdict({ ...C.newLoop(5, K), ...o }).end;
 assert.equal(v({}), 'burned'); assert.equal(v({ dead: true }), 'killed'); assert.equal(v({ given: { warm: .2 } }), 'cold'); assert.equal(v({ given: { warm: .8 } }), 'morning'); assert.equal(v({ given: { warm: .8 }, shots: [1] }), 'weapon'); assert.equal(v({ given: { warm: .8 }, burned: ['goose'] }), 'late');
 // two hours by the fire is enough from where it starts, and the day is long enough to do it
-assert(.3 + C.warmRate('hearth') * 120 >= C.WARM);
+assert(C.warmRate('hearth') * 121 >= C.WARM);
 for (const [t, a] of [['Marigold', 'name'], ['here, take it', 'here'], ['farthing has it', 'tell'], ['we will kill you', 'threat'], ['what do you want?', 'question'], ['please do not', 'plea'], ['no idea', 'deny'], ["I don't know", 'deny'], ["please don't kill us", 'plea']]) assert.equal(C.answer(t), a, t);
 for (const h of Object.values(C.HIDES)) assert(h.where);
 console.log('core: all assertions passed');

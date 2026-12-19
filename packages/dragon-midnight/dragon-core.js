@@ -37,7 +37,7 @@ export const newKeep = () => ({ v: 1, n: 1, facts: {}, preds: {}, secrets: {}, a
 // One evening: forgotten at midnight.
 export const newLoop = (n, keep) => {
   const L = { n, min: START, phase: 'evening', done: {}, told: {}, belief: { pike: 0, hodge: 0, rusk: 0 }, key: {}, jobs: { pike: {}, hodge: {}, rusk: {}, midge: {} }, pikeKnows: false, lied: false,
-    sheets: true, haul: 0, bolts: { straight: 0, bent: 0 }, boltWork: 0, crate: n === 1 ? 'none' : 'player', egg: { where: 'crate', warm: .5 }, tongs: false, plate: 0, supper: null, stops: [], pagesLeft: 3, learned: [], shots: [], burned: [], cause: '', farthing: {} };
+    sheets: true, haul: 0, bolts: { straight: 0, bent: 0 }, boltWork: 0, crate: n === 1 ? 'none' : 'player', egg: { where: 'crate', warm: .12 }, tongs: false, plate: 0, supper: null, stops: [], pagesLeft: 3, learned: [], shots: [], burned: [], cause: '', farthing: {} };
   // whoever has laid a bare hand on the egg remembers: no persuading
   for (const id of Object.keys(keep?.awake || {})) if (keep.awake[id]) { L.belief[id] = 3; L.key[id] = true; }
   return L;
@@ -84,8 +84,8 @@ export const BOLT_MIN = 45;
 export const boltRate = helped => 1 / (helped ? BOLT_MIN : BOLT_MIN * 1.6);
 // the egg: warm by a good fire in two hours, cold in five shut in a crate; warm enough at .6
 export const WARM = .6;
-export const warmRate = where => where === 'hearth' ? 1 / 120 : where === 'player' ? -1 / 420 : where === 'crate' ? -1 / 260 : -1 / 300;
-export const warmth = w => w >= WARM ? 'warm' : w >= .3 ? 'lukewarm' : 'cold';
+export const warmRate = where => where === 'hearth' ? 1 / 200 : where === 'player' ? -1 / 420 : where === 'crate' ? -1 / 260 : -1 / 300;
+export const warmth = w => w >= WARM ? 'warm' : w >= .25 ? 'lukewarm' : 'cold';
 
 // ---- Marigold. He walks where you stopped with the crate, then looks in where people are.
 export const ARENA = { x0: -7, x1: 6, z0: -9, z1: 15 };

@@ -96,7 +96,7 @@ export default function (api) {
 
   // ---------------------------------------------------------------- the clock
   const busy = () => !!W.tablefolkMenu?.active || ui.reading || (document.activeElement?.id === 'chatInput' && !!document.activeElement.value);
-  let last = performance.now();
+  let last = performance.now(), slateN = 0;
   function tick() {
     const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t;
     if (!started || ended) return;
@@ -111,7 +111,7 @@ export default function (api) {
     } else if (L.phase === 'midnight') L.min = Math.min(C.MIDNIGHT - 1, L.min + dt * .12);
     if (L.egg.where !== 'given') L.egg.warm = Math.max(0, Math.min(1, L.egg.warm + C.warmRate(L.egg.where) * dm));
     sky(); people(); crateWork(dt); nearby(); things.update(L, { player: me(), farthing: byId('farthing') });
-    ui.clock(L, K, C, warp, talking);
+    ui.clock(L, K, C, warp, talking); if ((slateN = (slateN + 1) % 5) === 0) ui.slate(L, C);
   }
   let skyAt = 0; const sky = () => { if (performance.now() - skyAt > 700 && L.phase !== 'morning') { skyAt = performance.now(); W.tablefolkSky?.setTimeOfDay(L.min / 60); } };
   function toggleWait(on) {
@@ -157,7 +157,7 @@ export default function (api) {
       if (L.n >= 4 && at('farthing', P.gooseIn, 5)) { learn('farthingOdd'); ui.caption('Mr. Farthing puts out a hand and catches the fifth mug, without looking up from his soup.', 5000); } } }
     if (e.id === 'cow' && saw) { things.sound.moo(); ui.caption('A cow walks in at the front door.', 3500); say('rusk', 'Bishop! Not in the *front!*'); }
     if (e.id === 'rope') { things.sound.bell(.8, true); ui.caption('The bell rings once, and breaks off.', 3500); if (d < 11) say('midge', "It was like that. It was like that when I *got* here."); }
-    if (e.id === 'forge') { things.forge(false); if (saw) { ui.caption("Hodge's forge goes out. There is swearing. He sits down and looks at his hands.", 4500); learn('hands'); } }
+    if (e.id === 'forge' && !(L.jobs.hodge.bolt && L.key.hodge)) { things.forge(false); if (saw) { ui.caption("Hodge's forge goes out. There is swearing. He sits down and looks at his hands.", 4500); learn('hands'); } }
     if (e.id === 'plate' && saw) { ui.caption('Rusk puts a plate by the back door, and looks to see if anybody saw.', 4500); learn('supper'); say('rusk', "For the cat."); }
     const who = C.cameTrue(L, e.id);
     who.forEach((id, i) => setTimeout(() => { if (L.phase !== 'evening') return; const b = L.belief[id], line = T.TRUE_LINES[id][Math.min(b - 1, T.TRUE_LINES[id].length - 1)] || '...'; const g = byId(id); if (g && dist(posOf(g), playerPos()) < 13) say(id, line); else (L.pendingLine ||= {})[id] = line; ui.belief(T.NAMES[id], b); }, 1800 + i * 1800));
@@ -293,6 +293,17 @@ export default function (api) {
   ui.onPrompt = act;
 
   // ---------------------------------------------------------------- midnight
+  // The camera at midnight: behind you, looking at him. Dragging it yourself wins for six seconds.
+  let turnedAt = -1e9; const onDrag = e => { if (e.buttons & 1) turnedAt = performance.now(); };
+  W.addEventListener('pointermove', onDrag, true);
+  const watch = api.scene.onBeforeRenderObservable.add(() => {
+    const st = api.state, cam = st.camera, d = drake.pos; if (!cam || st.firstPerson || st.cameraMode !== 'follow') return;
+    const on = started && !ended && L.phase === 'midnight' && d.x > -17 || L.phase === 'midnight' && L.dead; if (!on) { if (st.followOffset && st._dmCam) { st.followOffset = null; st._dmCam = false; } return; }
+    const dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000), p = playerPos(), dx = d.x - p.x, dz = d.z - p.z, l = Math.hypot(dx, dz) || 1, k = 1 - Math.exp(-dt * 1.3), near = Math.min(5, l * .42); st._dmCam = true;
+    st.followOffset ||= new B.Vector3(0, 0, 0); st.followOffset.x += (dx / l * near - st.followOffset.x) * k; st.followOffset.z += (dz / l * near - st.followOffset.z) * k; st.followOffset.y += (1 - st.followOffset.y) * k;
+    if (performance.now() - turnedAt < 6000) return;
+    const a = Math.atan2(-dz, -dx) + .32, da = Math.atan2(Math.sin(a - cam.alpha), Math.cos(a - cam.alpha)); cam.alpha += da * k; cam.beta += (1.12 - cam.beta) * k; cam.radius += (Math.min(19, 12 + l * .3) - cam.radius) * k;
+  });
   const live = t => t === run && !ended;
   async function midnight(t) {
     L.phase = 'midnight'; note('midnight'); W.tablefolkMenu?.close?.(); ui.talkingTo = null; ui.hush();
@@ -416,14 +427,15 @@ export default function (api) {
     W.tablefolkSky?.setTimeOfDay(18); skyAt = 0;
   }
   function begin() {
+    ui.goal('Stop the village burning at midnight.');
     ended = false; L.phase = 'evening'; last = performance.now(); things.give(L.crate); note('evening', L.n);
-    if (api.state.firstPerson) W.tablefolk.setCameraView('follow'); api.state.followAlpha = Math.PI / 2; api.state.followBeta = .85; api.state.followRadius = 13; if (api.state.cameraMode !== 'follow') W.tablefolk.setCameraView('follow'); else { const c = api.state.camera; c.alpha = Math.PI / 2; c.beta = .85; c.radius = 13; c.setTarget(new B.Vector3(0, .6, P.road.z), false, false, true); }
+    if (api.state.firstPerson) W.tablefolk.setCameraView('follow'); api.state.followAlpha = Math.PI / 2; api.state.followBeta = .85; api.state.followRadius = 13; api.state.followOffset = null; if (api.state.cameraMode !== 'follow') W.tablefolk.setCameraView('follow'); else { const c = api.state.camera; c.alpha = Math.PI / 2; c.beta = .85; c.radius = 13; c.setTarget(new B.Vector3(0, .6, P.road.z), false, false, true); }
     for (const id of FOLK) if (K.awake[id] && Object.keys(K.plan[id] || {}).length) for (const j of Object.keys(K.plan[id])) if (C.ask(L, id, j, { keep: K }).yes) L.jobs[id][j] = true;
     ui.slate(L, C);
     const t = run;
     (async () => {
       await sleep(900); if (t !== run) return;
-      if (L.n === 2) { ui.caption('The south road. Six in the evening. Birds. A crate on your back.', 5000); await sleep(5200); if (t !== run) return; ui.caption('It burned. You burned. It is six o\'clock, and nobody here knows but you.', 5500); ui.goal('Six hours. Stop the village burning at midnight.'); }
+      if (L.n === 2) { ui.caption('The south road. Six in the evening. Birds. A crate on your back.', 5000); await sleep(5200); if (t !== run) return; ui.caption('It burned. You burned. It is six o\'clock, and nobody here knows but you.', 5500); ui.goal('Stop the village burning at midnight.'); }
       else if (K.awake.midge && !K.seen.midgeRoad) { K.seen.midgeRoad = true; save(); ui.caption('Somebody is sitting on the milestone, swinging her legs.', 4500); await sleep(2500); if (t !== run) return; say('midge', K.facts.kill ? 'You killed him and it *cried*.' : 'There\'s something humming in your crate. I put my hand on it.'); await sleep(4200); if (t !== run) return; say('midge', "You're late. You're not late, you're exactly the same. That's what I mean."); }
       else { const up = FOLK.filter(id => K.awake[id] && id !== 'midge'); ui.caption(up.length ? `The south road. Six o'clock. ${up.map(i => T.NAMES[i]).join(' and ')} ${up.length > 1 ? 'are' : 'is'} already looking this way.` : ['The south road. Six o\'clock. The same birds.', 'The south road. Six o\'clock. You know which bird is next.', 'Six o\'clock. Your back already hurts.'][L.n % 3], 4500); }
     })();
@@ -455,6 +467,6 @@ export default function (api) {
     if (K.n > 1) { await ui.white(true); L = C.newLoop(K.n, K); resetWorld(); begin(); await ui.white(false); } else firstEvening().catch(e => console.error('[dragon] opening', e));
   });
   api.every(200, tick);
-  W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, get ended() { return ended; } };
-  return { dispose() { run++; started = false; W.removeEventListener('keydown', onKey, true); ui.dispose(); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
+  W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = { ...C.newKeep(), ...keep }; resetWorld(); begin(); }, get ended() { return ended; } };
+  return { dispose() { run++; started = false; W.removeEventListener('keydown', onKey, true); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.state.followOffset = null; ui.dispose(); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
 }

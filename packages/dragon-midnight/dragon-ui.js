@@ -5,7 +5,7 @@ const em = s => esc(s).replace(/\*([^*]+)\*/g, '<i>$1</i>');
 const CSS = `
 #dmUI{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:Georgia,'Times New Roman',serif;color:#f3ead8}
 #dmUI button{font:inherit;color:inherit;pointer-events:auto;cursor:pointer}
-#dmClock{position:absolute;top:56px;left:50%;transform:translateX(-50%);text-align:center;background:rgba(20,16,14,.82);border:1px solid rgba(240,210,150,.28);border-radius:10px;padding:6px 16px 8px;min-width:210px}
+#dmClock{position:absolute;top:56px;right:136px;text-align:center;background:rgba(20,16,14,.82);border:1px solid rgba(240,210,150,.28);border-radius:10px;padding:6px 16px 8px;min-width:210px}
 #dmClock b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}#dmClock .e{font-size:14px;opacity:.85;margin-left:9px}
 #dmClock .g{font-size:14px;margin-top:3px;color:#ffd592}#dmClock .bar{height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin-top:6px;overflow:hidden}#dmClock .bar i{display:block;height:100%;background:#e98b3a}
 #dmClock.late b{color:#ff9a62}
@@ -15,7 +15,7 @@ const CSS = `
 #dmLeft{position:absolute;left:14px;bottom:16px;width:270px;display:flex;flex-direction:column;gap:8px}
 #dmSlate{background:#25302d;border:5px solid #5a4029;border-radius:4px;padding:8px 12px;font-size:14.5px;line-height:1.5;display:none}#dmSlate b{display:block;font-size:15px}#dmSlate .y{color:#b9e3a0}#dmSlate .n{opacity:.62}
 #dmKeys{display:flex;gap:8px}#dmKeys button{background:rgba(20,16,14,.86);border:1px solid rgba(240,210,150,.3);border-radius:8px;padding:6px 11px;font-size:14px}#dmKeys button.on{background:#7a3f14}
-#dmToasts{position:absolute;left:14px;top:190px;width:290px;display:flex;flex-direction:column;gap:6px}#dmToasts div{background:rgba(20,16,14,.9);border-radius:7px;padding:7px 11px;font-size:14.5px;line-height:1.35}#dmToasts .l{background:#efe2c4;color:#2a2017}
+#dmToasts{position:absolute;left:62px;top:200px;width:290px;display:flex;flex-direction:column;gap:6px}#dmToasts div{background:rgba(20,16,14,.9);border-radius:7px;padding:7px 11px;font-size:14.5px;line-height:1.35}#dmToasts .l{background:#efe2c4;color:#2a2017}
 #dmWhite{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .7s}#dmWhite.on{opacity:1;pointer-events:auto}
 #dmCard{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(10,8,7,.5)}#dmCard.white{background:none}
 #dmCard .in{width:min(640px,88vw);max-height:80vh;overflow:auto;padding:24px 32px;font-size:17px;line-height:1.5}

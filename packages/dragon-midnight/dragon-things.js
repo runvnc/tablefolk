@@ -28,7 +28,7 @@ export function createThings(api) {
     sheets = new B.TransformNode('dm_sheets', S()); sheets.parent = root;
     for (const [x, y, z, ry, w, h] of [[0, 1.5, .55, 0, 1.2, 1], [.75, 1.15, -.2, Math.PI / 2, 1.5, .95], [-.75, 1.15, .1, Math.PI / 2, 1.3, .85]]) { const p = shade(M.CreatePlane('dm_sheet', { width: w, height: h, sideOrientation: B.Mesh.DOUBLESIDE }, S())); p.position.set(x, y, z); p.rotation.y = ry; p.material = cloth; p.parent = sheets; }
     // the crate: somebody else's, the size of a good cheese and its straw
-    crate = new B.TransformNode('dm_crate', S()); for (const y of [.06, .27, .48]) for (const [x, z, w, d] of [[0, .28, .6, .04], [0, -.28, .6, .04], [.28, 0, .04, .6], [-.28, 0, .04, .6]]) box(w, .17, d, x, y, z, wood, crate); box(.56, .04, .56, 0, .02, 0, dark, crate);
+    crate = new B.TransformNode('dm_crate', S()); crate.scaling.setAll(.72); for (const y of [.06, .27, .48]) for (const [x, z, w, d] of [[0, .28, .6, .04], [0, -.28, .6, .04], [.28, 0, .04, .6], [-.28, 0, .04, .6]]) box(w, .17, d, x, y, z, wood, crate); box(.56, .04, .56, 0, .02, 0, dark, crate);
     lid = box(.62, .05, .62, 0, .58, 0, wood, crate); straw = cyl(.48, .3, 0, .18, 0, mat('straw', [.6, .47, .2]), crate);
     egg = shade(M.CreateSphere('dm_egg', { diameterX: .36, diameterY: .48, diameterZ: .36, segments: 20 }, S())); eggMat = new B.PBRMaterial('dm_egg', S()); eggMat.albedoColor = C3(.5, .16, .1); eggMat.roughness = .38; eggMat.metallic = .1; egg.material = eggMat; egg.setEnabled(false);
     eggLight = api.light(0, 0, { y: .5, color: [1, .5, .2], intensity: 0, range: 4 });
@@ -50,7 +50,7 @@ export function createThings(api) {
     root.position.set(a.x, f, a.z); sheets.setEnabled(L.sheets); if (L.sheets) sheets.getChildMeshes().forEach((m, i) => { m.rotation.x = Math.sin(t * 1.3 + i) * .07; });
     const carrier = L.crate === 'player' ? who.player : L.crate === 'farthing' ? who.farthing : null;
     crate.setEnabled(L.crate !== 'none' && !(L.crate === 'farthing' && who.farthing?._gone));
-    if (carrier?.root) { const y = carrier.root.rotation.y, q = carrier.root.position, back = L.crate === 'player' ? .34 : -.42; crate.position.set(q.x + Math.sin(y) * back, q.y + (L.crate === 'player' ? .62 : .5), q.z + Math.cos(y) * back); crate.rotation.y = y; crate.setEnabled(!(api.state.firstPerson && L.crate === 'player')); }
+    if (carrier?.root) { const y = carrier.root.rotation.y, q = carrier.root.position, back = L.crate === 'player' ? .3 : -.4; crate.position.set(q.x + Math.sin(y) * back, q.y + (L.crate === 'player' ? .62 : .5), q.z + Math.cos(y) * back); crate.rotation.y = y; crate.setEnabled(!(api.state.firstPerson && L.crate === 'player')); }
     beacon.setEnabled(revealed && L.crate === 'hidden'); if (revealed) { beacon.position.set(crate.position.x, f + .06 + Math.sin(t * 2) * .03, crate.position.z); }
     // the egg glows with its warmth, and beats
     const e = L.egg, beat = Math.pow(Math.max(0, Math.sin(t * (2 + e.warm * 2.4))), 8); let at = null;
