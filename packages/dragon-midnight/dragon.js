@@ -173,7 +173,7 @@ export default function (api) {
   async function model(sys, user, max = 60) {
     try { const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: max, temperature: .8, agentId: 'dragon', thinking: false, priority: 3 });
       const out = await Promise.race([call, sleep(14000).then(() => null)]); let t = String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
-      t = t.replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim(); note('model', t.slice(0, 120)); return t.length > 2 ? t.slice(0, 220) : null;
+      t = t.replace(/[,.]?["”]\s*(I|he|she|they) (reply|say|mutter|answer|whisper|replies|says|mutters|answers)\w*[^"“]*["“]?/gi, '. ').replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim(); note('model', t.slice(0, 120)); return t.length > 2 ? t.slice(0, 220) : null;
     } catch (e) { console.warn('[dragon] model', e); return null; }
   }
   // who they are, and only what they know now (a secret the model has not been given cannot slip out)
@@ -230,13 +230,18 @@ export default function (api) {
     })();
     return true;
   }
-  // A choice found only by its meaning (not by a word of it) may be wrong: it may open a subject, not commit you to anything
-  const OPEN = /^(yesterday|crate|what|why|cold|tomorrow|where|hodge|cry|wants|grace|slate|again|truth|warn|pred_.*|midge)$/, loose = (how, iid, text) => /^(meaning|model|unsure)/.test(how || '') && (!OPEN.test(iid) || (/^(pred_|warn|truth)/.test(iid) && /\?\s*$/.test(text)));
+  // A typed choice counts as said when a word of it was said. One found only by its meaning may be wrong (the small
+  // model gave the crate away for "what are you hiding?"): it may open a subject, not commit you to anything
+  const OPEN = /^(yesterday|crate|what|why|cold|tomorrow|where|hodge|cry|wants|grace|slate|again|truth|warn|pred_.*)$/, norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ');
+  const said = (it, text) => { const t = ' ' + norm(text) + ' ', w = [...new Set(norm(it.label).split(' ').filter(x => x.length > 3))]; return (it.keywords || []).some(k => new RegExp('\\b' + norm(k).trim().replace(/ +/g, '\\s+')).test(t)) || (w.length > 0 && w.filter(x => t.includes(' ' + x)).length / w.length >= .6); };
+  const loose = (it, text) => !!it && !said(it, text) && (!OPEN.test(it.id) || (/^(pred_|warn|truth)/.test(it.id) && /\?\s*$/.test(text)));
   api.on('tablefolk-menu', e => {
     const d = e.detail; if (!d?.agentId || !String(d.menu?.id || '').startsWith('dm_')) return;
+    if (d.text) setTimeout(() => document.getElementById('chatInput')?.blur(), 30);   // the keys are for walking again
     if (d.menu.id === 'dm_marigold') return;
-    if (d.item && loose(d.how, d.item.id, d.text || '')) { talkAt[d.agentId] = performance.now() + 15000; freeTalk(d.agentId, d.text).then(() => { ui.talkingTo = null; }); return; }
-    if (d.item && d.item.id !== 'bye') choose(d.agentId, d.item.id, { typed: d.how !== 'click' && d.how !== 'key' && !!d.text && !/^\d+$/.test(d.text) });
+    const typed = !!d.text && !/^(click|key)$/.test(d.how) && !/^\d+$/.test(d.text);
+    if (d.item && typed && loose(d.item, d.text)) { talkAt[d.agentId] = performance.now() + 15000; freeTalk(d.agentId, d.text).then(() => { ui.talkingTo = null; }); return; }
+    if (d.item && d.item.id !== 'bye') choose(d.agentId, d.item.id, { typed });
   });
   api.on('tablefolk-player-chat', e => {
     const d = e.detail; if (!d || d.claimed || !started) return; d.claimed = true; setTimeout(() => document.getElementById('chatInput')?.blur(), 30);   // back to walking
@@ -248,7 +253,7 @@ export default function (api) {
     (async () => {
       const list = withPlan(id, T.items(id, G)); current = { id, list };
       const m = await W.tablefolkMenu.match({ id: 'dm_' + id, title: '', items: list.map(i => ({ id: i.id, label: i.label, keywords: i.keywords })) }, text).catch(() => null);
-      if (m?.item && list.some(i => i.id === m.item.id) && !loose(m.by, m.item.id, text)) { choose(id, m.item.id, { typed: true }); return; }
+      if (m?.item && list.some(i => i.id === m.item.id) && !loose(m.item, text)) { choose(id, m.item.id, { typed: true }); return; }
       await freeTalk(id, text); ui.talkingTo = null;
     })();
   });
@@ -378,7 +383,7 @@ export default function (api) {
     return new Promise(done => {
       drake.onWords = text => { drake.onWords = null; done(C.answer(text)); };
       W.selectCharacter?.(byId('marigold'));
-      W.tablefolkMenu.open({ id: 'dm_marigold', title: 'The dragon', text: line, other: true, items: items.map(i => ({ ...i, keywords: [], set: { dm_pick: i.id } })) }, { agentId: 'marigold' }).then(r => { if (r?.item) { drake.onWords = null; done(r.text && !/^(number|label|click|key)/.test(r.how) ? C.answer(r.text) : r.item.id); } else if (!r?.other) setTimeout(() => { if (drake.onWords) { drake.onWords = null; done('deny'); } }, 400); });
+      W.tablefolkMenu.open({ id: 'dm_marigold', title: 'The dragon', text: line, other: true, items: items.map(i => ({ ...i, keywords: [], set: { dm_pick: i.id } })) }, { agentId: 'marigold' }).then(r => { if (r?.item) { drake.onWords = null; done(r.text && !/^(click|key)$/.test(r.how) && !/^\d+$/.test(r.text) ? C.answer(r.text) : r.item.id); } else if (!r?.other) setTimeout(() => { if (drake.onWords) { drake.onWords = null; done('deny'); } }, 400); });
     });
   }
   async function give(t) {
@@ -473,14 +478,15 @@ export default function (api) {
 
   // ---------------------------------------------------------------- start
   api.on('tablefolk-scenario-started', async () => {
-    load(); drake.hide(); for (let i = 0; i < 200 && (document.documentElement.classList.contains('world-loading') || !me()); i++) await sleep(150);
+    load(); drake.hide(); for (let i = 0; i < 260 && (/world-loading|cover-up/.test(document.documentElement.className) || !me()); i++) await sleep(150);
     things.build(); baseline = api.things().filter(o => o.mesh && !['tile', 'light', 'wall', 'door'].includes(o.type)).map(o => ({ type: o.type, x: o.x, z: o.z, mesh: o.mesh, state: W.meta(o.mesh)?.state, opts: { ...(W.meta(o.mesh)?.opts || {}) } }));
-    ui.mount(); started = true; last = performance.now();
-    if (K.n > 1) { await ui.white(true); resetWorld(); let was = null; try { was = JSON.parse(localStorage.getItem(NOW) || 'null'); } catch {}
+    let was = null; try { was = JSON.parse(localStorage.getItem(NOW) || 'null'); } catch {}   // read before the clock starts: it writes the same key
+    ended = K.n > 1; ui.mount(); started = true; last = performance.now();
+    if (K.n > 1) { await ui.white(true); resetWorld();
       begin(); if (was?.L?.n === K.n && was.L.phase === 'evening' && was.L.min > C.START + 5) { L = { ...L, ...was.L }; run++; put(me(), was.p); for (const id of [...FOLK, 'bishop']) { const t = target(id), c = t && api.freeCell(Math.round(t.x), Math.round(t.z), 3); if (c) put(byId(id), c); } if (L.crate === 'hidden') things.hideAt(C.hideFor(L.n)); if (L.eggAt) things.open(L.eggAt); things.bolts(L.bolts); ui.slate(L, C); }
       await ui.white(false); } else firstEvening().catch(e => console.error('[dragon] opening', e));
   });
   api.every(200, tick);
-  W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = { ...C.newKeep(), ...keep }; resetWorld(); begin(); }, get ended() { return ended; } };
+  W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = { ...C.newKeep(), ...keep }; save(); resetWorld(); begin(); }, get ended() { return ended; } };
   return { dispose() { run++; started = false; W.removeEventListener('keydown', onKey, true); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.state.followOffset = null; ui.dispose(); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
 }
