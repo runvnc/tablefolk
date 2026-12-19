@@ -1885,6 +1885,8 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     const free = g && !isImp(g) && !jobs.is(g) && (captive(g) || R.get(g.id)) ? readFreedom(d.text) : null;
     if (free && !free.later) { d.claimed = true; letGo(g, free.gold || (wordGiven.get(g.id)?.gold ?? 0)); wordGiven.delete(g.id); return; }
     if (free && captive(g)) wordGiven.set(g.id, free);   // ("tell me, and you walk out with ten gold": kept in mind for when they do)
+    // (an order for picks said while a prisoner is still the one picked: "a library, wherever it fits" was answered with small talk, and nothing was built)
+    if (g && (chamber.has(g.id) || prisoners.has(g.id)) && !/\b(?:you|your|tell|talk|secret|inspector)\b/i.test(d.text)) { const w = wordsOf(d.text); if (w.sure && w.intent && relay(g, d.text, true)) { d.claimed = true; return; } }
     if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
     if (jobs.is(g)) { d.claimed = true; jobs.hear(g, d.text).catch(err => console.warn('[keeper] interview', err)); return; }
     // ("Yip, go and..." to a Yip who has left: somebody says so)
@@ -2020,9 +2022,9 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
 
   // ---------------------------------------------------------------- what the player asks of a creature, done (keeper-promise.js)
   // an order for picks given to one of the staff goes to the nearest kobold, who answers for it
-  function relay(g, text) {
+  function relay(g, text, guest = false) {
     const k = kobolds().filter(o => !o.defeated).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0]; if (!k) return false;
-    const n = called(k); tell(g, pick([`That is pick work, boss. ${n}! One for you!`, `I don't dig, boss. I have hands for other things. ${n}!`, `${n}! The boss wants something dug!`]));
+    const n = called(k); tell(g, pick(guest ? [`I am a prisoner, not a builder. ${n}! Your employer is confused!`, `Do I look as if I have a pickaxe? ${n}! It's for you!`] : [`That is pick work, boss. ${n}! One for you!`, `I don't dig, boss. I have hands for other things. ${n}!`, `${n}! The boss wants something dug!`]));
     setTimeout(() => orderFrom(k, text).catch(e => console.warn('[keeper] order', e)), 1200); return true;
   }
   const promises = createPromises({ api, game: { relay, R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch: () => hatch, kit: K, brainUsable, isOrder: t => isOrder(t) || wordsOf(t).sure, isWork: t => { const r = wordsOf(t); return r.sure && !!r.intent; }, work, eat, rest, flee, capacity,
