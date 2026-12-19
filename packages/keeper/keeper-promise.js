@@ -189,8 +189,8 @@ export function createPromises({ api, game }) {
     const ctx = ctxFor(g), r = readTask(text, ctx), imp = isImp(g), low = String(text).toLowerCase();
     if (imp) {
       // digging and building are read elsewhere (keeper.js orderFrom); a new order there ends a promise made here
-      const ours = r && (r.do === 'stop' && (of(g).length || !r.work) || r.do === 'not' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
-      if (!ours) { if (isOrder(text) && of(g).length) { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
+      const ours = r && (r.do === 'stop' && of(g).length || r.do === 'not' && r.act !== 'dig' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
+      if (!ours) { if (isOrder(text) && of(g).length && r?.do !== 'not') { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
     }
     if (!r) { talk(g, text); return false; }
     talked.delete(g.id);
