@@ -168,11 +168,28 @@
     } catch {}
   }
 
+  // a slow or dropping line: twice more, under another address (a browser remembers that a module failed)
+  async function loadAgain(src, type) {
+    for (let i = 0; ; i++) {
+      try { return await loadScriptOnce(i ? src + (src.includes('?') ? '&' : '?') + 'again=' + i : src, type); }
+      catch (e) { if (i >= 2) throw e; console.warn('[preflight] did not load, trying again:', src); await new Promise(r => setTimeout(r, 1500 * (i + 1))); }
+    }
+  }
+
+  // the characters' part did not arrive and the world is already up: it stays up, with a way to load again
+  function offerReload() {
+    const bar = document.createElement('div'); bar.id = 'loadAgainBar'; bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:100000;display:flex;gap:12px;align-items:center;max-width:min(560px,92vw);padding:12px 16px;border-radius:12px;background:#1d1512;color:#fff;border:1px solid #d9a05b;font:15px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0009';
+    const t = document.createElement('span'); t.textContent = 'Part of the game did not arrive over your connection, so the characters cannot talk yet.';
+    const go = document.createElement('button'); go.textContent = 'Load again'; go.style.cssText = 'flex:none;padding:8px 14px;border:0;border-radius:8px;background:#d9a05b;color:#1d1512;font:600 15px system-ui,sans-serif;cursor:pointer'; go.onclick = () => location.reload();
+    bar.append(t, go); document.body.appendChild(bar);
+  }
+
   async function loadScript(src, type) {
     const local = window.tablefolkVendorUrl(src);
-    if (local === src) return loadScriptOnce(src, type);
+    if (local === src) return loadAgain(src, type);
     try { return await loadScriptOnce(local, type); }
-    catch (e) { console.warn('[preflight] local copy failed, using the CDN:', local); return loadScriptOnce(src, type); }
+    catch (e) { console.warn('[preflight] local copy failed, using the CDN:', local); return loadAgain(src, type); }
   }
 
   function loadScriptOnce(src, type) {
@@ -243,11 +260,9 @@
       for (const [src, type] of scripts) await loadScript(src, type);
     } catch (error) {
       console.error('[character preflight] startup resource failed', error);
+      if (/world-integration/.test(error?.message || '')) return offerReload();
       document.body.classList.remove('tablefolk-compatible');
-      showCompatibility(
-        'Tablefolk passed the WebGPU check, but a required file did not load.',
-        `${error?.message || 'Startup resource error'}. Reload the page or check the network connection.`
-      );
+      window.tablefolkCannotStart('Your browser is fine, but part of the game did not arrive over the connection.', 'Check the connection, then try again: what has already arrived is kept.', 'The game did not finish loading.');
     }
   }
 

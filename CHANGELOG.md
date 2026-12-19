@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- A file that does not arrive at start (a slow or dropping line) is asked for twice more. If only the characters' part is missing, the
+  world stays up with a "Load again" bar; otherwise the page says the connection is at fault (it said "This browser cannot run Tablefolk").
 - The Dragon Comes at Midnight: eight sounds replaced after a blind listening test (the crickets were an electric hum, the alarm bell a desk bell).
 - The Keeper's sounds, heard blind by a listening model (`tools/qa/listen.mjs`): the furnace's breath was an explosion, its wheeze a spray
   can, the bucket of water breaking glass, the pickaxe a faint click. New takes for those, the coins and the blow on the furnace.
