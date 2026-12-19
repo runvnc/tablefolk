@@ -29,7 +29,7 @@ const SAY = {   // {do}: "guard the heart when heroes come"
 const FIGHT_R = 7;   // how far from its post a guard goes for a hero
 
 export function createPromises({ api, game }) {
-  const { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch, kit, brainUsable, isOrder, work, eat, rest, flee, strike, capacity, busyElsewhere, changed } = game;
+  const { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch, kit, brainUsable, isOrder, work, eat, rest, flee, strike, capacity, busyElsewhere, changed, captives = () => [], captiveNote = () => '' } = game;
   const W = window, BAB = () => W.BABYLON, V3 = (x, z) => new (BAB().Vector3)(x, 0, z);
   const book = new Map();     // character id -> [task, ...] (the first is the one it is on)
   const talked = new Map();   // character id -> when the player last just talked to it
@@ -416,14 +416,14 @@ export function createPromises({ api, game }) {
     const S = api.scene, cam = S?.activeCamera, eng = S?.getEngine?.(), canvas = eng?.getRenderingCanvas?.(); if (!cam || !canvas) return;
     const box = canvas.getBoundingClientRect(), sx = box.width / eng.getRenderWidth(), sy = box.height / eng.getRenderHeight(), vp = cam.viewport.toGlobal(eng.getRenderWidth(), eng.getRenderHeight()), tm = S.getTransformMatrix();
     const at = (g, dy) => { const p = BAB().Vector3.Project(g.root.getAbsolutePosition().add(new (BAB().Vector3)(0, dy, 0)), BAB().Matrix.IdentityReadOnly, tm, vp); return { x: box.left + p.x * sx, y: box.top + p.y * sy, z: p.z }; };
-    const all = creatures().concat(kobolds()).filter(g => g.root?.isEnabled?.() !== false), seen = new Set();
+    const locked = captives(), all = creatures().concat(kobolds(), locked).filter(g => g.root?.isEnabled?.() !== false), seen = new Set();
     if (mouse.on) { hover = null; let bz = Infinity; for (const g of all) { const f = at(g, 0), h = at(g, g.height || 1.2); if (f.z < 0 || f.z > 1) continue; const w = Math.max(14, (f.y - h.y) * .4); if (Math.abs(mouse.x - f.x) <= w && mouse.y >= h.y - 8 && mouse.y <= f.y + 8 && f.z < bz) { bz = f.z; hover = g; } } }
     else if (hover && !tags.get(hover.id)?.matches(':hover')) hover = null;
     for (const g of all) {
-      const has = of(g).length > 0; if (g !== hover && !(has && api.state.selected === g)) continue;
+      const has = of(g).length > 0; if (g !== hover && !((has || locked.includes(g)) && api.state.selected === g)) continue;
       seen.add(g.id); let el = tags.get(g.id);
       if (!el) { el = document.createElement('div'); el.className = 'kpTag'; el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('button')) callOff(g.id); }); document.body.appendChild(el); tags.set(g.id, el); }
-      const c = R.get(g.id), html = `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br>` + (has && g._job?.doing === describe(of(g)[0], ctxFor(g), 'ing') && of(g).length < 2 ? '' : `<span>${esc(g._job?.doing || 'idle')}</span>${has ? '<br>' : ''}`) + (has ? `<span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
+      const c = R.get(g.id), html = locked.includes(g) ? `<b>${esc(g.id.replace(/\d+$/, '').replace(/_/g, ' '))}</b><br><span>${esc(captiveNote(g))}</span>` : `<b>${esc(g.id)}</b> <i>${esc(isImp(g) ? 'kobold' : `${KINDS[c?.kind]?.label || ''} · level ${c?.level || 1}`)}</i><br>` + (has && g._job?.doing === describe(of(g)[0], ctxFor(g), 'ing') && of(g).length < 2 ? '' : `<span>${esc(g._job?.doing || 'idle')}</span>${has ? '<br>' : ''}`) + (has ? `<span class="p">📌 promised: ${esc(label(g))}</span> <button type="button" title="call it off">✕</button>` : '');
       if (el._html !== html) el.innerHTML = el._html = html;
       const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1; // (clear of the chat box and the screen's edges: above the creature when there is no room under it)
       const w = el.offsetWidth / 2, h = el.offsetHeight, d = document.getElementById('chatDock')?.getBoundingClientRect(), x = Math.max(w + 4, Math.min(innerWidth - w - 4, p.x)); let y = p.y + 10;

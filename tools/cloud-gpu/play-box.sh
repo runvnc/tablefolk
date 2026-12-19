@@ -7,6 +7,7 @@
 #                            after <hours> (default 4) by a watchdog on the laptop, whatever happens here
 #   play-box.sh setup        Chrome, bun and the game on a box that is up (part of up)
 #   play-box.sh sync         copy the working tree's tracked and new files over, restart its server
+#   play-box.sh chrome       restart its Chrome with the same profile (before each long run: tablefolk-qa skill)
 #   play-box.sh tunnel       ssh tunnel in the background: 9231 -> Chrome, 8031 -> the game (PLAYBOX_CDP, PLAYBOX_GAME)
 #   play-box.sh ssh [cmd]    a shell (or a command) on the box
 #   play-box.sh down         destroy it now (and the watchdog)
@@ -63,6 +64,8 @@ sync)
   printf 'OPENROUTER_API_KEY=%s\n' "$(envval OPENROUTER_API_KEY)" | remote 'cat > /root/tablefolk/.env; chmod 600 /root/tablefolk/.env'
   remote 'cd /root/tablefolk; P=$(ss -ltnp | grep ":8000 " | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2); [ -n "$P" ] && kill $P; sleep 1; BREEZE_AUTOSTART=0 setsid -f /root/.bun/bin/bun server/server.js 8000 > /root/server.log 2>&1 < /dev/null; sleep 3; curl -s -o /dev/null -w "server %{http_code}\n" localhost:8000/app/; curl -s localhost:9223/json/version | grep -c Browser | sed "s/^/chrome /"'
   ;;
+chrome)   # a fresh Chrome, the same profile (saved games and downloaded models stay): it dies after about 17 minutes of drawing
+  remote 'bash -s' < "$HERE/chrome-restart.sh" ;;
 tunnel)
   read -r H P _ < <(hostport)
   [ -f "$STATE/tunnel.pid" ] && kill "$(cat "$STATE/tunnel.pid")" 2>/dev/null

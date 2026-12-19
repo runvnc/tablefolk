@@ -117,8 +117,9 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
   const canvas = () => document.getElementById('renderCanvas') || document.querySelector('canvas');
   function useTool(t) { tool = t; document.documentElement.classList.toggle('tf-tool', !!t); if (canvas()) canvas().style.cursor = t ? 'crosshair' : ''; render(); }
   for (const type of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(type, ev => {
-    // (over the scene: the canvas, or the HUD's transparent layers above it; never the game's own controls)
-    if (!tool || ev.target?.closest?.('#tfPickBar,#powerBar,#resourceHud,#topBar,#chatDock,#panel,.pane,button,input,select,textarea,a,[role=dialog]')) return;
+    // (over the scene: the canvas, or the HUD's transparent layers above it; never the game's own controls, except for
+    // the end of a drag that began on the map)
+    if (!tool || !(type !== 'pointerdown' && tool._down) && ev.target?.closest?.('#tfPickBar,#powerBar,#resourceHud,#topBar,#chatDock,#panel,.pane,button,input,select,textarea,a,[role=dialog]')) return;
     if (type === 'pointerdown' && ev.button !== 0) return;
     const cell = cellAt(ev);
     if (type === 'pointerdown') { tool._down = { x: ev.clientX, y: ev.clientY }; tool.down?.(cell, ev); }

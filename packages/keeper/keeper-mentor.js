@@ -40,7 +40,8 @@ export function createMentor(ctx) {
     m.style.cssText = '';
     // between the powers on the left and the chat box on the right: centred, it ran under the chat box and the
     // first lesson could not be read (1280 wide; QA, 2026-12-18)
-    const L = (document.getElementById('powerBar')?.getBoundingClientRect().right || 0) + 12, D = document.getElementById('chatDock')?.getBoundingClientRect(), R = (D?.width ? D.left : innerWidth) - 12;
+    const L = (document.getElementById('powerBar')?.getBoundingClientRect().right || 0) + 12, D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(),
+      R = Math.min(D?.width ? D.left : innerWidth, S?.width && S.left > L + 340 && S.left < innerWidth - 40 ? S.left : innerWidth) - 12;   // (and clear of an open side panel: Messages lay over his box)
     let c = m.getBoundingClientRect();
     if (c.left < L || c.right > R) { const w = Math.min(c.width, R - L); m.style.boxSizing = 'border-box'; m.style.width = Math.max(340, w) + 'px'; m.style.left = Math.max(L, R - w) + w / 2 + 'px'; }
     let r = m.getBoundingClientRect(), lift = 0;

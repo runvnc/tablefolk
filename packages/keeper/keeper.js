@@ -92,6 +92,13 @@ export default function (api) {
   // a side to dig from: ours, free to stand on, and nobody else on it (one idle kobold on the only such square made the
   // others fail three times each, and the square was given up: digs stalled for minutes, QA 2026-12-19)
   const openSide = (x, z, g = null) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => ourFloor().has(key(x + dx, z + dz)) && W.cellPassable?.(x + dx, z + dz) && !(g && W.occupantAt?.(x + dx, z + dz, g)));
+  // would these squares of rock be reached, through the other marks waiting to be dug?
+  function digJoins(cells) {
+    const all = new Set(cells.map(c => key(c.x, c.z)));
+    for (const d of W.tablefolkDesignate?.list?.() || []) if (d.kind === 'dig' && d.status === 'open') for (const c of d.cells) all.add(key(c.x, c.z));
+    return [...all].some(k => { const [x, z] = k.split(',').map(Number); if (!openSide(x, z)) return false;
+      const seen = new Set([k]), q = [[x, z]]; while (q.length) { const [a, b] = q.pop(); if (cells.some(c => c.x === a && c.z === b)) return true; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = key(a + dx, b + dz); if (all.has(n) && !seen.has(n)) { seen.add(n); q.push([a + dx, b + dz]); } } } return false; });
+  }
   // what the hand of a builder can stand beside to dig a square
   // where to stand to work a square: beside it, and somewhere the worker can walk to (the nearest side as the crow
   // flies was once inside the sealed portal chamber, and the tunnel's far end failed for good)
@@ -514,9 +521,9 @@ export default function (api) {
     const r = await W.tablefolkDesignate?.workFor?.(g, s, j);
     if (r) return { ms: quick(g, r.ms || 1500) };
     // nothing to do: back to the heart, a slow look about
-    k.setDoing(g, s, 'idling by the heart');
-    const h = heart();
-    if (dist(posOf(g), h) > 4) { const r2 = await k.goTo(g, s, h.x + (Math.random() * 4 - 2), h.z + 2, 'the heart'); return { ms: r2.ms || 2000 }; }
+    const h = heart(), off = dist(posOf(g), h) > 4;
+    k.setDoing(g, s, off ? 'nothing to dig: going back to the heart' : 'waiting for something to dig');
+    if (off) { const r2 = await k.goTo(g, s, h.x + (Math.random() * 4 - 2), h.z + 2, 'the heart'); return { ms: r2.ms || 2000 }; }
     return { ms: 3000 };
   }
 
@@ -592,7 +599,7 @@ export default function (api) {
     }
     // guards: walk about their room; anyone without its room: about the lair or the heart
     const home = kind.work === 'guard' ? roomsOf(kind.wants)[0] : null, any = home || roomsOf('lair')[0];
-    k.setDoing(g, s, home ? `guarding the ${home.id}` : `idling${any ? ' in the ' + any.id : ' by the heart'}`);
+    k.setDoing(g, s, home ? `guarding the ${home.id}` : any ? `resting in the ${any.id}` : 'at a loose end');
     const cells = any ? any.cells : [heart()], c2 = pick(cells);
     if (Math.random() < .5 && dist(posOf(g), c2) > 1) { const r = await k.goTo(g, s, c2.x, c2.z, any ? 'the ' + any.id : 'the heart'); return { ms: (r.ms || 1500) + 1500 }; }
     return { ms: 3500 };
@@ -612,6 +619,7 @@ export default function (api) {
   async function urgent(g, s, j) {
     if (!on) return null;
     if (held.includes(g)) return { ms: 1500 };
+    if (captive(g)) { K().setDoing(g, s, chamber.has(g.id) ? DEVICES[chamber.get(g.id).device].doing : 'sulking in a cell'); return { ms: 4000 }; }
     // (what the player asked of it and it agreed to, keeper-promise.js; a kobold takes the gold in its hands home first)
     if (isImp(g)) { const raid = heroes(), p = raid.length ? await promises.fight(g, s, raid) : (api.inventory(g)?.gold || 0) > 0 ? null : await promises.turn(g, s); if (p) return p; if (raid.length) return flee(g, s); return impWork(g, s, j); }
     const c = creature(g); if (!c) return null;
@@ -915,6 +923,16 @@ export default function (api) {
     return true;
   }
   const prisoners = new Map();   // hero id -> { since, x, z }
+  const captive = g => !!g && (prisoners.has(g.id) || chamber.has(g.id));
+  // a captured hero comes round in the cell: struck down, it could not be clicked, and app.js say() keeps the fallen
+  // silent, so a whole questioning had no voice in it (2026-12-19)
+  function wakeCaptive(g) {
+    try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== g.id); }); } catch {}
+    delete g._threat; g.defeated = false; g.rigMode = null; g.root.rotation.z = 0;
+    api.setBrainConfig(g.id, { defeated: false, hostile: false, hostileTo: null, hp: 3, job: 'keeper_captive', personality: `A hero, struck down and locked up in an apprentice villain's dungeon.` });
+    for (const o of creatures().concat(kobolds())) { const h = api.getBrainConfig(o.id)?.hostileTo; if (h?.[g.id]) { const n = { ...h }; delete n[g.id]; api.setBrainConfig(o.id, { hostileTo: Object.keys(n).length ? n : null }); } }
+    try { W.playRig?.(g, 'idle', true); } catch {}
+  }
   function onDefeated(e) {
     const id = e.detail?.id, g = byId(id); if (!g || !on) return;
     if (g._threat) {
@@ -922,7 +940,7 @@ export default function (api) {
       const pr = roomsOf('prison')[0];
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
-        setTimeout(() => { try { teleport(g, c.x, c.z); prisoners.set(g.id, { since: gm(), x: c.x, z: c.z }); badge(g, 'imprisoned'); narrate(`${called(g.id)} is dragged off to the prison.`); } catch {} }, 1500);
+        setTimeout(() => { try { teleport(g, c.x, c.z); wakeCaptive(g); prisoners.set(g.id, { since: gm(), x: c.x, z: c.z }); badge(g, 'imprisoned'); narrate(`${called(g.id)} is dragged off to the prison.`); } catch {} }, 1500);
       } else { deposit(15); narrate(`${g.id} falls; the kobolds take 15 gold from the body.`); piles(); }
       for (const o of creatures()) if (dist(posOf(o), posOf(g)) < 6) R.adjust(o.id, R.rules.victory / 2, 'struck down a hero');
       return;
@@ -1253,7 +1271,7 @@ export default function (api) {
     B().pick(`<span>✋ Drop ${esc(held.map(g => g.id).join(', '))}: click a square</span><button type="button" data-pick="cancel">not yet</button>`, { cancel: () => { B().useTool(null); B().pick(null); } });
     B().useTool({ power: 'drop', click: cell => { if (!cell) return; B().useTool(null); B().pick(null); drop(cell.x, cell.z); }, cancel: () => B().pick(null) });
   }
-  function handButton() { try { B()?.set?.('keeper:drop', { label: `Drop (${held.length})` }); B()?.render?.(); } catch {} }
+  function handButton() { try { B()?.set?.('keeper:drop', { label: held.length ? `Drop (${held.length})` : 'Drop' }); B()?.render?.(); } catch {} }
   function armsButton() { try { B()?.render?.(); } catch {} }
 
   // ---------------------------------------------------------------- orders in words (keeper-plan.js): to a kobold, or the Mark tool's box
@@ -1547,7 +1565,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     D.configure({
       only: ['dig', ...ROOM_KINDS, 'trap'].filter(k => mentor.unlocked(k)), instant: true,
       placeholder: 'or say it: dig out the gold east of the heart · a 3 by 3 lair in the cavern',
-      note: spec => COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
+      note: spec => spec.kind === 'dig' && !spec.cells.some(c => openSide(c.x, c.z)) && !digJoins(spec.cells) ? '. No kobold can reach it yet: dig a way there from your own floor' : COST[spec.kind] ? ` · ${COST[spec.kind] * spec.cells.length} gold (${COST[spec.kind]} a square)` : '',
       words: async text => {
         const off = callOff(text); if (off) { toast(off.n ? `Taken off: ${off.n} mark${off.n > 1 ? 's' : ''}.` : 'Nothing like that is marked.', off.n ? 'success' : 'warn'); return true; }
         if (brainReads()) { let m = await modelOrder(null, text).catch(() => null); if (misread(m, text)) m = null;
@@ -1604,6 +1622,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
 
   // ---------------------------------------------------------------- what the player asks of a creature, done (keeper-promise.js)
   const promises = createPromises({ api, game: { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch: () => hatch, kit: K, brainUsable, isOrder, work, eat, rest, flee, capacity,
+    captives: () => api.state.characters.filter(captive), captiveNote: g => { const e = chamber.get(g.id); return e ? `${DEVICES[e.device].label} · ${e.s.hero ? `nerve ${Math.round(e.s.resist)}` : 'very sorry'} · click and talk` : 'prisoner · ✋ Hand lifts them out'; },
     strike: (g, foe) => closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)), busyElsewhere: g => held.includes(g),
     changed: () => { if (panelOpen && !document.getElementById('tfPickBar')?.hidden && document.querySelector('#tfPickBar .keeperPanel')) showPanel(); } } });
 
@@ -1616,7 +1635,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       const c = R.get(g.id), h = c ? Math.round(c.happy) : null, s = g._job?.doing || '';
       on2['l:' + g.id] = () => look(g);
       return `<div class="kp"><button type="button" data-pick="l:${esc(g.id)}" title="look">👁</button><b>${esc(g.id)}</b> <i>${esc(c ? KINDS[c.kind].label + ' · level ' + c.level + ' · wage ' + R.wageOf(g.id) : 'kobold')}</i>`
-        + (c ? ` <span class="bar"><span style="width:${h}%;background:${h >= 60 ? '#7fc46a' : h >= 35 ? '#d8b04a' : '#d0584a'}"></span></span> ${h}${R.striking(g.id) ? ' <b style="color:#e0704a">on strike</b>' : ''}${c.leaving ? ' <b style="color:#e0704a">leaving</b>' : ''}` : '')
+        + (c ? ` <small>mood</small> <span class="bar" title="happiness: below 45 it grumbles, below 30 it may strike, below 18 it may leave"><span style="width:${h}%;background:${h >= 60 ? '#7fc46a' : h >= 35 ? '#d8b04a' : '#d0584a'}"></span></span> ${h}${R.striking(g.id) ? ' <b style="color:#e0704a">on strike</b>' : ''}${c.leaving ? ' <b style="color:#e0704a">leaving</b>' : ''}` : '')
         + ` <small>${esc(held.includes(g) ? 'in your hand' : s)}</small>${promises.row(g, on2)}</div>`;
     }).join('');
     const rooms = ROOM_KINDS.map(k => { const n = R.cells(k); return n ? `${ROOM[k].icon} ${ROOM[k].label} ${n}` : ''; }).filter(Boolean).join(' · ') || 'no rooms yet: dig, then Mark a room on the open floor';
@@ -1677,9 +1696,9 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     api.bar.add({ id: 'keeper:pause', label: 'Pause', icon: '⏸', title: 'Pause or go on (P)', order: 1, run: () => { W.tablefolkLive?.toggle?.(); setTimeout(pauseButton, 50); } });
     api.bar.add({ id: 'keeper:speed', label: '×1', icon: '▶', title: 'Time: normal, twice, four times as fast', order: 2, run: () => { const k = W.tablefolkModes?.speed || 1; W.tablefolkModes?.setSpeed?.(k >= 4 ? 1 : k * 2); speedButton(); } });
     api.bar.add({ id: 'keeper:creatures', label: 'Creatures', icon: '👹', title: 'Your creatures (mood, level, wage, what they do), the rooms, research and traps', order: 5, run: () => (panelOpen && !document.getElementById('tfPickBar')?.hidden) ? (panelOpen = false, B().pick(null)) : showPanel() });
-    api.bar.add({ id: 'keeper:pay', label: 'Pay wages', icon: '💰', title: 'Pay the wages your creatures demand', order: 6, when: () => !!R.pending(), cost: () => R.pending() ? `${R.pending().owed} gold` : '', run: () => payWages() });
-    api.bar.add({ id: 'keeper:drop', label: 'Drop', icon: '👇', title: 'Drop what the hand holds on a square', order: 61, when: () => held.length > 0, run: dropTool });
-    api.bar.add({ id: 'keeper:calloff', label: 'Call off', icon: '🏳', title: 'End the call to arms', order: 62, when: () => !!(rally && rally.until > gm()), run: endArms });
+    api.bar.add({ id: 'keeper:pay', label: 'Pay wages', icon: '💰', title: 'Pay the wages your creatures demand', order: 6, when: () => tally.arrived > 0, disabled: () => !R.pending(), on: () => !!R.pending(), cost: () => `${R.pending()?.owed ?? R.owed()} gold`, run: () => payWages() });   // (always there once anyone is paid: a button that came and went moved the others under the finger)
+    api.bar.add({ id: 'keeper:drop', label: 'Drop', icon: '👇', title: 'Drop what the hand holds on a square', order: 61, when: () => mentor.unlocked('hand'), disabled: () => !held.length, run: dropTool });
+    api.bar.add({ id: 'keeper:calloff', label: 'Call off', icon: '🏳', title: 'End the call to arms', order: 62, when: () => mentor.unlocked('call_to_arms'), disabled: () => !(rally && rally.until > gm()), run: endArms });
     pauseButton(); speedButton();
   }
   if (!document.getElementById('tfKeeperCss')) {
@@ -1725,7 +1744,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     setTimeout(() => { try { W.tablefolkTTS?.prepare?.([mentor.voice()]); } catch {} }, 1500);
     bar();
     // a keeper has no body: the overhead camera over the heart
-    if (!api.player()) setTimeout(() => { try { const c = api.state.camera, h = heart(); if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(h.x - 3, 0, h.z + 4)); c.radius = 24; c.beta = .72; c.alpha = -Math.PI / 2; } catch (e) { console.warn('[keeper] camera', e); } }, 400);
+    if (!api.player()) setTimeout(() => { try { const c = api.state.camera, h = heart(); if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(h.x - 3, 0, h.z + 2)); c.radius = 24; c.beta = .72; c.alpha = Math.PI / 2;   // (north at the top, as the Headmaster gives directions)
+      } catch (e) { console.warn('[keeper] camera', e); } }, 400);
   }
   api.on('tablefolk-scenario-started', e => { if (e.detail?.sub) return; try { start(); } catch (err) { console.warn('[keeper] start', err); } });
   api.on('tablefolk-clock', () => { try { quarter(); } catch (e) { console.warn('[keeper] quarter', e); } });
@@ -1742,7 +1762,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
-    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners] }),
+    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), secretsUsed: [...secretsUsed] }),
     restore: x => {
       if (!x?.r) return;
       const saved = (x.r.rooms || []).map(r => ({ kind: r.kind, cells: r.cells }));
@@ -1755,8 +1775,10 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
       const inRooms = new Set(saved.flatMap(r => r.cells.map(c => key(c.x, c.z)))), FURN = /^(bed|hay|carrot_crate|apple_barrel|dummy|lectern|bookcase|workbench|anvil|chains|cage|chest|coin_pile)$/;
       for (const m of (api.state.props || []).slice()) if (m?.position && FURN.test(meta(m)?.type || '') && inRooms.has(key(Math.round(m.position.x), Math.round(m.position.z)))) { try { W.tablefolk.disposeWorldObject(m); } catch {} api.state.props = api.state.props.filter(o => o !== m); }
       prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v);
+      chamber.clear(); for (const [k, v] of x.chamber || []) if (byId(k)) { chamber.set(k, v); try { v.mesh = deviceMesh(v.device, v.x, v.z); fx.add(v.mesh); } catch {} }
+      secretsUsed.clear(); for (const k of x.secretsUsed || []) secretsUsed.add(k);
       // heroes do not wait out a reload
-      for (const g of api.state.characters.slice()) if (!isImp(g) && !R.get(g.id) && !prisoners.has(g.id) && !/^kobold/.test(g.charModel || '')) try { despawn(g); } catch {}
+      for (const g of api.state.characters.slice()) if (!isImp(g) && !R.get(g.id) && !captive(g) && !/^kobold/.test(g.charModel || '')) try { despawn(g); } catch {}
       const v0 = new Set(x.veins || []); readMap(); veins.clear(); for (const k of v0) veins.add(k); drawRock(); joinedAt = 0;
       for (const r of saved) makeRoom(r.kind, r.cells, { quiet: true });
       for (const [k, v] of x.hatch || []) if (hatch.has(k)) hatch.set(k, v);

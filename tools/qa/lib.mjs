@@ -24,7 +24,7 @@ export async function connect({ width = 1280, height = 720 } = {}) {
 }
 
 // A world from scenarios/ (a name or a path). Voices are off unless asked: they load a model.
-export async function openWorld(page, name, { model = 'none', params = '', voices = false, timeout = 120000 } = {}) {
+export async function openWorld(page, name, { model = 'none', params = '', voices = false, timeout = 120000, fresh = true } = {}) {
   const problems = [];
   page.on('pageerror', e => problems.push({ kind: 'pageerror', text: String(e.stack || e).slice(0, 500) }));
   page.on('console', m => { if (m.type() === 'error') problems.push({ kind: 'console', text: m.text().slice(0, 300) }); });
@@ -35,7 +35,7 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
   // a clean start: a fallback to Retro 3D in an earlier run stays in the tab's session (a whole tour was filmed in it unnoticed)
   await page.goto(`${BASE}/app/style.css`); await page.evaluate(() => { try { sessionStorage.clear(); localStorage.removeItem('tablefolkGfxSettings'); } catch {} });
   const file = /\//.test(name) ? name : `/scenarios/${name.replace(/\.json$/, '')}.json`;
-  await page.goto(`${BASE}/app/?t=${Date.now()}&fresh=1&intro=0${model ? '&model=' + model : ''}${params ? '&' + params : ''}&scenario=${file}`);
+  await page.goto(`${BASE}/app/?t=${Date.now()}${fresh ? '&fresh=1' : ''}&intro=0${model ? '&model=' + model : ''}${params ? '&' + params : ''}&scenario=${file}`);
   await page.waitForFunction(() => window.tablefolkScenario?.active && window.tablefolk?.ready && !document.documentElement.classList.contains('world-loading'), null, { timeout });
   if (!/gfx=(ultralow|2d)/.test(params)) {   // the memory probe may still reload the page into Retro 3D: wait for its verdict
     await page.waitForFunction(() => window.tablefolkLiveVRAM, null, { timeout: 40000 }).catch(() => {}); await sleep(1500);

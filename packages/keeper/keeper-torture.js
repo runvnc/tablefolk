@@ -8,9 +8,9 @@
 //     one turn in the chamber: the device wears the subject down; the keeper's words (if any) help or hurt by tactic
 //   secretsFor({ day, raidAt, gem, lordWeak }) -> the facts a hero may know, chosen by code (the model only tells them)
 export const DEVICES = {
-  rack: { label: 'the Tickle Rack', wear: 9, hurt: 1, line: 'is stretched on the Tickle Rack and tickled with goose feathers' },
-  wheel: { label: 'the Feather Wheel', wear: 7, hurt: 0, line: 'spins on the Feather Wheel until the room swims' },
-  bard: { label: 'the Bard', wear: 12, hurt: 0, line: 'must listen to a kobold play the lute and sing its own ballads' },
+  rack: { label: 'the Tickle Rack', wear: 9, hurt: 1, doing: 'being tickled', line: 'is stretched on the Tickle Rack and tickled with goose feathers' },
+  wheel: { label: 'the Feather Wheel', wear: 7, hurt: 0, doing: 'going round and round', line: 'spins on the Feather Wheel until the room swims' },
+  bard: { label: 'the Bard', wear: 12, hurt: 0, doing: 'listening to the lute', line: 'must listen to a kobold play the lute and sing its own ballads' },
 };
 export const TACTICS = {
   threaten: /\b(or (else|i('?ll| will))|i('?ll| will) (make|have|feed|throw|drop|let)|you('?ll| will) (regret|suffer|wish)|threat\w*|more of (that|this)|again\b|the (rack|wheel|bard|lute)|another (song|verse|turn|spin)|talk or|last chance)\b/i,

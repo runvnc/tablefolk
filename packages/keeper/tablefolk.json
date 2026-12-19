@@ -18,7 +18,8 @@
     "keeper_imp": { "name": "Kobold", "match": "\\bimp\\b", "hours": [0, 24], "sleep": [0, 0], "fights": true, "gold": 0,
       "steps": [{ "wander": true }], "fallback": [{ "idle": "pace" }] },
     "keeper_creature": { "name": "Creature", "match": "\\b(goblin|orc|warlock|dwarf|gnoll|spider|skeleton)\\b", "hours": [0, 24], "sleep": [0, 0], "fights": true, "gold": 0,
-      "skills": ["keeper_creature"], "steps": [{ "wander": true }], "fallback": [{ "idle": "pace" }] }
+      "skills": ["keeper_creature"], "steps": [{ "wander": true }], "fallback": [{ "idle": "pace" }] },
+    "keeper_captive": { "name": "Prisoner", "match": "\\bkeeper captive\\b", "hours": [0, 24], "sleep": [0, 0], "fights": true, "gold": 0, "steps": [{ "idle": "pace" }], "fallback": [{ "idle": "pace" }] }
   },
 
   "threats": {

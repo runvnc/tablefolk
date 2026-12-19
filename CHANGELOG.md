@@ -6,6 +6,11 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The Keeper's controls: the view starts with north at the top; buttons in the bar keep their places (greyed out, not gone);
+  a drag let go off the map marks what was lit; rock no kobold can reach says so when marked; the mood bar is labelled;
+  a captured hero comes round in the cell and can be clicked and spoken to; speech bubbles stay on the page; the
+  Headmaster's box keeps clear of an open Messages panel; detention and its secrets are kept over a reload.
+
 - The Keeper, after the second playthrough: fights have health bars, a camera that goes to them and slower blows;
   a hero and a creature no longer chase each other round the rock for minutes (a hero hunts only what it can see), heroes
   at the heart strike it (they stopped two squares away, out of their own reach), and a creature whose nearest square
