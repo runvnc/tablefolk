@@ -44,18 +44,18 @@ export function createThings(api) {
   const auntie = { at: k => ({ x: P.auntieStart.x + (P.auntieGreen.x - P.auntieStart.x) * k, z: P.auntieStart.z + (P.auntieGreen.z - P.auntieStart.z) * k }) };
   // ---- every tick: where things are, from the facts
   let L = null, who = {};
-  function update(l, w) { L = l; who = w; if (!built) return; const me = api.state.playerAvatar, p = me ? (me.logicalPos || me.root.position) : null; ceil.setEnabled(!!(W.state?.firstPerson && p && p.x > 9 && p.x < 18 && p.z > -3 && p.z < 7)); }
+  function update(l, w) { L = l; who = w; if (!built) return; const me = api.state.playerAvatar, p = me ? (me.logicalPos || me.root.position) : null; ceil.setEnabled(!!(api.state.firstPerson && p && p.x > 9 && p.x < 18 && p.z > -3 && p.z < 7)); }
   const frame = S().onBeforeRenderObservable.add(() => {
     if (!built || !L) return; const t = performance.now() / 1000, f = floor(), a = auntie.at(L.haul);
     root.position.set(a.x, f, a.z); sheets.setEnabled(L.sheets); if (L.sheets) sheets.getChildMeshes().forEach((m, i) => { m.rotation.x = Math.sin(t * 1.3 + i) * .07; });
     const carrier = L.crate === 'player' ? who.player : L.crate === 'farthing' ? who.farthing : null;
     crate.setEnabled(L.crate !== 'none' && !(L.crate === 'farthing' && who.farthing?._gone));
-    if (carrier?.root) { const y = carrier.root.rotation.y, q = carrier.root.position, back = L.crate === 'player' ? .34 : -.42; crate.position.set(q.x + Math.sin(y) * back, q.y + (L.crate === 'player' ? .62 : .5), q.z + Math.cos(y) * back); crate.rotation.y = y; crate.setEnabled(!(W.state?.firstPerson && L.crate === 'player')); }
+    if (carrier?.root) { const y = carrier.root.rotation.y, q = carrier.root.position, back = L.crate === 'player' ? .34 : -.42; crate.position.set(q.x + Math.sin(y) * back, q.y + (L.crate === 'player' ? .62 : .5), q.z + Math.cos(y) * back); crate.rotation.y = y; crate.setEnabled(!(api.state.firstPerson && L.crate === 'player')); }
     beacon.setEnabled(revealed && L.crate === 'hidden'); if (revealed) { beacon.position.set(crate.position.x, f + .06 + Math.sin(t * 2) * .03, crate.position.z); }
     // the egg glows with its warmth, and beats
     const e = L.egg, beat = Math.pow(Math.max(0, Math.sin(t * (2 + e.warm * 2.4))), 8); let at = null;
     if (e.where === 'open' && L.eggAt) at = [L.eggAt.x, f + .42, L.eggAt.z]; else if (e.where === 'hearth') at = [P.hearth.x + .25, f + .26, P.hearth.z]; else if (e.where === 'player' && who.player) { const y = who.player.root.rotation.y, q = who.player.root.position; at = [q.x - Math.sin(y) * .36, q.y + .78, q.z - Math.cos(y) * .36]; } else if (e.where === 'given' && heldBy) { const y = heldBy.root.rotation.y, q = heldBy.root.position; at = [q.x - Math.sin(y) * 3, q.y + 1.5, q.z - Math.cos(y) * 3]; }
-    egg.setEnabled(!!at && !(W.state?.firstPerson && e.where === 'player' && false)); if (at) { egg.position.set(...at); eggMat.emissiveColor = C3(.55 * e.warm * (.5 + beat * .7), .17 * e.warm * (.5 + beat * .6), .03 * e.warm); eggLight.position.set(at[0], at[1] + .2, at[2]); eggLight.intensity = 1.6 * e.warm * (.6 + beat * .6); } else eggLight.intensity = 0;
+    egg.setEnabled(!!at && !(api.state.firstPerson && e.where === 'player' && false)); if (at) { egg.position.set(...at); eggMat.emissiveColor = C3(.55 * e.warm * (.5 + beat * .7), .17 * e.warm * (.5 + beat * .6), .03 * e.warm); eggLight.position.set(at[0], at[1] + .2, at[2]); eggLight.intensity = 1.6 * e.warm * (.6 + beat * .6); } else eggLight.intensity = 0;
     const sup = L.plate === 1 && who.player ? [who.player.root.position.x - Math.sin(who.player.root.rotation.y) * .45, f + .75, who.player.root.position.z - Math.cos(who.player.root.rotation.y) * .45] : L.supper ? [L.supper.x, f + .02, L.supper.z] : null; plate.setEnabled(!!sup); if (sup) plate.position.set(...sup);
     if (forgeL) forgeL.intensity += ((forgeOn ? 3.4 * (.85 + Math.sin(t * 9) * .1) : 0) - forgeL.intensity) * .08; if (mats.coal) mats.coal.emissiveColor = C3(Math.min(1, forgeL.intensity * .3), forgeL.intensity * .08, 0);
     for (const x of fires) x.light.intensity = 5 + Math.sin(t * 11 + x.k) * .9 + Math.sin(t * 23) * .5;

@@ -35,7 +35,7 @@ export function createMarigold(api, { things, sound }) {
     } else if (want != null) { const dy = diff(want, yaw); if (Math.abs(dy) > .02) yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt); }
     d.root.rotation.y = yaw; d._faceAt = null; d.root.position.y = (api.state.terrainTopY ?? 0) - sink;
   }
-  function shake(far) { if (far > 14) return; const c = api.state.camera; if (!c || W.state?.firstPerson) return; const k = (1 - far / 14) * .05, t0 = performance.now(); const o = api.scene.onBeforeRenderObservable.add(() => { const t = (performance.now() - t0) / 260; if (t >= 1) { c.targetScreenOffset.y = 0; api.scene.onBeforeRenderObservable.remove(o); return; } c.targetScreenOffset.y = Math.sin(t * 18) * k * (1 - t); }); }
+  function shake(far) { if (far > 14) return; const c = api.state.camera; if (!c || api.state.firstPerson) return; const k = (1 - far / 14) * .05, t0 = performance.now(); const o = api.scene.onBeforeRenderObservable.add(() => { const t = (performance.now() - t0) / 260; if (t >= 1) { c.targetScreenOffset.y = 0; api.scene.onBeforeRenderObservable.remove(o); return; } c.targetScreenOffset.y = Math.sin(t * 18) * k * (1 - t); }); }
   // smoke, a growl, a glow between the teeth: his patience, without a meter
   const mood = () => { if (hidden) return; const want2 = patience <= 1 ? 2.6 : patience === 2 ? 1 : 0; if (want2 && !glow) glow = api.light(pos().x, pos().z, { y: 2.4, color: [1, .45, .12], intensity: want2, range: 7 }); if (glow) { glow.intensity = want2 * (.8 + Math.random() * .4); const p = pos(); glow.position.set(p.x - Math.sin(yaw) * 3, 2.4, p.z - Math.cos(yaw) * 3); } };
   const moodT = api.every(160, mood);
@@ -60,9 +60,9 @@ export function createMarigold(api, { things, sound }) {
     breathe() { const d = g(); if (!d) return; d._breathAt = 0; d.dir = new B.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); sound.roar(); try { W.tablefolkSpells?.cast(d, 'firebreath', ''); } catch (e) { console.warn('[dragon] breath', e); } clip('Attack', false); },
     async enter() { show(0, 15, 0); await walk(0, 10.5); sound.growl(); },
     // the first evening: he is already past the gate when the window goes dark
-    enterOpening() { show(1, 11, 0); walk(3, 6, .3, 1.5).then(() => walk(5.6, 0, .3, 1.25)).then(() => { want = -Math.PI / 2; sinkTo = .95; }); },
-    async atWindow() { const t0 = performance.now(); while (performance.now() - t0 < 14000 && !(still && !path && Math.hypot(pos().x - 5.6, pos().z) < .6)) await sleep(120); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); },
-    async toPlayer(where) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (W.state?.firstPerson && hidden === false && l < 9) { face(p); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
+    enterOpening() { show(1, 11, 0); walk(3, 6, .3, 1.5).then(() => walk(6.2, 0, .12, 1.25)).then(() => { want = -Math.PI / 2; sinkTo = .95; }); },
+    async atWindow() { const t0 = performance.now(); while (performance.now() - t0 < 14000 && !(still && !path && Math.hypot(pos().x - 6, pos().z) < .7)) await sleep(120); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); },
+    async toPlayer(where) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (api.state.firstPerson && hidden === false && l < 9) { face(p); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
     take() { clip('Eating', false); things.held(g()); }, rest() { clip('Idle_2_HeadLow'); sinkTo = .5; },
     die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
     leave() { patience = 4; walk(0, 15, .3, 1.3).then(() => hide()); }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },

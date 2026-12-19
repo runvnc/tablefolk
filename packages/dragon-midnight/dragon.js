@@ -417,7 +417,7 @@ export default function (api) {
   }
   function begin() {
     ended = false; L.phase = 'evening'; last = performance.now(); things.give(L.crate); note('evening', L.n);
-    if (W.state?.firstPerson) W.tablefolk.setCameraView('follow'); W.state.followAlpha = Math.PI / 2; W.state.followBeta = .85; W.state.followRadius = 13; if (W.state.cameraMode !== 'follow') W.tablefolk.setCameraView('follow'); else { const c = W.state.camera; c.alpha = Math.PI / 2; c.beta = .85; c.radius = 13; c.setTarget(new B.Vector3(0, .6, P.road.z), false, false, true); }
+    if (api.state.firstPerson) W.tablefolk.setCameraView('follow'); api.state.followAlpha = Math.PI / 2; api.state.followBeta = .85; api.state.followRadius = 13; if (api.state.cameraMode !== 'follow') W.tablefolk.setCameraView('follow'); else { const c = api.state.camera; c.alpha = Math.PI / 2; c.beta = .85; c.radius = 13; c.setTarget(new B.Vector3(0, .6, P.road.z), false, false, true); }
     for (const id of FOLK) if (K.awake[id] && Object.keys(K.plan[id] || {}).length) for (const j of Object.keys(K.plan[id])) if (C.ask(L, id, j, { keep: K }).yes) L.jobs[id][j] = true;
     ui.slate(L, C);
     const t = run;
@@ -433,19 +433,19 @@ export default function (api) {
   async function firstEvening() {
     const t = run; L = C.newLoop(1, K); L.min = 23 * 60 + 54; L.phase = 'opening'; L.crate = 'none'; W.tablefolkSky?.setTimeOfDay(23.9);
     put(me(), { x: 13, z: 0 }, [-1, 0]); put(byId('rusk'), { x: 11, z: -2 }, [1, 1]); put(byId('midge'), { x: 14, z: 2 }, [0, -1]); put(byId('farthing'), { x: 10, z: 2 }, [-1, 0]); put(byId('pike'), { x: 7, z: 4 }, [1, 0]); put(byId('hodge'), P.smithyBack, [1, 0]); for (const id of FOLK) held[id] = true;
-    W.tablefolk.setCameraView('first'); W.state.fpYaw = -Math.PI / 2; W.state.fpPitch = 0; ui.slate(L, C); things.give('none'); things.ceiling(true);
+    W.tablefolk.setCameraView('first'); api.state.fpYaw = -Math.PI / 2; api.state.fpPitch = 0; ui.slate(L, C); things.give('none'); drake.patience = 2;
     await ui.title(); if (t !== run) return; last = performance.now();
     say('rusk', 'Four mugs I dropped tonight. Four! And the fifth one bounced. And then a cow.'); ui.caption('Rusk: Four mugs I dropped tonight. Four! And the fifth one bounced. And then a cow.', 5000); await sleep(4600); if (t !== run) return;
-    say('midge', "I'm not here."); await sleep(1500); things.sound.chime(); ui.caption('The mugs on the shelf begin to chime. They stop. They chime. Something is walking.', 4500); things.sound.thump(.5); drake.enterOpening(); await sleep(2600); if (t !== run) return;
-    things.sound.bell(.7, true); W.state.fpYaw = -Math.PI / 2 + .75; go(byId('pike'), { x: 10, z: 4 }, .6); await sleep(1500); if (t !== run) return; say('pike', 'Dragon. At the gate. If he gets past the green, we burn. Midnight, six minutes. Nobody goes outside.'); ui.caption('Pike: There is a dragon at the gate. If he gets past the green, we burn. Nobody goes outside.', 5000); ui.goal('Stop the village burning at midnight.'); L.goalAt = performance.now(); await sleep(4200); if (t !== run) return;
-    held.pike = true; go(byId('pike'), { x: 6, z: 6 }, .6); ui.caption('(She goes outside.)', 2000); await turn(-Math.PI / 2, 900); go(byId('farthing'), P.backDoor, .6); await drake.atWindow(); if (t !== run) return;
-    ui.caption('The window goes dark. Then it blinks.', 4200); W.state.fpPitch = -.08; things.sound.growl(); await drake.look(5200); if (t !== run) return;
+    say('midge', "I'm not here."); await sleep(1500); things.sound.chime(); ui.caption('The mugs on the shelf begin to chime. They stop. They chime. Something is walking.', 4500); things.sound.thump(.5); drake.enterOpening(); drake.patience = 2; await sleep(2600); if (t !== run) return;
+    things.sound.bell(.7, true); api.state.fpYaw = -Math.PI / 2 + .75; go(byId('pike'), { x: 10, z: 4 }, .6); await sleep(1500); if (t !== run) return; say('pike', 'Dragon. At the gate. If he gets past the green, we burn. Midnight, six minutes. Nobody goes outside.'); ui.caption('Pike: There is a dragon at the gate. If he gets past the green, we burn. Nobody goes outside.', 5000); ui.goal('Stop the village burning at midnight.'); L.goalAt = performance.now(); await sleep(4200); if (t !== run) return;
+    held.pike = true; go(byId('pike'), { x: 6, z: 6 }, .6); ui.caption('(She goes outside.)', 2000); await turn(-Math.PI / 2, 900); go(byId('farthing'), { x: 10, z: 6 }, .6); await drake.atWindow(); if (t !== run) return;
+    ui.caption('The window goes dark. Then it blinks.', 4200); api.state.fpPitch = -.08; things.sound.growl(); await drake.look(5200); if (t !== run) return;
     ui.caption('He is not looking at you. He is looking at your hands.', 3800); await drake.look(3400); if (t !== run) return;
     const left = parley(t); await left; if (t !== run) return;
-    drake.breathe(); await sleep(1500); things.burn('goose', C.BUILDINGS.goose); say('rusk', 'I think out, now.'); await sleep(1500); if (t !== run) return; things.ceiling(false);
+    drake.breathe(); await sleep(1500); things.burn('goose', C.BUILDINGS.goose); say('rusk', 'I think out, now.'); await sleep(1500); if (t !== run) return;
     const w = { end: 'burned', win: false }; L.burned = ['goose', 'smithy', 'watch']; await round(w);
   }
-  async function turn(to, ms) { const a = W.state.fpYaw, t0 = performance.now(); while (performance.now() - t0 < ms) { const k = (performance.now() - t0) / ms; W.state.fpYaw = a + (to - a) * k * k * (3 - 2 * k); await sleep(16); } W.state.fpYaw = to; }
+  async function turn(to, ms) { const a = api.state.fpYaw, t0 = performance.now(); while (performance.now() - t0 < ms) { const k = (performance.now() - t0) / ms; api.state.fpYaw = a + (to - a) * k * k * (3 - 2 * k); await sleep(16); } api.state.fpYaw = to; }
 
   // ---------------------------------------------------------------- start
   api.on('tablefolk-scenario-started', async () => {

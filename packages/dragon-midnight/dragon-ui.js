@@ -21,6 +21,8 @@ const CSS = `
 #dmCard .in{width:min(640px,88vw);max-height:80vh;overflow:auto;padding:24px 32px;font-size:17px;line-height:1.5}
 #dmCard .chalk{background:#25302d;border:10px solid #5a4029;color:#eef0e6}#dmCard .paper{background:#efe2c4;color:#2a2017;border-radius:3px}
 #dmCard h2{font-size:25px;font-weight:600;margin:0 0 10px;text-wrap:balance}#dmCard h3{font-size:17px;margin:16px 0 4px}#dmCard p{margin:0 0 10px}#dmCard ul{margin:0;padding-left:20px}#dmCard .lead{color:#ffd592}#dmCard .go{margin-top:12px;background:none;border:1px solid currentColor;border-radius:6px;padding:7px 18px}
+/* the game's menu sits low and to the left of the chat box, so whoever you talk to stays in view */
+@media(min-width:1000px){#menuBox.menu-box{left:calc(50% - 344px);right:auto;transform:none;bottom:14px;width:560px;max-width:none;box-sizing:border-box;padding:8px 12px}#menuBox .menu-items{gap:0;max-height:38vh}#menuBox .menu-items button{padding:5px 10px 5px 26px}}
 @media(max-width:800px){#dmToasts{width:210px}#dmLeft{bottom:150px;width:200px}#dmVoice{font-size:27px}#dmCap{font-size:16px;max-width:86vw}}`;
 
 export function createUI(api, on) {
