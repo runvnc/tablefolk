@@ -367,10 +367,10 @@
      "hatchery"
     ],
     "show": "cavern",
-    "say": "And food. A canteen, 3 by 3. I have eaten in ours for four hundred years and it has only killed me once. When the dormitory and the canteen stand, your first creature will come.",
-    "goal": "Build a canteen, then wait for a creature ({creatures}/1)",
+    "say": "And food. A canteen, 3 by 3. I have eaten in ours for four hundred years and it has only killed me once. I have pinned a notice by the portal: staff wanted. When the dormitory and the canteen stand, someone will come about it. Interview them. They will lie. So will you.",
+    "goal": "Build a canteen, then interview and hire someone ({creatures}/1)",
     "done": "creatures >= 1",
-    "hint": "A 3 by 3 canteen on open floor, then wait: a goblin comes through the portal once there is a bed and food.",
+    "hint": "A 3 by 3 canteen on open floor, then wait for an applicant by the portal. Their card opens on the right: press Hire, or haggle first.",
     "praise": "Your first member of staff. Try not to lose it."
    },
    {
@@ -380,22 +380,23 @@
      "slap"
     ],
     "show": "creature",
-    "say": "Management. Pick a creature or a kobold up with ✋ Hand and put it down elsewhere with 👇 Drop. Then slap a kobold with 👋 Slap: frightened kobolds dig twice as fast. Slapped creatures sulk, so ration it. And they talk back: click one and speak to it. Ask it to guard something. It might.",
-    "goal": "Pick someone up and drop them ({drops}/1), and slap a kobold ({slaps}/1)",
+    "say": "Management. Pick a creature or a kobold up with 🪝 Crane, carry them where you want them, and click to drop. Then 🪣 Cold water on a kobold: wet kobolds dig twice as fast. Soaked creatures sulk, so ration it. And they talk back: click one and speak to it. Ask it to guard something. It might.",
+    "goal": "Pick someone up and drop them ({drops}/1), and soak a kobold ({slaps}/1)",
     "done": "drops >= 1 && slaps >= 1",
-    "hint": "Press ✋ Hand, click a creature; then 👇 Drop and click a square. Then 👋 Slap and click a kobold.",
-    "praise": "Good. Fear is a management style."
+    "hint": "Press 🪝 Crane, click a creature, then click a square to drop them. Then press 🪣 Cold water and click a kobold.",
+    "praise": "Good. Damp is a management style."
    },
    {
     "id": "grow",
     "unlock": [
-     "heal"
+     "heal",
+     "notice"
     ],
     "show": "cavern",
-    "say": "Staff work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a staff meeting, which is as tedious as it sounds. Now attract a second creature: more beds in the dormitory, or a bigger treasury draws a gnoll.",
-    "goal": "Have 2 creatures ({creatures}/2)",
-    "done": "creatures >= 2",
-    "hint": "A gnoll comes to a treasury of 9 squares or more, with a bed free. Make the dormitory bigger for more beds.",
+    "say": "Staff work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a staff meeting. Now write a notice of your own with 📌 Notice: whom you want, the gold, and what you promise. Promises bring staff cheaply, and they remember every word.",
+    "goal": "Pin up your own notice ({notices}/1) and have 2 creatures ({creatures}/2)",
+    "done": "notices >= 1 && creatures >= 2",
+    "hint": "Press 📌 Notice, pick a ready-made one or write your own, then Pin it up. An applicant comes when a bed is free: a dormitory of 9 squares sleeps two, so mark another.",
     "praise": "Two. A faculty. I am almost proud."
    },
    {
@@ -443,10 +444,10 @@
     "show": "prison",
     "skip": "captives == 0",
     "skipSay": "Nobody in lost property? Your creatures were thorough. A pity; I had a lesson about feathers.",
-    "say": "Now, a prisoner is a book that has not been read yet. Build a detention room, 3 by 3, at 6 gold a square. Pick your prisoner up with ✋ Hand and drop them in it. The Tickle Desk, the Feather Wheel and the Bard will do the rest, but you may also speak to them: click them and type. Threats, bribes, flattery, reason; each hero cracks differently. Find out what Sir Pleasance is hiding.",
+    "say": "Now, a prisoner is a book that has not been read yet. Build a detention room, 3 by 3, at 6 gold a square. Pick your prisoner up with 🪝 the Crane and drop them in it. The Tickle Desk, the Feather Wheel and the Bard will do the rest, but you may also speak to them: click them and type. Threats, bribes, flattery, reason; each hero cracks differently. Find out what Sir Pleasance is hiding.",
     "goal": "Make a prisoner talk ({secrets}/1)",
     "done": "secrets >= 1",
-    "hint": "A 3 by 3 detention room, then ✋ Hand on the prisoner in the lost property office, 👇 Drop inside the detention room. Click them and talk: try a bribe, or reason with them.",
+    "hint": "A 3 by 3 detention room, then 🪝 Crane on the prisoner in the lost property office, then click inside the detention room. Click them and talk: try a bribe, or reason with them.",
     "hintAfter": 200,
     "praise": "There. Everyone talks eventually; the trick is listening."
    },
@@ -461,7 +462,7 @@
        "knight"
       ],
       "name": "sir_pleasance",
-      "hp": 75,
+      "hp": 110,
       "lord": true,
       "announce": "Sir Pleasance, Inspector of Dungeons, has come to inspect yours in person!"
      }
@@ -469,14 +470,15 @@
     "say": "And here he is: Sir Pleasance of St Merrimoor's, His Majesty's Inspector of Dungeons, in polished armour and a terrible moustache. If he fails you, the Academy loses its licence. Strike him down and you pass. Gather everything you have.",
     "goal": "Defeat Sir Pleasance, the Inspector",
     "done": "lordDown",
-    "hint": "Ring 🔔 Assembly near the furnace, heal your creatures as they fight, and slap the lazy ones.",
+    "hint": "Ring 🔔 Assembly near the furnace and heal your creatures as they fight. When he blows his whistle they stand to attention: 🪣 Cold water brings them round.",
     "praise": "The Inspector is beaten, and his moustache with him. You have passed, apprentice. I shall be insufferable about this in the staff room."
    }
   ],
   "lord": {
    "name": "Sir Pleasance"
   },
-  "voice": "pack:headmaster"
+  "voice": "pack:headmaster",
+  "adverts": true
  },
  "voices": [
   {

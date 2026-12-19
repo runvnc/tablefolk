@@ -52,7 +52,7 @@ ok('40 by 40 is refused, not shrunk', /too big/.test(plan(P('build a 40 by 40 tr
 r = plan(P('build a 9 by 9 treasury in the cavern'), map); ok('9 by 9 in the cavern: by the cavern or refused', r.error || r.room.cells.some(c => Math.abs(c.x + 9) < 9), r.error || r.text);
 ok('bedrock is refused', /bedrock/.test(plan(P('dig through the bedrock at the edge of the map'), map).error));
 // the Academy's words and the old ones mean the same (2026-12-19)
-for (const [a, b] of [['dig out the gold east of the furnace', 'dig out the gold east of the heart'], ['a 3 by 3 dormitory in the cavern', 'a 3 by 3 lair in the cavern'], ['build a canteen in the cavern', 'build a hatchery in the cavern'],
+for (const [a, b] of [['dig out the gold east of the furnace', 'dig out the gold east of the heart'], ['a 3 by 3 dormitory in the cavern', 'a 3 by 3 lair in the cavern'], ['build a canteen in the cavern', 'build a hatchery in the cavern'], ['open the way to the portal', 'dig a tunnel to the portal'], ['clear a path to the portal', 'dig a tunnel to the portal'], ['somewhere for the staff to eat, 3 by 3, in the cavern', 'a 3 by 3 canteen in the cavern'],
   ['build a gym next to the furnace', 'build a training room next to the heart'], ['make a detention room', 'make a torture chamber'], ['build a lost property office', 'build a prison'], ['dig a tunnel to the front gate', 'dig a tunnel to the hero gate'], ['dig west of the boiler', 'dig west of the heart']]) {
   const x = P(a), y = P(b), px = plan(x, map), py = plan(y, map); ok(`"${a}" = "${b}"`, x && JSON.stringify(x) === JSON.stringify(y) && !!px.room === !!py.room && px.dig?.length === py.dig?.length, JSON.stringify([x, y]) + (px.error || ''));
 }

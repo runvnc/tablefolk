@@ -6,6 +6,34 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Keeper, from playing it through with Gemma 4 E2B: a power used during a raid no longer stands the fight still for up to a minute
+  (`modes.js` held its pause for any reply under way, and the pause held the reply back; now only for an answer to the player); a
+  party of heroes behind solid rock no longer sends the kobolds into hiding, so the way can still be dug; a prisoner on the crane
+  survives a reload; "open the way to the portal" and "somewhere for the staff to eat" are orders; a large dormitory has more beds.
+
+- Promises asked sideways ("the portal looks awfully unguarded"): with a model loaded, such a statement to a creature is sorted by it
+  (`mayAsk` in `promise-core.js`); ordinary chat stays chat. Gemma 4 E2B on 24 unseen phrasings: 16 and 19 right in two runs, and 0 of 24
+  chat lines turned into orders (`tools/browser-test/indirect-promise-eval.mjs`).
+
+- Apprentice of Malice: **a crane and a bucket** in place of the hand and the slap (`keeper-crane.js`; the power ids stay `hand` and
+  `slap`). The claw fetches someone, they dangle under the pointer, and a click drops them (one step less than before). 🪣 Cold water
+  splashes those beside the target too, wakes sleepers, leaves a hero gasping, and does no damage.
+- The Inspector has 110 health (half once his secret is out) and **blows his whistle** at two thirds and one third of it: creatures near
+  him stand to attention until it passes or a bucket brings them round. He used to fall in fifteen seconds.
+
+- Apprentice of Malice: **staff are hired by notice and interview** (`"keeper": { "adverts": true }`; `keeper-hire.js` the rules,
+  `keeper-jobs.js` the game). 📌 Notice: write whom you want, the gold and what you promise; it hangs on a board by the portal. The
+  words decide who comes, what they ask and what they expect. Applicants are interviewed on a card or in the chat box: offers,
+  questions, promises, manners, patience; each hides a trait. Agreed wages are what pay day costs; a promise kept pleases, one
+  broken rankles, and they say which. Code decides every sum and yes or no; the model words the lines and reads notices code cannot.
+  `node tools/keeper-hire-test.mjs`.
+- The furnace's breath, struggling wheeze, gulp and clang, and the notice's hammer, are recorded sounds (made with ElevenLabs on fal).
+
+- Apprentice of Malice: **the Academy's furnace is a character** (`packages/keeper/keeper-furnace.js`, drawn in code, no model file):
+  an iron boiler that breathes, looks about, blinks, chews the gold it is fed, smokes, and droops, reddens and wheezes as it is
+  hurt; its breath and the clang of a blow are made in code too. The beating heart (`heart.glb`) is gone.
+- A kobold with no gold for a marked room says so instead of "waiting for something to dig".
+
 - A first download no longer ends in a brain that answers nothing: a character that thought while a LiteRT model (Gemma)
   was still downloading started a second load that counted as done.
 - The capability check also measures whether a brain does what it says (`tablefolkAgency.acting()`: none, small, middle,

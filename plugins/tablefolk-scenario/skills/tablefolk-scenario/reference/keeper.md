@@ -44,6 +44,26 @@ through the power bar at the bottom left:
   holds someone), **🏳 Call off** (while a assembly stands).
 - **The powers** (below), paid in gold.
 
+### Job notices: `"keeper": { "adverts": true }`
+
+With `adverts` on, rooms no longer bring creatures by themselves: a notice by the portal does, and each applicant is interviewed.
+Without it (the default) creatures arrive hired, as before.
+
+- **📌 Notice** (the button needs `"unlock": ["notice"]` in a lesson, or no lessons): free words or a ready-made one. Kinds named
+  or hinted at ("big brave fighters", "clever"), a sum of gold and promises (good food, a bed of their own, no cold water, wages on
+  time, a gym, a library, a workshop, no heroes) are read by code; a model reads a notice code finds nobody in. "No goblins" bars
+  them. The Headmaster's dull notice hangs there at the start and brings whom the rooms attract.
+- **Who comes:** someone the notice asks for, if the gold is enough for their kind, now and then whom a new room attracts; only
+  with a free bed, a canteen and no raid. More gold brings experienced, sturdy, loyal staff; little gold brings grumblers and big eaters.
+- **The interview:** a card (or talk to them): offers, questions ("why did you leave your last job?" lets their trait slip), promises
+  (each lowers the price and is remembered), manners (each kind likes one tone and hates another). Three dots of patience.
+- **Afterwards:** the agreed wage is owed every pay day. Promises are settled within half a day: kept +8 happiness, broken -18, and they
+  say so. 👹 Staff shows each one's trait and promises.
+- Lesson counts: `{notices}`, `{hired}`, `{interviews}`, `{promisesKept}`, `{promisesBroken}`.
+
+The furnace (`keeper-furnace.js`) shows its health in its face: a grin and orange embers when whole, drooping lids, a
+sullen red fire, soot and a wheeze when hurt; it chews when a kobold brings it gold.
+
 The HUD shows **Gold** and the **Furnace** (its health; at 0 the dungeon falls:
 the flag `keeper_fallen`).
 
@@ -132,7 +152,7 @@ bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
-- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
 
@@ -206,14 +226,14 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 |---|---|---|
 | wages paid / paid within half an hour of the demand | +12 / +15 | +5 |
 | a pay day missed | -25 | -15 |
-| slapped / picked up by the hand | -6 / -2 | |
+| soaked / picked up by the crane | -6 / -2 | |
 | healed / ate / slept / a work session | +3 / +2 / +2 / +2 | |
 | a level gained | +6 | +5 |
 | an hour hungry with an empty canteen / tired with no bed | -4 / -4 | |
 | a comrade killed / a hero struck down near it | -5 / +3 | |
 
 Below 45 it complains now and then (a templated line by its grievance: wages,
-food, a bed, slaps; above rails its own words); below 30 it may go on strike;
+food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
 leaves through the portal. **Pay day** comes every 8 game hours from the
 start: the highest-level creature says the demand aloud ("Pay day! We want our
@@ -261,8 +281,8 @@ kobolds take 15 gold from it. `node tools/keeper-raid-sim.mjs` simulates raids w
 
 | power | cost | target | what it does |
 |---|---|---|---|
-| ✋ Hand | free | a creature or kobold | lifts it out of the world (up to 8 held, -2 happiness); 👇 Drop puts them down around a square |
-| 👋 Slap | free | anyone | 1 damage; a creature or kobold works about twice as fast for a game hour, a creature -6 happiness (and may say so) |
+| 🪝 Crane (id `hand`) | free | a creature, kobold or prisoner | the claw lifts it and it dangles under the pointer (up to 8, -2 happiness); click a square to drop, or 👇 Drop later |
+| 🪣 Cold water (id `slap`) | free | anyone but prisoners | the soaked one works about twice as fast for a game hour, a creature -6 happiness (and may say so); those within 1.6 squares half of both; wakes sleepers, frees those the Inspector's whistle froze, a hero's next blow comes 2.5 s later |
 | ✚ Heal | 10 | a creature or kobold | full health, +3 happiness |
 | 🔔 Assembly | 5 | a square | every creature goes to the flag and fights what comes near it (and any hero at the furnace), for two game hours or until 🏳 Call off |
 | ⚡ Lightning | 20 | anyone | researched first (20 points): lightning from the sky, 5 damage |
