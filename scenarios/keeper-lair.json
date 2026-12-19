@@ -396,7 +396,7 @@
     "say": "Staff work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a staff meeting. Now write a notice of your own with 📌 Notice: whom you want, the gold, and what you promise. Promises bring staff cheaply, and they remember every word.",
     "goal": "Pin up your own notice ({notices}/1) and have 2 creatures ({creatures}/2)",
     "done": "notices >= 1 && creatures >= 2",
-    "hint": "Press 📌 Notice, pick a ready-made one or write your own, then Pin it up. An applicant comes when a bed is free: a dormitory of 9 squares sleeps four.",
+    "hint": "Press 📌 Notice, pick a ready-made one or write your own, then Pin it up. An applicant comes when a bed is free: a dormitory of 9 squares sleeps two, so mark another.",
     "praise": "Two. A faculty. I am almost proud."
    },
    {

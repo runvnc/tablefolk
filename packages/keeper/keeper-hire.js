@@ -53,7 +53,7 @@ const baseAsk = kind => Math.max(2, Math.round(KINDS[kind].wage * 1.35)), floorO
 export function whoComes(n, { drawn = null, count = () => 0, rand = Math.random } = {}) {
   const ok = k => count(k) < KINDS[k].limit && !n.barred?.includes(k) && (n.wage == null || n.wage >= floorOf(k));
   const asked = (n.kinds || []).filter(ok);
-  if (asked.length && (!drawn || rand() < .75)) return asked[Math.floor(rand() * asked.length) % asked.length];
+  if (asked.length && (!drawn || rand() < .85)) return asked[Math.floor(rand() * asked.length) % asked.length];
   if (drawn && ok(drawn)) return drawn;
   // good money or good promises bring anybody; a notice with nothing in it brings only whom a room draws
   if (n.kinds?.length || n.wage != null || n.promises?.length) return ok('goblin') ? 'goblin' : ok('spider') ? 'spider' : null;
@@ -89,7 +89,7 @@ export function makeApplicant(kind, notice = {}, { rand = Math.random } = {}) {
   // (each thing promised is worth a gold, what this kind wants most two)
   const worth = (notice.promises || []).reduce((s, p) => s + (p === WISH[kind] ? 2 : 1), 0), low = Math.max(1, floor - worth);
   const ask = notice.wage != null ? Math.max(floor, notice.wage) : Math.max(low + 1, base - worth);
-  return { kind, trait, floor: low, ask, first: ask, patience: 3, wish: WISH[kind], promised: [...(notice.promises || [])], noticeWage: notice.wage ?? null, asked: {}, said: 0 };
+  return { kind, trait, floor: low, ask, first: ask, patience: 3, wish: WISH[kind], promised: [...(notice.promises || [])], noticeWage: notice.wage ?? null, odd: notice.kinds?.length && !notice.kinds.includes(kind) ? KINDS[notice.kinds[0]].label : null, asked: {}, said: 0 };
 }
 // the interviewer says something; the applicant is changed in place
 export function haggle(a, words) {
@@ -127,7 +127,7 @@ const pick = (l, rand = Math.random) => l[Math.floor(rand() * l.length)];
 export function lineFor(a, r, rand = Math.random) {
   const g = n => `${n} gold`, T = TRAITS[a.trait], list = a.promised.map(p => PROMISES[p].label), W = PROMISES[a.wish].label;
   switch (r.act) {
-    case 'greet': return list.length ? pick([`I came about the notice. It said ${list[0]}. I have it in writing. ${g(a.ask)} a pay day.`, `"${list[0].replace(/^\w/, c => c.toUpperCase())}", it says. I cut it out and kept it. ${T.boast}. ${g(a.ask)}.`], rand) : pick([`I came about the notice. ${T.boast}. I ask ${g(a.ask)} a pay day.`, `Is this the place with the job? ${g(a.ask)} a pay day, and ${T.boast.replace(/^I /, 'I ')}.`], rand);
+    case 'greet': return a.odd ? `It says ${a.odd}. I am not strictly a ${a.odd}. But I am here, and the ${a.odd} is not. ${g(a.ask)}.` : list.length ? pick([`I came about the notice. It said ${list[0]}. I have it in writing. ${g(a.ask)} a pay day.`, `"${list[0].replace(/^\w/, c => c.toUpperCase())}", it says. I cut it out and kept it. ${T.boast}. ${g(a.ask)}.`], rand) : pick([`I came about the notice. ${T.boast}. I ask ${g(a.ask)} a pay day.`, `Is this the place with the job? ${g(a.ask)} a pay day, and ${T.boast.replace(/^I /, 'I ')}.`], rand);
     case 'hired': return r.generous ? `${g(r.ask)}? I would have taken less. I mean: yes.` : pick([`${g(r.ask)}. Done. Where do I put my bag?`, `${g(r.ask)} it is. My mother will not believe this.`], rand);
     case 'counter': return r.why.includes('insulted by the offer') ? `${r.offered ? g(r.offered) : 'That'}? I have been robbed by kinder people. ${g(a.ask)}.` : pick([`Make it ${g(a.ask)} and I'll wipe my feet.`, `I have a family of nine and six are me. ${g(a.ask)}.`], rand);
     case 'promise': return `You promise? I shall remember that. Then I could do it for ${g(a.ask)}.`;
@@ -139,7 +139,7 @@ export function lineFor(a, r, rand = Math.random) {
 // what the model is told to say; and a check that its line names no other sum and no other answer
 export function briefFor(a, r) {
   const T = TRAITS[a.trait], list = a.promised.map(p => PROMISES[p].label).join(', ');
-  const must = { greet: `You have just come in. Say why you came (the notice${list ? `, which promised ${list}` : ''}), make one absurd boast, and ask for ${a.ask} gold a pay day.`, hired: `You accept the job for ${r.ask} gold a pay day. Say yes, happily or grudgingly.`, counter: `You refuse that and ask for ${a.ask} gold a pay day instead. Haggle.`,
+  const must = { greet: `You have just come in.${a.odd ? ` They asked for a ${a.odd} and you are plainly not one: brazen it out.` : ''} Say why you came (the notice${list ? `, which promised ${list}` : ''}), make one absurd boast, and ask for ${a.ask} gold a pay day.`, hired: `You accept the job for ${r.ask} gold a pay day. Say yes, happily or grudgingly.`, counter: `You refuse that and ask for ${a.ask} gold a pay day instead. Haggle.`,
     promise: `They promised you something. Say you will hold them to it, and that you would now take ${a.ask} gold.`, walk: 'You are insulted and walk out. Refuse the job and leave.', away: 'They turned you down. Say one wounded parting line.' }[r.act]
     || (r.about === 'wish' ? `They asked what you want. Say that above all you want ${PROMISES[a.wish].label}.` : r.about === 'truth' ? `Answer, letting slip this truth about you: ${T.truth}.` : `Answer, and mention that ${T.boast.replace(/^I\b/, 'you')}. You still want ${a.ask} gold.`);
   return must;

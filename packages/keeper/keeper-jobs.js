@@ -7,18 +7,21 @@ import { KINDS } from './keeper-core.js';
 import * as H from './keeper-hire.js';
 
 export function createJobs(ctx) {
-  const { api, R, gm, portal, byId, spawnBody, hire, attract, roomReady, brainUsable, esc, tally } = ctx, W = window, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
+  const { api, R, gm, portal, byId, spawnBody, hire, attract, brainUsable, esc, tally } = ctx, W = window, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
   const ICON = { goblin: '👺', orc: '👹', warlock: '🧙', dwarf: '🧔', gnoll: '🐺', spider: '🕷', mistress: '🧛' };
   let active = false, notice = null, nextAt = 0, app = null, board = null, busy = false, seq = 0, own = false;
   const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w, cap = s => String(s).replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
   const post = text => { notice = H.readNotice(text); drawBoard(); return notice; };
 
+  // why nobody can come yet, or ''
+  const lack = () => !R.cells('hatchery') ? 'Nobody comes until there is a canteen.' : R.freeBeds() > 0 ? '' : R.beds() ? `Nobody comes yet: ${R.beds() > 1 ? `all ${R.beds()} beds are` : 'the only bed is'} taken. Mark more dormitory.` : 'Nobody comes until there is a dormitory.';
+  let told = false;
   // ---- the notice
   async function pin(text) {
     const n = post(text), mine = ++seq; own = true; tally.notices++; nextAt = gm() + 15;
     api.sound('keeper_pin'); B()?.pick?.(null); B()?.render?.();
     if (app) leaveNow('The notice has changed. I preferred the old one.');
-    api.toast(`Notice pinned up. ${roomReady() ? 'Someone will read it soon.' : 'Nobody answers until there is a free bed and a canteen.'}`, roomReady() ? 'success' : 'warn');
+    api.toast(`Notice pinned up. ${lack() || 'Someone will read it soon.'}`, lack() ? 'warn' : 'success'); told = false;
     // words code finds nobody in ("someone who enjoys hitting things"): the model says which of our kinds is meant
     if (!n.kinds.length && n.text.split(' ').length > 3 && brainUsable()) {
       const out = await ask([{ role: 'system', content: 'You sort job notices. The possible applicants: goblin (cheap, cheerful), orc (fighter), warlock (clever, books), dwarf (builds traps), gnoll (guards gold), spider (guards prisoners), matron (strict, runs detention). Answer only with JSON: {"kinds":["orc"]}, one or two names, or {"kinds":[]} if the notice fits nobody.' }, { role: 'user', content: n.text }], 30, 'keeper_notice', 0);
@@ -34,7 +37,7 @@ export function createJobs(ctx) {
   }
   function panel() {
     const on = { close: () => B().pick(null), cancel: () => B().pick(null), pin: () => { const t = document.getElementById('kNotice')?.value.trim(); if (t) pin(t).catch(e => console.warn('[keeper] notice', e)); } };
-    const look = () => { const t = document.getElementById('kNotice'), o = document.getElementById('kNoticeSays'); if (t && o) o.textContent = H.preview(H.readNotice(t.value)); };
+    const look = () => { const t = document.getElementById('kNotice'), o = document.getElementById('kNoticeSays'); if (t && o) o.textContent = `${H.preview(H.readNotice(t.value))}${lack() ? ' ' + lack() : ''}`; };
     H.READY.forEach((r, i) => { on['r' + i] = () => { const t = document.getElementById('kNotice'); if (t) { t.value = r.text; look(); } }; });
     const el = B().pick(`<div class="keeperPanel kJobs"><div class="ktabs"><b>📌 The notice by the portal</b><span style="flex:1"></span><button type="button" data-pick="close">close</button></div>
 <textarea id="kNotice" rows="2" maxlength="240" placeholder="WANTED: who, for how much gold, and what you promise them">${esc(own ? notice?.text : '')}</textarea>
@@ -72,7 +75,9 @@ export function createJobs(ctx) {
       if (gm() > app.until) return leaveNow('I have been standing here for hours. Good day.');
       return;
     }
-    if (gm() < nextAt || ctx.heroes().length || !roomReady()) return;
+    if (gm() < nextAt || ctx.heroes().length) return;
+    if (lack()) { if (own && !told && R.count()) { told = true; api.toast(`Someone read your notice and went away again. ${lack()}`, 'warn'); } return; }
+    told = false;
     const kind = H.whoComes(notice, { drawn: attract(), count: k => R.count(k) }); if (!kind) return;
     busy = true;
     try {

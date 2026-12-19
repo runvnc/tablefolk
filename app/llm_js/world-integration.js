@@ -1814,7 +1814,7 @@ async function main() {
     try {
       let rounds = 0;
       do {
-        g._replyAgain = false;
+        g._replyAgain = false; g._answersPlayer = playerSpokeTo(g);   // (modes.js holds a pause for an answer to the player only)
         // its own turn already under way (live.js, above rails): this one follows it
         while (g._turnRunning) await sleep(50);
         await withTurnLock(g, async lock => {
@@ -1827,7 +1827,7 @@ async function main() {
           tr('turn done');
         });
       } while ((g._replyAgain || playerSpokeTo(g)) && ++rounds < 4);
-    } finally { g._replying = false; g._replyAgain = false; }
+    } finally { g._replying = false; g._replyAgain = false; g._answersPlayer = false; }
   }
   // Programmatic chat for the scenario tactic tester (scenario.js): queue a
   // message exactly like the chat box does, run that character's turn, and

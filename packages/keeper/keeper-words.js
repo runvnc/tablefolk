@@ -5,8 +5,8 @@ export const ROOM_LABEL = { lair: 'dormitory', hatchery: 'canteen', treasury: 't
 export const PLACE_LABEL = { heart: 'furnace', portal: 'portal', cavern: 'cavern', gate: 'front gate', hero_gate: 'front gate' };
 // the words for each kind of room in a player's order (keeper-plan.js)
 export const ROOM_WORDS = {
-  lair: /\b(dormitor(y|ies)|dorms?|lairs?|bed ?rooms?|beds|barracks|bunk(s| ?rooms?)?|sleeping (room|quarters|place)|(somewhere|(a )?place|room) (for \w+ )?to sleep)\b/,
-  hatchery: /\b(canteens?|cafeterias?|refector(y|ies)|mess ?halls?|dining (halls?|rooms?)|hatcher(y|ies)|chickens?|kitchens?|food|larder|farm|feeding|(somewhere|(a )?place|room) (for \w+ )?to eat)\b/,
+  lair: /\b(dormitor(y|ies)|dorms?|lairs?|bed ?rooms?|beds|barracks|bunk(s| ?rooms?)?|sleeping (room|quarters|place)|(somewhere|(a )?place|room) (for [\w ]{1,20} )?to sleep)\b/,
+  hatchery: /\b(canteens?|cafeterias?|refector(y|ies)|mess ?halls?|dining (halls?|rooms?)|hatcher(y|ies)|chickens?|kitchens?|food|larder|farm|feeding|(somewhere|(a )?place|room) (for [\w ]{1,20} )?to eat)\b/,
   treasury: /\b(treasur(y|ies)|treasure ?rooms?|vaults?|gold ?rooms?|bank|bursar(y|ies))\b/,
   training: /\b(training( rooms?| grounds?)?|gymnasiums?|gyms?|dojo|arena|drill ?(hall|room)?)\b/,
   library: /\b(librar(y|ies)|study|studies|research( room)?|archives?|books?)\b/,

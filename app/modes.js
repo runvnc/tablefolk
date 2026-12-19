@@ -542,7 +542,9 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     return '';
   }
   // (a reply to the player on the way: its words waiting, or being answered; at most a minute, and only with a brain)
-  const replyOnTheWay = () => !!window.tablefolk?.brainReady?.() && (state.characters || []).some(c => c._replying || spokenToBy(c));
+  const replyOnTheWay = () => !!window.tablefolk?.brainReady?.() && (state.characters || []).some(c => c._answersPlayer || spokenToBy(c));
+  // (not any reply: one struck in a fight answers its attacker, the pause held that call back, and the pause then waited
+  // for the answer: a power used in a raid with a model stood the fight still for a minute, 2026-12-19)
   const L = () => window.tablefolkLive;
   function pauseTick() {
     const applies = current === 'living' && !!scn();

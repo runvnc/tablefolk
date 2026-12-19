@@ -348,7 +348,7 @@ export default function (api) {
     if (kind === 'lair') {
       // beds (two squares long) down every other column, the row between free
       // (a column that would shut a way through is left out, and the beds stand closer instead)
-      const want = Math.ceil((x1 - x0 + 1) / 2) * Math.max(1, Math.floor((z1 - z0 + 1) / 3)), cols = []; for (let x = x0; x <= x1; x += 2) cols.push(x); for (let x = x0 + 1; x <= x1; x += 2) cols.push(x);
+      const want = Math.max(Math.ceil((x1 - x0 + 1) / 2) * Math.max(1, Math.floor((z1 - z0 + 1) / 3)), Math.floor(cells.length / 4.5)), cols = []; for (let x = x0; x <= x1; x += 2) cols.push(x); for (let x = x0 + 1; x <= x1; x += 2) cols.push(x);
       for (const x of cols) for (let z = z0 + 1; z <= z1 - 1 && beds < want; z += 3) { const foot = [-1, 0, 1].map(d => ({ x, z: z + d })); if (foot.every(c => has(c.x, c.z) && open(c.x, c.z)) && !seals(foot) && put('bed', x, z, {})) beds++; }
       if (!beds) for (const c of cells.slice(0, 1)) if (put('hay', c.x, c.z, {})) beds++;
     }
@@ -843,7 +843,7 @@ export default function (api) {
   }
   // found by a notice (the scenario's "keeper": { "adverts": true })
   const jobs = createJobs({ api, R, gm, portal, byId, spawnBody, esc, tally, heroes, badge, brainUsable, hire: join, attract: () => R.attract(), say: (...a) => say(...a),
-    roomReady: () => R.freeBeds() > 0 && R.cells('hatchery') > 0, look: g => look(g), puff: g => burst(posOf(g).x, posOf(g).z, [.7, .4, 1], 120, 900) });
+    look: g => look(g), puff: g => burst(posOf(g).x, posOf(g).z, [.7, .4, 1], 120, 900) });
   function arrivals() {
     if (jobs.on()) { if (arrivalSoon) { arrivalSoon = false; jobs.soon(); } jobs.tick().catch(e => console.warn('[keeper] notice', e)); return; }
     if (!(arrivalSoon || gm() - lastArrival >= 60)) return;
@@ -1557,7 +1557,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     const r = await order(text);
     // the kobold told drops its old work for the order (it ran around to another room's digging, 2026-12-14)
     if (!r.error) try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
-    if (r.error) { api.say(g, `Where, boss? I can't make that out: ${r.error}.`, true); return r; }
+    if (r.error) { api.say(g, /^the Headmaster/.test(r.error) ? `Not yet, boss: ${r.error}.` : `Where, boss? I can't make that out: ${r.error}.`, true); return r; }
     if (r.again) { api.say(g, pick(['That is marked already, boss. We are on it.', 'Already on the list, boss!']), true); return r; }
     const t = r.text || 'the work';
     api.say(g, fill(pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r), true);

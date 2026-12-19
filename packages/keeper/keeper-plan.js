@@ -12,7 +12,7 @@
 import { ROOM_LABEL, ROOM_WORDS, HEART, PLACE_WORDS, placeName, roomKindOf } from './keeper-words.js';
 export { ROOM_WORDS };
 const roomWord = k => ROOM_LABEL[k] || k;
-const DIG = /\b(dig|digs|digging|mine|mining|tunnel|excavate|clear (out|away)|carve|hollow|break through|open up)\b/;
+const DIG = /\b(dig|digs|digging|mine|mining|tunnel|excavate|clear (out|away)|carve|hollow|break through|open up|(open|make|clear|cut|find|get us) (up )?(me |us )?(the |a |your |our )?(way|path|passage|road|route)|connect)\b/;
 const BUILD = /\b(build|make|lay|put|place|set up|create|claim|turn .{0,20} into|want|need|give me|i'?d like)\b/;
 const SIDES = { north: 'n', south: 's', east: 'e', west: 'w', n: 'n', s: 's', e: 'e', w: 'w', up: 'n', down: 's' };
 const NEAR = /\b(next to|near|beside|by|alongside|close to|off|behind|in front of|around|at|from|toward|towards|to)\b/;

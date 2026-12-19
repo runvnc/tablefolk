@@ -92,7 +92,7 @@
     ['acting-core.js?v=20261219b'],
     ['agency.js?v=20261219d'],
     ['modes-core.js?v=20261203a'],
-    ['modes.js?v=20261214a'],
+    ['modes.js?v=20261219a'],
     ['plan-core.js?v=20261127f'],
     ['orders-core.js?v=20261219b'],
     ['weather.js?v=20261127b'],
@@ -114,7 +114,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219e', 'module'],
+    ['llm_js/world-integration.js?v=20261219f', 'module'],
   ];
 
   function browserSummary() {
