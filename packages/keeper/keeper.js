@@ -862,14 +862,17 @@ export default function (api) {
   async function closeAndStrike(g, foe, walk) {
     const p = posOf(foe);
     if (dist(posOf(g), p) > 1.45) {
-      if (!g.turnMove) { const c = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dz]) => ({ x: Math.round(p.x) + dx, z: Math.round(p.z) + dz })).filter(q => !isRock(q.x, q.z) && W.cellPassable?.(q.x, q.z) && !W.occupantAt?.(q.x, q.z, g)).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)))[0]; if (c) walk(c.x, c.z); else walk(Math.round(p.x), Math.round(p.z)); }
+      if (!g.turnMove) { const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dz]) => ({ x: Math.round(p.x) + dx, z: Math.round(p.z) + dz })).filter(q => !isRock(q.x, q.z) && W.cellPassable?.(q.x, q.z) && !W.occupantAt?.(q.x, q.z, g)).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)));
+        // (the nearest square beside it may have no way in: the next one, or it stood there for the rest of the fight)
+        for (const c of near) if (await walk(c.x, c.z)) return 900;
+        if (!near.length) await walk(Math.round(p.x), Math.round(p.z)); }
       return 900;
     }
     try { W.setCharacterFacing?.(g, new (BAB().Vector3)(Math.sign(p.x - posOf(g).x), 0, Math.sign(p.z - posOf(g).z))); } catch {}
     // (combat.js measures reach between the drawn bodies, which lag the squares while they walk: no swing at the air)
     const seen = Math.hypot(g.root.position.x - foe.root.position.x, g.root.position.z - foe.root.position.z);
     if (seen > (W.tablefolkCombat?.REACH ?? 1.6)) return 400;
-    if (performance.now() - (lastBlow.get(g.id) || 0) > 1500 / (W.tablefolkModes?.speed || 1)) { lastBlow.set(g.id, performance.now()); try { api.combat.attack(g, foe.id); } catch (e) { console.warn('[keeper] attack', e); } }
+    if (performance.now() - (lastBlow.get(g.id) || 0) > (g._threat ? RAID.heroBlowMs : RAID.blowMs) / (W.tablefolkModes?.speed || 1)) { lastBlow.set(g.id, performance.now()); try { api.combat.attack(g, foe.id); } catch (e) { console.warn('[keeper] attack', e); } }
     return 1300;
   }
   async function heroTurn(c, ctx) {
@@ -878,18 +881,26 @@ export default function (api) {
     c._heroBusy = true; c._heroAt = performance.now();
     try { return await heroTurn0(c, ctx); } finally { c._heroBusy = false; }
   }
+  // no rock on the straight line between two fighters
+  function openLine(a, b) {
+    const n = Math.ceil(Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) * 2);
+    for (let i = 1; i < n; i++) if (isRock(Math.round(a.x + (b.x - a.x) * i / n), Math.round(a.z + (b.z - a.z) * i / n))) return false;
+    return true;
+  }
   async function heroTurn0(c, ctx) {
     if (!c._keeperArmed) { c._keeperArmed = true; const w = /knight|guard/.test(c.charModel) ? 'sword' : /mage|wizard/.test(c.charModel) ? 'staff' : 'dagger'; if (w) try { api.give(c, w, 1); api.combat.wield(c, w); } catch {} }
     // creatures near: fight them; kobolds only when there is no creature near (or one is in reach: they flee)
     const by = (a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)), mine = o => !o.defeated && !o._threat && !held.includes(o);
-    const crs = creatures().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 6.5);
-    const prey = crs.length ? crs.concat(kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4).sort(by);
+    // (only what it can see: a hero and a creature on two sides of the rock went round it after each other for minutes)
+    const crs = creatures().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 6.5 && openLine(posOf(o), posOf(c)));
+    const prey = crs.length ? crs.concat(kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4 && openLine(posOf(o), posOf(c))).sort(by);
     // (no waiting here: live.js runs one turn at a time, and a hero's 0.9 s held up every creature's turn)
     if (prey.length) { await closeAndStrike(c, prey[0], (x, z) => ctx.walkTo(x, z)); return true; }
     // else for the heart
     const h = heart();
-    if (dist(posOf(c), h) > 1.9) { if (!c.turnMove) ctx.walkTo(h.x + (Math.random() - .5), h.z + 1.5); return true; }
-    if (performance.now() - (lastBlow.get(c.id) || 0) < 1500 / (W.tablefolkModes?.speed || 1)) return true;
+    if (dist(posOf(c), h) > 2.3) {   // (they stop two squares from its middle: at 1.9 they stood there and never struck)
+      if (!c.turnMove) ctx.walkTo(h.x + (Math.random() - .5), h.z + 1.5); return true; }
+    if (performance.now() - (lastBlow.get(c.id) || 0) < 2600 / (W.tablefolkModes?.speed || 1)) return true;
     lastBlow.set(c.id, performance.now());
     clip(c, 'attack'); api.sound('hit', c);
     const hp = R.heart(-2); api.resource('heart', -2);
@@ -911,15 +922,60 @@ export default function (api) {
       for (const o of creatures()) if (dist(posOf(o), posOf(g)) < 6) R.adjust(o.id, R.rules.victory / 2, 'struck down a hero');
       return;
     }
+    if (isImp(g)) {
+      const left = kobolds().filter(o => o !== g && !o.defeated).length;
+      narrate(`${id} the kobold has fallen. ${left ? `${left} left; ` : ''}the heart will send up another when the dungeon is quiet.`); impsOwed++; impAt = gm() + 45;
+      return;
+    }
     if (R.get(id)) {
       for (const o of creatures()) if (o.id !== id) R.adjust(o.id, R.rules.comradeDied, `${id} was killed`);
       narrate(`${id} has fallen.`); R.remove(id);
     }
   }
+  // the heart makes up for lost kobolds (a dungeon without diggers is stuck): one at a time, never in a raid
+  let impsOwed = 0, impAt = 0, impBusy = false;
+  async function impTick() {
+    if (!impsOwed || impBusy || gm() < impAt || heroes().length) return;
+    impBusy = true;
+    try {
+      const h = heart(), c = api.freeCell(Math.round(h.x), Math.round(h.z) + 2, 2); if (!c) return;
+      let n = 1; while (byId('kobold' + n)) n++;
+      const g = await api.spawn('kobold' + n, 'kobold', c.x, c.z, { hostile: false, job: 'keeper_imp', style: 'kobold', personality: 'A kobold: a small scaly digger that serves the keeper without wages, yapping as it works.' });
+      if (!g) return;
+      g._keeperImp = true; impsOwed--; impAt = gm() + 45; burst(c.x, c.z, [1, .4, .3], 120, 900); api.sound('keeper_heartbeat', h);
+      narrate(`A new kobold, ${g.id}, crawls out from under the heart.`);
+    } finally { impBusy = false; }
+  }
+  // ---- a fight one can follow: health bars over everyone in it while heroes are in the dungeon
+  const bars = new Map(); let barsOn = false;
+  function fightBars() {
+    const raid = heroes(), show = raid.length > 0; document.documentElement.classList.toggle('keeper-raid', show);
+    if (!show) { if (barsOn) { for (const b of bars.values()) b.remove(); bars.clear(); barsOn = false; } return; }
+    barsOn = true;
+    const S = api.scene, cam = S.activeCamera, eng = S.getEngine(), cv = eng.getRenderingCanvas(), w = cv.clientWidth, h = cv.clientHeight, top = cv.getBoundingClientRect(); if (!cam) return;
+    const vp = cam.viewport.toGlobal(w, h), tm = S.getTransformMatrix(), id = BAB().Matrix.IdentityReadOnly, seen = new Set();
+    for (const g of raid.concat(creatures(), kobolds())) {
+      if (g.defeated || !g.root || (!g._threat && Math.min(...raid.map(r => dist(posOf(r), posOf(g)))) > 7)) continue;
+      const p = BAB().Vector3.Project(g.root.getAbsolutePosition().add(new (BAB().Vector3)(0, (g.height || 1.6) + .25, 0)), id, tm, vp); if (p.z < 0 || p.z > 1) continue;
+      const hp = W.tablefolkCombat?.hpOf?.(g); if (!hp) continue; seen.add(g.id);
+      let b = bars.get(g.id); if (!b) { b = document.createElement('div'); b.className = 'kHp' + (g._threat ? ' foe' : ''); b.innerHTML = '<i></i>'; document.body.appendChild(b); bars.set(g.id, b); }
+      b.firstChild.style.width = Math.max(0, Math.min(100, 100 * hp.hp / Math.max(1, hp.max))) + '%'; b.style.transform = `translate(${(top.left + p.x - 22).toFixed(1)}px,${(top.top + p.y).toFixed(1)}px)`; b.title = `${g.id}: ${hp.hp} of ${hp.max}`;
+    }
+    for (const [k, b] of bars) if (!seen.has(k)) { b.remove(); bars.delete(k); }
+  }
+  // the camera goes to the heroes as they come in, once for each party, unless the player is holding something
+  let lookedAt = null;
+  function watchRaid() {
+    const c = heroes()[0], gr = c?._threat?.group; if (!c || lookedAt === gr) return; lookedAt = gr; mentor.brief?.(9000);
+    const p = posOf(c), cam = api.state.camera; if (held.length || !cam) return;
+    api.state.followAvatar = false; const a = cam.target.clone(), hh = heart(), b = new (BAB().Vector3)((p.x * 2 + hh.x) / 3, 0, (p.z * 2 + hh.z) / 3), t0 = performance.now();
+    const glide = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 1100), e = k * k * (3 - 2 * k); cam.setTarget(BAB().Vector3.Lerp(a, b, e)); if (k >= 1) clearInterval(glide); }, 16);
+  }
   function prisonTick() {
     for (const [id, p] of [...prisoners]) {
       const g = byId(id); if (!g) { prisoners.delete(id); continue; }
-      if (gm() - p.since >= 120) {
+      if (mentor.lesson?.()?.holdPrisoners) { p.since = gm(); continue; }   // the lesson about prisoners needs a living one (both rose as skeletons before it could be done, QA 2026-12-19)
+      if (gm() - p.since >= R.rules.prisonMinutes) {
         prisoners.delete(id); const at = { x: p.x, z: p.z };
         try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== id); }); } catch {}
         despawn(g);
@@ -1145,7 +1201,7 @@ export default function (api) {
     const mat = new (BAB().StandardMaterial)('keeper_rally_mat', api.scene); mat.emissiveColor = new (BAB().Color3)(.9, .15, .1); mat.backFaceCulling = false; flag.material = mat; rallyMesh.material = mat;
     rallyMesh.position.set(rally.x, (api.state.terrainTopY ?? 0) + 1.1, rally.z); rallyMesh.isPickable = flag.isPickable = false; fx.add(rallyMesh);
   }
-  function callOff() { rally = null; drawRally(); armsButton(); narrate('The call to arms is over.'); }
+  function endArms() { rally = null; drawRally(); armsButton(); narrate('The call to arms is over.'); }
   function drop(x, z) {
     if (!held.length) return { fail: 'Your hand is empty' };
     if (isRock(x, z) || !W.cellPassable?.(x, z)) { const c = api.freeCell(x, z, 3); if (!c) return { fail: 'Nowhere to drop them there' }; x = c.x; z = c.z; }
@@ -1404,6 +1460,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (!r || !isOrder(text)) return false;
     const want = parseOrder(text, { places: planMap().places }); if (want?.error) return true;   // bedrock, 40 by 40: code says why not
     if (!r.dig.length && !r.room) return !/\?|\b(can'?t|cannot|won'?t|not|no|never|unable)\b/i.test(r.reply || '');
+    // "the gold east of the heart" and not one of those gold squares in the answer (it dug plain rock the other way)
+    if (want?.act === 'gold' && want.side) { const p = planOrder(want, planMap()).dig || [], v = p.filter(c => veins.has(key(c.x, c.z))); if (v.length && !v.some(c => r.dig.some(q => q.x === c.x && q.z === c.z))) return true; }
     return want?.act === 'room' && r.room?.kind !== want.kind;
   }
   async function orderFrom(g, text) {
@@ -1506,10 +1564,16 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       if (praise) mentor.say(praise);
       W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'won' } }));
       const card = await mentor.reportCard(stats());
-      setTimeout(() => mentor.say(card), praise ? 9000 : 0);
+      setTimeout(() => wonCard(card), praise ? 5000 : 0);
     },
   });
-  api.on('tablefolk-keeper', e => { try { const d = e.detail || {}; if (d.what === 'fallen') mentor.say('The heart is shattered. Detention, apprentice: indefinitely. Start the realm again and this time, guard the thing that keeps you alive.'); else mentor.event(d); } catch (err) { console.warn('[keeper] mentor', err); } });
+  // the realm won or lost: the report card, and what next
+  function wonCard(text, won = true) {
+    document.getElementById('kEnd')?.remove(); const st = stats(), el = document.createElement('div'); el.id = 'kEnd';
+    el.innerHTML = `<div class="kCard"><div class="kSeal">☠</div><h2>${won ? `${esc(String(W.tablefolkScenario?.active?.scn?.keeper?.realm || 'The realm'))} is yours` : 'The heart is broken'}</h2><p>${esc(text)}</p><div class="kNums"><span><b>${st.heroesDown}</b>heroes beaten</span><span><b>${st.goldDug}</b>gold dug</span><span><b>${st.creatures}</b>creatures</span><span><b>${st.secrets}</b>secrets</span></div><div class="kBtns">${won ? '<button type="button" data-k="stay">Keep playing: every room is open</button>' : ''}<button type="button" data-scn="restart">Start again</button></div></div>`;
+    el.addEventListener('click', e => { if (e.target.closest('button')) el.remove(); }); document.body.appendChild(el);
+  }
+  api.on('tablefolk-keeper', e => { try { const d = e.detail || {}; if (d.what === 'fallen') { mentor.fall(); try { W.tablefolkScenario.active.scn.keepProgress = false; localStorage.removeItem('tablefolkJourney'); } catch {} wonCard('The heart is shattered. Detention, apprentice: indefinitely. Start the realm again and this time, guard the thing that keeps you alive.', false); } else mentor.event(d); } catch (err) { console.warn('[keeper] mentor', err); } });
 
   // ---------------------------------------------------------------- the creatures panel
   let panelOpen = false;
@@ -1566,7 +1630,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       // pay day, every few hours from the start
       if (h !== lastPaydayHour && h > startHour && (h - startHour) % R.rules.paydayHours === 0) { lastPaydayHour = h; payday().catch(e => console.warn('[keeper] payday', e)); }
     }
-    if (rally && rally.until <= t) callOff();
+    if (rally && rally.until <= t) endArms();
     if (!heroes().length) scaleRaid();
     arrivals();
     B()?.render?.();
@@ -1582,7 +1646,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     api.bar.add({ id: 'keeper:creatures', label: 'Creatures', icon: '👹', title: 'Your creatures (mood, level, wage, what they do), the rooms, research and traps', order: 5, run: () => (panelOpen && !document.getElementById('tfPickBar')?.hidden) ? (panelOpen = false, B().pick(null)) : showPanel() });
     api.bar.add({ id: 'keeper:pay', label: 'Pay wages', icon: '💰', title: 'Pay the wages your creatures demand', order: 6, when: () => !!R.pending(), cost: () => R.pending() ? `${R.pending().owed} gold` : '', run: () => payWages() });
     api.bar.add({ id: 'keeper:drop', label: 'Drop', icon: '👇', title: 'Drop what the hand holds on a square', order: 61, when: () => held.length > 0, run: dropTool });
-    api.bar.add({ id: 'keeper:calloff', label: 'Call off', icon: '🏳', title: 'End the call to arms', order: 62, when: () => !!(rally && rally.until > gm()), run: callOff });
+    api.bar.add({ id: 'keeper:calloff', label: 'Call off', icon: '🏳', title: 'End the call to arms', order: 62, when: () => !!(rally && rally.until > gm()), run: endArms });
     pauseButton(); speedButton();
   }
   if (!document.getElementById('tfKeeperCss')) {
@@ -1594,6 +1658,11 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
 #tfPickBar .kp .bar{display:inline-block;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}#tfPickBar .kp .bar span{display:block;height:100%}
 html.keeper-game #powerBar{left:12px;transform:none;bottom:12px;flex-wrap:wrap;max-width:min(760px,calc(100vw - 420px));overflow:visible;justify-content:flex-start}
 html.keeper-game #powerBar button{flex:0 0 auto;min-width:50px;padding:3px 5px;font-size:10.5px}html.keeper-game #powerBar button .ic{font-size:17px}
+html.keeper-raid #kMentor .kMsg{bottom:auto;top:104px;transform:translateX(-50%) scale(.86);transform-origin:top center}
+.kHp{position:fixed;left:0;top:0;z-index:29;width:44px;height:6px;border-radius:4px;background:#1a0d0a;border:1px solid #0009;box-shadow:0 1px 3px #000a;pointer-events:none;overflow:hidden}.kHp i{display:block;height:100%;background:#69c85a;transition:width .25s}.kHp.foe i{background:#e0503a}
+#kEnd{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(8,4,3,.55)}#kEnd .kCard{width:min(520px,92vw);padding:22px 26px;border-radius:16px;border:1px solid #9a7a44;background:linear-gradient(160deg,#2c1c12,#150d09);color:#f1e2c0;text-align:center;box-shadow:0 12px 50px #000c;font:16px/1.5 Georgia,serif}
+#kEnd .kSeal{margin:0 auto 6px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c)}#kEnd h2{margin:4px 0 8px;color:#ffcf6a;font-size:26px}#kEnd .kNums{display:flex;justify-content:center;gap:22px;margin:14px 0}#kEnd .kNums span{font:12px system-ui;opacity:.85}#kEnd .kNums b{display:block;font:700 22px Georgia,serif;color:#ffe2a8}
+#kEnd .kBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#kEnd button{width:auto;padding:8px 14px;border-radius:9px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 14px system-ui;cursor:pointer}
 html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content:flex-start;max-width:min(900px,calc(100vw - 424px))}
 @media (max-width:760px){html.keeper-game #powerBar{max-width:calc(100vw - 24px);flex-wrap:nowrap;overflow-x:auto;bottom:150px}html.keeper-game #tfPickBar{bottom:222px;max-width:calc(100vw - 24px)}#tfPickBar .keeperPanel{max-height:40vh;min-width:0}}`;
     document.head.appendChild(css);
@@ -1630,7 +1699,9 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   api.on('tablefolk-defeated', e => { try { onDefeated(e); } catch (err) { console.warn('[keeper] defeated', err); } });
   api.on('tablefolk-demand', e => { if (payDemand && e.detail?.id === payDemand.id && e.detail.status === 'missed') { payDemand = null; missedPay().catch(err => console.warn('[keeper] missed', err)); } if (payDemand && e.detail?.id === payDemand.id && e.detail.status === 'met') payDemand = null; });
   api.every(1500, () => { pauseButton(); });
-  api.every(600, () => { try { trapTick(); } catch {} });
+  api.every(600, () => { try { trapTick(); if (on) watchRaid(); } catch {} });
+  api.every(50, () => { if (on) try { fightBars(); } catch {} });
+  api.every(2000, () => { if (on) impTick().catch(e => console.warn('[keeper] kobold', e)); });
   api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
   api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } });
   // the heroes' turns are code: the keeper runs them itself (live.js waits for a brain before anyone acts, and with
@@ -1639,11 +1710,31 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
     save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, payDemand: payDemand?.id || null, prisoners: [...prisoners] }),
-    restore: x => { if (!x) return; R.load(x.r); if (x.tally) Object.assign(tally, x.tally); if (x.mentor) mentor.load(x.mentor); readMap(); veins.clear(); for (const k of x.veins || []) veins.add(k); drawRock(); hatch.clear(); for (const [k, v] of x.hatch || []) hatch.set(k, v); rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v); drawRally(); },
+    restore: x => {
+      if (!x?.r) return;
+      const saved = (x.r.rooms || []).map(r => ({ kind: r.kind, cells: r.cells }));
+      R.load(x.r); for (const r of R.rooms().slice()) R.removeRoom(r.id);
+      if (x.tally) Object.assign(tally, x.tally);
+      // what the rooms had put down goes, and the rooms are laid again (floor, trim, furniture, light)
+      for (const d of roomDraw.values()) { try { d.floor.dispose(); d.trim.dispose(); } catch {} } roomDraw.clear();
+      for (const L of lights.values()) try { L.dispose?.(); } catch {} lights.clear(); furniture.clear(); vault.clear(); goldPiles = [];
+      api.state.places = (api.state.places || []).filter(p => !p.keeper);
+      const inRooms = new Set(saved.flatMap(r => r.cells.map(c => key(c.x, c.z)))), FURN = /^(bed|hay|carrot_crate|apple_barrel|dummy|lectern|bookcase|workbench|anvil|chains|cage|chest|coin_pile)$/;
+      for (const m of (api.state.props || []).slice()) if (m?.position && FURN.test(meta(m)?.type || '') && inRooms.has(key(Math.round(m.position.x), Math.round(m.position.z)))) { try { W.tablefolk.disposeWorldObject(m); } catch {} api.state.props = api.state.props.filter(o => o !== m); }
+      prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v);
+      // heroes do not wait out a reload
+      for (const g of api.state.characters.slice()) if (!isImp(g) && !R.get(g.id) && !prisoners.has(g.id) && !/^kobold/.test(g.charModel || '')) try { despawn(g); } catch {}
+      const v0 = new Set(x.veins || []); readMap(); veins.clear(); for (const k of v0) veins.add(k); drawRock(); joinedAt = 0;
+      for (const r of saved) makeRoom(r.kind, r.cells, { quiet: true });
+      for (const [k, v] of x.hatch || []) if (hatch.has(k)) hatch.set(k, v);
+      rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; drawRally();
+      if (x.mentor) mentor.load(x.mentor);
+      piles(); bar(); B()?.render?.();
+    },
   };
   // what tests and other packages may read
   W.tablefolkKeeper = { heartbeat: () => lastBeat, modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
-    drop, held: () => held.slice(), rally: () => rally, callOff, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
+    drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
     resources: {

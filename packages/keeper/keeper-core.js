@@ -31,6 +31,7 @@ export const RULES = {
   xpLevels: [0, 4, 10, 18, 30],                 // xp for levels 1-5 (a training session is 1 xp)
   wageStep: .25, hpStep: 3,                     // each level: +25% wage, +3 health
   researchFor: { lightning: 20, possession: 60 }, trapEvery: 6,
+  prisonMinutes: 720,                           // a prisoner left alone so long rises as a skeleton (half a game day)
   goldPerVein: 30, heartGold: 100, treasuryPerCell: 40,
   heartHp: 100,
 };
@@ -57,6 +58,7 @@ export const ROOM_KINDS = ['lair', 'hatchery', 'treasury', 'training', 'library'
 export const RAID = {
   share: .42, perDay: .06, maxShare: .8,   // the party's strength (health x damage) against the creatures': 42% on day 1, +6% a day, at most 80%
   minHeroes: 2, maxHeroes: 6, hp: 6, hpPerDay: 1, maxHp: 14,   // heroes: 6 health on day 1, +1 a day after (at most 14)
+  blowMs: 1700, heroBlowMs: 4200,          // between two blows, at speed 1: the creatures', the heroes' (a fight to follow and take a hand in)
   musterRadius: 2.6, musterShare: .6, heartAlarm: 5, cornered: 1.6,   // the muster at the heart (see musterReady)
 };
 // the party, by the dungeon and the day: [{ kind: 'knight' | 'adventurer' | 'mage', hp, dmg }]

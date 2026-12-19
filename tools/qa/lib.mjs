@@ -44,6 +44,8 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
   }
   // from here on a reload is the game's own doing, and a finding
   page.on('load', async () => { const why = await page.evaluate(() => sessionStorage.getItem('tablefolk_fallback_why')).catch(() => '?'); problems.push({ kind: 'reload', text: 'the page RELOADED itself while playing; fallback reason: ' + why }); console.log('RELOADED', why); });
+  // (a reload takes the mirror with it: every picture after one showed an empty map, and two testers reported it as a bug)
+  page.on('load', async () => { try { await page.waitForFunction(() => window.tablefolkScenario?.active && window.state?.scene?.getEngine()._device && window.__qaGpu?.device, null, { timeout: 60000 }); await mirror(page); } catch {} });
   await mirror(page);
   await sleep(4000);   // walls are rebuilt, models still arrive
   return problems;

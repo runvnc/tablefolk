@@ -105,6 +105,8 @@ export function createMentor(ctx) {
   }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   addEventListener('resize', () => dodge());
+  // a fight to watch: what he is saying goes after ms
+  function brief(ms) { clearTimeout(hideTimer); hideTimer = setTimeout(hideMsg, ms); }
   function hideMsg() { if (root) root.querySelector('.kMsg').hidden = true; open = null; }
   function showMe(show) {
     if (!show) return;
@@ -190,6 +192,8 @@ export function createMentor(ctx) {
     return t;
   }
   // something happened: now and then a line about it (a model's, else none: the lessons speak for themselves)
+  // the heart is broken: no more lessons
+  function fall() { done = true; hideMsg(); objective(); }
   async function event(e) {
     if (done && e.what !== 'won') return;
     const what = { room: `the apprentice finished a ${e.kind} of ${e.size} squares`, arrived: `a ${e.kind} named ${e.id} came through the portal`, left: `${e.id} left the dungeon in disgust`, council: e.phase === 'end' ? `the creatures held a council about unpaid wages and voted to ${e.outcome}` : null, fallen: null, payday: `pay day came: the creatures want ${e.owed} gold`, paid: `the apprentice paid ${e.gold} gold in wages`, missed: `the apprentice missed pay day`, torture: e.text || null, confessed: e.text || null, converted: e.text || null, died: e.text || null }[e.what];
@@ -200,7 +204,7 @@ export function createMentor(ctx) {
   }
   async function reportCard(st) {
     const t = await speak(`The apprentice has just conquered the realm of ${realm}. Their record: ${st.summary}. Gold dug: ${st.goldDug}. Creatures that came: ${st.arrived}; left in disgust: ${st.left}. Heroes struck down: ${st.heroesDown}. Pay days paid: ${st.paid}, missed: ${st.missed}. Slaps: ${st.slaps}.\nWrite the apprentice's report card: a letter grade (A to F, be honest) and three short sentences of verdict, in character.`, 170, 20000);
-    return t || `Grade: ${st.missed ? 'C' : st.left ? 'B' : 'A'}. ${realm} is yours, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes went into the ground. Adequate. Next realm.`;
+    return t || `Grade: ${st.missed ? 'C' : st.left ? 'B' : 'A'}. ${realm} is yours, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes went into the ground. Adequate.`;
   }
   function start(scn) {
     mount();
@@ -211,10 +215,14 @@ export function createMentor(ctx) {
     if (lessons.length) begin(0); else { at = -1; objective(); ctx.unlock?.(null); }
   }
   return { voice,
-    start, tick, event, ask, say, reportCard, objective,
+    start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
-    state: () => ({ at, done, unlocked: [...unlocked] }), load(x) { if (!x || !lessons.length) return; unlocked = new Set(x.unlocked || []); done = !!x.done; at = Math.min(x.at ?? 0, lessons.length - 1); for (let i = 0; i <= at; i++) lessons[i]._shown = i < at || true; objective(); ctx.unlock?.([...unlocked]); },
+    fall, state: () => ({ at, done, unlocked: [...unlocked] }), load(x) { if (!x || !lessons.length) return; unlocked = new Set(x.unlocked || []); done = !!x.done; at = Math.min(x.at ?? 0, lessons.length - 1); for (let i = 0; i <= at; i++) lessons[i]._shown = true;
+      const l = cur(); startedAt = performance.now();
+      if (l?.start?.raid && !done) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
+      else if (l && !done) say('Back again? Then pay attention this time. ' + fillStats(l.say, ctx.stats()), { show: l.show }); else hideMsg();
+      objective(); ctx.unlock?.([...unlocked]); },
     dispose() { clearTimeout(hideTimer); clearInterval(dodgeTimer); try { root?.remove(); } catch {} root = null; },
   };
 }

@@ -72,7 +72,7 @@
   // placeholder, a check before a mark is added (gold), and a note on the confirm bar (its cost)
   //   configure({ only: ['dig', ...] | null, words: async text => true (handled) | false, placeholder, beforeAdd: spec -> null | 'why not', note: spec -> '', instant: true (a drawn mark is made at once, no "Mark it" bar) })
   let CFG = {};
-  function configure(c) { CFG = c ? { ...CFG, ...c } : {}; }
+  function configure(c) { CFG = c ? { ...CFG, ...c } : {}; const w = document.getElementById('tfMarkWords'); if (c && w && !w.value) setTimeout(() => { try { palette(); } catch {} }, 0); }   // (an open Mark bar offers a newly taught room at once)
 
   // ---------------------------------------------------------------- the board
   const board = OC().createBoard({ now: gm });

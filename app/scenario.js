@@ -1041,6 +1041,7 @@
       // clock.js: the time of day ("time": "08:00", "dayMinutes": 12 real minutes a day, 0 frozen; "clock": false: none)
       // "lightHour": 8 keeps the light at that hour while the clock runs (a dungeon with pay days)
       ...(+s.nightFill > 0 ? { nightFill: Math.min(5, +s.nightFill) } : {}),   // how strong the soft light of night is (1)
+      ...(s.keepProgress ? { keepProgress: true } : {}),
       ...(s.lightHour != null && Number.isFinite(+s.lightHour) ? { lightHour: Math.max(0, Math.min(24, +s.lightHour)) } : {}),
       time: typeof s.time === 'string' && /^\d{1,2}:\d{2}$/.test(s.time) ? s.time : null, dayMinutes: Number.isFinite(+s.dayMinutes) && s.dayMinutes !== null && s.dayMinutes !== '' ? Math.max(0, Math.min(240, +s.dayMinutes)) : null, clock: s.clock === false ? false : null,
       // threats.js: raids, rats, bandits and package kinds on the clock; mind.js: "harsh": starving drains health
@@ -1896,7 +1897,7 @@
     return t;
   }
   function saveJourney() {
-    if (!active || active.testing || !Object.keys(journey.states).length) return;
+    if (!active || active.testing || active.ended || !(Object.keys(journey.states).length || active.scn.keepProgress)) return;   // ("keepProgress": a world of one map that goes on after a reload)
     try {
       const data = { v: 1, code: active.code, id: world.id, stack: journey.stack, defs: journey.defs, visited: journey.visited, unlocked: journey.unlocked, carried: journey.carried, auto: journey.auto, linkAt: journey.linkAt,
         states: Object.fromEntries(Object.entries(journey.states).filter(([id]) => id !== world.id).map(([id, s]) => [id, trimForSave(s)])),
@@ -1925,6 +1926,8 @@
     if (atTop) { if (j.live?.reveal) window.tablefolkDark?.restore?.(j.live.reveal); }
     else await go(j.id, { kind: 'resume' }, { noSnapshot: true, state: j.live, resumed: true, noCatchUp: true, quiet: true });
     w.state.flags = { ...(j.flags || {}) };
+    // a package begins its world at "scenario started", after the saved state was read: its own part is put back now
+    if (atTop && active?.scn?.keepProgress) for (const [k, v] of Object.entries(j.live?.hooks || {})) try { window.tablefolkSaveHooks?.[k]?.restore?.(v); } catch (e) { console.warn('[sections] restore', k, e); }
     if (j.player) { Object.assign(w.state.player, clone(j.player)); w.renderPlayerInventory?.(); window.tablefolkCombat?.renderPlayerHp?.(); }
     if (j.clock) { w.state.clock = { ...j.clock }; try { window.tablefolkClock?.set(j.clock.min, j.clock.day); } catch {} }
     lastCell = playerCell(); renderBanner();
@@ -2543,7 +2546,9 @@ turns: 6`;
     try {
       // a world of sections the player was in before this reload: back where they were (?fresh=1: from the start)
       const c0 = code || await encodeScenario(normalizeScenario(clone(scn)));
-      const j = !q.has('fresh') && savedJourney(c0);
+      // (fresh counts once in a tab: a page that reloads itself after a graphics crash goes on where it was)
+      let fresh = q.has('fresh'); try { if (fresh) { if (sessionStorage.tablefolk_fresh === location.search) fresh = false; else sessionStorage.tablefolk_fresh = location.search; } } catch {}
+      const j = !fresh && savedJourney(c0);
       if (j) { const run = starting.catch(() => {}).then(() => resumeJourney(scn, c0, j)); starting = run; await run; }
       else await playScenario(scn, { code: c0 });
       writeJson(normalizeScenario(scn));

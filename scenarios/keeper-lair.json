@@ -9,6 +9,8 @@
  "dayMinutes": 12,
  "lightHour": 23,
  "nightFill": 3,
+ "keepProgress": true,
+ "outside": "none",
  "seed": 5,
  "showIntro": true,
  "director": false,
@@ -255,7 +257,7 @@
  "threats": [],
  "resources": {
   "gold": {
-   "start": 100
+   "start": 40
   }
  },
  "allowed": [
@@ -410,6 +412,7 @@
    },
    {
     "id": "heroes",
+    "holdPrisoners": true,
     "unlock": [
      "call_to_arms"
     ],
@@ -421,7 +424,7 @@
        "adventurer",
        "knight"
       ],
-      "hp": 6,
+      "hp": 12,
       "announce": "Do-gooders from Merrimoor have found the tunnel to the portal! They march on your heart."
      }
     },
@@ -433,6 +436,7 @@
    },
    {
     "id": "question",
+    "holdPrisoners": true,
     "unlock": [
      "torture"
     ],
@@ -457,7 +461,7 @@
        "knight"
       ],
       "name": "sir_pleasance",
-      "hp": 24,
+      "hp": 75,
       "lord": true,
       "announce": "Sir Pleasance, the Lord of Merrimoor, rides down into the dungeon himself!"
      }
@@ -466,7 +470,7 @@
     "goal": "Defeat Sir Pleasance, the Lord of Merrimoor",
     "done": "lordDown",
     "hint": "Call to arms near the heart, heal your creatures as they fight, and slap the lazy ones.",
-    "praise": "The Lord of Merrimoor is dead, and his moustache with him. The realm is yours."
+    "praise": "The Lord of Merrimoor is beaten, and his moustache with him. The realm is yours."
    }
   ],
   "lord": {
