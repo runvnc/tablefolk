@@ -10,6 +10,7 @@ skill (internals); `git log` has every commit.
   package can now say who must act at once (`window.tablefolkPressing`; the Keeper's staff in a raid).
 - The Keeper: an offer to a prisoner counts as a bribe whatever is offered ("you can have a pie"), not only gold.
 - The Keeper: the marking bar no longer covers the icons of a two-row button bar; the report card counts buckets, not slaps.
+- The Keeper: the Headmaster's report card always gives the grade and ends on a whole sentence (it broke off mid-word).
 - The Keeper: the Adventurer pane is not offered where the player has no body; names read "Sir Pleasance", not `sir_pleasance1`.
 
 - Keeper, from playing it through with Gemma 4 E2B: a power used during a raid no longer stands the fight still for up to a minute

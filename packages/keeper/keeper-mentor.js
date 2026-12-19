@@ -210,8 +210,11 @@ export function createMentor(ctx) {
     if (t && !open) say(t, { quiet: true });
   }
   async function reportCard(st) {
-    const t = await speak(`The apprentice has just passed the practical examination: the Inspector from ${realm}, the school for heroes, is beaten. Their record: ${st.summary}. Gold dug: ${st.goldDug}. Creatures that came: ${st.arrived}; left in disgust: ${st.left}. Heroes struck down: ${st.heroesDown}. Pay days paid: ${st.paid}, missed: ${st.missed}. Buckets of cold water thrown: ${st.slaps}.\nWrite the apprentice's report card: a letter grade (A to F, be honest) and three short sentences of verdict, in character.`, 170, 20000);
-    return t || `Grade: ${st.missed ? 'C' : st.left ? 'B' : 'A'}. You have beaten ${realm || 'them'}, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes sent home in a sack. Adequate.`;
+    const grade = st.missed ? 'C' : st.left ? 'B' : 'A';
+    const t = await speak(`The apprentice has just passed the practical examination: the Inspector from ${realm}, the school for heroes, is beaten. Their record: ${st.summary}. Gold dug: ${st.goldDug}. Creatures that came: ${st.arrived}; left in disgust: ${st.left}. Heroes struck down: ${st.heroesDown}. Pay days paid: ${st.paid}, missed: ${st.missed}. Buckets of cold water thrown: ${st.slaps}.\nWrite the verdict on the apprentice's report card, in character: the grade is ${grade}. Three short sentences, under 60 words in all, each about something in the record.`, 170, 20000);
+    // (a small model runs on: only whole sentences, three or four of them, and the grade is the code's, said first)
+    const whole = (String(t || '').replace(/^\W*(grade\W+[a-f][+-]?(?![a-z])|[a-f][+-]?(?=[.:]))[\s.,:*]*/i, '').match(/[^.!?…]+(?:…|\.\.\.)?[^.!?]*[.!?]+["'”]?/g) || []).slice(0, 4).join('').trim();
+    return whole ? `Grade: ${grade}. ${whole}` : `Grade: ${grade}. You have beaten ${realm || 'them'}, apprentice. ${st.missed ? 'You stiffed your creatures on pay day; they will remember.' : 'You paid your servants, which is either wisdom or weakness.'} ${st.heroesDown} heroes sent home in a sack. Adequate.`;
   }
   function start(scn) {
     mount();
