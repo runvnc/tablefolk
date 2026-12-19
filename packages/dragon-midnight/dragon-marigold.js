@@ -1,0 +1,74 @@
+// dragon-marigold.js -- Marigold's body: he walks his own way (not the engine's routes, which know only squares):
+// along fixed open ground, turning slowly, his feet keeping pace with the ground. And what he does with his head.
+import { ARENA } from './dragon-core.js';
+const WALK = 1.05, TURN = 1.15;            // cells and radians a second: an old animal, seven and a half squares long
+const CLIP_PACE = 1.15;                    // cells a second his walk clip covers at normal speed (measured; see MEASURED in README.md)
+
+export function createMarigold(api, { things, sound }) {
+  const W = window, B = api.BABYLON, g = () => api.state.characters.find(c => c.id === 'marigold');
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let path = null, yaw = 0, want = null, token = 0, obs = null, hidden = true, foot = null, speed = WALK, sink = 0, sinkTo = 0, stepAt = 0, still = false, patience = 4, glow = null, arrive = null, stats = { walked: 0, secs: 0 };
+  const pos = () => { const d = g(); return d ? (d.logicalPos || d.root.position) : { x: 0, z: 30 }; };
+  const clip = (n, loop = true) => { const d = g(); if (!d) return; try { W.tablefolkBodies?.playClip(d, n, { loop }); d.rigMode = 'dm_' + n; d.anim = 'dm'; } catch {} };
+  const idle = () => clip(patience <= 1 ? 'Idle_2' : 'Idle');
+  function place(x, z, y) { const d = g(); if (!d) return; delete d.turnMove; W.setCharacterLogicalPosition(d, new B.Vector3(x, 0, z)); if (y != null) { yaw = y; d.root.rotation.y = y; } }
+  function hide() { const d = g(); if (!d) return; foot ||= d.footHalf; d.footHalf = null; hidden = true; path = null; want = null; d._gone = true; d.root.setEnabled(false); place(-18, 14, 0); still = false; }
+  function show(x, z, y) { const d = g(); if (!d) return; hidden = false; d._gone = false; d.footHalf = foot; place(x, z, y); d.root.setEnabled(true); sink = sinkTo = 0; idle(); }
+  const yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  const diff = (a, b) => { const d = a - b; return Math.atan2(Math.sin(d), Math.cos(d)); };
+  function frame() {
+    const d = g(); if (!d || hidden) return; const dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000), p = pos();
+    sink += (sinkTo - sink) * Math.min(1, dt * 1.6);
+    if (path) {
+      const to = path[0], l = Math.hypot(to.x - p.x, to.z - p.z), dy = diff(yawTo(p, to), yaw);
+      if (l < .18) { path.shift(); if (!path.length) { path = null; still = true; idle(); const a = arrive; arrive = null; a?.(); } }
+      else {
+        yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt * (speed > 1.6 ? 1.6 : 1));
+        const v = speed * Math.max(.12, Math.cos(Math.min(1.45, Math.abs(dy)))), step = Math.min(l, v * dt), off = Math.min(Math.abs(dy), .9) * Math.sign(dy);
+        // forward along the body, bending toward the target (he never slides sideways more than a little)
+        const a = yaw + off * .5; let x = p.x - Math.sin(a) * step, z = p.z - Math.cos(a) * step;
+        if (Math.abs(dy) < .25) { x = p.x + (to.x - p.x) / l * step; z = p.z + (to.z - p.z) / l * step; }
+        W.setCharacterLogicalPosition(d, new B.Vector3(x, 0, z)); stats.walked += step; stats.secs += dt;
+        if (d.rigMode !== 'dm_Walk') clip('Walk'); const ag = d.activeRigAnim || (d.owned?.groups || []).find(a2 => a2.isPlaying); if (ag) ag.speedRatio = Math.max(.45, v / CLIP_PACE);
+        stepAt -= dt * v; if (stepAt <= 0) { stepAt = .95; const me = api.state.playerAvatar, q = me ? (me.logicalPos || me.root.position) : p; sound.thump(Math.max(.15, 1 - Math.hypot(q.x - p.x, q.z - p.z) / 26)); shake(Math.hypot(q.x - p.x, q.z - p.z)); }
+      }
+    } else if (want != null) { const dy = diff(want, yaw); if (Math.abs(dy) > .02) yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt); }
+    d.root.rotation.y = yaw; d._faceAt = null; d.root.position.y = (api.state.terrainTopY ?? 0) - sink;
+  }
+  function shake(far) { if (far > 14) return; const c = api.state.camera; if (!c || W.state?.firstPerson) return; const k = (1 - far / 14) * .05, t0 = performance.now(); const o = api.scene.onBeforeRenderObservable.add(() => { const t = (performance.now() - t0) / 260; if (t >= 1) { c.targetScreenOffset.y = 0; api.scene.onBeforeRenderObservable.remove(o); return; } c.targetScreenOffset.y = Math.sin(t * 18) * k * (1 - t); }); }
+  // smoke, a growl, a glow between the teeth: his patience, without a meter
+  const mood = () => { if (hidden) return; const want2 = patience <= 1 ? 2.6 : patience === 2 ? 1 : 0; if (want2 && !glow) glow = api.light(pos().x, pos().z, { y: 2.4, color: [1, .45, .12], intensity: want2, range: 7 }); if (glow) { glow.intensity = want2 * (.8 + Math.random() * .4); const p = pos(); glow.position.set(p.x - Math.sin(yaw) * 3, 2.4, p.z - Math.cos(yaw) * 3); } };
+  const moodT = api.every(160, mood);
+  function walk(x, z, near = .2, v = WALK) {
+    const t = ++token; speed = v; still = false; sinkTo = 0; want = null; const p = pos();
+    // not through his own length: a short way to a point beside him is walked as a turn on the spot
+    if (Math.hypot(x - p.x, z - p.z) <= Math.max(near, .25)) { still = true; return Promise.resolve(true); }
+    x = Math.max(ARENA.x0, Math.min(ARENA.x1, x)); z = Math.max(ARENA.z0, Math.min(ARENA.z1, z));
+    const l = Math.hypot(x - p.x, z - p.z), k = Math.max(0, l - near) / l; path = [{ x: p.x + (x - p.x) * k, z: p.z + (z - p.z) * k }];
+    return new Promise(r => { arrive = () => r(true); setTimeout(() => { if (token === t && path) { const q = path.at(-1); place(q.x, q.z); path = null; still = true; idle(); r(false); } }, l / v * 1000 + 9000); const iv = setInterval(() => { if (token !== t) { clearInterval(iv); r(false); } else if (!path) clearInterval(iv); }, 200); });
+  }
+  const face = p => { want = yawTo(pos(), p); };
+  const api2 = {
+    hide, walk, face, stats, onWords: null,
+    get pos() { const p = pos(); return { x: p.x, z: p.z }; }, get still() { return still && !hidden; }, get there() { return hidden ? 0 : 16 - pos().z; },
+    get patience() { return patience; }, set patience(v) { patience = v; },
+    hear(text) { const f = this.onWords || api2.onWords; if (f) f(text); },
+    wait: ms => sleep(ms),
+    async look(ms) { still = true; clip('Idle_2_HeadLow'); await sleep(ms); },
+    async eat() { still = true; clip('Eating'); await sleep(4600); idle(); },
+    hit() { clip('Idle_HitReact_Left', false); setTimeout(() => { if (!path && still) idle(); }, 1300); },
+    breathe() { const d = g(); if (!d) return; d._breathAt = 0; d.dir = new B.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); sound.roar(); try { W.tablefolkSpells?.cast(d, 'firebreath', ''); } catch (e) { console.warn('[dragon] breath', e); } clip('Attack', false); },
+    async enter() { show(0, 15, 0); await walk(0, 10.5); sound.growl(); },
+    // the first evening: he is already past the gate when the window goes dark
+    enterOpening() { show(1, 11, 0); walk(3, 6, .3, 1.5).then(() => walk(5.6, 0, .3, 1.25)).then(() => { want = -Math.PI / 2; sinkTo = .95; }); },
+    async atWindow() { const t0 = performance.now(); while (performance.now() - t0 < 14000 && !(still && !path && Math.hypot(pos().x - 5.6, pos().z) < .6)) await sleep(120); want = -Math.PI / 2; sinkTo = .95; clip('Idle_2_HeadLow'); await sleep(900); },
+    async toPlayer(where) { const p = where(), me = pos(), l = Math.hypot(p.x - me.x, p.z - me.z); if (W.state?.firstPerson && hidden === false && l < 9) { face(p); return; } const inG = p.x > 9 && p.z > -3 && p.z < 7; if (inG) { await walk(5, 1, .3); want = -Math.PI / 2; } else if (l > 5.2) { await walk(p.x, p.z, 4.6); } face(where()); clip('Idle_2_HeadLow'); await sleep(600); },
+    take() { clip('Eating', false); things.held(g()); }, rest() { clip('Idle_2_HeadLow'); sinkTo = .5; },
+    die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
+    leave() { patience = 4; walk(0, 15, .3, 1.3).then(() => hide()); }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
+    dispose() { token++; if (obs) api.scene.onBeforeRenderObservable.remove(obs); hiddenGlow(); },
+  };
+  const hiddenGlow = () => { try { glow?.dispose(); } catch {} glow = null; };
+  obs = api.scene.onBeforeRenderObservable.add(frame);
+  return api2;
+}

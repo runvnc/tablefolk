@@ -17,6 +17,7 @@ fill(-2, 2, 6, 15, ':')                       # the south road, five squares wid
 fill(-1, 1, -9, 5, ':'); fill(2, 8, 3, 4, ':'); fill(-2, -9, 4, 5, ':')
 # the Patient Goose: the taproom, and the back room behind it
 room(9, 18, -7, 7, '='); fill(10, 17, -3, -3, '#'); put(15, -3, '+'); put(9, 4, '+')
+fill(9, 9, -1, 1, '=')                       # the Goose's big front window: three squares open over a low sill (he looks in here)
 # Hodge's smithy (open to the green: he looks in there)
 room(-17, -10, 0, 8, '^'); fill(-10, -10, 3, 5, '^')
 # the watch house
@@ -27,6 +28,7 @@ trees = [(19, 13), (15, 14), (12, 12), (8, 13), (-8, 13), (-12, 12), (-15, 14), 
 for x, z in trees: put(x, z, '%')
 O = lambda t, x, z, **k: {"type": t, "x": x, "z": z, **k}
 objects = [
+    O("fence", 9, 0, ry=1.5708), O("fence", 9, 1, ry=1.5708), O("fence", 9, -1, ry=1.5708),
     O("well", -6, 7), O("statue", 0, -12), O("bell_tower", -5, -12),
     O("table", 13, 1), O("bench", 13, 2), O("table", 13, 5), O("bench", 13, 4), O("campfire", 17, 2),
     O("barrel", 17, -2), O("barrel", 16, -2), O("bookcase", 11, -2),
