@@ -13,6 +13,7 @@
 #   play-box.sh status
 # Keys: VASTAI_API_KEY from .env. Only OPENROUTER_API_KEY goes to the box (its .env), nothing else.
 # The browser's own OpenRouter key is set by the test itself (tfOwnModel, see play-or.mjs).
+# PLAYBOX_GEO=ES,DE looks in other countries (default US,CA); PLAYBOX_NOKEY=1 sends no key to the box.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd); HERE=$ROOT/tools/cloud-gpu
 # PLAYBOX=<name> keeps a second box apart (its own state); PLAYBOX_QUERY, PLAYBOX_DISK pick a bigger one
@@ -35,7 +36,7 @@ up)
   HOURS=${2:-4}
   [ -n "$(ID)" ] && { echo "a box is already up: $(ID) (play-box.sh down first)"; exit 1; }
   Q=${PLAYBOX_QUERY:-'gpu_ram>=8 cpu_ram>=15 cpu_cores_effective>=6 inet_down>300 gpu_name in [RTX_3060,RTX_3060_Ti,RTX_3070,RTX_3080,RTX_4060,RTX_4060_Ti,RTX_4070]'}
-  OFFER=$(vast search offers "num_gpus=1 reliability>0.98 rentable=true direct_port_count>=2 cuda_vers>=12.4 geolocation in [US,CA] $Q" -o dph+ --raw | python3 -c "import json,sys;d=json.load(sys.stdin);print(d[0]['id'],d[0]['gpu_name'].replace(' ','_'),round(d[0]['dph_total'],3))")
+  OFFER=$(vast search offers "num_gpus=1 reliability>0.98 rentable=true direct_port_count>=2 cuda_vers>=12.4 geolocation in [${PLAYBOX_GEO:-US,CA}] $Q" -o dph+ --raw | python3 -c "import json,sys;d=json.load(sys.stdin);print(d[0]['id'],d[0]['gpu_name'].replace(' ','_'),round(d[0]['dph_total'],3))")
   read -r OID GPU PRICE <<< "$OFFER"; echo "offer $OID $GPU \$$PRICE/h"
   NEW=$(vast create instance "$OID" --image vastai/linux-desktop:cuda-12.9-ubuntu24.04-2026-02-05 --env '-e NVIDIA_DRIVER_CAPABILITIES=all' --disk ${PLAYBOX_DISK:-30} --ssh --direct --label tablefolk-play${PLAYBOX:+-$PLAYBOX} --raw | python3 -c "import json,sys;print(json.load(sys.stdin)['new_contract'])")
   [ -z "$NEW" ] && { echo "create failed"; exit 1; }
@@ -60,7 +61,7 @@ sync)
   remote 'command -v rsync >/dev/null || (apt-get install -y -qq rsync >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y -qq rsync >/dev/null))'
   (cd "$ROOT" && git ls-files -co --exclude-standard | grep -v '^tools/browser-test/tmp/' > "$STATE/files")
   rsync -az --checksum --files-from="$STATE/files" -e "ssh ${SSHO[*]} -p $P" "$ROOT/" root@"$H":/root/tablefolk/ && echo "synced $(wc -l < "$STATE/files") files"
-  printf 'OPENROUTER_API_KEY=%s\n' "$(envval OPENROUTER_API_KEY)" | remote 'cat > /root/tablefolk/.env; chmod 600 /root/tablefolk/.env'
+  [ -z "${PLAYBOX_NOKEY:-}" ] && printf 'OPENROUTER_API_KEY=%s\n' "$(envval OPENROUTER_API_KEY)" | remote 'cat > /root/tablefolk/.env; chmod 600 /root/tablefolk/.env'
   remote 'cd /root/tablefolk; P=$(ss -ltnp | grep ":8000 " | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2); [ -n "$P" ] && kill $P; sleep 1; BREEZE_AUTOSTART=0 setsid -f /root/.bun/bin/bun server/server.js 8000 > /root/server.log 2>&1 < /dev/null; sleep 3; curl -s -o /dev/null -w "server %{http_code}\n" localhost:8000/app/; curl -s localhost:9223/json/version | grep -c Browser | sed "s/^/chrome /"'
   ;;
 tunnel)
