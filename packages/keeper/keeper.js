@@ -389,7 +389,12 @@ export default function (api) {
       // beds (two squares long) down every other column, the row between free
       // (a column that would shut a way through is left out, and the beds stand closer instead)
       const want = Math.max(Math.ceil((x1 - x0 + 1) / 2) * Math.max(1, Math.floor((z1 - z0 + 1) / 3)), Math.floor(cells.length / 4.5)), cols = []; for (let x = x0; x <= x1; x += 2) cols.push(x); for (let x = x0 + 1; x <= x1; x += 2) cols.push(x);
-      for (const x of cols) for (let z = z0 + 1; z <= z1 - 1 && beds < want; z += 3) { const foot = [-1, 0, 1].map(d => ({ x, z: z + d })); if (foot.every(c => has(c.x, c.z) && open(c.x, c.z)) && !seals(foot) && put('bed', x, z, {})) beds++; }
+      // (every bed keeps an open square beside it, to get in by)
+      const feet = [], free = (foot, off) => foot.some(c => N4.some(([dx, dz]) => open(c.x + dx, c.z + dz) && !off.has(key(c.x + dx, c.z + dz))));
+      const bed = (x, z, side) => { const foot = [-1, 0, 1].map(d => side ? { x: x + d, z } : { x, z: z + d }), off = new Set([...feet, foot].flat().map(c => key(c.x, c.z))); if (foot.every(c => has(c.x, c.z) && open(c.x, c.z)) && !seals(foot) && [...feet, foot].every(f => free(f, off)) && put('bed', x, z, side ? { ry: Math.PI / 2 } : {})) { feet.push(foot); beds++; } };
+      for (const x of cols) for (let z = z0 + 1; z <= z1 - 1 && beds < want; z += 3) bed(x, z);
+      // (too few that way, as in a shallow room with a door at its end: across the room as well. A promise of two beds gave one, 2026-12-19)
+      for (let z = z0; z <= z1; z++) for (let x = x0 + 1; x <= x1 - 1 && beds < want; x++) bed(x, z, true);
       if (!beds) for (const c of cells.slice(0, 1)) if (put('hay', c.x, c.z, {})) beds++;
     }
     if (kind === 'hatchery') { for (const c of odd) put(pick(['carrot_crate', 'apple_barrel']), c.x, c.z, {}); hatch.set(id, { food: Math.max(2, Math.floor(cells.length / 2)), max: Math.max(2, Math.floor(cells.length / 2)), grow: 0 }); }

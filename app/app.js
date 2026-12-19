@@ -4455,7 +4455,7 @@ function emote(g,name,loop=false){
   const NEAR={smile:'laugh',grin:'laugh',giggle:'laugh',chuckle:'laugh',happy:'cheer',celebrate:'cheer',nod:'bow',greet:'wave',hello:'wave',bye:'wave',applaud:'clap',rest:'sit',yawn:'sleep',tired:'sleep',curtsy:'bow',inspect:'read',examine:'read',browse:'read',study:'read',scan:'read',point:'reach',touch:'reach',poke:'reach',glance:'look',peer:'look',gaze:'look'};
   if(!valid.includes(name)) name=NEAR[name]||name;
   // "frown" -> "(grub frowns)"; longer words as they are ("(grub: deep in thought)")
-  if(!valid.includes(name)){ const v=/^[a-z]+$/.test(name)?(/(s|sh|ch|x)$/.test(name)?(/s$/.test(name)?name:name+'es'):name+'s'):null; emitBadge(g,name); log(g.id+' '+(v||name)); return say(g,v?`(${g.id.replace(/_/g," ")} ${v})`:`(${g.id.replace(/_/g," ")}: ${name})`,false); }
+  if(!valid.includes(name)){ const v=/^[a-z]+$/.test(name)?(/(s|sh|ch|x)$/.test(name)?(/s$/.test(name)?name:name+'es'):name+'s'):null; emitBadge(g,name); log(g.id+' '+(v||name)); const nm=window.tablefolkNameOf?.(g.id)||g.id.replace(/_/g,' '); return say(g,v?`(${nm} ${v})`:`(${nm}: ${name})`,false); }
   log(g.id+' emotes: '+name);
   emitBadge(g,name);
   if(g._emoteTimeout) clearTimeout(g._emoteTimeout);
