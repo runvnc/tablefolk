@@ -44,6 +44,6 @@ export function createCamera({ api, busy = () => false, bounds }) {
   const rose = document.getElementById('compassHud');
   if (rose) { rose.style.pointerEvents = 'auto'; rose.style.cursor = 'pointer'; rose.title = 'Turn the view back to north'; listen(rose, 'click', e => { e.stopPropagation(); north(); }); off.push(() => { rose.style.pointerEvents = rose.style.cursor = rose.title = ''; }); }
   hint = document.createElement('div'); hint.id = 'kCamHint'; hint.innerHTML = '<b>Drag</b> to slide · <b>right-drag</b> to turn<br><b>wheel</b> to zoom · or <b>W A S D</b>'; hint.style.cssText = 'position:fixed;right:18px;top:146px;z-index:30;pointer-events:none;padding:6px 10px;border-radius:9px;background:rgba(20,13,9,.82);border:1px solid #7a5f38;color:#f3dca8;font:12px/1.5 system-ui;text-align:right';
-  document.body.appendChild(hint);
+  document.body.appendChild(hint); const bye = setTimeout(() => { hint?.remove(); hint = null; }, 240000); off.push(() => clearTimeout(bye));
   return { north, used: () => used, dispose() { for (const f of off) f(); cancelAnimationFrame(raf); hint?.remove(); hint = null; } };
 }

@@ -136,13 +136,16 @@ export function readOrder(text, { places = [] } = {}) {
   // what is asked of their feet or eyes, not their picks: keeper-promise.js reads it
   if (/^(?:\W|please |now |and |ok(?:ay)? |hey |you |can you |could you |just )*(?:go (?:and |to |over |back |stand|wait|sit|hide)(?!.*\b(?:dig|tunnel|mine|open|clear|build|make|break|bash|smash|cut|gold|connect|knock|carve)\b)|stand|wait|sit|sleep|rest|guard|watch|protect|defend|patrol|follow|hide|run (?:to|away)|come|stay|keep (?:an eye|watch|quiet|guard)|look (?:after|at|out)|(?:take|have) a (?:break|rest|nap|seat|look|bath|walk)|eat|fight|attack|carry|deliver)\b/.test(t) && !/\b(?:room|somewhere)\b/.test(t)) return none;
   const asks = !wh && (ASKS.test(t) || parts.some(x => ASKS.test(x))), question = wh || /\?\s*$/.test(t) && !/\b(can|could|would|will|wld|cud) (you|u|ya|one of|someone|somebody|we)\b|\bhow about\b|\bwhat about\b|\bwhy (don'?t|not)\b|\bany chance\b|\bmind\b|\blet'?s\b|\bplease\b/.test(t), tells = parts.every(x => TELLS.test(x)) || parts.length < 3 && TELLS.test(t);
-  const size = sizeOf(t), noSize = t.replace(/\b\d{1,2}\s*(?:x|by|×|\*)\s*\d{1,2}\b/g, m => '#'.repeat(m.length));
+  let size = sizeOf(t); const noSize = t.replace(/\b\d{1,2}\s*(?:x|by|×|\*)\s*\d{1,2}\b/g, m => '#'.repeat(m.length));
   // two goes at what is named: first everything, to find the landmarks (after a preposition); then, with the landmarks' words
   // blanked out, what is to be made
   const first = settle(mentions(noSize, places));
   const isAnchor = m => ANCHOR.test(noSize.slice(0, m.i)) && !(m.room && !m.place && /\b(?:to|for|and|into|as)\s+(?:(?:a|an|some|one|more)\s+)?$/.test(noSize.slice(0, m.i)));
   const anchors = first.filter(m => (m.place || m.room) && (!m.purpose) && isAnchor(m));
   let rest = noSize; for (const m of anchors) rest = rest.slice(0, m.i) + '_'.repeat(m.len) + rest.slice(m.i + m.len);
+  const dig0 = DIG2.test(rest) && !ROOM_NOUN.test(rest);
+  if (size && !/\d/.test(t)) size = sizeOf(rest);   // ("over in that big cave": the cave is big, not the room)
+  if (size?.w === 2 && !/\d/.test(t) && !dig0) size = null;   // ("a little cafe": under nine squares a room draws nobody)
   const gold = GOLD2.test(rest);
   const left = settle(mentions(rest, places).filter(m => m.room)).filter(m => !/_/.test(m.text));
   const named = left.filter(m => !m.purpose), purposes = left.filter(m => m.purpose);

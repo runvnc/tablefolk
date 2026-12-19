@@ -91,7 +91,7 @@ export function createJobs(ctx) {
   }
   async function back(a) {
     if (!active || app || busy) return; busy = true;
-    try { const old = byId(a.id), g = old && !R.get(a.id) ? old : await spawnBody(a.kind, a.id); if (!g) return; app = { ...a, id: g.id, over: false, until: gm() + Math.max(120, a.left || 0) }; showCard(); } finally { busy = false; }
+    try { const old = byId(a.id), g = old && !R.get(a.id) ? old : await spawnBody(a.kind, null, a.id); if (!g) return; app = { ...a, id: g.id, over: false, until: gm() + Math.max(120, a.left || 0) }; showCard(); } finally { busy = false; }
   }
   // what it says: the model's words when they agree with what was decided, else code's
   async function speak(g, a, r, words) {

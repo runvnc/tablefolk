@@ -96,7 +96,7 @@
     ['plan-core.js?v=20261127f'],
     ['orders-core.js?v=20261219b'],
     ['weather.js?v=20261127b'],
-    ['powers.js?v=20261219e'],
+    ['powers.js?v=20261219f'],
     ['designate.js?v=20261219g'],
     ['orders.js?v=20261219a'],
     ['decider.js?v=20261210d'],

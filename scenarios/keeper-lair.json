@@ -428,7 +428,7 @@
        "adventurer",
        "knight"
       ],
-      "hp": 20,
+      "hp": 16,
       "announce": "Prize pupils of St Merrimoor's are through the front gate! They march on your furnace.",
       "names": [
        "prudence_pike",
@@ -442,7 +442,7 @@
     "goal": "Drive off the heroes ({heroesDown} struck down)",
     "done": "heroesDown >= 2 || heroesDown >= 1 && heroes == 0",
     "hint": "Ring 🔔 Assembly on a square between the portal and the furnace: every creature gathers there and fights. ✚ Heal keeps them standing.",
-    "praise": "Two heroes fewer. St Merrimoor's will write to your parents."
+    "praise": "Quiet again. St Merrimoor's will write to your parents."
    },
    {
     "id": "question",

@@ -59,7 +59,9 @@ export default function (api) {
   const words = g => brainUsable() && aboveRails(g);
   // can the brain read orders against a map? the brain's own level (the player's setting, else Auto's), not the kobolds':
   // their group is on rails on purpose (code digs and hauls), and that kept a strong model from ever reading an order
-  const brainReads = () => { try { if (!brainUsable()) return false; const A = W.tablefolkAgency, set = A?.setting?.(); if (set && set !== 'auto') return set !== 'rails'; return (A?.brainDefault?.()?.level || 'rails') !== 'rails'; } catch { return false; } };
+  const brainReads = () => { try { if (!brainUsable()) return false; const A = W.tablefolkAgency, set = A?.setting?.(); if (set && set !== 'auto') return set !== 'rails'; if ((A?.brainDefault?.()?.level || 'rails') === 'rails') return false;
+    // (and it must do what it says: a small one promised and gave no work, and cost two seconds before code read the order, 2026-12-19)
+    const act = A?.acting?.(); return act == null || act === 'middle' || act === 'strong'; } catch { return false; } };
   const isImp = g => !!g && (g._keeperImp || /^keeper_imp$/.test(J()?.jobOf?.(g)?.id || ''));
   const creature = g => g && R.get(g.id);
   const kobolds = () => api.state.characters.filter(c => !c.defeated && isImp(c));
@@ -851,11 +853,11 @@ export default function (api) {
   let arrivalSoon = false, lastArrival = -1e9;
   // one at a time (two spawns at once took the same name: two characters with one id)
   let arriving = Promise.resolve();
-  function arrive(kind, at = null) { const r = arriving.then(() => arriveNow(kind, at)); arriving = r.catch(() => null); return r; }
+  function arrive(kind, at = null, own = null) { const r = arriving.then(() => arriveNow(kind, at, own)); arriving = r.catch(() => null); return r; }
   const met = new Set();
-  async function spawnBody(kind, at = null) {
+  async function spawnBody(kind, at = null, own = null) {   // (own: the name it has already)
     const K0 = KINDS[kind], p = at || portal(), c = api.freeCell(p.x, p.z, 2) || p;
-    const free = (NAMES[kind] || []).filter(n => !byId(n) && !R.get(n)), name = free.find(n => !met.has(n)) || free[0] || kind; met.add(name);   // (another applicant, another name)
+    const free = (NAMES[kind] || []).filter(n => !byId(n) && !R.get(n)), name = own && !byId(own) && !R.get(own) ? own : free.find(n => !met.has(n)) || free[0] || kind; met.add(name);   // (another applicant, another name)
     return api.spawn(name, K0.body, c.x, c.z, { hostile: false, job: 'keeper_creature', hp: K0.hp, style: K0.label, personality: `${name.replace(/^\w/, x => x.toUpperCase())}, ${PERSON[kind]}`, items: WEAPON[kind] ? [WEAPON[kind]] : [] });
   }
   // on the staff: straight from the portal, or hired at an interview (terms: keeper-core.js add)
@@ -870,12 +872,12 @@ export default function (api) {
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'arrived', id: g.id, kind } }));
     B()?.render?.();
   }
-  async function arriveNow(kind, at) {
-    const K0 = KINDS[kind], g = await spawnBody(kind, at); if (!g) return null;
+  async function arriveNow(kind, at, own) {
+    const K0 = KINDS[kind], g = await spawnBody(kind, at, own); if (!g) return null;
     join(g, kind);
     burst(posOf(g).x, posOf(g).z, [.7, .4, 1], 160, 1200); api.sound('keeper_arrive', g);
     const why = K0.wants ? `drawn by your ${ROOM[K0.wants].label}` : 'from detention or lost property';
-    narrate(`${g.id.replace(/^\w/, x => x.toUpperCase())} the ${K0.label} comes through the portal, ${why}.`);
+    narrate(K0.wants ? `${called(g)} the ${K0.label} comes through the portal, ${why}.` : `${called(g)} joins your staff, ${why}.`);
     return g;
   }
   // found by a notice (the scenario's "keeper": { "adverts": true })
@@ -1187,8 +1189,8 @@ export default function (api) {
     const at = { x: e?.x ?? posOf(g).x, z: e?.z ?? posOf(g).z };
     try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== g.id); }); } catch {}
     despawn(g);
-    const n = await arrive(kind, at);
-    if (kind === 'renegade') { tally.converts++; narrate(`${called(g)} swears to serve you, and is now ${n ? title(n) : 'a renegade'}.`); }
+    const n = await arrive(kind, at, kind === 'renegade' && !/\d$/.test(g.id) ? g.id : null);
+    if (kind === 'renegade') { tally.converts++; narrate(`${called(g)} swears to serve you${n && n.id !== g.id ? `, and is now ${title(n)}` : ''}.`); }
     else { tally.ghosts++; narrate(`${called(g)} has had quite enough of the Tickle Desk, and gives up the ghost. ${n ? called(n) : 'A ghost'} drifts out to haunt your halls.`); }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: kind === 'renegade' ? 'converted' : 'died', id: g.id, text: kind === 'renegade' ? `the hero ${g.id} changed sides in detention` : `the hero ${g.id} gave up on the Tickle Desk and came back as a ghost` } }));
   }
@@ -1417,7 +1419,7 @@ export default function (api) {
       if (made.length) followUps.push({ dig: made[0].id, room: r.room, text: r.text });
       else made.push(D.add({ kind: r.room.kind, cells: r.room.cells, priority: 4, by: 'player', text: r.text }));
     }
-    const rec = { ids: made.map(d => d.id), kind: r.room?.kind || 'dig', cells: (r.room ? r.room.cells : r.dig).slice(), text: r.text, who };
+    const rec = { ids: made.map(d => d.id), kind: r.room?.kind || 'dig', cells: (r.room ? r.room.cells : r.dig).slice(), text: r.text, who, at: performance.now() };
     orders.push(rec); if (orders.length > 8) orders.shift();
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'order', text, intent, by, made: rec.ids } }));
     return { ...r, intent, by, made, rec };
@@ -1607,7 +1609,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       else made.push(D.add({ kind: r.room.kind, cells: r.room.cells, priority: 4, by: 'player', text: `a ${ROOM[r.room.kind].label}` }));
     }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'order', text, intent: { act: 'model' }, by: 'model', made: made.map(d => d.id) } }));
-    const rec = { ids: made.map(d => d.id), kind: r.room?.kind || 'dig', cells: (r.room ? r.room.cells : r.dig).slice(), text: label, who: g?.id || null }; orders.push(rec); if (orders.length > 8) orders.shift();
+    const rec = { ids: made.map(d => d.id), kind: r.room?.kind || 'dig', cells: (r.room ? r.room.cells : r.dig).slice(), text: label, who: g?.id || null, at: performance.now() }; orders.push(rec); if (orders.length > 8) orders.shift();
     return { text: label, made, rec, cost: r.room ? (COST[r.room.kind] || 0) * r.room.cells.length : 0, room: r.room };
   }
   const D2 = () => W.tablefolkDesignate;
@@ -1652,14 +1654,14 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       let d; try { d = D.add({ kind: 'dig', cells: here.cells, priority: 5, by: 'player', text: here.text, who: [g.id] }); } catch (e) { tell(g, `Can't, boss: ${e.message || e}.`); return { error: String(e) }; }
       // it drops what it was doing and takes this one now
       try { D.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
-      const rec = { ids: [d.id], kind: 'dig', cells: here.cells, text: here.text, who: g.id }; orders.push(rec);
+      const rec = { ids: [d.id], kind: 'dig', cells: here.cells, text: here.text, who: g.id, at: performance.now() }; orders.push(rec);
       tell(g, pick(['Right here, boss. Picks out!', 'This wall it is, boss.', 'Digging right here, boss!', 'As you say: this rock goes.']), [{ label: '↩ Take it back', run: () => undo(g, rec) }]);
       W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'order', text, intent: { act: 'here' }, by: 'code', made: [d.id] } }));
       return { ...here, made: [d] };
     }
     const r = await readOrder(text);
     if (!r.work) return chatWith(g, text);
-    if (!r.intent) return askBack(g, text, r);
+    if (!r.intent || r.why === 'where' && r.said) return askBack(g, text, r);
     if (!r.sure) return propose(g, text, r.intent, r.by);
     return doOrder(g, text, r.intent, r.by);
   }
@@ -1769,7 +1771,8 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     if (jobs.is(g)) { d.claimed = true; jobs.hear(g, d.text).catch(err => console.warn('[keeper] interview', err)); return; }
     const words = g && isImp(g) ? withoutName(g, d.text) : d.text;
     if (g && isImp(g) && !g.defeated) {
-      if (UNDO.test(words) && (orders.length || pending.has(g.id))) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
+      const recent = orders.at(-1), regret = /^\W*(?:(?:hang on|wait|no|oh|actually|sorry),? )*(?:never ?mind|forget (?:it|that|about it)|scratch that|cancel)\b/i.test(words) && recent && performance.now() - recent.at < 60000;
+      if (UNDO.test(words) || regret || /^\W*(never ?mind|cancel)\b/i.test(words) && pending.has(g.id)) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
       if (answered(g, words)) { d.claimed = true; return; }
     }
     if (g && promises.hear(g, words)) { d.claimed = true; return; }
@@ -1964,7 +1967,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
 #tfPickBar .kp .bar{display:inline-block;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}#tfPickBar .kp .bar span{display:block;height:100%}
 html.keeper-game #powerBar{left:12px;transform:none;bottom:12px;flex-wrap:nowrap;max-width:calc(100vw - 420px);overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
 html.keeper-game #powerBar button{flex:0 0 auto;min-width:48px;padding:3px 4px;font-size:10.5px}
-html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #chatAnswer{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
+html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:138px}html.keeper-game #chatAnswer{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
 html.keeper-game #chatDock .chat-send-row:not(.dev-only){display:flex;flex-wrap:wrap}html.keeper-game #chatDock #chatInput{order:-2;flex:1 1 60%;min-width:0;font-size:14px}html.keeper-game #chatDock #chatSend{order:-1;flex:0 0 62px}html.keeper-game #powerBar button .ic{font-size:17px}
 html.keeper-raid #kMentor .kMsg.now{bottom:auto;top:104px;transform:translateX(-50%) scale(.86);transform-origin:top center}
 .kHp{position:fixed;left:0;top:0;z-index:29;width:44px;height:6px;border-radius:4px;background:#1a0d0a;border:1px solid #0009;box-shadow:0 1px 3px #000a;pointer-events:none;overflow:hidden}.kHp i{display:block;height:100%;background:#69c85a;transition:width .25s}.kHp.foe i{background:#e0503a}
