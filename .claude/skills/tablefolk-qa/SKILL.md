@@ -20,6 +20,7 @@ every edit, `tunnel` for drive.mjs. Reviews cost money: the ledger is `tools/qa/
 | `tools/qa/qa.sh tour.mjs <world> --run=<name> [--only=opening,walk]` | Films the world (opening, idle, orbit, each place, walls, each body, each walk) |
 | `node tools/qa/watch.mjs --run=<name>` | Gemini Helium reviews the clips with no hints; a strip of frames for every finding in `evidence/` |
 | `node tools/qa/sheet.mjs clip.mp4 out.png --at=2.5 --span=1` | Frames of a moment, to look at yourself |
+| `node tools/qa/listen.mjs list.json --blind` | Sound files heard blind by Gemini Helium, three times each. Trust answers that agree; told what a sound is for, it agrees with anything. Not a judge of taste or of the mix in the game |
 | `node tools/qa/drive.mjs …` | Play by mouse, keyboard and screenshots only (its header lists the commands) |
 | `node tools/qa/calibrate.mjs <world>` | Plants known bugs and scores the video reviewer |
 | `node tools/qa/acting-eval.mjs --cdp=<port> --load=<model> --probe` | Does a brain do what it says: 40 requests scored in code (`--selftest` without a model; brains.md, "Acting") |

@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The Keeper's sounds, heard blind by a listening model (`tools/qa/listen.mjs`): the furnace's breath was an explosion, its wheeze a spray
+  can, the bucket of water breaking glass, the pickaxe a faint click. New takes for those, the coins and the blow on the furnace.
 - A creature with words waiting for it no longer stands out a fight: `live.js` gave it no turn until everyone had been quiet a while. A
   package can now say who must act at once (`window.tablefolkPressing`; the Keeper's staff in a raid).
 - The Keeper: an offer to a prisoner counts as a bribe whatever is offered ("you can have a pie"), not only gold.

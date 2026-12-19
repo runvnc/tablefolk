@@ -138,7 +138,9 @@ export const spent = () => fs.existsSync(LEDGER) ? JSON.parse(fs.readFileSync(LE
 const mime = f => /\.mp4$/.test(f) ? 'video/mp4' : /\.png$/.test(f) ? 'image/png' : 'image/jpeg';
 export async function review({ system, text, files = [], schema, tool = 'review', maxTokens = 5000, effort = 'low', model = MODEL }) {
   const L = spent(); if (L.total >= BUDGET) throw new Error(`QA budget spent: $${L.total.toFixed(2)} of $${BUDGET} (tools/qa/work/spend.json)`);
-  const content = [{ type: 'text', text }, ...files.map(f => { const url = `data:${mime(f)};base64,${fs.readFileSync(f).toString('base64')}`; return /mp4/.test(mime(f)) ? { type: 'video_url', video_url: { url } } : { type: 'image_url', image_url: { url } }; })];
+  const content = [{ type: 'text', text }, ...files.map(f => {
+    const url = `data:${mime(f)};base64,${fs.readFileSync(f).toString('base64')}`; if (/\.(mp3|wav)$/.test(f)) return { type: 'input_audio', input_audio: { data: fs.readFileSync(f).toString('base64'), format: f.slice(-3) } };
+    return /mp4/.test(mime(f)) ? { type: 'video_url', video_url: { url } } : { type: 'image_url', image_url: { url } }; })];
   const body = { model, messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }], temperature: 0.2, max_tokens: maxTokens, reasoning: { effort }, usage: { include: true }, ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'review', strict: true, schema } } } : {}) };
   for (let i = 0; ; i++) {
     const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + envKey('OPENROUTER_API_KEY'), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
