@@ -517,6 +517,7 @@ export default function (api) {
     if (inPlace(p, posOf(g).x, posOf(g).z)) return null;
     const c = room.cells.filter(c => W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g)).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)))[0] || room.cells[0];
     const r = await k.goTo(g, s, c.x, c.z, label || 'the ' + room.id); if (r.fail) return { ms: 2500, fail: true };
+    if (r.done && !g.turnMove) k.walkTo(g, c.x, c.z);   // ("there" is within 1.6: one just outside the room stood there for good)
     return { ms: r.ms || 1500 };
   }
   async function eat(g, s) {

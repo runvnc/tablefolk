@@ -211,6 +211,7 @@ export function readTask(text, ctx = {}) {
   let m = t.match(/^(?:tell|ask|order|have|get|make|send) (.+?) (?:to|should|must)\s+(.+)$/) || t.match(/^(?:have|make) (\S+) (.+)$/);
   if (m) { const v = target(m[1], ctx); if (v?.who && !v.kind) return { do: 'cannot', why: 'relay', word: v.who }; }
   if (STOP.test(t)) return { do: 'stop' };
+  t = t.replace(/^(?:(?:don'?t|do not|never) (?:let|allow) (.+?) (?:get |go )?out of (?:your )?sight|(?:don'?t|do not|never) lose sight of (.+)|keep (.+?) in (?:your )?sight)$/, (_, a, b, c) => { const n = a || b || c; return (target(n, ctx)?.place ? 'guard ' : 'follow ') + n; });
   // "you can stop guarding the heart", "no need to guard the heart", "leave the heart alone", "don't guard the heart any more"
   m = t.match(/^(?:stop|quit|cease|no (?:more|need (?:to|for))|there(?:'s| is) no need (?:to|for)|you (?:don'?t|do not) (?:need|have) to|(?:you )?(?:needn'?t)|don'?t (?:bother|need to|have to)(?: to)?|enough(?: of)?|forget about|leave off|give up(?: on)?|no longer)\s+(.+?)(?: any ?(?:more|longer))?$/);
   let neg = !!m, body = m ? m[1].replace(/^(with|the|this)\s+(?=guarding|patrolling|following)/, '') : '';
@@ -237,6 +238,7 @@ export function readTask(text, ctx = {}) {
   if (WORRY.test(t)) { const v = target(t.replace(WORRY, ''), ctx); if (v?.place) t = 'guard ' + (ctx.places.find(p => p.id === v.place)?.id || v.place); }
   // "leave the heart and come train instead"; "go to the portal and see if anyone's coming"
   t = t.replace(/^leave (?:the |my |your )?[\w ]{2,24}? and (?=\w+)/, '').replace(/\s+instead$/, '').replace(/,?\s*(?:and |to )?(?:see|check|find out|tell me|let me know|report back?) (?:if|whether|what|who)\b.*$/, m => t.startsWith(m.trim()) ? m : '');
+  t = t.replace(/^(?:park|plant|plonk|station|post|position|install) yourself\b/, 'stay').replace(/^(?:run|rush|hurry|send|pass) (?=(?:some|the|an?|my) )/, 'bring ').replace(/\bover (?=to )/, '');
   const tm = timing(t); t = tm.t;
   // one thing, then another
   // "do your rounds: lair, hatchery, then the heart": one round of all of them
