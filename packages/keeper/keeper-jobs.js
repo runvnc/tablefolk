@@ -10,13 +10,13 @@ export function createJobs(ctx) {
   const { api, R, gm, portal, byId, spawnBody, hire, attract, roomReady, brainUsable, esc, tally } = ctx, W = window, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
   const ICON = { goblin: '👺', orc: '👹', warlock: '🧙', dwarf: '🧔', gnoll: '🐺', spider: '🕷', mistress: '🧛' };
   let active = false, notice = null, nextAt = 0, app = null, board = null, busy = false, seq = 0, own = false;
-  const cap = s => String(s).replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+  const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w, cap = s => String(s).replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
   const post = text => { notice = H.readNotice(text); drawBoard(); return notice; };
 
   // ---- the notice
   async function pin(text) {
     const n = post(text), mine = ++seq; own = true; tally.notices++; nextAt = gm() + 15;
-    api.sound('pickup'); B()?.pick?.(null); B()?.render?.();
+    api.sound('keeper_pin'); B()?.pick?.(null); B()?.render?.();
     if (app) leaveNow('The notice has changed. I preferred the old one.');
     api.toast(`Notice pinned up. ${roomReady() ? 'Someone will read it soon.' : 'Nobody answers until there is a free bed and a canteen.'}`, roomReady() ? 'success' : 'warn');
     // words code finds nobody in ("someone who enjoys hitting things"): the model says which of our kinds is meant
@@ -50,10 +50,10 @@ export function createJobs(ctx) {
     if (!board || board.plane.isDisposed()) {
       const root = new M.TransformNode('keeper_board', S), wood = new M.StandardMaterial('keeper_board_m', S); wood.diffuseColor = new M.Color3(.3, .19, .1); wood.specularColor = new M.Color3(0, 0, 0); wood.emissiveColor = new M.Color3(.06, .04, .02);
       const box = (w, h, d, x, y, z) => { const b = M.MeshBuilder.CreateBox('keeper_board_w', { width: w, height: h, depth: d }, S); b.parent = root; b.position.set(x, y, z); b.material = wood; return b; };
-      box(.1, 1.5, .1, -.62, .75, 0); box(.1, 1.5, .1, .62, .75, 0); box(1.4, .95, .06, 0, 1.15, 0).rotation.x = -.45;
+      box(.1, 2.1, .1, -.62, 1.05, 0); box(.1, 2.1, .1, .62, 1.05, 0); box(1.4, .95, .06, 0, 1.8, .1).rotation.x = -.45;
       const tex = new M.DynamicTexture('keeper_board_t', { width: 512, height: 320 }, S, true), mat = new M.StandardMaterial('keeper_board_p', S); mat.diffuseTexture = tex; mat.diffuseColor = new M.Color3(.6, .6, .6); mat.specularColor = new M.Color3(0, 0, 0); mat.emissiveColor = new M.Color3(.35, .33, .28); mat.backFaceCulling = false;
-      const plane = M.MeshBuilder.CreatePlane('keeper_board_notice', { width: 1.25, height: .8 }, S); plane.parent = root; plane.rotation.y = Math.PI; plane.rotation.x = .45; plane.position.set(0, 1.17, .05); plane.material = mat;
-      root.position.set(p.x - 2, 0, p.z + 1.6); board = { root, plane, tex, mat, wood };
+      const plane = M.MeshBuilder.CreatePlane('keeper_board_notice', { width: 1.25, height: .8 }, S); plane.parent = root; plane.rotation.y = Math.PI; plane.rotation.x = .45; plane.position.set(0, 1.82, .16); plane.material = mat;
+      root.position.set(p.x - 1.45, 0, p.z - 1.4); board = { root, plane, tex, mat, wood };
     }
     const c = board.tex.getContext(); c.fillStyle = '#d9c79a'; c.fillRect(0, 0, 512, 320); c.strokeStyle = '#8a6f3e'; c.lineWidth = 8; c.strokeRect(6, 6, 500, 308);
     c.fillStyle = '#3a2413'; c.textAlign = 'center'; const t = notice?.text || ''; let size = 46, lines;
@@ -78,7 +78,7 @@ export function createJobs(ctx) {
     try {
       const g = await spawnBody(kind); if (!g) return;
       app = { ...H.makeApplicant(kind, notice), id: g.id, until: gm() + 240, log: [] };
-      ctx.puff(g); api.sound('keeper_arrive', g); api.narrator(`${cap(g.id)}, a ${KINDS[kind].label}, has come about the notice.`);
+      ctx.puff(g); api.sound('keeper_arrive', g); api.narrator(`${cap(g.id)}, ${an(KINDS[kind].label)}, has come about the notice.`);
       W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'applicant', id: g.id, kind } }));
       showCard(); await speak(g, app, { act: 'greet', why: [] }, null);
     } finally { busy = false; }
@@ -88,7 +88,7 @@ export function createJobs(ctx) {
     const mine = a.turn = (a.turn || 0) + 1; let text = null;
     if (brainUsable()) {
       const says = app === a && card?.querySelector('.kSays'); if (says) says.textContent = '…';
-      const out = await ask([{ role: 'system', content: `You are ${cap(a.id)}, a ${KINDS[a.kind].label} at a job interview with an apprentice villain, at the Academy of Malice, a comic boarding school for villains (PG-13). Your boast: "${H.TRAITS[a.trait].boast}". The notice you answered: "${notice.text}". Speak only your own words, one or two short funny sentences, no stage directions. Always write sums of gold in digits.` },
+      const out = await ask([{ role: 'system', content: `You are ${cap(a.id)}, ${an(KINDS[a.kind].label)} at a job interview with an apprentice villain, at the Academy of Malice, a comic boarding school for villains (PG-13). Your boast: "${H.TRAITS[a.trait].boast}". The notice you answered: "${notice.text}". Speak only your own words, one or two short funny sentences, no stage directions. Always write sums of gold in digits.` },
         ...a.log.slice(-4), { role: 'user', content: `${words ? `The apprentice says: "${words}"\n` : ''}[${H.briefFor(a, r)}]` }], 70, a.id);
       const t = out.replace(/\*[^*]*\*|\([^)]*\)|\[[^\]]*\]/g, '').replace(/^\s*[\w ]{1,24}:\s*/, '').replace(/\s+/g, ' ').replace(/^["“\s]+|["”\s]+$/g, '');
       const ok = H.lineOk(t, a, r); tally[ok ? 'interviewModel' : 'interviewCode']++; if (ok) text = t;
@@ -145,7 +145,7 @@ export function createJobs(ctx) {
   function hideCard() { card?.remove(); card = null; }
   if (!document.getElementById('kHireCss')) { const s = document.createElement('style'); s.id = 'kHireCss'; s.textContent = `#kHire{position:fixed;right:18px;top:236px;z-index:38;width:min(360px,calc(100vw - 36px));box-sizing:border-box;padding:10px 12px;border-radius:14px;border:1px solid #9a7a44;background:linear-gradient(160deg,rgba(44,28,18,.97),rgba(21,13,9,.97));color:#f1e2c0;font:13px/1.4 system-ui;box-shadow:0 8px 30px #000a}
 #kHire .kTop{display:flex;gap:10px;align-items:center}#kHire i{font-style:normal;opacity:.75}#kHire .kAsk{color:#ffcf6a}#kHire .kSays{margin:8px 0 4px;font:15px/1.4 Georgia,serif}#kHire .kFacts{display:block;opacity:.8;min-height:1.2em}
-#kHire button{width:auto;padding:5px 9px;border-radius:8px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12px system-ui;cursor:pointer}#kHire .kLook{font-size:24px;width:44px;height:44px;padding:0;border-radius:50%}#kHire .go,#tfPickBar .kJobs .go{background:#7a3b1c}#kHire .kBtns{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#kHire .kRow{display:flex;gap:5px}#kHire input{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #6b5432;background:#140d09;color:#f1e2c0;font:13px system-ui}
+#kHire button{flex:0 0 auto;min-width:0;min-height:0;width:auto;padding:5px 9px;border-radius:8px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12px system-ui;cursor:pointer}#kHire .kLook{font-size:24px;width:44px;height:44px;padding:0;border-radius:50%}#kHire .go,#tfPickBar .kJobs .go{background:#7a3b1c}#kHire .kBtns{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#kHire .kRow{display:flex;gap:5px}#kHire input{flex:1 1 auto;width:auto;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #6b5432;background:#140d09;color:#f1e2c0;font:13px system-ui}
 html.keeper-raid #kHire{display:none}#tfPickBar .kJobs textarea{width:100%;box-sizing:border-box;resize:none;padding:7px 9px;border-radius:8px;border:1px solid #8a6f3e;background:#d9c79a;color:#3a2413;font:600 14px Georgia,serif}@media (max-width:760px){#kHire{top:110px}}`; document.head.appendChild(s); }
 
   // ---- afterwards: every game hour, promises kept please and broken ones rankle, and they say which

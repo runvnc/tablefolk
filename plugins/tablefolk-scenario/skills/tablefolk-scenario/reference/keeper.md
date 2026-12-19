@@ -44,6 +44,23 @@ through the power bar at the bottom left:
   holds someone), **🏳 Call off** (while a assembly stands).
 - **The powers** (below), paid in gold.
 
+### Job notices: `"keeper": { "adverts": true }`
+
+With `adverts` on, rooms no longer bring creatures by themselves: a notice by the portal does, and each applicant is interviewed.
+Without it (the default) creatures arrive hired, as before.
+
+- **📌 Notice** (the button needs `"unlock": ["notice"]` in a lesson, or no lessons): free words or a ready-made one. Kinds named
+  or hinted at ("big brave fighters", "clever"), a sum of gold and promises (good food, a bed of their own, no cold water, wages on
+  time, a gym, a library, a workshop, no heroes) are read by code; a model reads a notice code finds nobody in. "No goblins" bars
+  them. The Headmaster's dull notice hangs there at the start and brings whom the rooms attract.
+- **Who comes:** someone the notice asks for, if the gold is enough for their kind, now and then whom a new room attracts; only
+  with a free bed, a canteen and no raid. More gold brings experienced, sturdy, loyal staff; little gold brings grumblers and big eaters.
+- **The interview:** a card (or talk to them): offers, questions ("why did you leave your last job?" lets their trait slip), promises
+  (each lowers the price and is remembered), manners (each kind likes one tone and hates another). Three dots of patience.
+- **Afterwards:** the agreed wage is owed every pay day. Promises are settled within half a day: kept +8 happiness, broken -18, and they
+  say so. 👹 Staff shows each one's trait and promises.
+- Lesson counts: `{notices}`, `{hired}`, `{interviews}`, `{promisesKept}`, `{promisesBroken}`.
+
 The furnace (`keeper-furnace.js`) shows its health in its face: a grin and orange embers when whole, drooping lids, a
 sullen red fire, soot and a wheeze when hurt; it chews when a kobold brings it gold.
 

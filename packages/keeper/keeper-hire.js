@@ -86,8 +86,10 @@ export function makeApplicant(kind, notice = {}, { rand = Math.random } = {}) {
   const w = notice.wage, ids = w == null ? Object.keys(TRAITS) : w > baseAsk(kind) ? ['veteran', 'sturdy', 'loyal'] : w < KINDS[kind].wage ? ['grumbler', 'glutton', 'loyal'] : Object.keys(TRAITS), trait = ids[Math.floor(rand() * ids.length) % ids.length], T = TRAITS[trait];
   const floor = Math.max(1, Math.round(floorOf(kind) * T.ask)), base = Math.max(floor + 1, Math.round(baseAsk(kind) * T.ask));
   // what the notice offers is what they come for: more gold than usual is asked for in full
-  const ask = notice.wage != null ? Math.max(floor, notice.wage) : base;
-  return { kind, trait, floor, ask, first: ask, patience: 3, wish: WISH[kind], promised: [...(notice.promises || [])], noticeWage: notice.wage ?? null, asked: {}, said: 0 };
+  // (each thing promised is worth a gold, what this kind wants most two)
+  const worth = (notice.promises || []).reduce((s, p) => s + (p === WISH[kind] ? 2 : 1), 0), low = Math.max(1, floor - worth);
+  const ask = notice.wage != null ? Math.max(floor, notice.wage) : Math.max(low + 1, base - worth);
+  return { kind, trait, floor: low, ask, first: ask, patience: 3, wish: WISH[kind], promised: [...(notice.promises || [])], noticeWage: notice.wage ?? null, asked: {}, said: 0 };
 }
 // the interviewer says something; the applicant is changed in place
 export function haggle(a, words) {

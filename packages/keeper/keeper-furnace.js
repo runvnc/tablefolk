@@ -85,17 +85,16 @@ export function makeFurnace({ B, scene: S, x, z, top }) {
   }
   return { parts, tick, feed: () => { fed = last; }, hurt: () => { hit = last; }, dispose() { for (const o of [smoke, ...parts, ...own, node]) try { o?.dispose(); } catch {} } };
 }
-// one breath: a low roar of fire through the flue, a creak of iron, crackles; hurt: a thin wheeze and a rattle
-export function breathSound(ctx, out, t, { strength = 1, hp = 1 } = {}) {
-  const len = strength < 1 ? .5 : 1.5, n = ctx.createBufferSource(), b = ctx.createBuffer(1, Math.round(ctx.sampleRate * len), ctx.sampleRate), a = b.getChannelData(0); let lp = 0;
-  for (let i = 0; i < a.length; i++) { const u = i / a.length; lp = lp * .965 + (Math.random() * 2 - 1) * .035; a[i] = lp * 9 * Math.sin(Math.PI * u) + (Math.random() < .0009 ? (Math.random() * 2 - 1) * .9 : 0); }
-  const bad = hp < .5, f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = bad ? 3 : .7; f.frequency.setValueAtTime(bad ? 520 : 150, t); f.frequency.linearRampToValueAtTime(bad ? 900 : 330, t + len * .4); f.frequency.linearRampToValueAtTime(130, t + len);
-  const g = ctx.createGain(); g.gain.value = .75 * strength; n.buffer = b; n.connect(f); f.connect(g); g.connect(out); n.start(t);
-  for (let k = 0; k < (bad ? 3 : 1); k++) { const o = ctx.createOscillator(), og = ctx.createGain(), s = t + .12 + k * .13; o.type = 'triangle'; o.frequency.setValueAtTime(96 - 20 * hp + k * 17, s); o.frequency.exponentialRampToValueAtTime(58, s + .3); og.gain.setValueAtTime(0, s); og.gain.linearRampToValueAtTime(.3 * strength, s + .02); og.gain.exponentialRampToValueAtTime(.001, s + .34); o.connect(og); og.connect(out); o.start(s); o.stop(s + .36); }
-  return len;
+// one breath: the recorded roar (sfx/breath.mp3), and as the furnace is hurt more and more of the struggling one
+// (sfx/wheeze.mp3); the breath in is a creak made here
+const takes = new Map();
+function take(ctx, name) {
+  if (!takes.has(name)) { takes.set(name, null); fetch(new URL(`sfx/${name}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && ctx.decodeAudioData(b)).then(b => b && takes.set(name, b)).catch(() => {}); }
+  return takes.get(name);
 }
-// a blow on the iron: a few inharmonic partials that ring and die
-export function clangSound(ctx, out, t, strength = 1) {
-  for (const [f, g0, d] of [[212, .5, .9], [347, .4, .7], [561, .3, .5], [893, .22, .3], [1480, .14, .16]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f * (.97 + Math.random() * .06); g.gain.setValueAtTime(g0 * strength, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02); }
-  return 1;
+export function breathSound(ctx, out, t, { strength = 1, hp = 1 } = {}) {
+  if (strength < 1) { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(96 - 20 * hp, t); o.frequency.exponentialRampToValueAtTime(58, t + .3); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.3 * strength, t + .02); og.gain.exponentialRampToValueAtTime(.001, t + .34); o.connect(og); og.connect(out); o.start(t); o.stop(t + .36); return .5; }
+  const bad = Math.max(0, Math.min(1, (.75 - hp) / .5)), a = take(ctx, 'breath'), b = take(ctx, 'wheeze');
+  for (const [buf, g0] of [[a, .55 * (1 - bad * .8)], [b, .8 * bad]]) if (buf && g0 > .02) { const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = buf; n.playbackRate.value = .94 + Math.random() * .12 + bad * .15; g.gain.value = g0 * strength; n.connect(g); g.connect(out); n.start(t); }
+  return 2.8;
 }

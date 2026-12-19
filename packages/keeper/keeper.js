@@ -20,7 +20,7 @@
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 import { isOrder, forbids, parseOrder, plan as planOrder, modelPrompt as orderPrompt, parseModel as orderModel } from './keeper-plan.js';
 import { ROOM_LABEL, PLACE_LABEL, placeName, roomKindOf } from './keeper-words.js';
-import { makeFurnace, breathSound, clangSound } from './keeper-furnace.js';
+import { makeFurnace, breathSound } from './keeper-furnace.js';
 import { createMentor } from './keeper-mentor.js';
 import { createPromises } from './keeper-promise.js';
 import { createJobs } from './keeper-jobs.js';
@@ -184,7 +184,6 @@ export default function (api) {
   // the dungeon heart: a beating crimson heart on a stone dais between four horns; the portal: a ring of standing
   // stones around a turning violet vortex (both drawn here: no model download)
   let furnace = null, portalRing = null, heartLight = null, portalLight = null;
-  function clang(strength = 1) { const A = W.tablefolkSfx?.context?.(); if (!A) return; const g = A.ctx.createGain(); g.gain.value = .35; g.connect(A.master); clangSound(A.ctx, g, A.ctx.currentTime + .01, strength); setTimeout(() => { try { g.disconnect(); } catch {} }, 1500); }
   function drawHeartAndPortal() {
     const top = api.state.terrainTopY ?? 0, h = heart(), p = portal(), V = BAB().Vector3, C3 = BAB().Color3, MB = BAB().MeshBuilder, S = api.scene;
     const stone = new (BAB().StandardMaterial)('keeper_dais_mat', S); const st = atlasTex('edge'); st.uScale = .5; stone.diffuseTexture = st; stone.specularColor = new C3(.1, .1, .12); stone.diffuseColor = new C3(.75, .7, .72);
@@ -478,7 +477,7 @@ export default function (api) {
       const tr = roomsOf('treasury').flatMap(r => r.cells).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)))[0], to = tr || heart();
       k.setDoing(g, s, tr ? 'carrying gold to the treasury' : 'carrying gold to the furnace');
       if (dist(posOf(g), to) > 1.6) { const r = await k.goTo(g, s, to.x, to.z, tr ? 'the treasury' : 'the furnace'); if (!r.fail) return { ms: quick(g, r.ms || 1500) }; }
-      const got = deposit(inv.gold); if (!tr) furnace?.feed();   // (it chews)
+      const got = deposit(inv.gold); if (!tr) { furnace?.feed(); api.sound('keeper_gulp', heart()); }   // (it chews)
       api.setBrainConfig(g.id, { inventory: { ...api.inventory(g), gold: 0 } });
       api.sound('keeper_gold', g); badge(g, got.lost ? `the treasury is full (${got.lost} lost)` : `+${got.put} gold stored`);
       if (got.lost) toast(`The treasury is full: ${got.lost} gold lost. Build a bigger treasury.`, 'warn');
@@ -814,9 +813,10 @@ export default function (api) {
   // one at a time (two spawns at once took the same name: two characters with one id)
   let arriving = Promise.resolve();
   function arrive(kind, at = null) { const r = arriving.then(() => arriveNow(kind, at)); arriving = r.catch(() => null); return r; }
+  const met = new Set();
   async function spawnBody(kind, at = null) {
     const K0 = KINDS[kind], p = at || portal(), c = api.freeCell(p.x, p.z, 2) || p;
-    const name = (NAMES[kind] || []).find(n => !byId(n) && !R.get(n)) || kind;
+    const free = (NAMES[kind] || []).filter(n => !byId(n) && !R.get(n)), name = free.find(n => !met.has(n)) || free[0] || kind; met.add(name);   // (another applicant, another name)
     return api.spawn(name, K0.body, c.x, c.z, { hostile: false, job: 'keeper_creature', hp: K0.hp, style: K0.label, personality: `${name.replace(/^\w/, x => x.toUpperCase())}, ${PERSON[kind]}`, items: WEAPON[kind] ? [WEAPON[kind]] : [] });
   }
   // on the staff: straight from the portal, or hired at an interview (terms: keeper-core.js add)
@@ -897,7 +897,7 @@ export default function (api) {
     lastBlow.set(c.id, performance.now());
     clip(c, 'attack'); api.sound('hit', c);
     const hp = R.heart(-2); api.resource('heart', -2);
-    badge(c, 'hits the furnace!'); furnace?.hurt(); clang();
+    badge(c, 'hits the furnace!'); furnace?.hurt(); api.sound('keeper_clang', heart());
     if (hp <= 0 && !api.flag('keeper_fallen')) { api.flag('keeper_fallen', true); narrate('The furnace cracks and goes out. The heroes have won, and you have failed the examination.'); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'fallen' } })); }
     else if (hp % 20 === 0 || hp < 20) toast(`The furnace is under attack! (${hp} left)`, 'warn');
     return true;
@@ -945,7 +945,7 @@ export default function (api) {
       let n = 1; while (byId('kobold' + n)) n++;
       const g = await api.spawn('kobold' + n, 'kobold', c.x, c.z, { hostile: false, job: 'keeper_imp', style: 'kobold', personality: 'A kobold: a small scaly digger that serves the apprentice without wages, yapping as it works.' });
       if (!g) return;
-      g._keeperImp = true; impsOwed--; impAt = gm() + 45; burst(c.x, c.z, [1, .4, .3], 120, 900); furnace?.feed(); clang(.5);
+      g._keeperImp = true; impsOwed--; impAt = gm() + 45; burst(c.x, c.z, [1, .4, .3], 120, 900); furnace?.feed(); api.sound('keeper_gulp', h);
       narrate(`A new kobold, ${g.id}, crawls out from under the furnace.`);
     } finally { impBusy = false; }
   }
@@ -1726,7 +1726,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:96px;justify-content
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
     // the Keeper's sounds (packages/keeper/sfx: made with ElevenLabs sound effects on fal)
-    try { W.tablefolkSfx?.registerAll?.(Object.fromEntries(['dig', 'gold', 'slap', 'arrive', 'claim', 'rack', 'lute', 'bell', 'hero'].map(n => ['keeper_' + n, `sfx/${n}.mp3`])), import.meta.url, 'keeper'); } catch (e) { console.warn('[keeper] sounds', e); }
+    try { W.tablefolkSfx?.registerAll?.(Object.fromEntries(['dig', 'gold', 'slap', 'arrive', 'claim', 'rack', 'lute', 'bell', 'hero', 'gulp', 'clang', 'pin'].map(n => ['keeper_' + n, `sfx/${n}.mp3`])), import.meta.url, 'keeper'); } catch (e) { console.warn('[keeper] sounds', e); }
     readMap(); drawRock(); drawHeartAndPortal(); drawDark(); for (const t of [300, 1500, 4000]) setTimeout(settle, t);
     // underground: no sun or sky; the rooms, torches and the heart light the dungeon (sky.js)
     try { W.tablefolkSky?.setWorld?.({ underground: true, fogNear: 40, fogFar: 120 }); } catch {}

@@ -6,6 +6,14 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice: **staff are hired by notice and interview** (`"keeper": { "adverts": true }`; `keeper-hire.js` the rules,
+  `keeper-jobs.js` the game). 📌 Notice: write whom you want, the gold and what you promise; it hangs on a board by the portal. The
+  words decide who comes, what they ask and what they expect. Applicants are interviewed on a card or in the chat box: offers,
+  questions, promises, manners, patience; each hides a trait. Agreed wages are what pay day costs; a promise kept pleases, one
+  broken rankles, and they say which. Code decides every sum and yes or no; the model words the lines and reads notices code cannot.
+  `node tools/keeper-hire-test.mjs`.
+- The furnace's breath, struggling wheeze, gulp and clang, and the notice's hammer, are recorded sounds (made with ElevenLabs on fal).
+
 - Apprentice of Malice: **the Academy's furnace is a character** (`packages/keeper/keeper-furnace.js`, drawn in code, no model file):
   an iron boiler that breathes, looks about, blinks, chews the gold it is fed, smokes, and droops, reddens and wheezes as it is
   hurt; its breath and the clang of a blow are made in code too. The beating heart (`heart.glb`) is gone.
