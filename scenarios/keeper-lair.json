@@ -476,6 +476,7 @@
       ],
       "name": "sir_pleasance",
       "hp": 140,
+      "hpEach": 30,
       "lord": true,
       "announce": "Sir Pleasance, Inspector of Dungeons, has come to inspect yours in person!",
       "warn": 14,

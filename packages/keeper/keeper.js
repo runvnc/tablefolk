@@ -933,7 +933,7 @@ export default function (api) {
     // creatures near: fight them; kobolds only when there is no creature near (or one is in reach: they flee)
     const by = (a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)), mine = o => !o.defeated && !o._threat && !held.includes(o);
     // (only what it can see: a hero and a creature on two sides of the rock went round it after each other for minutes)
-    const crs = creatures().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 6.5 && openLine(posOf(o), posOf(c)));
+    const crs = creatures().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 6.5 && (dist(posOf(o), posOf(c)) < 1.5 || openLine(posOf(o), posOf(c))));   // (one striking round a corner is struck back)
     const prey = crs.length ? crs.concat(kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4 && openLine(posOf(o), posOf(c))).sort(by);
     // (no waiting here: live.js runs one turn at a time, and a hero's 0.9 s held up every creature's turn)
     if (prey.length) { await closeAndStrike(c, prey[0], (x, z) => ctx.walkTo(x, z)); return true; }
@@ -986,7 +986,18 @@ export default function (api) {
   // the heart makes up for lost kobolds (a dungeon without diggers is stuck): one at a time, never in a raid
   const KOBOLD_NAMES = ['snag', 'tibb', 'mook', 'fidget', 'grot', 'scrap', 'wick', 'dross', 'mudge', 'tack', 'soot', 'pebble'], fallenNames = new Set();
   let impsOwed = 0, impAt = 0, impBusy = false;
+  // the fallen are carried off after some seconds: a body fills its square, and a tunnel is one square
+  // wide. Heroes' bodies wait for the end of the raid (its report counts them)
+  function clearFallen() {
+    const raid = heroes().length > 0, t = performance.now();
+    for (const g of api.state.characters.slice()) {
+      if (!g.defeated || captive(g) || g._threat && raid) { delete g._fellAt; continue; }
+      if (t - (g._fellAt ||= t) < 4000) continue;
+      burst(posOf(g).x, posOf(g).z, [.6, .6, .7], 90, 800); try { despawn(g); } catch {}
+    }
+  }
   async function impTick() {
+    clearFallen();
     if (!impsOwed || impBusy || gm() < impAt || heroes().length) return;
     impBusy = true;
     try {
@@ -1854,6 +1865,8 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     },
     raid: spec => {
       scaleRaid(); spec = { sound: 'keeper_hero', ...spec };
+      // (as strong as the staff can bear: 140 health was too much for three beginners, too little is no exam)
+      if (+spec.hpEach) spec.hp = Math.max(60, Math.min(+spec.hp || 1e9, creatures().filter(c => !c.defeated).length * +spec.hpEach));
       if (spec.lord && api.flag('keeper_lordWeak')) { spec.hp = Math.ceil((+spec.hp || 12) / 2); spec.announce = (spec.announce || '') + ' You know his secret: his armour is on back to front.'; }
       // "warn": seconds to get ready in: the line at the top counts down, and the camera goes to where they come in
       const warn = +spec.warn || 0; if (!warn) { W.tablefolkThreats?.now?.('heroes', spec); return; }

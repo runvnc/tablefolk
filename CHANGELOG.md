@@ -12,7 +12,9 @@ skill (internals); `git log` has every commit.
   - Orders in a player's own words: rooms by purpose, places by looks. A yes comes only with the marks; else a question back, or the price
     with Yes / No. "Undo that" and a Take it back button return the gold. On 105 unseen orders with Gemma 4 E2B: 84 done right, 8 wrong, 5
     asked back, 8 taken for talk; 0 of 40 chat lines became orders (`tools/browser-test/keeper-heldout.json`).
-  - A raid is announced 14 s ahead with the camera at the gate, and the Headmaster waits until it is over. The Inspector has 140 health.
+  - A raid is announced 14 s ahead with the camera at the gate, and the Headmaster waits until it is over. The Inspector has 30 health for
+    each of your creatures, 60 to 140. Fallen staff are carried off after a few seconds (a body blocked its square); a
+    hero struck round a corner strikes back.
   - Nothing moves under the mouse or while typing (notice, Mark bar, Headmaster), and a notice's draft is kept.
   - The view slides by dragging; a click on rock no longer throws it; the compass turns north up. Lighter floors told apart from rock, and
     pools of light under the creatures. A talk log with your own lines; the Staff list picks whom you talk to.
