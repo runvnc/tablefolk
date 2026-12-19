@@ -12,7 +12,7 @@
 //   P.give(g, task) -> null | why not;  P.drop(g);  P.of(g) -> the tasks;  P.label(g)
 // Saved with the world (tablefolkSaveHooks.keeper_promises). The label under a creature (pointed at, or selected with a
 // promise) says who it is, what it does and what it has promised, with a ✕ to call it off.
-import { readTask, readPromise, modelPrompt, parseModel, describe, refuses, same, placeLabel } from './promise-core.js';
+import { readTask, readPromise, modelPrompt, parseModel, describe, refuses, mention, placeLabel } from './promise-core.js';
 
 const NAMES = {   // what the player may call a place
   heart: ['dungeon heart', 'heart', 'core'], portal: ['portal', 'purple ring'], gate: ['heroes gate', "heroes' gate", 'hero gate', 'gate', 'entrance', 'front door', 'way in'], cavern: ['cavern', 'cave'],
@@ -260,12 +260,13 @@ export function createPromises({ api, game }) {
   }
   const own = (g, text) => { speaking.add(g.id); try { api.say(g, text, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); };
   const HOLLOW = /\b(i can do that|can do|on it|i'?ll (?:do|handle|see to|sort) (?:it|that)|i do it|you got it|no problem|consider it done|will do|right away|at once|as you (?:wish|command|say))\b/i;
-  const talk = (g, text, asked = false) => talked.set(g.id, { at: performance.now(), asked: asked || /\b(can|could|will|would) you\b|\bplease\b/i.test(text) });
+  const talk = (g, text, asked = false) => talked.set(g.id, { at: performance.now(), text, asked: asked || /\b(can|could|will|would) you\b|\bplease\b/i.test(text) });
   // what it promises in free talk binds it too ("The heart looks lonely." "I'll guard it, keeper!")
   api.on('tablefolk-say', e => {
     const d = e.detail || {}; if (!d.voiced || speaking.has(d.agentId) || !(performance.now() - (talked.get(d.agentId)?.at ?? -1e9) < 60000)) return;
     const g = byId(d.agentId); if (!g || of(g).length || !(R.get(g.id) || isImp(g))) return;
-    const ctx = ctxFor(g), t = readPromise(d.text, ctx), was = talked.get(g.id);
+    const ctx = ctxFor(g), was = talked.get(g.id), it = mention(was.text, ctx);
+    const t = readPromise(d.text, ctx) || it && readPromise(d.text.replace(/\b(it|him|her|them|there)\b/i, it), ctx) || null;   // ("The portal? I'll watch it.")
     // "yeah, I can do that", to something asked that came to no task: it owns up
     if (!t) { if ((was.asked && HOLLOW.test(d.text) || /\bi'?ll (fix|handle|see to|sort(?: out)?|take care of) (it|that)\b/i.test(d.text)) && d.text.length < 160 && !refuses(d.text)) { talked.delete(g.id); setTimeout(() => { if (!of(g).length) { log(g, 'owns up', { text: d.text }); own(g, "Only... I'm not sure what you want done, keeper. Say it like \"guard the heart\" or \"follow snik\"."); } }, 2200); } return; }
     talked.delete(g.id);

@@ -48,7 +48,7 @@ const POLITE = [
   /^(i|we)('d| would)? (want|need|like|love|order|command|ask|beg|expect)(ed)? (for )?(you|ya) to (please |kindly )?/, /^(i|we) (really )?(want|need|order|command) (you|ya) (to )?/,
   /^(can|could|would|will|won'?t|can'?t|couldn'?t) (you|ya|u)( be so (kind|good) as to| be able to| mind| kindly| maybe| perhaps| possibly| please| just| go and| like to)?\s+/,
   /^(do you think you (can|could)|are you able to|is it possible for you to|would it be possible for you to|it would be (nice|great|good) if you (could|would)?|i('d| would) (appreciate|like) it if you( would| could|'d)?|i('d| would) be (happy|grateful|glad) if you( would| could|'d)?|i was (wondering|hoping) (if )?you (could|would|might))\s*/,
-  /^(you (should|must|need to|have to|ought to|might want to|are to|will|shall|can|could|were supposed to|are supposed to|were meant to|'re supposed to)|you'?d better|you'?re (going|supposed) to|your (job|task|duty|orders?)( now)? (is|are)( to)?|time (for you )?to|it'?s time (for you )?to|go ahead and|go and|go (?=(?:train|guard|protect|defend|watch|patrol|follow|rest|sleep|eat|fetch|bring|get|stand|wait|stay|study|attack|fight|kill|hide|check|help|dig|mine|build|do|lie|dance|take|find)\b)|feel free to|try to|try and|make sure (that )?(you |to )?|be sure (to|and) |see to it that you |remember to|do me a favou?r( and|,)|be a (dear|good \w+) and|how about (you )?|why don'?t you|what if you|let'?s( have you)?|i say,? |i said,? ?(to )?|start( by)?|begin|keep( on)?(?= \w+ing\b)|continue( to)?|get (on with|started|busy)( with)?)\s*/,
+  /^(you (should|must|need to|have to|ought to|might want to|are to|will|shall|can|could|were supposed to|are supposed to|were meant to|'re supposed to)|you'?d better|you'?re (going|supposed) to|your (job|task|duty|orders?)( now)? (is|are)( to)?|time (for you )?to|it'?s time (for you )?to|go ahead and|(?:go|come) and|(?:go|come) (?=(?:train|guard|protect|defend|watch|patrol|follow|rest|sleep|eat|fetch|bring|get|stand|wait|stay|study|attack|fight|kill|hide|check|help|dig|mine|build|do|lie|dance|take|find)\b)|feel free to|try to|try and|make sure (that )?(you |to )?|be sure (to|and) |see to it that you |remember to|do me a favou?r( and|,)|be a (dear|good \w+) and|how about (you )?|why don'?t you|what if you|let'?s( have you)?|i say,? |i said,? ?(to )?|start( by)?|begin|keep( on)?(?= \w+ing\b)|continue( to)?|get (on with|started|busy)( with)?)\s*/,
 ];
 const COURTESY = /[\s,]*\b(if (you (can|could|don'?t mind|want( to)?|like|have (the )?time|please|would|are able|get (a|the) chance)|possible|it'?s (ok|okay|alright|not too much trouble)( with you)?)|when(ever)? you (can|get a (moment|chance|minute)|have (a )?(time|moment|minute|second)|are (ready|free|done( (here|with that|there))?)|'re (ready|free|done( (here|with that|there))?))|as (best|well|long) (as )?you can|for me|thank( you|s)|thx|please|pls|right (now|away)|at once|immediately|asap|now|quickly|will you|would you|ok(ay)?|got it|understood|at all costs|with your life|no matter what|mate|buddy|friend|my (friend|good \w+|loyal \w+|little \w+)|again|over and over|round and round|today|tonight|forever|always|carefully|closely|well)[\s.!?]*$/;
 const FIRST = /^(if|when(ever)?) (you (can|could|don'?t mind|want( to)?|like|have (the |a )?(time|moment|minute|chance)|get (a|the) (chance|moment|minute)|are (free|done|ready)|would)|possible|it'?s (ok|okay|alright)( with you)?)\s*,?\s+(?=(?:please |could you |can you |go |\w+ ))/;
@@ -129,6 +129,7 @@ const R = {
 const FOOD = /\b(food|meal|dinner|supper|lunch|breakfast|snack|chicken|something to eat|grub|bread|meat|rations)\b/, GOLD = /\b(gold|coins?|money|treasure|loot|cash)\b/;
 function clause(t, ctx) {
   let m;
+  t = t.replace(/^(?:nip|pop|trot|dash|swing|drop|slip|scurry|scoot|hop|wander|amble|jog|sprint|skip) (?:(?:over|round|down|along|up|across|back|off) )?(?:to|by|into|round)\b/, 'go to');
   const place = v => v?.place ? { place: v.place } : null;
   const P = id => (ctx.places || []).find(p => p.id === id), person = id => (ctx.people || []).find(p => p.id === id);
   // at a place: { place } | { who } | { here } | { me }, or what it could not find
@@ -187,10 +188,14 @@ function clause(t, ctx) {
   return undefined;
 }
 const WORRY = /\b(worr(?:y|ied)|afraid|scared|nervous|frightened|fear(?:ful)?)\b/;
+// "scrub the floors": some word, then a thing: an order in words not known here
+const IMPERATIVE = /^(?!(?:the|an?|my|our|your|this|that|these|those|it|he|she|they|all|some|such|only|like|about|with|for|from|in|on|at|of|and|or|as|is|not|no|one|both|half|look|see|yes|no|hear|love|hate|there|because|since|maybe|even|still|poor|if|when|while|under|over|than|what)\b)[a-z]+ (?:the|my|an?|some|our|all the|those|these|every|your) \w/;
 const VERBISH = /^(?:guard|protect|defend|watch|patrol|follow|go|walk|run|stay|wait|stand|fetch|bring|get|take|carry|train|rest|sleep|eat|attack|fight|kill|hide|stop|help|make|clean|cook|talk|tell|ask|find|open|close|light|paint|marry|jump|fly|swim|climb|teach|learn|sell|buy|steal|cast|summon|raise|pray|wash|sweep|tidy|check|look|listen|search|explore|join|lead|send|trade|play|write|draw|scare|surprise|cheer|impress|prove|pop|drop|place|stick|shift|lug|drag|serve|obey|behave|work|keep|hold|put|throw|push|pull|break|fix|repair|turn|use|be|do)\b/;
 
 // ---------------------------------------------------------------- the whole line
 const STOP = /^(?:(?:stop|quit|cease|halt|enough|that'?s enough|that will do|that'?ll do|never ?mind|forget (?:it|that|about (?:it|that))|stand down|at ease|you(?:'re| are) (?:off duty|relieved|dismissed|free(?: to go)?)|dismissed|cancel(?: (?:that|it|your orders?|the orders?|everything))?|no need(?: any ?more)?|leave it|drop it|call it off)(?: (?:that|it|now|this|at once|doing (?:that|this|it)|any ?more|what you'?re doing|everything|all of (?:that|it)|please|there|of that))*)$/;
+// the place or person the words are about ("it", in the answer to them): its name, or ''
+export function mention(text, ctx = {}) { const v = target(text, ctx); return v?.who || (v?.place && (ctx.places.find(p => p.id === v.place)?.names?.[0] || v.place)) || ''; }
 export function readTask(text, ctx = {}) {
   let t = norm(text).replace(/\.\.+/g, '.'); if (!t) return null;
   const question = /\?\s*$/.test(t);
@@ -229,6 +234,8 @@ export function readTask(text, ctx = {}) {
   else if ((m = t.match(/^(?:we|i) (?:need|want|could use) (?:a |some |someone |somebody |more )*(?:guards?|protection|sentry|lookout|eyes|someone|somebody)?\s*(?:standing |posted |to (?:be|stand) )?(?:at|by|on|for|to (?:guard|watch|protect|defend)|in|near) (.+)$/)) || (m = t.match(/^(?:some(?:one|body)|one of you) (?:should|must|has to|needs to|ought to) (.+)$/))) t = /^(some|one)/.test(t) ? m[1] : 'guard ' + m[1];
   // "I'm worried about the heart", "I'm scared somebody is going to pinch my gold": the place to watch
   if (WORRY.test(t)) { const v = target(t.replace(WORRY, ''), ctx); if (v?.place) t = 'guard ' + (ctx.places.find(p => p.id === v.place)?.id || v.place); }
+  // "leave the heart and come train instead"; "go to the portal and see if anyone's coming"
+  t = t.replace(/^leave (?:the |my |your )?[\w ]{2,24}? and (?=\w+)/, '').replace(/\s+instead$/, '').replace(/,?\s*(?:and |to )?(?:see|check|find out|tell me|let me know|report back?) (?:if|whether|what|who)\b.*$/, m => t.startsWith(m.trim()) ? m : '');
   const tm = timing(t); t = tm.t;
   // one thing, then another
   // "do your rounds: lair, hatchery, then the heart": one round of all of them
@@ -262,7 +269,7 @@ export function readTask(text, ctx = {}) {
     return { do: 'task', tasks, ...(u.all ? { all: true } : {}) };
   }
   if (bad?.do === 'cannot') return question && !asked ? null : bad;
-  if (asked || (!question && (VERBISH.test(t) || WORRY.test(t)))) return { do: 'unclear' };
+  if (asked || (!question && (VERBISH.test(t) || IMPERATIVE.test(t) || WORRY.test(t)))) return { do: 'unclear' };
   return null;
 }
 
