@@ -86,7 +86,7 @@
     ['director.js?v=20261127a'],
     ['clock.js?v=20261219a'],
     ['jobs.js?v=20261215a'],
-    ['threats.js?v=20261219a'],
+    ['threats.js?v=20261219b'],
     ['chatter.js?v=20261121b'],
     ['autonomy-profile.js?v=20261127c'],
     ['acting-core.js?v=20261219b'],
@@ -114,7 +114,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219g', 'module'],
+    ['llm_js/world-integration.js?v=20261219i', 'module'],
   ];
 
   function browserSummary() {

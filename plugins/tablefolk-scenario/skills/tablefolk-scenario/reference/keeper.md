@@ -28,15 +28,19 @@ models read. Orders and promises understand both.
 ## How it plays
 
 The keeper has no body (`"player": { "avatar": false }`): the camera starts
-high over the furnace (drag to look, wheel to zoom), and the player acts
-through the power bar at the bottom left:
+high over the furnace (drag slides it, right-drag turns it, the wheel zooms, W A S D or
+the arrows move; the compass turns north up; a click on rock does nothing:
+`keeper-camera.js`), and the player acts through the power bar at the bottom left,
+where a button appears once its lesson has come:
 
 - **⏸ Pause / ▶ Go on** and **×1 / ×2 / ×4** (time, as in the God game).
 - **👹 Staff**: everyone in your service (kind, level, wage, a happiness
-  bar, on strike or leaving, what it is doing; 👁 looks at it), the kobolds, and a
+  bar, on strike or leaving, what it is doing; 👁💬 looks at it and makes it the one you
+  talk to), the kobolds, and a
   line for the dungeon: the rooms and their sizes, gold and how much the furnace
   and treasury hold, the wages a pay day, the next pay day (or what is owed),
-  research, traps ready, the furnace's health.
+  research, traps ready, the furnace's health. ✕ beside a room takes the room away and
+  gives back the gold it cost.
 - **▦ Mark**: the core Mark tool with the package's kinds: **dig** (drag over
   rock: the glittering squares are gold veins) and the seven rooms (drag over
   open floor), and **trap**.
@@ -108,9 +112,19 @@ wait and a toast says so.
 Type to a kobold (or into the Mark box) what to dig or build: "dig out the gold
 east of the furnace", "a 3 by 3 library next to the dormitory", "dig a tunnel to the
 portal", "a big treasury west of the furnace". Code reads it first
-(`packages/keeper/keeper-plan.js`), and a model only when code can't. The plan
-becomes marks; the kobold says what it marked, or asks where. Tunnels and rooms
-start only from ground joined to the furnace.
+(`readOrder` in `packages/keeper/keeper-plan.js`), and a model only when code can't. A room
+may be told by what it is for ("somewhere to keep the gold"), a place by how it looks
+("the purple swirly thing") or what is done there ("next to where we eat"):
+`keeper-words.js`. Tunnels and rooms start only from ground joined to the furnace.
+
+- **A yes is spoken only after the marks exist.** A reading that is not certain gets a
+  question back ("I don't know the flumph down here. Where do you want the treasury?") or a
+  proposal with its price and Yes / No buttons. What a kobold cannot read as work, and the
+  model answers with a promise, is owned up to instead.
+- **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"
+  button: the marks go, and the gold paid comes back.
+- **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ..."). The
+  talk log over the chat box keeps the last lines, your own too (`keeper-talk.js`).
 
 ## Asking a creature: promises it keeps
 
@@ -152,7 +166,8 @@ bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
-- `after` (seconds to wait first); `start: { "raid": { count, who, name, hp, announce, lord } }` sends heroes as it begins (`lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, names, hp, announce, lord, warn, warning } }` sends heroes as it begins (`names`: an id for each; `warn` seconds of countdown first, with the camera at their gate and `warning` as the line; the Headmaster keeps his messages until the raid is over; `lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
+- `lend`: the gold is made up to this much as the lesson begins, when there is less. `{captive}` in `say` and `goal` is the prisoner's name.
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
 
@@ -164,9 +179,11 @@ and hints still run, and a question gets the lesson's hint.
 ## The detention room
 
 PG-13 and comic: the devices are the Tickle Desk, the Feather Wheel and the
-Bard. Lift a prisoner with ✋ and drop them in the chamber. A device wears them
+Bard. Lift a prisoner with 🪝 and drop them in the chamber. A device wears them
 down each game quarter hour.
 
+- **Where.** A captive can be questioned in the lost property office too, on the shelf: it wears them down much
+  slower than a device. Anyone spoken to shows "…" at once, and what is said meanwhile waits its turn.
 - **Questioning.** Type to the captive: your words are a tactic (threaten,
   bribe (an offer of anything, gold or a pie), flatter, reason, mock, kindness, or a plain question). Each kind of hero
   has a weakness that works three times as well and a dislike that hardens them
@@ -180,7 +197,7 @@ down each game quarter hour.
   into words. It is told not to give anything away before the code says the
   hero broke.
 - **Afterwards.** A broken hero with weak faith, worn down further, changes
-  sides as a renegade. One whose stamina runs out on the desk gives up the ghost
+  sides as a renegade, and keeps their name. One whose stamina runs out on the desk gives up the ghost
   and serves you as a ghost.
 - **Your own creatures.** They can go in too: they lose happiness, and the
   rest work faster for an hour out of fear.
@@ -312,7 +329,8 @@ Possession is not built.
   `callOff(id)`, `history`; event `tablefolk-promise`.
 - Tests: `tools/promise-test.mjs` (words to tasks), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
   watched), `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
-  `tools/keeper-torture-test.mjs` (Node); `tools/browser-test/keeper-lessons-test.mjs`
+  `tools/keeper-torture-test.mjs`, `tools/keeper-words-test.mjs` (orders in a player's own words; with
+  `tools/browser-test/keeper-heldout.json`, the set that was never tuned on) (Node); `tools/browser-test/keeper-lessons-test.mjs`
   (realm one played through), `tools/browser-test/keeper-torture-ai-test.mjs`
   (the chamber with a model).
 - The numbers are `RULES` and `KINDS` in `packages/keeper/keeper-core.js`.
