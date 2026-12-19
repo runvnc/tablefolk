@@ -536,7 +536,8 @@ export default function (api) {
     if (r) return { ms: quick(g, r.ms || 1500) };
     // nothing to do: back to the heart, a slow look about
     const h = heart(), off = dist(posOf(g), h) > 4;
-    k.setDoing(g, s, off ? 'nothing to dig: going back to the furnace' : 'waiting for something to dig');
+    const poor = (W.tablefolkDesignate?.list?.() || []).find(d => d.status === 'open' && COST[d.kind] > api.resource('gold'));   // (a claim stops for want of gold: say so, or it looks like a lazy kobold)
+    k.setDoing(g, s, poor ? `no gold left for the ${ROOM[poor.kind].label}: find us more` : off ? 'nothing to dig: going back to the furnace' : 'waiting for something to dig');
     if (off) { const r2 = await k.goTo(g, s, h.x + (Math.random() < .5 ? -2 : 2), h.z + Math.random() * 2 - 1, 'the furnace'); return { ms: r2.ms || 2000 }; }
     return { ms: 3000 };
   }
