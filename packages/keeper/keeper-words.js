@@ -52,3 +52,17 @@ export const LOOKS = {
   gate: /\b(?:(?:front|main|way|big) ?(?:door\w*|entrance|gates?|way in)|entrance|way in|(?:where|which|that) (?:the |those |all )*(?:heroes|knights?|enem\w+|intruders?|good ?guys|do-?gooders?|adventurers?|baddies|goodies|visitors)(?: \w+){0,2} (?:come|comes|enter|enters|get|gets|arrive|arrives|walk|march|break|barge|show|turn|storm|burst)\w*(?: (?:in|from|through|up|down))*|(?:heroes|knights?|enem(?:y|ies))'? ?(?:door|gate|entrance))\b/,
   board: /\b(?:(?:wooden |big |little |job |jobs |notice ?|sign ?|bulletin |message |wanted )*(?:board|sign ?post|sign|signs|noticeboard|poster|placard|notice|billboard|advert)|two posts|posts)\b/,
 };
+
+// "you're free to go, and here's ten gold", "go home", "you're fired": is somebody let go by these words? ->
+// { gold, word: a promise to do it later ("tell me and you walk out tonight") } | null. Not a question, a threat or a "not".
+const NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const LETGO = /\b(you(?:'re| are)(?: all| now| both)? (?:free|released|dismissed|fired|sacked|at liberty)(?! (?:labou?r|work|food|range|of charge))|you (?:can|may|could)(?: now| all| both)? (?:go(?: home| free| now| back)?(?=\s*(?:[,.!;]|$| and| to (?:your|school|st)| now| home))|leave(?= now|\s*[,.!;]|$| the dungeon| this place)|walk (?:out|free))|i(?:'m| am|'ll| will)?(?: now| hereby)? (?:let(?:ting)?|set(?:ting)?|releas\w+|free(?:ing)?) you(?: go| free| out)?\b(?! (?:have|eat|sleep|talk|speak|rest|work))|(?:please )?(?:go|walk|run|head|get) (?:(?:on |back )?home|back to (?:school|st\.? merrimoor)|free)\b|walk out (?:of )?(?:the|by the|through the)?\s*(?:front )?(?:gate|door)\b(?! and (?:wait|guard|stand|look|see|watch|fight|stay|come|fetch|bring))|you walk (?:out|free)\b|pack your (?:bags?|things)|your freedom\b|i release you)/i;
+const LATER = /\b(if|when|once|after|unless|until|first|as soon as)\b|\b(?:tell|talk|speak|confess|answer|give|help|work|say|explain|spill|sing)\b[^.!?]{0,60}\b(?:and|then|,)\s*(?:then )?(?:you|i)(?:'ll| will| can| may|'re| are)?\b/i;
+export function readFreedom(text) {
+  const t = String(text || '').toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ').trim(); if (!t) return null;
+  const parts = t.split(/(?<=[.!?;])\s+/), i = parts.findIndex(q => LETGO.test(q)); if (i < 0) return null; const q = parts[i];
+  if (/\?\s*$/.test(q) && !/^(?:ok|fine|right)/.test(q)) return null;
+  if (/\b(?:not|never|won't|can't|cannot|don't|nobody|no one|let me|why|who said|wish)\b/.test(q)) return null;
+  const m = t.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\s+(?:(?:shiny|whole|pieces? of|lovely) )?(?:gold|coins?)\b/), gold = m && !/\byou (?:owe|pay|give) me\b/.test(t) ? NUMS[m[1]] ?? +m[1] : 0;
+  return { gold: gold || 0, later: LATER.test(q) };
+}

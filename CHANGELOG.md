@@ -10,6 +10,14 @@ skill (internals); `git log` has every commit.
   characters' part, so one slow CDN left every character mute, the default model's too.
 - A player's own server with a model that reasons whatever it is told (Muse Glimmer 1.5): short answers no longer come back empty; the
   game notices, asks for little thinking and leaves room for it (`app/llm_js/thinks-anyway.js`).
+- Apprentice of Malice, after a second player finished it (saved games of it start again once more: the term after the exam is new):
+  - After the exam comes a term: six tasks from the Headmaster, one always at the top, visits from St Merrimoor's that are announced, come
+    by the clock and grow, hat money for each one seen off, and an end (Prize-giving). Every room stays open after a reload; it did not.
+  - Pay day: a button with the hour running down, at ×1; wages can be paid late, with a grumble; nobody leaves over one miss; "always pay".
+  - In a fight everyone has a button at the top: a hero's is a bucket of cold water, one of your own is healing.
+  - Saved at once after an order, a payment, a hire, a promise, a room and the exam; marks given before a reload are no longer lost.
+  - "You're free to go, and here's ten gold": the prisoner is paid and walks out by the front gate. The report card tells what happened.
+- In every world: a tool of the bar (Mark) is put away with its strip; it stayed armed under another panel and a drag marked squares.
 - Apprentice of Malice, after a first-time player's notes (saved games of it start again once: the kobolds have names now, Snag, Tibb and
   Mook, and the lessons changed):
   - A prisoner in the lost property office answers; before, only one in a detention room did. The Academy makes up the gold for that lesson.

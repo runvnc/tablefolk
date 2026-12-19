@@ -37,12 +37,17 @@ const h0 = R.happy('orc1'), pr = R.pay(50);
 ok('paid promptly: everyone happier (+15), loyalty +5', pr.ok && R.happy('orc1') === Math.min(100, h0 + RULES.paid + RULES.paidEarly) && R.get('orc1').loyal === 55, `${h0} -> ${R.happy('orc1')}`);
 t += 480;
 R.payday();
-const h1 = R.happy('goblin1'), ms = R.missPay();
-ok('a missed pay day: -25 happiness, -15 loyalty, a council', ms.council && R.happy('goblin1') === h1 - 25 && R.get('goblin1').loyal === 40, `${h1} -> ${R.happy('goblin1')}`);
-ok('nobody leaves at once while still above the leaving line', ms.leave.length === 0, ms.leave.join());
+const h1 = R.happy('goblin1'), lt = R.latePay();
+ok('the hour is up: they grumble, and it can still be paid', lt.owed === 22 && R.pending()?.late && !R.latePay() && R.happy('goblin1') === h1 + RULES.late);
+const before = R.happy('goblin1'), lp = R.pay(50); ok('paid late: taken, most is forgiven, nobody forgets the hour', lp.ok && lp.late && R.happy('goblin1') === before + RULES.paidLate);
+t += 480; R.payday(); R.latePay();
+const h2 = R.happy('goblin1'), ms = R.missPay();
+ok('still unpaid when the next pay day comes: angrier, a council', ms.council && R.happy('goblin1') === h2 + RULES.missed);
 R.adjust('goblin1', -100, 'test'); R.get('goblin1').loyal = 10;
-ok('the bitterest stance is to leave', R.stance('goblin1') === 'leave');
-R.adjust('orc1', -30, 'test');
+ok('nobody leaves over one miss, however bitter', !R.mayLeave() && R.stance('goblin1') === 'strike' && !R.hour({ rand: () => 0 }).leave.length);
+const p3 = R.payday(); ok('what was owed is owed on top', p3.owed === 44 && p3.back === 22, p3.owed);
+ok('the second miss in a row: the bitterest leave', R.missPay().leave.includes('goblin1') && R.stance('goblin1') === 'leave');
+R.adjust('orc1', 25 - R.happy('orc1'), 'test');
 ok('an unhappy one strikes', R.stance('orc1') === 'strike', R.happy('orc1'));
 const hr = R.hour({ hungry: ['warlock1'], rand: () => 0 });
 ok('an hour: a hungry one loses happiness; one below the line leaves (bad luck)', hr.leave.includes('goblin1') && hr.changes[0].d === RULES.hungry, JSON.stringify(hr));
@@ -59,9 +64,9 @@ ok('vote: 2 strike 1 wait -> strike', vote(['strike', 'strike', 'wait']).outcome
 ok('vote: a tie goes to the milder', vote(['leave', 'wait']).outcome === 'wait');
 
 // work: levels, research, the workshop
-const before = R.get('orc1').level;
+const lv0 = R.get('orc1').level;
 for (let i = 0; i < 4; i++) R.train('orc1');
-ok('4 training sessions: level 2, wage up 25%', R.get('orc1').level === before + 1 && R.wageOf('orc1') === 10, `level ${R.get('orc1').level} wage ${R.wageOf('orc1')}`);
+ok('4 training sessions: level 2, wage up 25%', R.get('orc1').level === lv0 + 1 && R.wageOf('orc1') === 10, `level ${R.get('orc1').level} wage ${R.wageOf('orc1')}`);
 let un = [];
 for (let i = 0; i < 10; i++) un.push(...R.research('warlock1').unlocked);
 ok('research: 10 sessions at level 1 unlock lightning (20 points)', un.includes('lightning') && R.unlocked('lightning'), R.researchPoints());

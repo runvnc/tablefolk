@@ -150,10 +150,10 @@
    "type": "light",
    "x": -6,
    "z": 7,
-   "y": 1.4,
-   "intensity": 1,
-   "range": 5,
-   "color": "#9fc0ff"
+   "y": 2.6,
+   "intensity": 2.4,
+   "range": 10,
+   "color": "#ffd0a0"
   },
   {
    "type": "skull",
@@ -234,6 +234,11 @@
    "type": "torch",
    "x": 2,
    "z": -1
+  },
+  {
+   "type": "torch",
+   "x": -5,
+   "z": 6
   }
  ],
  "groups": {
@@ -396,7 +401,7 @@
      "notice"
     ],
     "show": "cavern",
-    "say": "Staff work for wages: every 8 hours they demand pay, loudly, and you press 💰 Pay wages. Miss it and they hold a staff meeting. Now write a notice of your own with 📌 Notice: whom you want, the gold, and what you promise. Promises bring staff cheaply, and they remember every word.",
+    "say": "Staff work for wages: every 8 hours they demand pay. A button comes up at the top of the screen with the hour running down beside it; press it, or tick \"always pay\" and stop thinking about it. Pay late and they sulk. Now write a notice of your own with 📌 Notice: whom you want, the gold, and what you promise. Promises bring staff cheaply, and they remember every word.",
     "goal": "Pin up your own notice ({notices}/1) and have 2 creatures ({creatures}/2)",
     "done": "notices >= 1 && creatures >= 2",
     "hint": "Press 📌 Notice, pick a ready-made one or write your own, then Pin it up. An applicant comes when a bed is free: a dormitory of 9 squares sleeps two, so mark another.",
@@ -428,20 +433,20 @@
        "adventurer",
        "knight"
       ],
-      "hp": 16,
+      "hp": 18,
       "announce": "Prize pupils of St Merrimoor's are through the front gate! They march on your furnace.",
       "names": [
        "prudence_pike",
        "sir_rupert_hale"
       ],
-      "warn": 14,
+      "warn": 30,
       "warning": "St Merrimoor's is coming! Two heroes are at the front gate. Make ready."
      }
     },
-    "say": "Heroes. Two prize pupils of St Merrimoor's, Prudence Pike and Sir Rupert Hale, have smelled your gold and are coming in by the front gate and up past the portal to put out your furnace. Your creatures fight on their own; 🔔 Assembly gathers them where you point. Strike the heroes down and they are handed in as lost property.",
-    "goal": "Drive off the heroes ({heroesDown} struck down)",
+    "say": "Heroes. Two prize pupils of St Merrimoor's, Prudence Pike and Sir Rupert Hale, have smelled your gold and are coming in by the front gate to put out your furnace. Your staff fight on their own. You have a bucket. While it lasts, everyone in the fight has a button at the top: press a hero's and they get 🪣 cold water and miss their next blow; press one of yours and they are healed. Strike the heroes down and they are handed in as lost property.",
+    "goal": "Drive off the heroes ({heroesDown}/2): 🪣 soak them, ✚ heal yours",
     "done": "heroesDown >= 2 || heroesDown >= 1 && heroes == 0",
-    "hint": "Ring 🔔 Assembly on a square between the portal and the furnace: every creature gathers there and fights. ✚ Heal keeps them standing.",
+    "hint": "The buttons at the top of the screen: a hero's is a bucket of cold water, one of your own is healing for 10 gold. 🔔 Assembly gathers your staff where you point.",
     "praise": "Quiet again. St Merrimoor's will write to your parents."
    },
    {
@@ -466,7 +471,7 @@
    },
    {
     "id": "lord",
-    "after": 40,
+    "after": 25,
     "show": "heroes",
     "start": {
      "raid": {
@@ -479,14 +484,14 @@
       "hpEach": 30,
       "lord": true,
       "announce": "Sir Pleasance, Inspector of Dungeons, has come to inspect yours in person!",
-      "warn": 14,
+      "warn": 35,
       "warning": "The Inspector is at the door!"
      }
     },
-    "say": "And here he is: Sir Pleasance of St Merrimoor's, His Majesty's Inspector of Dungeons, in polished armour and a terrible moustache. If he fails you, the Academy loses its licence. Strike him down and you pass. Gather everything you have.",
+    "say": "And here he is: Sir Pleasance of St Merrimoor's, His Majesty's Inspector of Dungeons, in polished armour and a terrible moustache. If he fails you, the Academy loses its licence. Twice he will blow his whistle, and your staff will stand to attention like the schoolchildren they were: 🪣 cold water brings them round, and their buttons at the top turn blue. Strike him down and you pass.",
     "goal": "Defeat Sir Pleasance, the Inspector",
     "done": "lordDown",
-    "hint": "Ring 🔔 Assembly near the furnace and heal your creatures as they fight. When he blows his whistle they stand to attention: 🪣 Cold water brings them round.",
+    "hint": "Blue buttons at the top are staff standing to attention: press them, and cold water brings them round. The others are healed for 10 gold.",
     "praise": "The Inspector is beaten, and his moustache with him. You have passed, apprentice. I shall be insufferable about this in the staff room."
    }
   ],
@@ -494,7 +499,133 @@
    "name": "Sir Pleasance"
   },
   "voice": "pack:headmaster",
-  "adverts": true
+  "adverts": true,
+  "term": {
+   "say": "You have passed, which means that you now have to do the job. The dungeon is yours for one term. St Merrimoor's will call, in larger and larger parties, and the Academy pays hat money for every visit you see off. I have six tasks for you before prize-giving.",
+   "first": 170,
+   "every": 230,
+   "warn": 30,
+   "empty": "St Merrimoor's has asked to visit. I told them you had measles. Hire somebody before I run out of diseases.",
+   "free": "Prize-giving is over. Visits seen off: {visits}",
+   "visits": [
+    {
+     "warning": "The St Merrimoor's hockey team has come for its ball.",
+     "say": "The St Merrimoor's hockey team. They say that a ball of theirs rolled in here. It did. I have it. They are not to know that.",
+     "announce": "The hockey team is through the gate, and has brought sticks!"
+    },
+    {
+     "warning": "The St Merrimoor's Drama Society is at the gate, in costume.",
+     "say": "The Drama Society. They will try to be brave at you. Do not applaud; it only makes them bigger.",
+     "announce": "The Drama Society enters, stage left!"
+    },
+    {
+     "warning": "The Parents' Association is coming. They have a petition.",
+     "say": "The Parents' Association. There is a petition. I was in favour of it until I read whom it was about.",
+     "announce": "The Parents' Association is inside, and wishes to speak to whoever is in charge!"
+    },
+    {
+     "warning": "The old boys of St Merrimoor's have had a long lunch, and are coming to sing.",
+     "say": "The Old Boys. They have had lunch. They will want to sing the school song, and then they will want to fight, and I would sooner have the fighting.",
+     "announce": "The Old Boys are in the corridor, and have started on the first verse!"
+    },
+    {
+     "warning": "St Merrimoor's Nature Club is at the gate, looking for something to draw.",
+     "say": "The Nature Club. They mean to draw your staff from life, and then, I am afraid, to rescue them.",
+     "announce": "The Nature Club is through the gate, with pencils and pitchforks!"
+    }
+   ],
+   "aims": [
+    {
+     "id": "library",
+     "show": "cavern",
+     "say": "First: a library, 3 by 3, at 5 gold a square. A villain who does not read is only a burglar.",
+     "goal": "Build a library of 9 squares ({rooms.library}/9)",
+     "done": "rooms.library >= 9",
+     "hint": "▦ Mark, library, 3 by 3 on open floor. Dig out more floor if the cavern is full. Or tell a kobold: a 3 by 3 library.",
+     "lend": {
+      "gold": 45,
+      "say": "You are short, so the Academy lends you {n} gold, in coins nobody else would take."
+     },
+     "praise": "Books. Most of them bite. They draw warlocks, and a warlock who reads enough brings down lightning."
+    },
+    {
+     "id": "department",
+     "show": "portal",
+     "say": "Second: a department. Five on the payroll. It takes five to hold a proper meeting about whether to have meetings.",
+     "goal": "Have 5 on the staff ({creatures}/5)",
+     "done": "creatures >= 5",
+     "hint": "Everyone needs a bed: 9 squares of dormitory sleep two, so mark another. Then 📌 Notice. A hero who changes sides in detention counts as well.",
+     "hintAfter": 110,
+     "gift": {
+      "gold": 40,
+      "say": "The Academy grants you {n} gold for stationery."
+     },
+     "praise": "Five. That is a department. Somebody will now suggest a biscuit fund."
+    },
+    {
+     "id": "visits",
+     "show": "front_gate",
+     "say": "Third: see off three visits from St Merrimoor's. They come by the clock, and they do not telephone.",
+     "goal": "See off 3 visits ({visits}/3)",
+     "done": "visits >= 3",
+     "hint": "Use the time between visits: heal nobody who can sleep it off, hire, train your staff in a gym, and dig more gold. In a fight, the buttons at the top are yours.",
+     "praise": "Three. They have started to draw lots for it up there."
+    },
+    {
+     "id": "turn",
+     "show": "prison",
+     "say": "Fourth: do something with a hero that I have not seen before. Talk one into changing sides, or give one your word, let them go, and mean it. Either will upset St Merrimoor's far more than a sword.",
+     "goal": "Win a hero over, or let one go free ({turned}/1)",
+     "done": "turned >= 1",
+     "hint": "Click somebody in lost property or detention and talk. Kindness and bribes work on some. Or simply tell them: you are free to go.",
+     "praise": "They will talk about that at St Merrimoor's for years. Quietly, after lights out."
+    },
+    {
+     "id": "roof",
+     "show": "furnace",
+     "say": "Fifth: the roof fund. Have 220 gold in the dungeon, all at once. I do not want it. I want to stand beside it.",
+     "goal": "Have 220 gold at once ({gold}/220)",
+     "done": "gold >= 220",
+     "hint": "Hat money comes with every visit you see off, gold veins give 30 each, and a treasury square holds 40. Ask a prisoner what is buried here.",
+     "praise": "Listen to it. No, do not say anything. Listen."
+    },
+    {
+     "id": "head",
+     "after": 20,
+     "show": "heroes",
+     "start": {
+      "raid": {
+       "count": 1,
+       "who": [
+        "mage"
+       ],
+       "name": "dame_honoria",
+       "title": "Dame Honoria",
+       "hp": 220,
+       "hpEach": 32,
+       "lord": true,
+       "says": [
+        "A hundred lines, all of you: I must not be a monster.",
+        "Who is chewing? WHO is CHEWING?",
+        "I am not angry. I am DISAPPOINTED."
+       ],
+       "warn": 35,
+       "warning": "The Headmistress of St Merrimoor's is at the gate. In person.",
+       "announce": "Dame Honoria Flint, Headmistress of St Merrimoor's, has come about the hockey ball!"
+      }
+     },
+     "say": "Last. I had hoped to spare you this. Dame Honoria Flint, Headmistress of St Merrimoor's, is coming down herself. We were engaged once, for a fortnight. When she raises her voice your staff will stand to attention, and so, I am sorry to say, shall I. 🪣 Cold water. See her off, and there will be prizes.",
+     "goal": "See off Dame Honoria, the Headmistress",
+     "done": "bossDown",
+     "hint": "Blue buttons at the top are staff standing to attention: cold water brings them round. Heal the others.",
+     "praise": "She has gone. She left a note. It says \"See me\". I shall frame it."
+    }
+   ],
+   "end": {
+    "title": "Prize-giving",
+    "say": "Visits seen off: {visits}. The furnace is lit, the hockey ball is mine, and I have had to buy a larger frame."
+   }
+  }
  },
  "voices": [
   {

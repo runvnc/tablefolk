@@ -21,7 +21,8 @@ export const RULES = {
   happyStart: 70, loyalStart: 50,
   paydayHours: 8, payWindow: 120,               // a pay day every 8 game hours; the creatures give the keeper 2 game hours
   paid: 12, paidEarly: 3, earlyWindow: 30,      // happiness for wages paid (and paid within half an hour of the demand)
-  missed: -25, missedLoyal: -15, paidLoyal: 5,  // a pay day missed: happiness and loyalty; paid: loyalty
+  missed: -18, missedLoyal: -12, paidLoyal: 5,  // a pay day missed (still unpaid when the next one comes): happiness and loyalty; paid: loyalty
+  late: -8, lateLoyal: -3, paidLate: 8,         // the hour is up and nothing paid: they grumble; paid late after all: most of it is forgiven
   slap: -6, lifted: -2, healed: 3, ate: 2, slept: 2, worked: 2, levelUp: 6, levelLoyal: 5,
   hungry: -4, sleepless: -4,                    // an hour hungry with no food in the hatchery / tired with no bed
   comradeDied: -5, victory: 6,                  // a creature struck down: the others; heroes driven off: those who fought
@@ -108,7 +109,7 @@ export function vote(stances) {
 export function createKeeper({ now = () => 0, rules = {} } = {}) {
   const R = { ...RULES, ...rules };
   const C = new Map(), rooms = new Map();
-  let paySeq = 0, pay = null, last = null, research = 0, unlocked = [], craft = 0, traps = 0, heart = R.heartHp;
+  let paySeq = 0, pay = null, last = null, carry = 0, misses = 0, research = 0, unlocked = [], craft = 0, traps = 0, heart = R.heartHp;
   const clamp = v => Math.max(0, Math.min(100, v));
   function add(id, kind, x = {}) {   // x: what was agreed when it was hired (keeper-jobs.js): { wage, level, happy, loyal, job }
     const k = KINDS[kind]; if (!k) throw new Error(`no creature kind "${kind}"`);
@@ -152,28 +153,37 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
     if (pay && !pay.done) return pay;
     const ids = list().filter(c => !c.leaving && wageOf(c.id) > 0).map(c => c.id);
     if (!ids.length) return null;
-    pay = { n: ++paySeq, at: now(), by: now() + R.payWindow, ids, owed: ids.reduce((a, id) => a + wageOf(id), 0), done: false };
+    pay = { n: ++paySeq, at: now(), by: now() + R.payWindow, ids, owed: ids.reduce((a, id) => a + wageOf(id), 0) + carry, back: carry, done: false };
     return pay;
   }
   const pending = () => pay && !pay.done ? pay : null;
   function payNow(gold) {
     const p = pending(); if (!p) return { ok: false, why: 'no wages are owed' };
     if (gold < p.owed) return { ok: false, why: `not enough gold (${p.owed} owed, ${Math.floor(gold)} in the treasury)` };
-    p.done = 'paid'; p.paidAt = now(); last = { n: p.n, how: 'paid', at: now() };
+    p.done = 'paid'; p.paidAt = now(); last = { n: p.n, how: 'paid', at: now(), late: !!p.late }; carry = 0; misses = 0;
     const early = now() - p.at <= R.earlyWindow, changes = [];
-    for (const id of p.ids) { const c = C.get(id); if (!c) continue; c.lastPaid = now(); changes.push({ id, d: adjust(id, R.paid + (early ? R.paidEarly : 0), early ? 'paid promptly' : 'paid') }); loyal(id, R.paidLoyal); c.strikeUntil = 0; }
-    return { ok: true, paid: p.owed, changes, early };
+    for (const id of p.ids) { const c = C.get(id); if (!c) continue; c.lastPaid = now(); changes.push({ id, d: adjust(id, p.late ? R.paidLate : R.paid + (early ? R.paidEarly : 0), p.late ? 'paid late' : early ? 'paid promptly' : 'paid') }); loyal(id, p.late ? 0 : R.paidLoyal); c.strikeUntil = 0; }
+    return { ok: true, paid: p.owed, changes, early, late: !!p.late };
   }
-  // the deadline passed unpaid: everyone is angry; the bitterest may leave at once
+  // the hour is up and nothing paid: they grumble, and the money is still owed (and still taken) until the next pay day
+  function latePay() {
+    const p = pending(); if (!p || p.late) return null; p.late = true;
+    for (const id of p.ids) { adjust(id, R.late, 'wages late'); loyal(id, R.lateLoyal); }
+    return { owed: p.owed, ids: p.ids };
+  }
+  // one pay day missed sends nobody away: the second in a row does
+  const mayLeave = () => misses > 1;
+  // the next pay day came with the last one unpaid: everyone is angry, what was owed is owed on top of the new wages,
+  // and the second time running the bitterest leave
   function missPay() {
     const p = pending(); if (!p) return null;
-    p.done = 'missed'; last = { n: p.n, how: 'missed', at: now() };
+    p.done = 'missed'; carry = p.owed; misses++; last = { n: p.n, how: 'missed', at: now() };
     const changes = [], leave = [];
-    for (const id of p.ids) { const c = C.get(id); if (!c) continue; changes.push({ id, d: adjust(id, R.missed, 'not paid') }); loyal(id, R.missedLoyal); if (c.happy < R.leaveBelow && c.loyal < 40) leave.push(id); }
+    for (const id of p.ids) { const c = C.get(id); if (!c) continue; changes.push({ id, d: adjust(id, R.missed, 'not paid') }); loyal(id, R.missedLoyal); if (mayLeave() && c.happy < R.leaveBelow && c.loyal < 40) leave.push(id); }
     return { changes, leave, council: true, owed: p.owed };
   }
   // a creature's stance at the council, by its mood (on rails; above rails its own words decide)
-  function stance(id) { const c = C.get(id); if (!c) return 'wait'; return c.happy < R.leaveBelow + 4 && c.loyal < 45 ? 'leave' : c.happy < R.strikeBelow + 8 ? 'strike' : 'wait'; }
+  function stance(id) { const c = C.get(id); if (!c) return 'wait'; return mayLeave() && c.happy < R.leaveBelow + 4 && c.loyal < 45 ? 'leave' : c.happy < R.strikeBelow + 8 ? 'strike' : 'wait'; }
   function strike(ids, hours = R.strikeHours) { for (const id of ids) { const c = C.get(id); if (c) c.strikeUntil = now() + hours * 60; } }
   const striking = id => (C.get(id)?.strikeUntil || 0) > now();
   // work
@@ -206,24 +216,24 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
     for (const id of sleepless) changes.push({ id, d: adjust(id, R.sleepless, 'no bed to sleep in') });
     for (const c of list()) {
       if (c.leaving) continue;
-      if (c.happy < R.leaveBelow && rand() < (1 - c.loyal / 100) * R.leaveChance) leave.push(c.id);
+      if (misses !== 1 && c.happy < R.leaveBelow && rand() < (1 - c.loyal / 100) * R.leaveChance) leave.push(c.id);
       else if (c.happy < R.strikeBelow) sulk.push(c.id);
     }
     return { changes, leave, sulk };
   }
   const heartHp = d => { if (d) heart = Math.max(0, Math.min(R.heartHp, heart + d)); return heart; };
-  function data() { return { C: list(), rooms: roomList(), paySeq, pay, last, research, unlocked, craft, traps, heart }; }
+  function data() { return { C: list(), rooms: roomList(), paySeq, pay, last, carry, misses, research, unlocked, craft, traps, heart }; }
   function load(x) {
     C.clear(); rooms.clear(); if (!x) return;
     for (const c of x.C || []) C.set(c.id, c);
     for (const r of x.rooms || []) rooms.set(r.id, r);
-    paySeq = x.paySeq || 0; pay = x.pay || null; last = x.last || null; research = x.research || 0; unlocked = x.unlocked || []; craft = x.craft || 0; traps = x.traps || 0; heart = x.heart ?? R.heartHp;
+    paySeq = x.paySeq || 0; pay = x.pay || null; last = x.last || null; carry = x.carry || 0; misses = x.misses || 0; research = x.research || 0; unlocked = x.unlocked || []; craft = x.craft || 0; traps = x.traps || 0; heart = x.heart ?? R.heartHp;
   }
-  function clear() { load(null); paySeq = 0; pay = null; last = null; research = 0; unlocked = []; craft = 0; traps = 0; heart = R.heartHp; }
+  function clear() { load(null); paySeq = 0; pay = null; last = null; carry = 0; misses = 0; research = 0; unlocked = []; craft = 0; traps = 0; heart = R.heartHp; }
   return {
     rules: R, add, get, remove, list, count, adjust, loyal, happy: id => C.get(id)?.happy ?? 0,
     setRoom, rooms: roomList, removeRoom: id => rooms.delete(id), cells, beds, freeBeds, attract,
-    wageOf, owed, payday, pending, pay: payNow, missPay, lastPay: () => last, stance, strike, striking,
+    wageOf, owed, payday, pending, pay: payNow, latePay, missPay, mayLeave, carried: () => carry, lastPay: () => last, stance, strike, striking,
     train, research: doResearch, craft: doCraft, useTrap, traps: () => traps, researchPoints: () => research, unlocked: k => k ? unlocked.includes(k) : unlocked.slice(), unlock: k => { if (!unlocked.includes(k)) unlocked.push(k); },
     levelFor, hour, heart: heartHp, data, load, clear,
   };

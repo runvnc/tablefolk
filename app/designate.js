@@ -473,6 +473,7 @@
   function openTool() { if (B().tool()?.mark || document.getElementById('tfPickBar')?.hidden === false && pending) { B().useTool(null); B().pick(null); ghost(null); return; } palette(); }
 
   // ---------------------------------------------------------------- the scenario's own marks; saving
+  let restored = false;
   function loadScenario(scn) {
     board.clear(); piles = 0;
     for (const spec of scn?.designations || []) {
@@ -486,10 +487,11 @@
   addEventListener('tablefolk-scenario-started', e => {
     if (e.detail?.sub) { draw(); return; }
     for (const [, m] of meshes) try { m.dispose(); } catch {} meshes.clear(); preview = null;
-    setTimeout(() => loadScenario(window.tablefolkScenario?.active?.scn), 400);
+    // (not over marks a saved game has put back meanwhile: every order given before a reload was lost, 2026-12-19)
+    restored = false; setTimeout(() => { if (!restored) loadScenario(window.tablefolkScenario?.active?.scn); }, 400);
   });
   addEventListener('tablefolk-section', () => draw());
-  (window.tablefolkSaveHooks ||= {}).designations = { save: () => board.data(), restore: x => { if (x) { board.load(x); draw(); } } };
+  (window.tablefolkSaveHooks ||= {}).designations = { save: () => board.data(), restore: x => { if (x) { restored = true; board.load(x); draw(); } } };
   // the bar's Mark button
   // (only in a God / command-style world: powers.js commandWorld; an ordinary walk-in world has neither the button nor M)
   const cmdWorld = () => B()?.commandWorld?.() ?? true;

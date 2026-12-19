@@ -1,5 +1,5 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
-import { calledIn } from './addressed.js?v=20261219b';
+import { calledIn } from './addressed.js?v=20261219d';
 import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261219e';
 import { localClient } from '../../libs/brain/engines/openai.js';
 import { installDevConsole } from './dev-console.js?v=20261219e';
