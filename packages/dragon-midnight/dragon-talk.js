@@ -27,6 +27,12 @@ export function opening(id, G) {
   return '...';
 }
 
+// what a choice means, for matching typed words, where the button alone says too little
+export const MEANS = {
+  hands: 'I know your hands shake. Let me help: I will hold the hammer or the iron for you.',
+  join: "Help us with tonight's plan, together with the others. Come and do your part.",
+  help: 'Stand with us tonight, and nobody will hand you over to the duchess. You will be treated fairly here.',
+};
 // The list is in order of use: the menu shows the first five (SHOWN), typed words can find any of them.
 export const SHOWN = 5;
 export function items(id, G) {
@@ -94,7 +100,7 @@ export function items(id, G) {
     add(9, 'small', 'Quiet evening?', ['quiet', 'evening', 'thursday', 'how are you'], () => pick(['It\'s Thursday. Nothing has ever happened here on a Thursday. I keep a log.', 'Everyone\'s at the fair at Saint Orrin\'s. Somebody has to guard it. (She looks at the green as if it might say thank you.)', 'I have one sword, one dog and no moat.'], G.count('small_pike')));
   }
   if (id === 'hodge') {
-    if (K.facts.hands && !L.key.hodge && !L.hodgeShut) add(1.3, 'hands', 'I know about your hands. You could borrow mine.', ['hands', 'shake', 'steady', 'tremble'], () => { if (hands(L, G.aloneWith('hodge')) !== 'open') return "(He looks at who else is here.) Don't know what you're talking about. (He's lost for the evening. He won't talk about it with anyone listening.)"; G.learn('hodgeKey'); return '(He doesn\'t say anything for a while.) ...I say where. You hold it. You don\'t tell anybody, and you don\'t say "there, there".'; });
+    if (K.facts.hands && !L.key.hodge && !L.hodgeShut) add(.5, 'hands', 'I know about your hands. You could borrow mine.', ['your hands', 'shake', 'shaking', 'steady', 'tremble'], () => { if (hands(L, G.aloneWith('hodge')) !== 'open') return "(He looks at who else is here.) Don't know what you're talking about. (He's lost for the evening. He won't talk about it with anyone listening.)"; G.learn('hodgeKey'); return '(He doesn\'t say anything for a while.) ...I say where. You hold it. You don\'t tell anybody, and you don\'t say "there, there".'; });
     if (K.facts.egg && !K.facts.forge && (b >= 1 || L.key.hodge)) add(2.5, 'hot', 'What is the hottest fire there is?', ['hottest', 'hot fire', 'white', 'heat', 'how hot'], () => { G.learn('forge'); return 'Mine. When it\'s white. Not red: any fool can do red. Somebody on the bellows, somebody fetching charcoal, two hours, and you could bend the moon. (He looks at the cold forge.) Could.'; });
     add(9, 'small', 'Quiet forge.', ['quiet', 'forge cold', 'nail', 'how are you'], () => { const k = G.count('small_hodge'); if (k % 2) { G.learn('hands'); return 'You\'ve got steady hands. Must be nice. (His own are under his apron. The apron is shaking.)'; } return 'That\'s a good nail. Don\'t look at it.'; });
   }

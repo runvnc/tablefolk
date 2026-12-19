@@ -574,6 +574,21 @@ Seen: the close look at the Goose's window works if he stands 3 squares off with
 The camera has to turn to him at midnight; from the usual view he was off the screen most of the time.
 Weak: his tail goes through the ground while he walks, and between about 19:30 and 23:45 an evening has little to look at.
 
+### What the second version changed (2026-12-19)
+
+Playing the first version through showed an empty evening between half past seven and midnight, and a win for anybody
+who guessed that the egg belongs by the fire.
+
+- **Supper at eight is where the plan is made.** Everybody is in the Goose; you stand up once, in front of all of them,
+  and choose. Nobody is recruited one by one unless they refused.
+- **Three plans, carried out with hands.** Fight (washing off, haul Auntie, bolt), soak the houses (buckets), hatch the
+  egg (bellows, charcoal). The slate shows who does what and how far it has got. Something goes wrong in each.
+- **The hearth no longer wins.** It warms the egg enough for him to lie down round it, and the day still comes round. The
+  egg hatches only in Hodge's forge at white heat, for about two and a half hours: that takes knowing what it is, knowing
+  what it needs, Hodge's trust, and somebody on the bellows beside you.
+- **One line says what to do next**, with an arrow over it. It never says what will happen if you do.
+- **He no longer searches every house** unless Auntie's crew needs the time: ninety seconds of watching became about thirty.
+
 ### Then, in this order
 
 1. Agnes, the forge and the **hatching**.

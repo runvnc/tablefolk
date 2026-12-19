@@ -5,7 +5,9 @@ const em = s => esc(s).replace(/\*([^*]+)\*/g, '<i>$1</i>');
 const CSS = `
 #dmUI{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:Georgia,'Times New Roman',serif;color:#f3ead8}
 #dmUI button{font:inherit;color:inherit;pointer-events:auto;cursor:pointer}
-#dmClock{position:absolute;top:56px;right:136px;text-align:center;background:rgba(20,16,14,.82);border:1px solid rgba(240,210,150,.28);border-radius:10px;padding:6px 16px 8px;min-width:210px}
+.bubble[data-dm],#toastStack .t-info{display:none!important}
+body.dm-card #chatDock{visibility:hidden}#dmCard .in{max-height:92vh;overflow:auto}#dmCard .pic{width:100%;max-height:34vh;object-fit:cover;border-radius:4px;display:block;margin:0 0 12px}#dmCard .cover{display:block;max-height:46vh;margin:0 auto 10px;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#dmClock{position:absolute;top:56px;left:62px;text-align:center;background:rgba(20,16,14,.82);border:1px solid rgba(240,210,150,.28);border-radius:10px;padding:6px 16px 8px;min-width:210px}
 #dmClock b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}#dmClock .e{font-size:14px;opacity:.85;margin-left:9px}
 #dmClock .g{font-size:14px;margin-top:3px;color:#ffd592}#dmUI .dmName{position:absolute;left:0;top:0;font-size:13.5px;color:#fff3d8;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap;transition:transform .2s linear}
 #dmClock .next{font-size:14.5px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(240,210,150,.22);max-width:250px;line-height:1.3}#dmClock .next:empty{display:none}
@@ -28,12 +30,14 @@ const CSS = `
 @media(max-width:800px){#dmToasts{width:210px}#dmLeft{bottom:150px;width:200px}#dmVoice{font-size:27px}#dmCap{font-size:16px;max-width:86vw}}`;
 
 export function createUI(api, on) {
-  const tags = {}; let root, css, el = {}, closeCard = null, capT = 0, voiceT = 0, goal = '', label = '', clockKey = '';
+  const tags = {}; let quiet = null, root, css, el = {}, closeCard = null, capT = 0, voiceT = 0, goal = '', label = '', clockKey = '';
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ui = {
     talkingTo: null, onPrompt: null, get reading() { return !!closeCard; }, get covered() { return !!closeCard || !!el.white?.classList.contains('on'); },
     mount() {
       css = document.createElement('style'); css.textContent = CSS; document.head.append(css); root = document.createElement('div'); root.id = 'dmUI';
+      // the engine's fight notices ("[event] ... hits you") are not this story's voice
+      const stack = document.getElementById('toastStack'); if (stack) { quiet = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (/^\s*\[event\]/.test(n.textContent || '')) n.remove(); }); quiet.observe(stack, { childList: true }); }
       root.innerHTML = `<div id="dmClock"></div><div id="dmToasts" role="status"></div><div id="dmVoice"></div><div id="dmCap"></div><button id="dmPrompt"></button><div id="dmLeft"><div id="dmSlate"></div><div id="dmKeys"><button data-k="wait"><kbd>T</kbd>Let time pass</button><button data-k="book"><kbd>J</kbd>Notebook</button></div></div><div id="dmWhite"></div><div id="dmCard"></div>`;
       document.body.append(root); for (const [k, id] of Object.entries({ clock: 'dmClock', toasts: 'dmToasts', voice: 'dmVoice', cap: 'dmCap', prompt: 'dmPrompt', slate: 'dmSlate', keys: 'dmKeys', white: 'dmWhite', card: 'dmCard' })) el[k] = root.querySelector('#' + id);
       el.prompt.onclick = () => { el.prompt.blur(); ui.onPrompt?.(); };
@@ -58,18 +62,18 @@ export function createUI(api, on) {
     slate(L, C) {
       if (!root) return; const names = { pike: 'Pike', hodge: 'Hodge', rusk: 'Rusk', midge: 'Midge', farthing: 'Farthing' }, does = { haul: 'on the ropes', aim: 'aiming', wind: 'on the winch', bolt: 'making bolts', count: 'counting heads', hands: 'holding the iron', water: 'carrying water', fill: 'filling buckets', forge: 'at the forge', bellows: 'on the bellows', coal: 'fetching charcoal', gate: 'no bell, no sword', sit: 'with the egg' }, rows = [], pct = k => Math.round(Math.max(0, Math.min(1, k)) * 100) + '%', row = (t, on) => rows.push(`<div class="${on ? 'y' : 'n'}">${t}</div>`);
       for (const id of Object.keys(names)) { const j = Object.keys(L.jobs[id] || {}).filter(k => L.jobs[id][k] && !(k === 'haul' && L.haul >= 1)).map(k => does[k]), off = id === 'rusk' && L.ruskHid ? 'indoors, with the herring' : id === 'pike' && L.pikeLooks ? 'looking for Midge' : id === 'midge' && L.egg.where === 'midge' ? 'nobody knows' : ''; if (off) rows.push(`<div class="bad">${names[id]}: ${off}</div>`); else if (j.length) row(`${names[id]}: ${j.join(', ')}`, true); }
-      const show = rows.length || L.plan; el.slate.style.display = show ? 'block' : 'none'; if (!show) return; const made = L.bolts.straight + L.bolts.bent;
+      const show = (rows.length || L.plan) && L.phase !== "morning" && L.egg.where !== "hatched"; el.slate.style.display = show ? 'block' : 'none'; if (!show) return; const made = L.bolts.straight + L.bolts.bent;
       if (L.plan === 'fight' || !L.plan && L.haul > 0) { row(`Auntie: ${L.haul >= 1 ? 'on the green' : L.stuck ? 'stuck in a rut' : L.haul > 0 ? pct(L.haul) + ' of the way' : L.sheets ? 'under the washing' : 'ready to pull'}`, L.haul >= 1); row(`Bolts: ${made || 'none'}${L.boltWork > 0 ? ` (next ${pct(L.boltWork)})` : ''}`, made); }
       if (L.plan === 'water') for (const [h, n] of [['goose', 'The Goose'], ['smithy', 'The smithy'], ['watch', 'The watch house']]) row(`${n}: ${L.wet[h] >= C.SOAKED ? 'soaked' : pct(L.wet[h] / C.SOAKED)}`, L.wet[h] >= C.SOAKED);
       if (L.plan === 'hatch') { row(`Fire: ${!L.forge.lit ? 'out' : L.forge.heat >= C.WHITE ? 'white' : L.forge.heat >= .5 ? 'orange' : 'red'}. Charcoal: ${L.forge.coal < .15 ? 'none' : Math.ceil(L.forge.coal) + ' sack' + (L.forge.coal > 1 ? 's' : '')}`, L.forge.heat >= C.WHITE && L.forge.coal > .7); row(`Egg: ${L.egg.where === 'forge' ? pct(L.egg.warm) + ' ready' : 'not in the forge'}`, L.egg.where === 'forge'); }
       el.slate.innerHTML = `<b>${L.plan ? 'Tonight: ' + C.PLANS[L.plan].name.toLowerCase() : 'Tonight'}</b>${rows.join('')}`;
     },
     card(html, cls, { white = false, auto = 0 } = {}) {
-      closeCard?.(); return new Promise(done => { let t = 0; el.card.className = white ? 'white' : ''; el.card.style.display = 'flex'; el.card.innerHTML = `<div class="in ${cls}">${html}</div>`;
-        closeCard = () => { clearTimeout(t); closeCard = null; el.card.style.display = 'none'; done(); }; el.card.onclick = e => { if (e.target === el.card || e.target.closest('.go')) closeCard?.(); }; if (auto) t = setTimeout(() => closeCard?.(), auto); });
+      closeCard?.(); return new Promise(done => { let t = 0; el.card.className = white ? 'white' : ''; el.card.style.display = 'flex'; document.body.classList.add('dm-card'); el.card.innerHTML = `<div class="in ${cls}">${html}</div>`;
+        closeCard = () => { clearTimeout(t); closeCard = null; el.card.style.display = 'none'; document.body.classList.remove('dm-card'); done(); }; el.card.onclick = e => { if (e.target === el.card || e.target.closest('.go')) closeCard?.(); }; if (auto) t = setTimeout(() => closeCard?.(), auto); });
     },
     next() { closeCard?.(); },
-    async pages(list, title, foot = '') { for (let i = 0; i < list.length; i++) { const [h, t] = list[i]; await ui.card(`<h2>${esc(title)}</h2><h3>${em(h)}</h3><p>${em(t)}</p>${i === list.length - 1 && foot ? `<p><i>${esc(foot)}</i></p>` : ''}<button class="go">${i < list.length - 1 ? 'Turn the page' : 'Close the book'}</button>`, 'paper'); await sleep(60); } },
+    async pages(list, title, foot = '') { const art = new URL('./art/cover.jpg', import.meta.url).href; await ui.card(`<img class="cover" alt="A painted book cover: a dragon looks in at the window of an inn" src="${art}"><p><button class="go">Open it</button></p>`, 'paper'); for (let i = 0; i < list.length; i++) { const [h, t] = list[i]; await ui.card(`<h2>${esc(title)}</h2><h3>${em(h)}</h3><p>${em(t)}</p>${i === list.length - 1 && foot ? `<p><i>${esc(foot)}</i></p>` : ''}<button class="go">${i < list.length - 1 ? 'Turn the page' : 'Close the book'}</button>`, 'paper'); await sleep(60); } },
     notebook(K, L, F, C) {
       if (closeCard) return closeCard(); const facts = Object.keys(K.facts).filter(f => F[f]).sort((a, b) => K.facts[a] - K.facts[b]), ev = C.EVENTS.filter(e => K.preds[e.id]);
       ui.card(`<h2>Notebook</h2><p>The ink does not fade at midnight. You do not know why.</p>${ev.length ? `<h3>Every evening</h3><ul>${ev.map(e => `<li>${C.fmt(e.at)}. ${em(e.note)}${L.done[e.id] ? ' (done)' : ''}</li>`).join('')}</ul>` : ''}${facts.length ? `<h3>What I know</h3><ul>${facts.map(f => `<li>${em(F[f])}</li>`).join('')}</ul>` : ''}${K.reckonings.length ? `<h3>How it ended</h3><ul>${K.reckonings.slice(-6).map(r => `<li>${C.evening(r.n)}: ${em(r.cause)}</li>`).join('')}</ul>` : ''}<button class="go">Close</button>`, 'paper');
@@ -77,8 +81,8 @@ export function createUI(api, on) {
     async title() { await ui.card(`<h2>The Dragon Comes at Midnight</h2><p>Cold Supper, a Thursday. You are the porter who walked in at six with a crate of cheese on your back. You were paid, you had the goose, and you meant to leave in the morning.</p><p>It is six minutes to midnight.</p><p>Walk with W A S D or the arrow keys. E does whatever is written by it. You can also type to anyone.</p><button class="go">Begin</button>`, 'paper'); },
     async white(onOff) { if (!root) return; el.white.classList.toggle('on', onOff); await sleep(750); },
     reckoning(r, hint, C) { return ui.card(`<h2>${C.evening(r.n)}</h2><p>${em(r.cause)}</p>${r.standing.length ? `<p>Still standing: ${r.standing.map(esc).join(', ')}.</p>` : ''}<p>${r.learned ? `New in the notebook: ${r.learned}.` : 'Nothing new in the notebook.'}</p><p class="lead">${em(hint)}</p><button class="go">Six o'clock</button>`, 'chalk', { white: true, auto: 30000 }); },
-    async credits(K, C) { await ui.card(`<h2>Friday</h2><p>It took ${K.won === 1 ? 'one evening' : `${C.evening(K.won).slice(8)} evenings`}. It sneezes when it is happy. Nobody knows what it is called yet, but Midge has a list.</p>${K.reckonings.length ? `<ul>${K.reckonings.map(r => `<li>${C.evening(r.n)}: ${em(r.cause)}</li>`).join('')}<li>${C.evening(K.won)}: It hatched.</li></ul>` : ''}<p>The plate by the back door is a very large plate now. It is empty every morning. So is the small one.</p><button class="go">Good morning</button>`, 'paper'); },
-    dispose() { closeCard = null; clearTimeout(capT); clearTimeout(voiceT); root?.remove(); css?.remove(); root = null; },
+    async credits(K, C) { await ui.card(`<img class="pic" alt="" src="${new URL('./art/dawn.jpg', import.meta.url).href}"><h2>Friday</h2><p>It took ${K.won === 1 ? 'one evening' : `${C.evening(K.won).slice(8)} evenings`}. It sneezes when it is happy. Nobody knows what it is called yet, but Midge has a list.</p>${K.reckonings.length ? `<ul>${K.reckonings.map(r => `<li>${C.evening(r.n)}: ${em(r.cause)}</li>`).join('')}<li>${C.evening(K.won)}: It hatched.</li></ul>` : ''}<p>The plate by the back door is a very large plate now. It is empty every morning. So is the small one.</p><button class="go">Good morning</button>`, 'paper'); },
+    dispose() { quiet?.disconnect(); document.body.classList.remove('dm-card'); closeCard = null; clearTimeout(capT); clearTimeout(voiceT); root?.remove(); css?.remove(); root = null; },
   };
   return ui;
 }

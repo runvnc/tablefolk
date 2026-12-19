@@ -1,7 +1,7 @@
 // dragon-marigold.js -- Marigold's body: he walks his own way (not the engine's routes, which know only squares):
 // along fixed open ground, turning slowly, his feet keeping pace with the ground. And what he does with his head.
 import { ARENA } from './dragon-core.js';
-const WALK = 1.25, TURN = 1.15;            // cells and radians a second: an old animal, seven and a half squares long
+const WALK = 1.55, TURN = 1.3;            // cells and radians a second: an old animal, seven and a half squares long
 const CLIP_PACE = 2.6;                     // cells a second his walk clip covers at normal speed (measured: planted fore feet 2.4, hind 3.9)
 
 export function createMarigold(api, { things, sound }) {
@@ -24,12 +24,18 @@ export function createMarigold(api, { things, sound }) {
       else if (keys[0].value.subtract && /IKBack|FFB/.test(ta.target.name)) { const m = keys.reduce((a2, k) => a2.add(k.value), B.Vector3.Zero()).scale(1 / keys.length); ta.animation.setKeys(keys.map(k => ({ frame: k.frame, value: B.Vector3.Lerp(m, k.value, HIND) }))); } } }
   // the tail stays on the ground instead of in it: from the root to the tip, any joint whose end would go under is lifted
   const T8 = [1, 2, 3, 4, 5, 6, 7, 8], tmp = { q: null };
+  // The tail hangs through the ground in his clips: bone by bone, the next joint is brought up to the height it needs, keeping its
+  // heading. Worked out in the parent's own space, so that a mirrored skeleton is no trouble.
   function liftTail() {
     const d = g(); if (!d || hidden) return; const f = (api.state.terrainTopY ?? 0) - sink;
-    for (let i = 0; i < 7; i++) { const a = bone('Tail' + T8[i]), b = bone('Tail' + T8[i + 1]); if (!a || !b) return; a.computeWorldMatrix(true); b.computeWorldMatrix(true); const p = a.getAbsolutePosition(), q = b.getAbsolutePosition(), min = f + .3 - i * .032; if (q.y >= min) continue;
-      const v = q.subtract(p), l = v.length(), h = Math.hypot(v.x, v.z), now = Math.atan2(v.y, h), to = Math.asin(Math.max(-1, Math.min(.9, (min - p.y) / l))), axis = new B.Vector3(-v.z, 0, v.x).normalize(), w = B.Quaternion.RotationAxis(axis, to - now);
-      const W0 = new B.Quaternion(), S0 = new B.Vector3(), P0 = new B.Vector3(); a.parent.getWorldMatrix().decompose(S0, W0, P0); const flip = S0.x * S0.y * S0.z < 0; const inv = B.Quaternion.Inverse(W0); let local = inv.multiply(w).multiply(W0); a.rotationQuaternion ||= B.Quaternion.Identity(); const before = a.rotationQuaternion.clone(); a.rotationQuaternion = local.multiply(before); a.computeWorldMatrix(true); b.computeWorldMatrix(true);
-      if (b.getAbsolutePosition().y < q.y - .001 || Math.abs(b.getAbsolutePosition().y - min) > Math.abs(q.y - min)) { local = inv.multiply(B.Quaternion.Inverse(w)).multiply(W0); a.rotationQuaternion = local.multiply(before); a.computeWorldMatrix(true); b.computeWorldMatrix(true); if (Math.abs(b.getAbsolutePosition().y - min) > Math.abs(q.y - min)) { a.rotationQuaternion = before; a.computeWorldMatrix(true); } } }
+    for (let i = 0; i < 7; i++) {
+      const a = bone('Tail' + T8[i]), b = bone('Tail' + T8[i + 1]); if (!a || !b) return; a.rotationQuaternion ||= B.Quaternion.FromEulerVector(a.rotation);
+      const m = a.metadata ||= {}; if (m.out && a.rotationQuaternion.equalsWithEpsilon(m.out, 1e-6)) a.rotationQuaternion.copyFrom(m.base);   // the clip has not written it since: start from the clip's own
+      a.computeWorldMatrix(true); b.computeWorldMatrix(true); const p = a.getAbsolutePosition(), q = b.getAbsolutePosition(), min = f + .46 - i * .042; m.out = null; if (q.y >= min) continue;
+      const v = q.subtract(p), l = v.length(), h = Math.hypot(v.x, v.z) || 1e-4, y = Math.max(-.95 * l, Math.min(.8 * l, min - p.y)), w = Math.sqrt(l * l - y * y), inv = B.Matrix.Invert(a.parent.getWorldMatrix());
+      const was = B.Vector3.TransformNormal(v, inv).normalize(), want2 = B.Vector3.TransformNormal(new B.Vector3(v.x / h * w, y, v.z / h * w), inv).normalize(), r = new B.Quaternion(); B.Quaternion.FromUnitVectorsToRef(was, want2, r);
+      m.base = a.rotationQuaternion.clone(); a.rotationQuaternion = r.multiply(m.base); m.out = a.rotationQuaternion.clone(); a.computeWorldMatrix(true); b.computeWorldMatrix(true);
+    }
   }
   const tailObs = api.scene.onAfterAnimationsObservable.add(() => { try { liftTail(); } catch (e) { if (!tmp.said) { tmp.said = true; console.warn('[dragon] tail', e); } } });
   const diff = (a, b) => { const d = a - b; return Math.atan2(Math.sin(d), Math.cos(d)); };
