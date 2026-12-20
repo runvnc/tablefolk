@@ -24,4 +24,8 @@ const P = { brings: [{ item: 'planks' }], route: 'gate' };
 for (const [t, y] of [['Planks, as promised to nobody.', 1], ['I brought umbrellas.', 0], ['No umbrellas today.', 1], ['We came by the back door.', 0], ['Your portal was guarded.', 1], ['I have a rope.', 0], ['This is going in the notebook.', 1]]) ok(!C.honest(t, P) === !!y, 'honest: ' + t);
 for (const set of Object.entries(C.LINES)) for (const t of set[1]) ok(!C.honest(t, { route: 'gate', brings: [{ item: set[0].replace('_no', '') }] }), 'written line: ' + t);
 ok(C.gossip({ brings: [{ item: 'lunch', for: 'gorza' }], weakness: 'water' }).length === 2 && C.prompt(F, W)[0].content.includes('Gorza'), 'gossip and prompt');
+// a line written beforehand that says how it went, against what happened
+const R0 = { buckets: 7, traps: ['a'], planked: 0, worked: [], freed: [] }, R1 = { buckets: 2, traps: [], planked: 0, worked: ['umbrellas'], freed: [] };
+for (const [t, r, dry, y] of [['Driven off again, dry and unharmed.', R0, 3, 0], ['We stayed dry.', R0, 3, 0], ['We stayed dry.', R1, 1, 1], ['Soaked again. Noted.', R0, 3, 1], ['Soaked again. Noted.', R1, 1, 0], ['Nobody trod on a trap.', R0, 3, 0], ['We trod on a trap.', R1, 1, 0], ['We have freed Basil.', R1, 1, 0], ['This goes in the notebook.', R0, 3, 1], ['Beaten again, and I am going.', R1, 1, 1], ['I shall keep my notes dry next time.', R1, 1, 1]]) ok(!C.clash(t, r, dry) === !!y, 'clash: ' + t + ' ' + C.clash(t, r, dry));
+for (const k of ['beaten', 'tricked', 'nurse']) for (const t of C.LINES[k]) for (const r of [R0, R1]) ok(!C.clash(t, r, 1), 'written line clashes: ' + t);
 console.log(`keeper-rival: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);

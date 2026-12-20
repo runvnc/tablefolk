@@ -81,8 +81,22 @@ export function honest(text, plan, event = '') {
   return '';
 }
 
+// her lines are written before the visit: one that says how it went is held against what did happen (r: the visit's record, dry: buckets the
+// umbrellas still keep off). '' = nothing in it is wrong
+const PAST = /\b(?:was|were|got|am|are|been|stayed|kept|off|again|and|still|quite|perfectly|all)\b/;
+export function clash(text, r, dry = 0) {
+  const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), wet = r.buckets - (r.worked.includes('umbrellas') ? 3 - dry : 0) > 0;
+  if (/\b(?:unharmed|unhurt|unscathed|untouched|undefeated|unbeaten)\b|\bnot a scratch\b/.test(t)) return 'unharmed';
+  if (wet && (/\b(?:bone )?dry\b/.test(t) && PAST.test(t) && !/\bnot\b[^.!?]{0,12}\bdry\b/.test(t) || /\b(?:no|not (?:a|one)) (?:drop|water|buckets?)\b/.test(t))) return 'dry';
+  if (!wet && /\b(?:soaked|drenched|dripping|sodden|wet)\b/.test(t) && !/\b(?:not|never|nobody)\b/.test(t)) return 'wet';
+  if (!r.traps.length && !r.planked && /\b(?:trod|stepped|fell|walked|caught)\b[^.!?]{0,20}\b(?:trap|pit|spikes?|hole)/.test(t) && !/\b(?:no|not|never|nobody)\b/.test(t)) return 'a trap';
+  if (r.traps.length && /\b(?:no|not one|not a single)\b[^.!?]{0,20}\b(?:trap|pit|spikes?)\b|\b(?:nobody|no one|none of us)\b[^.!?]{0,30}\btraps?\b/.test(t)) return 'no trap';
+  if (!r.freed?.length && /\b(?:we|i|they)(?:'ve| have)? (?:\w+ )?(?:freed|rescued|released|got \w+ (?:back|out))\b/.test(t)) return 'freed';
+  return '';
+}
+
 // ---- the plan, checked part by part
-const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover a trap', umbrellas: 'a bucket of water runs off your umbrellas', coaching: 'your party is not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go' };
+const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover a trap', umbrellas: 'a bucket of water runs off your umbrellas', coaching: 'your party is not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go (you do not know yet how, so say nothing of how)' };
 export const LINES = {
   planks: ['Trap. Plank. Next.', 'Mind the pit, everyone: it has a lid today.'], umbrellas: ['Umbrellas UP. Thank you. Page four: "water".', 'It is raining indoors, exactly as I wrote down.'],
   coaching: ['Nobody move! That is the trick. We practised this.', 'We have all been told about you. Twice, with diagrams.'], lunch: ['Cheese and pickle. Take your time. Nobody here has ever asked how you are, have they?'], lunch_no: ['You do not want it? But you looked so miserable! I wrote it DOWN.'],
@@ -172,7 +186,7 @@ Answer with one JSON object and nothing else:
 {"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
  "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
-Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. In the lines name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
+Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. The lines are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
 }
 export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];

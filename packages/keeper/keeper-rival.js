@@ -5,7 +5,7 @@
 // the line is said when it happened. Nothing waits for the model: calls are of the kind 'rival', called off when the player types.
 //   createRival(game) -> { lead(spec, visit), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
 //     heard(hero, text), mail(), open(), where(), out(), data(), load(x), clear(), dispose(), state }
-import { HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
+import { clash, HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
 const W = window, RETURNS = 3;   // (beaten on her third return, she can be caught)
 export function createRival(G) {
   const { api, B, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, portalOpen, openLine, narrate, toast, badge, tell, talk, piles, prisoners, despawn, freeze, daze, hp, hurt, heal, visitIn, traps, save, acting, brainUsable, hiring, shelf } = G;
@@ -36,10 +36,12 @@ export function createRival(G) {
   const cap = t => t.replace(/^\w/, c => c.toUpperCase());
   const partyOf = s => { const t = [s.say, s.warning, s.announce].join(' '); return /hockey/i.test(t) ? 'the hockey team' : /drama/i.test(t) ? 'the Drama Society' : /parent/i.test(t) ? 'the Parents\' Association' : /old boys/i.test(t) ? 'the Old Boys\' choir' : /nature/i.test(t) ? 'the Nature Club' : ''; };
   const record = (spec, route, plan) => ({ r: { visit: S.led, route, party: partyOf(spec), traps: [], planked: 0, buckets: 0, right: 0, fell: [], caught: [], portal: { near: false, staff: 0, trap: false }, staff: [], gold: null, freed: [], stole: 0, told: [], fooled: [], worked: [], failed: [] }, plan, used: new Set(), done: new Set(), dry: 3, planks: 2, hers: spec.names, t: performance.now(), arrived: 0, came: 0, stole: 0, whole: 0 });
+  // (a line of hers that says how it went, and is wrong, is not said: the written one is)
+  const fits = event => { const t = live.plan?.lines?.[event], why = t && event !== 'arrive' && clash(t, live.r, live.dry); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; };
   // her lines, one after the other: the plan's own, or the written one
   function speak(event) {
     if (!live || live.done.has('say:' + event)) return; if (event !== 'arrive') speak('arrive'); live.done.add('say:' + event);
-    const p = live.plan, own = p?.lines?.[event], t = own || (event === 'arrive' ? (p ? arriveLine(p) : 'Crabbe, Upper Fifth. Do not mind me. I am only here to take notes.') : pick(LINES[event])); queue.push({ event, text: t, by: own ? p.linesBy || 'model' : 'code' });
+    const p = live.plan, own = fits(event), t = own || (event === 'arrive' ? (p ? arriveLine(p) : 'Crabbe, Upper Fifth. Do not mind me. I am only here to take notes.') : pick(LINES[event])); queue.push({ event, text: t, by: own ? p.linesBy || 'model' : 'code' });
   }
   function voice() {
     if (!queue.length || performance.now() < sayAt) return; const q = queue.shift(), g = her(); if (!g) { queue.length = 0; return; }   // (nobody says her lines for her)
@@ -112,7 +114,7 @@ export function createRival(G) {
     if (S.led > RETURNS) { S.caught = true; cut('caught', 'visit ' + S.led); setTimeout(() => toast('📓 You have caught Hester Crabbe, notebook and all.', 'success'), 2500); return false; }
     speakNow(h, 'beaten'); setTimeout(() => { try { despawn(h); } catch {} narrate('Hester Crabbe is not where she fell. There is a gap under the gate, and one sensible shoe.'); }, 2600); return true;
   }
-  function speakNow(h, event) { const own = live.plan?.lines?.[event], text = own || pick(LINES[event]); live.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: own ? live.plan.linesBy || 'model' : 'code', untrue: live.plan ? honest(text, live.plan, event) : '' }); }
+  function speakNow(h, event) { const own = fits(event), text = own || pick(LINES[event]); live.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: own ? live.plan.linesBy || 'model' : 'code', untrue: live.plan ? honest(text, live.plan, event) : '' }); }
   function over() {
     if (!live) return; const r = live.r, p = live.plan, h = api.state.characters.find(g => g.id === HESTER.id && !g.defeated && g._threat); if (h && !live.done.has('say:beaten')) speakNow(h, 'beaten'); for (const id of live.hers || []) if (id !== HESTER.id && (prisoners().has(id))) r.caught.push(id);
     if (p) for (const b of p.brings) if (!r.worked.includes(b.item) && !r.failed.includes(b.item)) r.failed.push(b.item);
