@@ -507,6 +507,8 @@ export default function (api) {
       if (r.asks.length || r.stop || r.topic && !weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why, r.asks.map(x => [x.who || id, x.plan, x.job].join('/')).join(' ')); return answer(a.line); } }
       const subject = strict(list.filter(i => !OWN.test(i.id) && i.id !== 'secret'), text); if (subject && !(subject.id === 'give' && r.q)) return doIt(subject);
       if (weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why); return answer(a.line); } }
+      // "Evening, Hodge! Bit nippy without your coals, isn't it?" asks for nothing: no sorting it into a job
+      if (r.topic === 'greet' && !/\b(?:can|could|will|would|please|pls|need|want|help|let's|lets|must|should|give|get|take|put|make|light|fetch|bring|carry|pump|hold|touch|tell|where|when|why|how do)\b/i.test(text)) return answer(brain() ? await freeTalk(id, text, true) : M.respond(G, id, { ...r, plain: true }).line);
       if (brain()) {   // a model sorts what code could not place; what comes of it is decided in the same way
         const raw = await model(null, null, 40, { messages: M.sortPrompt(text, id, { plan: L.plan, lit: L.forge.lit }), temperature: 0, ms: 5000 }); if (L !== was) return; const r2 = M.parseSort(raw, text); note('sorted', id, String(raw).slice(0, 80));
         if (r2) { const a = M.respond(G, id, { ...r2, text }); if (a) { note('understood', id, a.why, 'by the model'); return answer(a.line); } }
