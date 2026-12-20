@@ -174,7 +174,9 @@ export function codePlan(F, world = {}, rand = Math.random) {
   if (!p.because.length && F.length) p.because = [F.at(-1).n]; p.because = [...new Set(p.because)];
   p.learnt = p.because.map(n => F.find(f => f.n === n)?.text.replace(/^Visit \d+: /, '')).filter(Boolean).join(' ');
   p.hopes = { furnace: 'to put the furnace out while you are busy', treasury: 'to carry your gold off', prisoners: 'to have her friends back' }[p.target];
-  p.letter = `Dear apprentice, thank you for having us. I have written you up, and it came to six pages. ${p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : liar ? 'I shall not say which way we are coming. You would only tidy up.' : 'We shall of course come by the front gate again, as decent people do.'} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
+  const round = Math.max(1, ...F.map(f => f.visit)), head = last('water') ? 'Buckets' : last('traps') ? 'Floors, and What Is Under Them' : last('talk') ? 'Things We Ought Not to Have Believed' : 'Being Hit';
+  const open1 = ['thank you for having us. I have written you up, and it came to six pages.', `the first notebook is full, and I have had to buy another. Its first chapter is called "${head}".`, `the school has asked me to stop, and I have asked the school to wait. The chapter called "${head}" wants an ending.`][Math.min(2, round - 1)];
+  p.letter = `Dear apprentice, ${open1} ${p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : liar ? 'I shall not say which way we are coming. You would only tidy up.' : 'We shall of course come by the front gate again, as decent people do.'} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
   return p;
 }
 
