@@ -211,6 +211,8 @@ export function createRival(G) {
   clear();
   return { lead, over, tick, slow, trap, soak, right, goal, halted, fell, heard, mail, open, out: () => S.caught || !enabled(), clear, reply, state: () => S, live: () => live, think, facts: () => facts(S.history),
     where: () => S.led >= 1 && !S.caught ? 'nobody has seen which way' : '',
-    data: () => ({ ...S, log: S.log.slice(-20) }), load: x => { clear(); if (x) S = { ...fresh(), ...x, stats: { ...fresh().stats, ...x.stats } }; if (S.plan) plan0 = true; retryAt = performance.now() + 6000; },
+    // (the visit she is on is saved with her: after a reload in the middle of it she goes on from there)
+    data: () => ({ ...S, log: S.log.slice(-20), live: live && { r: live.r, planned: !!live.plan, dry: live.dry, planks: live.planks, stole: live.stole, hers: live.hers, done: [...live.done], used: [...live.used] } }),
+    load: x => { clear(); if (x) { const { live: l, ...s } = x; S = { ...fresh(), ...s, stats: { ...fresh().stats, ...s.stats } }; if (l) live = { ...l, plan: l.planned ? S.plan : null, done: new Set(l.done), used: new Set(l.used), t: performance.now(), arrived: 0, came: 0, whole: 0 }; } if (S.plan) plan0 = true; retryAt = performance.now() + 6000; },
     dispose() { document.removeEventListener('input', typing, true); clear(); } };
 }

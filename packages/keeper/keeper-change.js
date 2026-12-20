@@ -8,6 +8,7 @@
 //     off: marks to come off · only: everything but this comes off · first: this before the rest · down: a room that may stand already
 //     fix: the last intent, corrected · ask: something is wrong with the last order and nobody said what · rest: the other words, to be read as orders
 import { nearIn, kindIn, sizeOf, sideOf, cornerOf, TYPOS } from './keeper-plan.js';
+import { whereIn } from './keeper-where.js';
 
 const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, ' ').replace(/\s+/g, ' ').trim();
 const FILL = /^(?:\W|(?:and|but|then|so|ok|okay|oh|ah|argh|ugh|hey|oi|hm+|um+|er+m*|well|right|now|please|pls|just|boss|lads|lad|guys|boys|everyone|everybody|all of you|you lot|you|wait|hang on|hold on|sorry|actually|yes|yeah|listen|look|tibb|snag|mook|fidget|grot|scrap|wick|kobolds?|on second thoughts?|changed my mind|i changed my mind|i'?ve changed my mind|can you|could you|would you|let'?s|maybe|better|for now|also)\b[\s,.!:;-]*)+/;
@@ -61,7 +62,16 @@ export function selfFix(text) {
   m = s.match(/^(.*?)([^,.;]+?),? i mean(?:t)?\b[,.]?(.*)$/i); if (m && m[1]) { const a = kindIn(m[1]), b = kindIn(m[2]); if (a && b && a !== b) return `build ${m[2].trim().replace(/ (?:annex|extension|thing|room)$/i, '')}${m[3]}`; }
   return s;
 }
-export function readChange(text, { places = [], last = null, struck = false } = {}) {
+export function readChange(text, opt = {}) {
+  const { places = [], last = null } = opt, W = last?.act === 'room' && whereIn(text, places, true);
+  // ("no, not next to my gold! up against the north wall": the same room, elsewhere)
+  if (W && (W.wall || W.notNear)) { const k = kindIn(W.text.toLowerCase()); if (!(k && ORDERVERB.test(W.text.toLowerCase()) && k !== last.kind)) { const r = /[a-z]{3}/i.test(W.text.replace(/\b(?:no|not|there|put|move|build|make|it|that|one|please|boss|ok|but|and|i|said|the|a)\b/gi, ' ')) ? readChange1(W.text, opt) : null; if (!r || r.fix || r.ask) { const f = { ...last, ...(r?.fix || {}) }; delete f.avoid;
+    if (W.notNear) { f.notNear = W.notNear; if (f.near === W.notNear) { f.near = places.find(p => p.kind === 'cavern')?.id || null; f.side = null; } }
+    if (W.wall) { f.wall = W.wall; f.side = null; f.corner = null; const at = places.find(p => p.id === f.near); if (!at || at.kind !== 'cavern') f.near = places.find(p => p.kind === 'cavern')?.id || null; }
+    return { off: [], only: null, first: null, down: [], ask: false, ...(r || {}), fix: f, rest: '' }; } } }
+  return readChange1(text, opt);
+}
+function readChange1(text, { places = [], last = null, struck = false } = {}) {
   let t = TYPOS.reduce((t, [re, to]) => t.replace(re, to), norm(text)); if (!t) return null;
   { const v = t.replace(/[.!?]+$/, '').replace(/^(?:\W|ok|okay|right|well|then|now|so|and|please|ugh|fine|no|yes|oi|hey)+\b\s*/, '').trim(), u = v.replace(FILL, '').trim(), h = handsIn(v, places), a = struck && againIn(v, places); if (h) return { off: [], down: [], rest: '', hands: h }; { const M = struck && v.match(/^(.*?)[,.;!]* ?\b(?:but|just|only|and) not (?:the |that |with )?(.+?)(?:,.*)?$/), y = M && againIn(M[1].replace(/[\s,.]+$/, ''), places), no = M && targetOf(M[2], places); if (y && no && no.what !== 'last') return { off: [], down: [], rest: '', again: { what: 'all' }, except: no }; }
     if (a) return { off: [], down: [], rest: '', again: a };
