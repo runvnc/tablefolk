@@ -13,8 +13,9 @@ import * as M from './dragon-mind.js';
 import { createUI } from './dragon-ui.js';
 import { createThings } from './dragon-things.js';
 import { createMarigold } from './dragon-marigold.js';
+import { createRun } from './dragon-keys.js';
 
-const SAVE = 'tablefolkDragonMidnight';
+const SAVE = 'tablefolkDragonMidnight', HOLD_T = 550;
 const P = C.PLACES, FOLK = ['pike', 'hodge', 'rusk', 'farthing', 'midge'];
 
 export default function (api) {
@@ -558,7 +559,7 @@ export default function (api) {
     if (L.forge.lit || L.jobs.hodge.forge) {
       if (L.sack) add('Empty the sack into the forge', { x: -13, z: 3 }, 4.4, () => { L.sack = false; L.forge.coal = Math.min(4, L.forge.coal + 1); things.sound.coal(playerPos()); (K.stats.sacks ||= 0); K.stats.sacks++; }, 5);
       if (carry) add('Lay the egg in the coals', P.forge, 5.4, () => { L.egg.where = 'forge'; things.sound.heart(); ui.caption('You lay it in the coals with the tongs. Nothing bad happens. Then it hums.', 5500); setTimeout(() => say('midge', 'It *likes* it.'), 2500); }, 6);
-      else if (L.forge.lit) add(pumping ? 'Push, in time' : 'Pump the bellows', P.bellows, 2.6, () => { if (pumping) { push(); return; } const p0 = playerPos(); pumping = { x: p0.x, z: p0.z }; pumpedAt = performance.now(); C.pump(L); things.pump(); if (!L.saidPump) { L.saidPump = true; ui.toast('You go on pumping until you walk away. Press E as the ring closes: in time, two can do the work of three. T lets time pass.'); } }, 1.4);
+      else if (L.forge.lit) add(pumping ? 'Push, in time' : 'Pump the bellows', P.bellows, 2.6, () => { if (pumping) { push(); return; } const p0 = playerPos(); pumping = { x: p0.x, z: p0.z }; pumpedAt = performance.now(); C.pump(L); things.pump(); if (!L.saidPump) { L.saidPump = true; ui.toast('You go on pumping until you walk away. Press E as the ring closes: in time, two can do the work of three. Hold T, and time passes.'); } }, 1.4);
     }
     if (!hands2 && (L.plan === 'hatch' || L.forge.lit)) add('Take a sack of charcoal', P.coal, 2.2, () => { L.sack = true; api.sound('pickup'); }, .5);
     if (L.sheets) add('Take the washing off Auntie', a, 2.6, () => { L.sheets = false; ui.toast('A siege engine. It says AUNTIE on the side.'); learn('slate'); ui.slate(L, C); });   // (her name is painted on)
@@ -600,20 +601,38 @@ export default function (api) {
       if (!e.repeat && /^[1-9]$/.test(k) && /^[wasd]{1,3}$/i.test(c.value) && +k <= (W.tablefolkMenu?.active?.items?.length || 0)) { e.preventDefault(); e.stopImmediatePropagation(); c.value = ''; keyedAt = -1e9; draftTo = null; c.blur(); W.tablefolkMenu.offer(k); return; }
       if (k === 'escape' && draft()) c.value = ''; else if (e.key.length === 1 || k === 'backspace') keyedAt = performance.now(); return;
     }
-    if (!typing() && c?.offsetParent && e.key.length === 1 && !e.repeat && (writing() || waiting > 0 && /^[a-z]$/.test(k))) { e.stopImmediatePropagation(); c.focus(); keyedAt = performance.now(); return; }   // the rest of a sentence, or the next one
+    if (!typing() && c?.offsetParent && e.key.length === 1 && !e.repeat && writing()) { e.stopImmediatePropagation(); c.focus(); keyedAt = performance.now(); return; }   // the rest of a sentence, or the next one
     if (!typing() && k === 'enter' && writing()) { e.preventDefault(); e.stopImmediatePropagation(); if (draft()) c.focus(); return; }
     if (!typing() && (/^forge_/.test(W.tablefolkMenu?.active?.id || '') && /^[et]$/.test(k) || k === 'e' && !draft() && performance.now() - pushedAt < 2500)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the hand was still on the bellows
     // a letter while somebody waits for an answer begins a sentence: it goes to the chat box, not to the game's shortcuts
-    if (!typing() && W.tablefolkMenu?.active && /^[a-z]$/.test(k)) { e.stopImmediatePropagation(); if (e.repeat) e.preventDefault(); else { c?.focus(); keyedAt = performance.now(); } return; }   // (a walking key still held down is not a sentence)
-    if (typing() || W.tablefolkMenu?.active) return;
-    if (k === 'i' || k === 'tab') { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the engine's adventurer sheet (health, gold, attack) is another kind of game
-    if (k === 'p') { e.stopImmediatePropagation(); return; }   // "living on their own" is not for this game: the timetable moves everyone
-    if (k === 'e') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) act(); }
-    else if (k === 't') { e.stopImmediatePropagation(); if (!e.repeat) toggleWait(); }
-    else if (k === 'j') { e.stopImmediatePropagation(); if (!e.repeat) ui.notebook(K, L, T.FACTS, C); }
+    if (typing()) return; const box = W.tablefolkMenu?.active, now = performance.now(); if (box !== boxSeen) { boxSeen = box; boxAt = now; }
+    if (e.key.length === 1 && !e.repeat && c?.offsetParent) {
+      const text = hand.down(e.key, now, { talking: !!box || waiting > 0 });
+      if (text != null) { e.stopImmediatePropagation(); later(null); holdT(false); KEYS.clear(); c.value = text; c.focus(); c.setSelectionRange?.(text.length, text.length); keyedAt = now; hand.clear(); note('a sentence'); return; }   // (and this letter lands after it)
+    }
+    if (box && /^[a-z]$/.test(k)) {   // W A S D and E are no sentence yet: a box that opens under a walking hand does not write them down. Held, they walk away from a talk
+      e.stopImmediatePropagation(); if (!WALK.test(k)) { e.preventDefault(); return; }
+      if (e.repeat && downAt[k] > boxAt && now - boxAt > 500 && FOLK.some(i => box.id === 'dm_' + i)) W.tablefolkMenu.close(); return;
+    }
+    if (box) return;
+    if (k === 'tab') { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the engine's adventurer sheet (health, gold, attack) is another kind of game
+    if (!/^[a-z]$/.test(k) || WALK.test(k)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;   // and so are its other letters (camera, window view, attack, map)
+    if (k === 'e') { if (pumping) act(); else later(act, hand.alone(now) ? 150 : 400); }
+    else if (k === 't') { if (warp > 1) { toggleWait(false); hand.clear(); } else holdT(true); }
+    else if (k === 'j') later(() => ui.notebook(K, L, T.FACTS, C), 260);
+    else if (k === 'v') later(() => W.tablefolk.setCameraView(api.state.firstPerson ? 'follow' : 'first'), 420);
   };
-  W.addEventListener('keydown', onKey, true);
-  function act() { const a = actions()[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (T lets time pass.)'); }
+  // E, J and V wait a moment for the next letter: with one behind it, it was a word. T is held down, which no word does.
+  const hand = createRun(), downAt = {}; let boxSeen = null, boxAt = 0, laterT = 0, holding = 0;
+  const later = (f, ms) => { clearTimeout(laterT); laterT = f ? setTimeout(() => { if (started && !writing() && !typing() && !W.tablefolkMenu?.active && !ui.covered) f(); }, ms) : 0; };
+  function holdT(on) {
+    if (on) { if (L.phase !== 'evening' || holding) return; ui.holding(HOLD_T); holding = setTimeout(() => { holding = 0; ui.holding(0); hand.clear(); if (!writing() && !typing()) toggleWait(); }, HOLD_T); return; }
+    if (!holding) return; clearTimeout(holding); holding = 0; ui.holding(0);
+  }
+  const onUp = e => { const k = (e.key || '').toLowerCase(), now = performance.now(); if (k.length === 1) hand.up(k, now); if (k === 't' && holding) { holdT(false); if (hand.alone(now)) setTimeout(() => { if (started && !writing() && !ui.covered && now - toldT > 6000) { toldT = now; ui.toast('Hold T down to let time pass.'); } }, 450); } };
+  let toldT = -1e9; const onDown = e => { const k = (e.key || '').toLowerCase(); if (!e.repeat) downAt[k] = performance.now(); };
+  W.addEventListener('keydown', onDown, true); W.addEventListener('keydown', onKey, true); W.addEventListener('keyup', onUp, true);
+  function act() { const a = actions()[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (Hold T: time passes.)'); }
   ui.onPrompt = act;
 
   // ---------------------------------------------------------------- midnight
@@ -883,5 +902,5 @@ export default function (api) {
   });
   document.body.classList.add('dm-game'); api.every(200, tick);
   W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = { ...C.newKeep(), ...keep }; save(); ui.white(false); resetWorld(); begin(); }, get ended() { return ended; } };
-  return { dispose() { run++; started = false; W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
+  return { dispose() { run++; started = false; later(null); holdT(false); W.removeEventListener('keydown', onDown, true); W.removeEventListener('keyup', onUp, true); W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
 }
