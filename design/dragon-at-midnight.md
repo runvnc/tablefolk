@@ -629,6 +629,15 @@ from the model could pass for a yes, the game says once that the person has not 
 - **Letters in a row are a sentence** (`app/sentence-keys.js`); T is held.
 - **Saving the village is not the end**, and the story says so the first time nothing burns.
 
+### Round five (2026-12-20): what a fourth player met
+
+- **Handing over is heard before anything else** (`gives`, `answer` in `dragon-core.js`) whenever the egg is in your arms, on the hearth or in the forge.
+- **A guess is not knowledge.** Facts are learned from what people say and what you see, never from your own sentence. `K.heard` is what has been
+  said aloud or shown; `plain(K, text)` replaces a name nobody has said by what you can see ("the smith").
+- **An errand is a promise with a body**: `errand` in `dragon-mind.js` reads it, `errands()` in `dragon.js` walks it, and somebody sent off leaves the conversation.
+- **Never a help text out of somebody's mouth**: whoever has not understood says so as themselves.
+- **Events need their people**: the bell rope breaks only if Midge is on it.
+
 ### Then, in this order
 
 1. Agnes, the forge and the **hatching**.

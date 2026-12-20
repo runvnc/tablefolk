@@ -124,10 +124,24 @@ function sentence(e) {
   return false;
 }
 
+// Somebody is writing: a box that wants to open waits until the sentence is said or dropped, and words begun before it stood there
+// (or in the moment it appeared: nobody has read it yet) are never its answer (QA 2026-12-20: a sentence to somebody else made a
+// choice the player had not seen).
+let begunAt = 0, begunAs = '', shownAt = -1e9, waitingMenu = null; const READ = 700;
+const draft = () => { const c = $('chatInput'); return !!c && c.offsetParent !== null && !!c.value.trim() && !c.value.startsWith('/'); };
+addEventListener('input', e => { if (e.target?.id !== 'chatInput') return; const v = e.target.value; if (!v.trim()) begunAt = 0; else if (!begunAt || v.trim().length < 2 || !v.startsWith(begunAs.slice(0, 2))) begunAt = performance.now(); begunAs = v; }, true);
+addEventListener('tablefolk-player-chat', () => { begunAt = 0; });
+const writing = () => draft() && (document.activeElement?.id === 'chatInput' || performance.now() - typedAt < 8000) || performance.now() - typedAt < 600 && document.activeElement?.id === 'chatInput';
+const cancelWaiting = () => { const w = waitingMenu; waitingMenu = null; if (w) { clearInterval(w.t); w.done(null); } };
+function whenQuiet(show) {
+  cancelWaiting(); if (!writing()) return show();
+  return new Promise(done => { const w = waitingMenu = { done, t: setInterval(() => { if (waitingMenu !== w || writing()) return; clearInterval(w.t); waitingMenu = null; Promise.resolve(show()).then(done); }, 120) }; });
+}
+
 const box = createMenuBox({
   hold: sentence,
   styles: true, log, matchOptions,
-  onOpen: (menu) => window.tablefolkDiag?.note?.('menu', `opened ${menu.id || menu.title || 'a menu'} (${menu.items.length} choices)`),
+  onOpen: (menu) => { shownAt = performance.now(); window.tablefolkDiag?.note?.('menu', `opened ${menu.id || menu.title || 'a menu'} (${menu.items.length} choices)`); },
   onChoose(item, { menu, how, text, agentId, flow }) {
     fire({ menu, item, agentId, how, text });
     window.tablefolkDiag?.note?.('menu', `${menu.id || 'menu'}: ${item.id} (${how}${text ? ': "' + String(text).slice(0, 60) + '"' : ''})`);
@@ -162,7 +176,7 @@ function open(menuIn, opts = {}) {
   if (!menu || !menu.items?.length) { console.warn('[menu] no such menu (or no choice shows)', menuIn); return Promise.resolve(null); }
   const agentId = opts.agentId || menu.agentId || null, WF = window.tablefolkWorkflows;
   // a workflow's menu: words that fit no choice go back to it (its "other" step, or it asks again)
-  const shown = box.open(opts.flow ? { ...menu, other: true } : menu, { agentId, title: agentId || '', flow: !!opts.flow });
+  const shown = whenQuiet(() => box.open(opts.flow ? { ...menu, other: true } : menu, { agentId, title: agentId || '', flow: !!opts.flow }));
   if (opts.flow || !agentId || !WF?.active(agentId)) return shown;
   WF.pause(agentId);
   const W = window.tablefolk, heard = (W.getBrainConfig(agentId).pendingChat || []).length;
@@ -176,10 +190,13 @@ function open(menuIn, opts = {}) {
 }
 
 window.tablefolkMenu = {
-  open, close: () => box.close(), pick,
+  open, close: () => { cancelWaiting(); box.close(); }, pick,
   match: (menu, text) => libMatch(resolve(menu), text, { log, ...matchOptions() }),
   resolve, perform,
   // menu.take(text): a game that reads typed words itself gets them first, and returns true when it has them
-  offer: text => bypass ? Promise.resolve(false) : typeof box.active?.take === 'function' && box.active.take(text) ? Promise.resolve(true) : box.offer(text),
-  get active() { return box.active; },
+  offer: text => { const early = begunAt && begunAt < shownAt + READ; begunAt = 0; return offer(text, early && !box.active?.items.some(i => plainWords(i.label) === plainWords(text) || /^\s*\d\s*$/.test(text))); },
+  get active() { return bypass ? null : box.active; },
 };
+const plainWords = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// (early: the sentence goes to whom it was meant for, and the question still stands)
+function offer(text, early) { return bypass ? Promise.resolve(false) : early ? (sendLine(text), Promise.resolve(true)) : typeof box.active?.take === 'function' && box.active.take(text) ? Promise.resolve(true) : box.offer(text); }

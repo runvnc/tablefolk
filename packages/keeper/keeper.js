@@ -1546,7 +1546,7 @@ export default function (api) {
     }
     crane?.letGo(gone, x, z); burst(x, z, [1, .95, .7], 60); api.sound('step'); tally.drops++;
     handButton();
-    narrate(back || `You drop ${gone.map(title).join(', ')}.`); if (back) toast(back, 'info');
+    narrate(back || `You drop ${gone.map(title).join(', ')}.`);
     // (set down in the middle of a fight: a moment to find their feet, or the crane only moved the place where they fell)
     for (const g of gone) if (R.get(g.id) && heroes().length) { setDown.set(g.id, performance.now() + 8000); brink.delete(g.id); }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'dropped', ids: out, x, z } }));

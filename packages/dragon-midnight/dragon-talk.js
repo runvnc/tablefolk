@@ -4,7 +4,7 @@
 //
 //   items(id, G)  -> [{ id, label, keywords, run() -> line }]   G: { L, K, player: { egg, crate }, aloneWith(id), learn(fact), ... }
 //   opening(id, G) -> the line a person greets you with
-import { EVENTS, HIDES, PLANS, hands, tell, vouch, hideFor, willJoin, knowsHatch, table, assign, JOBS_OF, unknown } from './dragon-core.js';
+import { EVENTS, HIDES, PLANS, hands, tell, vouch, hideFor, willJoin, knowsHatch, table, assign, JOBS_OF, unknown, plain } from './dragon-core.js';
 
 const pick = (a, n = 0) => a[Math.abs(n) % a.length];
 export const NAMES = { pike: 'Captain Pike', hodge: 'Hodge', rusk: 'Rusk', farthing: 'Mr. Farthing', midge: 'Midge', dragon: 'The dragon' };
@@ -37,7 +37,8 @@ export const MEANS = {
 export const SHOWN = 5;
 export function items(id, G) {
   const { L, K } = G, list = [], b = L.belief[id] ?? 3, awake = K.awake[id];
-  const add = (rank, iid, label, keywords, run) => list.push({ rank, id: iid, label, keywords, run });
+  // (a list of labels: the first that gives nothing away. Nobody's name stands in a choice before you have heard it)
+  const add = (rank, iid, label, keywords, run) => { const l = Array.isArray(label) ? label.find(x => !unknown(K, x, L)) || label.at(-1) : label; list.push({ rank, id: iid, label: plain(K, l), keywords, run }); };
   const done = () => list.filter(i => i.rank >= 20 || !unknown(K, i.label, L)).sort((x, y) => x.rank - y.rank).map(({ rank, ...i }) => i);   // (a choice does not tell you what nobody has)
 
   // ---- somebody on the plan, asked for another job of it: found by typed words only (rank 20: never on the menu)
@@ -50,7 +51,7 @@ export function items(id, G) {
   if (id === 'farthing') {
     if (L.crate === 'player' && !G.player.egg) {
       add(1, 'give', "Here's your crate.", ['here is your', "here's your", 'your crate', 'your cheese', 'deliver', 'take it'], () => { G.giveCrate(); return L.n <= 2 ? '(He counts out four gold. You were promised three.) Keep it. Keep it! What would I do with it *tomorrow?*' : '(He pays without counting.) Lovely. Run along.'; });
-      if (!K.facts.egg) add(2, 'what', "It's not cheese, is it?", ['not cheese', 'what is in', "what's in", 'really in', 'inside', 'this box', 'the box'], () => { G.learn('crateOdd'); return 'It is a very *private* cheese.'; });
+      if (!K.facts.egg) add(2, 'what', ["It's not cheese, is it?", 'What kind of cheese is it?'], ['not cheese', 'what is in', "what's in", 'really in', 'inside', 'this box', 'the box'], () => { G.learn('crateOdd'); return 'It is a very *private* cheese.'; });
       add(3, 'keep', "I'm keeping it tonight.", ['keep', 'mine', 'not giving', 'no'], () => { L.crateKept = true; return L.n <= 3 ? 'You... I shall have to tell the Captain. I shan\'t tell the Captain. Please be careful with it. *Please.*' : 'Ah. You\'ve looked, then. Don\'t let it get cold. I let it get cold.'; });
     } else if ((L.crate === 'farthing' || L.crate === 'hidden') && !K.facts.egg) add(3, 'crate', 'What was in that crate?', ['crate', 'cheese'], () => (G.learn('crateOdd'), 'Cheese. A sort of round one. Warm. (He looks at his hands.) They can be warm.'));
     if (!K.facts.farthing || L.n < 4) add(4, 'yesterday', 'What did you do yesterday, Mr. Farthing?', ['yesterday', 'remember', 'last night', 'this day', 'lived', 'again', 'thursday', 'same evening'], () => {
@@ -96,9 +97,9 @@ export function items(id, G) {
     if (b >= 2 && !L.plan) {
       add(1.6, 'plan_fight', 'We could fight him. What have we got?', ['fight', 'kill', 'weapon', 'shoot', 'auntie', 'siege', 'plan', 'haul', 'what do we do', 'defend'], () => { G.learn('slate'); G.plan('fight', 'pike'); return 'That thing with the sheets on is Auntie. She throws a bolt the size of a fence post. Drag her on to the green, get Hodge to make the bolt, and I\'ll aim. (She gets a slate out from under her cloak.)'; });
       add(1.7, 'plan_water', 'We could soak the houses, so they won\'t burn.', ['water', 'bucket', 'soak', 'wet', 'well', 'burn'], () => { G.plan('water', 'pike'); return 'Three houses, one well. (She is already rolling her sleeves up.) I\'d sooner carry water than bury anybody.'; });
-      if (knowsHatch(K)) add(1.4, 'plan_hatch', 'We hatch the egg. In Hodge\'s forge.', ['hatch', 'egg', 'forge'], () => { G.plan('hatch', 'pike'); return 'So when he asks where it is, we can say "here". (She thinks about it.) That\'s either very clever or the last thing in the log. We\'ll need Hodge.'; });
+      if (knowsHatch(K)) add(1.4, 'plan_hatch', ['We hatch the egg. In Hodge\'s forge.', 'We put the egg in Hodge\'s forge, white hot.'], ['hatch', 'egg', 'forge'], () => { G.plan('hatch', 'pike'); return 'So when he asks where it is, we can say "here". (She thinks about it.) That\'s either very clever or the last thing in the log. We\'ll need Hodge.'; });
     }
-    if (b >= 1 && !L.pikeKnows) { const m = L.jobs.midge; add(1.2, 'midge', m.count || m.hands || m.fill || m.sit ? `Midge will be ${m.count ? 'in the watch house, counting heads' : m.hands ? 'with Hodge, holding the iron' : m.fill ? 'at the well, filling buckets' : 'at the forge, with Hodge'}. All night.` : 'Midge will be somewhere safe.', ['midge', 'daughter', 'safe'], () => {
+    if (b >= 1 && !L.pikeKnows) { const m = L.jobs.midge; add(1.2, 'midge', [m.count || m.hands || m.fill || m.sit ? `Midge will be ${m.count ? 'in the watch house, counting heads' : m.hands ? 'with Hodge, holding the iron' : m.fill ? 'at the well, filling buckets' : 'at the forge, with Hodge'}. All night.` : 'Midge will be somewhere safe.', 'Your Midge has a job to do tonight.'], ['midge', 'daughter', 'safe'], () => {
       if (m.count || m.hands || m.fill || m.sit) { L.pikeKnows = true; return 'Doing a *job?* That would work. That would actually keep her there. (Something goes out of her shoulders.)'; }
       return '"Somewhere" isn\'t a place. Ask *her*. She won\'t stay where she\'s put. She\'ll stay where she\'s needed.';
     }); }
@@ -127,7 +128,7 @@ export function items(id, G) {
     }
     if (L.crate !== 'player' && L.crate !== 'open' && !L.whereKnown) add(1, 'where', 'Where did Mr. Farthing put my crate?', ['where', 'crate', 'chest', 'farthing', 'cheese', 'hid'], () => { const h = HIDES[hideFor(L.n)]; if (L.crate === 'player') return 'You\'re holding it. Is that a trick?'; G.learn('where'); L.whereKnown = true; G.reveal(); return `${h.where[0].toUpperCase() + h.where.slice(1)}, ${h.hint}. He put his *coat* round it. Who puts a coat round cheese?`; });
     if (L.plan && !L.crew.midge) add(1.5, 'join', unknown(K, JOIN[L.plan].midge, L) ? 'We have a plan for tonight. Help us with it.' : JOIN[L.plan].midge, ['help', 'job', 'join', 'come', 'hold', 'iron', 'fill', 'bucket', 'sit', 'egg'], () => { G.enlist('midge'); return YES[L.plan].midge; });
-    else if (!L.plan && !L.jobs.midge.count) add(3, 'count', 'At midnight, I need somebody in the watch house to count heads.', ['count', 'heads', 'watch house', 'job', 'safe'], () => { G.assign('midge', 'count'); return 'Out loud or in writing? ...Both. I\'ll do both. Nobody leaves until it adds up.'; });
+    else if (!L.plan && !L.jobs.midge.count) add(3, 'count', ['At midnight, I need somebody in the watch house to count heads.', 'Will you be somewhere safe at midnight?'], ['count', 'heads', 'watch house', 'job', 'safe'], () => { G.assign('midge', 'count'); return 'Out loud or in writing? ...Both. I\'ll do both. Nobody leaves until it adds up.'; });
     if (!K.facts.hands) add(2, 'hodge', "What's the matter with Hodge?", ['hodge', 'matter', 'smith', 'wrong'], () => { G.learn('hands'); return 'His hands shake. That\'s not a secret, that\'s just something he\'s embarrassed about. Don\'t say it in front of people.'; });
     if (K.awake.midge && !L.askedCry) add(1, 'cry', K.facts.kill ? 'What did you hear, when he died?' : 'What is humming?', ['hear', 'cry', 'cried', 'died', 'killed', 'humming'], () => { L.askedCry = true; G.learn('egg'); G.learn('touch'); return (K.facts.kill ? 'You killed him and it *cried*. ' : '') + 'It\'s in your crate. It\'s an egg. I put my hand on it to make it stop, and now I\'ve got a yesterday.'; });
     if (K.facts.egg && !K.facts.warm) add(2.5, 'wants', 'What do you think it wants?', ['want', 'egg', 'need', 'cold', 'warm'], () => { G.learn('warm'); return 'It\'s freezing. Feel it. If I was an egg I\'d want to be by the fire for *ages*, and nobody shouting.'; });
@@ -154,7 +155,9 @@ export function taskLine(id, job, r) {
 // the typed words a free line must not promise: only code gives work (dragon.js, freeTalk)
 export const PROMISE = /\b(I'?ll|I will|I shall|we'?ll|let me|I'?m (off|going|on it|coming)|I can (get|fetch|bring|go|do)|leave it (to|with) me|I suppose I (can|could)|of course|certainly|gladly|very well|right away|on my way|consider it done)\b/i, HARMLESS = /\b(I'?ll|I will|I shall|we'?ll) (be (here|there|honest|glad|sorry)|see|think|believe|say|tell you|remember|have (the|a|some)|never|not|need|want|die|burn)\b/i;
 export const REQUEST = /^\s*(\w+,\s*)?(please|can you|could you|will you|would you|bring|fetch|get|make|give|go|help|lend|build|carry|send|put|take)\b|\b(can|could|will|would) you (please )?(\w+ )?(go|get|bring|fetch|make|give|help|lend|build|carry|send|watch|dig|tie|climb|put|take|keep|guard|find|pack|open|close|stay|come)\b|\bplease\b/i;
-export const NOTHING_DONE = { pike: 'Ask me plainly, and I\'ll tell you yes or no.', hodge: 'If you want something doing, say what.', rusk: 'Is there something you want me to *do?* You\'ll have to say it slowly.', midge: 'Is that a job? Say it like a job.', farthing: 'You would like something of me. Do say what.' };
+export const NOTHING_DONE = { pike: 'No. (She says it quite kindly, for her.)', hodge: 'Not me. I\'ve nails.', rusk: 'Oh, I *would!* But I\'ve something on the stove!', midge: 'I can\'t. I\'m being invisible.', farthing: 'In principle, with joy. In practice, dear friend, no.' };
+// the two who do not talk
+export const BEASTS = { bishop: ['Bishop looks at you. She has been asked better questions by worse people.', 'Bishop breathes out, warmly, over your whole face.', 'Bishop thinks about that. She goes on thinking about it.', 'Bishop puts out a very long tongue and takes a straw off your crate.'], corporal: ['Corporal listens with one ear. The other one is on duty.', 'Corporal puts a paw on your foot. It may be an arrest.', 'Corporal agrees with you. He agrees with everybody who stands still.', 'Corporal looks at the Captain, to see if you are allowed.'] };
 // said after it happened: no use as a proof
 export const TOO_LATE = { pike: 'That\'s *happened*. Anybody can tell me what happened. Tell me something that hasn\'t.', hodge: 'Everybody heard that. Tell me the next thing.', rusk: 'Yes! I was there! I was holding the tray!' };
 export const TWO_OF_THEM = { pike: 'Two of them. With times. (She writes both down.) Then I\'ll stand there twice and look foolish twice.', hodge: 'Two? Hm. One I\'d have laughed at.', rusk: 'Two things! In one evening! Goose?' };
@@ -204,8 +207,8 @@ const SUPPER_YES = {
 };
 
 // What you can stand up and say at supper. Nothing in it that has not been found out; typed words can still find them all (all)
-export const speeches = (K, all = false) => [['hatch', all || knowsHatch(K), 'We hatch the egg, in Hodge\'s forge.', ['hatch', 'forge', 'furnace', 'smithy', 'white hot', 'wake it', 'wake the baby']], ['keep', all || !!K.facts.egg && !K.facts.forge, 'We keep the egg warm by this fire, and give it to him.', ['keep it warm', 'by the fire', 'by this fire', 'this fire', 'give it back', 'give it to him', 'give him', 'egg back', 'hand it over', 'return it', 'wants his egg', 'let him have']], ['fight', true, K.facts.slate ? 'We fight him. Auntie on the green, and a bolt.' : 'We fight him, with whatever there is.', ['fight', 'kill', 'shoot', 'auntie', 'weapon', 'bolt', 'attack', 'siege']], ['water', true, 'We soak every house, so nothing burns.', ['water', 'soak', 'bucket', 'buckets', 'wet', 'drench', 'roofs']]]
-  .filter(x => x[1] && (all || !unknown(K, x[2]))).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
+export const speeches = (K, all = false) => [['hatch', all || knowsHatch(K), ['We hatch the egg, in Hodge\'s forge.', 'We put the egg in Hodge\'s forge, and keep it white hot.'], ['hatch', 'forge', 'furnace', 'smithy', 'white hot', 'wake it', 'wake the baby']], ['keep', all || !!K.facts.egg && !K.facts.forge, ['We keep the egg warm by this fire, and give it to him.', 'It\'s his egg. We give it back to him, and nobody fights.'], ['keep it warm', 'by the fire', 'by this fire', 'this fire', 'give it back', 'give it to him', 'give him', 'egg back', 'hand it over', 'return it', 'wants his egg', 'let him have']], ['fight', true, K.facts.slate ? 'We fight him. Auntie on the green, and a bolt.' : 'We fight him, with whatever there is.', ['fight', 'kill', 'shoot', 'auntie', 'weapon', 'bolt', 'attack', 'siege']], ['water', true, 'We soak every house, so nothing burns.', ['water', 'soak', 'bucket', 'buckets', 'wet', 'drench', 'roofs']]]
+  .map(([id, on, l, keywords]) => [id, on, plain(K, [].concat(l).find(x => !unknown(K, x)) || (all ? [].concat(l)[0] : '')), keywords]).filter(x => x[1] && x[2]).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
 
 // What each says of the crate (nobody has looked in it, and no model may say what is there: QA 2026-12-19, "stale crackers"),
 // and of the name in the grace (one story about it, whoever is asked)
@@ -259,7 +262,8 @@ export const BOOK = [
   ['Of the Egg', 'It is the size of a good cheese and wants to be as hot as a smith\'s fire at its whitest, two hours together, before it will think of hatching. A kitchen fire will keep it, but not bring it on. It dislikes bells. It can hear. Edda told me it likes songs and is not particular about the tune.', ['egg', 'warm', 'forge']],
   ['Conclusion', 'The Parish has thanked me for my labours and asked whether the Battle could be longer.', []],
 ];
-// what a fact looks like in the notebook
+// what a fact looks like in the notebook (and before anybody has said what becomes of an egg in a smith's fire, what they did say)
+export const factText = (K, f) => f === 'forge' && !K.heard?.hatch ? 'A kitchen fire only keeps an egg. Hodge\'s forge, white hot for two hours, is another thing altogether.' : FACTS[f];
 export const FACTS = {
   searching: 'He is not raiding. He looks in at the windows. He is looking for something.', goal: 'At midnight a dragon comes and the village burns. Then it is six o\'clock again.',
   farthingOdd: 'Mr. Farthing went white when I asked about yesterday.', farthing: 'Mr. Farthing remembers too.', crateOdd: 'Whatever was in my crate, it was not cheese.', egg: 'There is an egg in the crate. I carried it here on my back.',
