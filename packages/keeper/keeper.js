@@ -931,7 +931,7 @@ export default function (api) {
   }
 
   // ---------------------------------------------------------------- Hester Crabbe, who learns from every visit (keeper-rival.js)
-  const rival = createRival({ api, B: BAB, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, openLine, narrate, toast, badge, tell: (g, t) => tell(g, t), talk: { add: x => talk.add(x) }, piles: () => piles(), prisoners: () => prisoners, despawn, hp: hpNow,
+  const rival = createRival({ api, B: BAB, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, openLine, narrate, toast, badge, tell: (g, t) => tell(g, t), talk: { add: x => talk.add(x) }, piles: () => piles(), prisoners: () => prisoners, despawn, hp: g => hpNow(g),
     freeze: (g, ms) => { frozen.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)); clip(g, 'idle'); }, daze: (g, ms) => lastBlow.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)), heal: (g, n) => { try { api.combat.heal(g, n); } catch {} },
     portalOpen: () => reach(heart(), portal()), visitIn: () => comingRaid ? 0 : mentor.visitIn() ?? 999, phase: () => mentor.phase(), nextVisit: () => mentor.nextVisit?.(), save: () => saveSoon(), acting: () => W.tablefolkAgency?.acting?.() || 'none', brainUsable, hiring: () => !!jobs.hiring?.() });
 

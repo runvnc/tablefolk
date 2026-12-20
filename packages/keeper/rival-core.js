@@ -20,6 +20,8 @@ export const WEAK = { water: 'no defence against cold water: a bucket stops you 
 const COVERS = { umbrellas: 'water', planks: 'traps', coaching: 'talk' };
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+// spoken words only: a small model writes what she does in brackets, or tells of her ("She straightens her spine")
+export const spoken = t => { t = clip(String(t ?? '').replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 170); return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
 export const niceName = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 // ---- what she saw or was told. r: { visit, route, traps: [who], plankedTraps, buckets, right, wrong, fell: [], caught: [], ran, portal: { near, staff, trap }, staff: [{ id, kind, happy }], gold, told: [{ text, claims, via }], fooled: [{ key, text }], worked: [], failed: [] }
@@ -35,6 +37,7 @@ export function facts(history = []) {
     if (r.portal?.near) add(v, r.portal.staff >= 2 || r.portal.trap ? 'portal.guarded' : 'portal.open', r.portal.trap ? `${at}there was a trap by the portal.` : r.portal.staff >= 2 ? `${at}${r.portal.staff} of the staff stood by the portal.` : `${at}you passed the portal, the back door, and nobody was guarding it.`);
     for (const s of r.staff || []) if (s.happy < 50) add(v, 'sad.' + s.id, `${at}${niceName(s.id)} the ${s.kind} looked unhappy at work.`); else if (s.happy >= 75) add(v, 'happy.' + s.id, `${at}${niceName(s.id)} the ${s.kind} looked happy at work.`);
     if (r.gold != null) add(v, r.gold >= 60 ? 'gold.much' : 'gold.little', `${at}you saw the treasury: about ${Math.round(r.gold / 10) * 10} gold.`);
+    if (r.stole) add(v, 'stole', `${at}your party carried off ${r.stole} gold.`); if (r.freed?.length) add(v, 'freed', `${at}your party let ${list(r.freed.map(niceName))} out of the lost property office.`);
     for (const w of r.worked || []) add(v, 'worked.' + w, `${at}your ${w} worked.`);
     for (const w of r.failed || []) add(v, 'failed.' + w, `${at}your ${w} ${w === 'lunch' ? 'was refused' : 'came to nothing'}.`);
     for (const t of r.told || []) { const c = t.claims?.[0]?.key; add(v, 'told' + (c ? '.' + c : ''), `After visit ${v} the apprentice ${t.via === 'letter' ? 'wrote to you' : 'told you'}: "${clip(t.text, 160)}"`, 'told'); for (const x of (t.claims || []).slice(1)) out.at(-1).more = [...(out.at(-1).more || []), x.key]; }
@@ -100,8 +103,8 @@ export function check(raw, F, world = {}) {
   p.target = wordOf(R.target, Object.keys(TARGETS)); if (p.target === 'prisoners' && !has(F, 'caught').length) { errors.push('nobody of yours is on their shelf'); p.target = null; } else if (p.target === 'treasury' && !has(F, 'gold.much').length && !has(F, 'gold.little').length) { errors.push('you have never seen or heard of their treasury'); p.target = null; } else if (!p.target) errors.push(`"target" must be one of: ${Object.keys(TARGETS).join(', ')}`);
   p.weakness = wordOf(R.weakness, Object.keys(WEAK)); if (!p.weakness) errors.push(`"weakness" must be one of: ${Object.keys(WEAK).join(', ')}`); else if (p.brings.some(b => COVERS[b.item] === p.weakness)) { errors.push(`"${p.weakness}" is no weakness of a party that brings ${p.brings.find(b => COVERS[b.item] === p.weakness).item}`); p.weakness = null; }
   const L = R.lines && typeof R.lines === 'object' ? R.lines : {}; p.lines = {}; p.untrue = [];
-  if (p.route) for (const k of Object.keys(EVENTS)) { const t = clip(L[k], 170).replace(/^["“]|["”]$/g, ''); if (t.length < 4) continue; const bad = honest(t, p); if (bad) p.untrue.push(`${k}: ${bad}`); else p.lines[k] = t; }
-  p.letter = typeof R.letter === 'string' ? clip(R.letter, 420) : clip(R.letter?.text, 420); if (p.letter.length < 15) p.letter = '';
+  if (p.route) for (const k of Object.keys(EVENTS)) { const t = spoken(L[k]); if (!t) continue; const bad = honest(t, p); if (bad) p.untrue.push(`${k}: ${bad}`); else p.lines[k] = t; }
+  p.letter = typeof R.letter === 'string' ? clip(R.letter, 640) : clip(R.letter?.text, 640); if (p.letter.length < 15) p.letter = '';
   return { plan: p, errors };
 }
 // what a checked plan still lacks, from the code's own; which facts it rests on that the player can have faked
@@ -164,12 +167,12 @@ Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.ki
 
 Answer with one JSON object and nothing else:
 {"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
- "letter": "<two to four sentences to the apprentice, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
+ "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
 Each line is one or two short sentences, said aloud in your own dry voice, about this dungeon and these notes. In the lines name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
 }
-export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Keep every fact, add none.\n"${line}"` }];
+export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];
 // true things a kobold may pick up, one at a time
 export function gossip(p) {
   const out = p.brings.map(b => ({ key: b.item, text: { planks: 'They have been sawing up the school stage, boss. For PLANKS. Prefect Crabbe measured them herself.', umbrellas: 'Prefect Crabbe has emptied the umbrella stand, boss. All of it! And it is not even raining.', coaching: 'Crabbe has them standing in a row, boss, and shouts silly things at them, and whoever looks round must start again.', lunch: `Crabbe has made a sandwich, boss, and there is a name on it: ${niceName(b.for)}. One of OURS!`, nurse: 'They are bringing the school nurse, boss. With the big bag.' }[b.item] }));

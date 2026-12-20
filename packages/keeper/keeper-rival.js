@@ -5,7 +5,7 @@
 // the line is said when it happened. Nothing waits for the model: calls are of the kind 'rival', called off when the player types.
 //   createRival(game) -> { lead(spec, visit), begun(), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
 //     heard(hero, text), mail(), open(), where(), out(), data(), load(x), clear(), dispose(), state }
-import { HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has } from './rival-core.js';
+import { HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
 const W = window, RETURNS = 3;   // (beaten on her third return, she can be caught)
 export function createRival(G) {
   const { api, B, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, portalOpen, openLine, narrate, toast, badge, tell, talk, piles, prisoners, despawn, freeze, daze, hp, hurt, heal, visitIn, traps, save, acting, brainUsable, hiring, shelf } = G;
@@ -35,10 +35,10 @@ export function createRival(G) {
   }
   const cap = t => t.replace(/^\w/, c => c.toUpperCase());
   const partyOf = s => { const t = [s.say, s.warning, s.announce].join(' '); return /hockey/i.test(t) ? 'the hockey team' : /drama/i.test(t) ? 'the Drama Society' : /parent/i.test(t) ? 'the Parents\' Association' : /old boys/i.test(t) ? 'the Old Boys\' choir' : /nature/i.test(t) ? 'the Nature Club' : ''; };
-  const record = (spec, route, plan) => ({ r: { visit: S.led, route, party: partyOf(spec), traps: [], planked: 0, buckets: 0, right: 0, fell: [], caught: [], portal: { near: false, staff: 0, trap: false }, staff: [], gold: null, told: [], fooled: [], worked: [], failed: [] }, plan, used: new Set(), done: new Set(), dry: 3, planks: 2, hers: spec.names, t: performance.now(), arrived: 0, came: 0, stole: 0, whole: 0 });
+  const record = (spec, route, plan) => ({ r: { visit: S.led, route, party: partyOf(spec), traps: [], planked: 0, buckets: 0, right: 0, fell: [], caught: [], portal: { near: false, staff: 0, trap: false }, staff: [], gold: null, freed: [], stole: 0, told: [], fooled: [], worked: [], failed: [] }, plan, used: new Set(), done: new Set(), dry: 3, planks: 2, hers: spec.names, t: performance.now(), arrived: 0, came: 0, stole: 0, whole: 0 });
   // her lines, one after the other: the plan's own, or the written one
   function speak(event) {
-    if (!live || live.done.has('say:' + event)) return; live.done.add('say:' + event);
+    if (!live || live.done.has('say:' + event)) return; if (event !== 'arrive') speak('arrive'); live.done.add('say:' + event);
     const p = live.plan, own = p?.lines?.[event], t = own || (event === 'arrive' ? (p ? arriveLine(p) : 'Crabbe, Upper Fifth. Do not mind me. I am only here to take notes.') : pick(LINES[event])); queue.push({ event, text: t, by: own ? p.linesBy || 'model' : 'code' });
   }
   function voice() {
@@ -52,7 +52,7 @@ export function createRival(G) {
   const rests = key => live?.plan?.rests?.some(r => r.key === key);
   function tick() {
     voice(); const H = heroes(); if (!live || !H.length) return; const r = live.r, p = live.plan, h0 = her(), now = performance.now(); live.heroes = heroes;
-    if (!live.arrived) { live.arrived = now; live.whole = 0; dress(H); } if (now - live.arrived > 2500) speak('arrive');
+    if (!live.arrived) { live.arrived = now; live.whole = 0; dress(H); } if (now - live.arrived > 1200) speak('arrive');
     if (p && live.dressed < H.length) dress(H);
     const pp = placeNamed('portal'), pc = pp && { x: (pp.x0 + pp.x1) / 2, z: (pp.z0 + pp.z1) / 2 };
     for (const h of H) live.whole = Math.max(live.whole, H.reduce((a, x) => a + hp(x).max, 0));
@@ -102,9 +102,9 @@ export function createRival(G) {
   function goal(h) {
     const p = live?.plan; if (!p || p.target === 'furnace' || live.done.has('goal')) return null;
     if (p.target === 'treasury') { const c = roomsOf('treasury').flatMap(q => q.cells).sort((a, b) => dist(a, posOf(h)) - dist(b, posOf(h)))[0], gold = Math.floor(api.resource('gold')); if (!c) { live.done.add('goal'); return null; }
-      return { x: c.x, z: c.z, act() { if (!live.stole && rests('gold') && gold < 25) { live.done.add('goal'); tricked('gold', 'the treasury was supposed to be full.'); return; } const n = Math.min(8, gold); if (!n || live.stole >= 48) { live.done.add('goal'); return; } live.stole += n; api.resource('gold', -n); piles(); badge(h, `takes ${n} gold`); api.sound('keeper_gold', h); if (live.stole === n) toast('They are at the treasury!', 'warn'); } }; }
+      return { x: c.x, z: c.z, act() { if (!live.stole && rests('gold') && gold < 25) { live.done.add('goal'); tricked('gold', 'the treasury was supposed to be full.'); return; } const n = Math.min(8, gold); if (!n || live.stole >= 48) { live.done.add('goal'); return; } live.stole += n; live.r.stole = live.stole; api.resource('gold', -n); piles(); badge(h, `takes ${n} gold`); api.sound('keeper_gold', h); if (live.stole === n) toast('They are at the treasury!', 'warn'); } }; }
     const id = [...prisoners().keys()].find(id => id !== HESTER.id && api.state.characters.some(c => c.id === id)), g = id && api.state.characters.find(c => c.id === id); if (!g) { live.done.add('goal'); return null; }
-    return { x: Math.round(posOf(g).x), z: Math.round(posOf(g).z), act() { prisoners().delete(id); try { despawn(g); } catch {} narrate(`${niceName(id)} is let out of the lost property office, and runs for it.`); toast(`${niceName(id)} has been let out!`, 'warn'); } };
+    return { x: Math.round(posOf(g).x), z: Math.round(posOf(g).z), act() { live.r.freed.push(id); prisoners().delete(id); try { despawn(g); } catch {} narrate(`${niceName(id)} is let out of the lost property office, and runs for it.`); toast(`${niceName(id)} has been let out!`, 'warn'); } };
   }
   // struck down. She gets away, until her third return
   function fell(h) {
@@ -143,8 +143,8 @@ export function createRival(G) {
       p ||= complete(codePlan(F, w), F, w);
       S.plan = p; plan0 = true; tries = 0; cut('plan', { ...p }); if (!S.letter || S.letter.old) S.letter = { text: p.letter, lie: p.lie, read: false, reply: S.letter?.reply || '', at: performance.now(), shown: !!S.letter }; save();
       if (p.by === 'code' && brainUsable()) { p.linesBy = 'model'; const L = { arrive: arriveLine(p) }; for (const b of p.brings) L[b.item] = pick(LINES[b.item]); for (const k of ['tricked', 'beaten', ...(p.brings.some(b => b.item === 'lunch') ? ['lunch_no'] : [])]) L[k] = pick(LINES[k]);
-        for (const [k, t] of Object.entries(L)) { while (mine() && !quiet() && S.plan === p && visitIn() > 14) await new Promise(r => setTimeout(r, 1500)); if (!mine() || S.plan !== p || visitIn() <= 14) return; let q = ''; try { q = clip((await ask(reword(t, k, p), 70, false, .8)).split('\n').map(s => s.trim()).filter(Boolean)[0], 170).replace(/^(?:hester crabbe|hester)\s*:\s*/i, '').replace(/^["“]|["”]$/g, ''); } catch { continue; }
-          if (q.length > 8 && !honest(q, p) && !(k === 'arrive' && honestMention({ ...p, lines: { arrive: q } }, true)) && !/\*|\bas an ai\b/i.test(q)) { if (mine() && S.plan === p) p.lines[k] = q; } else S.stats.untrue++; } }
+        for (const [k, t] of Object.entries(L)) { while (mine() && !quiet() && S.plan === p && visitIn() > 14) await new Promise(r => setTimeout(r, 1500)); if (!mine() || S.plan !== p || visitIn() <= 14) return; let q = ''; try { q = spoken((await ask(reword(t, k, p), 70, false, .8)).replace(/\n+/g, ' ')); } catch { continue; }
+          if (q.length > 8 && !honest(q, p) && !(k === 'arrive' && honestMention({ ...p, lines: { arrive: q } }, true))) { if (mine() && S.plan === p) p.lines[k] = q; } else S.stats.untrue++; } }
     } catch (e) { if (mine()) { retryAt = performance.now() + 7000; cut('called off', String(e?.message || e).slice(0, 80)); } } finally { if (mine()) busy = false; }
   }
   // (the first line must say what she has brought: all of it for a reworded one)
