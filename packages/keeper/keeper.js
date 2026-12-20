@@ -1071,8 +1071,19 @@ export default function (api) {
       burst(posOf(g).x, posOf(g).z, [.6, .6, .7], 90, 800); try { despawn(g); } catch {}
     }
   }
+  // somebody with furniture on every side (asleep in a bed when the game was saved, or standing where one was put): a kobold stood
+  // among three beds for ten minutes, 2026-12-19. They are helped out to the nearest square that leads to the furnace
+  function freeTheStuck() {
+    for (const g of [...kobolds(), ...creatures()]) {
+      const p = posOf(g), x = Math.round(p.x), z = Math.round(p.z), shut = (a, b) => isRock(a, b) || !W.cellPassable?.(a, b);
+      if (g.defeated || held.includes(g) || captive(g) || g.pose?.mode === 'lie' || !shut(x, z) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => shut(x + a, z + b))) { g._shutIn = 0; continue; }
+      if ((g._shutIn = (g._shutIn || 0) + 1) < 3) continue;
+      let best = null, far = 1e9; for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) { const d = Math.hypot(a, b), c = { x: x + a, z: z + b }; if (d < far && !shut(c.x, c.z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([e, f]) => !shut(c.x + e, c.z + f)) && !W.occupantAt?.(c.x, c.z, null) && reach(heart(), c)) { best = c; far = d; } }
+      g._shutIn = 0; if (best) { teleport(g, best.x, best.z); badge(g, 'climbs out'); }
+    }
+  }
   async function impTick() {
-    clearFallen();
+    clearFallen(); freeTheStuck();
     if (!impsOwed || impBusy || gm() < impAt || heroes().length) return;
     impBusy = true;
     try {
@@ -1143,6 +1154,7 @@ export default function (api) {
     try { api.setBrainConfig(s.id, { personality: `${now}, a skeleton on the staff of an apprentice villain; until last week ${old} of St Merrimoor's School for Heroes, who came to put out the furnace and was never collected from lost property. Pompous, precise, rather enjoying the work, and will not admit it.` }); } catch {}
     burst(at.x, at.z, [.75, .85, 1], 220, 1600); badge(s, '💀 new staff');
     mentor.say(lord ? `A moment of silence. Nobody came to collect ${old}. The shelf has done what shelves do, and they now work for us, as ${now}, for ${R.wageOf(s.id)} gold a pay day. They came to close this school down. They will be doing the filing. I have waited a hundred and forty years for this, and I find I have something in my eye.`
+      : creatures().some(o => o !== s && R.get(o.id)?.was) ? pick([`${old} was never collected, and is now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. That is another one the school will call "promoted".`, `Another one nobody called for. ${old} is now ${now}, a skeleton, for ${R.wageOf(s.id)} gold a pay day. I have begun a drawer for the school ties.`, `${old} has been on the shelf a week, and has come off it as ${now}, a skeleton. ${R.wageOf(s.id)} gold a pay day, and no appetite. They are my favourite sort of colleague.`])
       : `Nobody came to collect ${old}. After a week on the shelf, lost property belongs to the finder: they are now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. St Merrimoor's will ask where they went. Say "promoted".`, { show: [at.x, at.z], lesson: true, now: !heroes().length });
     setTimeout(() => { if (byId(s.id)) try { api.say(s, lord ? `I came here to close you down. I appear to have a coat hook with my name on it.` : pick([`I was ${old}. Nobody even wrote. ... Is there a canteen?`, `${old}? Never met them. I am ${now}. I have always been ${now}.`, 'I feel lighter. I think it is the skin.', 'Tell my mother I got a job.']), true); } catch {} }, 2600);
   }

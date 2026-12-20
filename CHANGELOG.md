@@ -22,6 +22,7 @@ skill (internals); `git log` has every commit.
     reaches a kobold; landmarks are known in any adjectives, and common typing slips are read.
   - Gold orders given to the staff reach a kobold as well, and so does an order for picks said to a prisoner; the Headmaster says what to do about
     an empty purse in the term.
+  - Somebody shut in by furniture (a kobold stood among three beds for ten minutes) climbs out to the nearest open square.
   - A dormitory holds the beds that were promised: where a bed lengthways would shut a way through, beds go across the room (a 4 by 3
     one promised two and gave one, and nobody else could be hired).
   - Cold water thrown at a hero, or at somebody frozen by the whistle, no longer makes the staff beside them unhappier (a fight played with
