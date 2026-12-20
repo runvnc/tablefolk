@@ -21,7 +21,7 @@ export default function (api) {
   const W = window, B = api.BABYLON, V = (x, z) => new B.Vector3(x, 0, z);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const byId = id => api.state.characters.find(c => c.id === id) || null;
-  // where the body is: on a walk logicalPos is already the far end of the path, up to thirty metres from what you see
+  // where the body is: on a walk logicalPos is still where it set out, up to thirty metres from what you see
   const posOf = g => (g.turnMove ? g.root.position : g.logicalPos) || g.root.position, me = () => api.state.playerAvatar;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const playerPos = () => { const g = me(); return g ? posOf(g) : { x: 0, z: 14 }; };

@@ -42,7 +42,7 @@
   const sfx = (n, p) => window.tablefolkSfx?.play(n, p);
   const posOf = m => m.getAbsolutePosition?.() || m.position;
   const me = () => state.playerAvatar;
-  const myPos = () => { const g = me(); return g && ((g.turnMove ? g.root.position : g.logicalPos) || g.root.position); };   // (on a click's walk, where you are, not where it ends)
+  const myPos = () => { const g = me(); return g && ((g.turnMove ? g.root.position : g.logicalPos) || g.root.position); };   // (on a click's walk, where you are, not where it began)
   const alive = m => m && !m.isDisposed?.();
   function note(text) { state.globalHistory = (state.globalHistory || []).concat([`T${state.turn?.index ?? 0} player: ${text}`]).slice(-20); log(text); }
 

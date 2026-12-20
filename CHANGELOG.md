@@ -6,8 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
-- People on a walk are where you see them, in every world: talking, pressing E, handing over, selling, small talk and bumping used the far end
-  of their path, up to thirty metres away (`bodyPos` in `app/app.js`; `tools/browser-test/walking-position-test.mjs`). Fights still use the old position.
+- People on a walk are where you see them, in every world: talking, pressing E, handing over, selling, small talk and bumping used the place
+  where their walk began, up to thirty metres away (`bodyPos` in `app/app.js`; `tools/browser-test/walking-position-test.mjs`). Fights still use the old position.
 - `tools/qa/drive.mjs scroll` turns the wheel over the world (or over a given point); it used to do nothing, with the pointer at 0,0.
 - The start-up hang is found and fixed: a world could wait for ever for its characters (about one load in five on a test machine). Babylon
   closes its mesh-unpacking worker with jobs still waiting; bodies are now unpacked on the page (`app/meshopt.js`), from our own copy of the
@@ -18,7 +18,7 @@ skill (internals); `git log` has every commit.
   twice is answered differently. People speak of what really happened the evening before. A line goes to whoever it names.
   On 450 unseen wordings: 397 read right with no model (`tools/qa/dragon-words.json`). A wide box to write in, no model names over the
   picture, a wider door, an ending with nothing over it, and the end cards blame what was really missing.
-  Found while playing it through: somebody on a walk was treated as already standing where the walk ends (up to thirty metres off), so you
+  Found while playing it through: somebody on a walk was treated as still standing where the walk began (up to thirty metres off), so you
   could talk to people who were not there and go unheard by those beside you. Supper can be called early in any words.
   "18:25 Rusk drops a tray" typed over a menu is a sentence, not choice 1; a walking key that went into the writing box no longer locks the
   number keys. "Inside the forge fire." is an answer to WHERE?, and "somebody took it" is not.

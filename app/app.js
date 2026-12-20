@@ -1506,7 +1506,7 @@ function forceBodyTransform(mesh,pos){
   try{ mesh.physicsBody?.setTargetTransform?.(pos,q); }catch{}
   try{ mesh.physicsBody?.setPrestepType?.(BABYLON.PhysicsPrestepType.ACTION); }catch{}
 }
-// Where a body is seen: on a walk logicalPos is already the far end of the path, up to thirty metres from the body
+// Where a body is seen: on a walk logicalPos is still where it set out, until it arrives: up to thirty metres from the body
 // (talking, hearing, handing things over and bumping go by this; the next step's planning by logicalPos).
 const bodyPos=g=>(g.turnMove && g.root ? g.root.position : g.logicalPos)||g.root?.position;
 function setCharacterLogicalPosition(g,pos){
@@ -4782,7 +4782,7 @@ function give(g,item){
     const a=bodyPos(g), b=bodyPos(other), d=Math.hypot(a.x-b.x,a.z-b.z);
     if(d>GIVE_RANGE){
       if(d>(state.earshot||6)) return fail(g,`give failed: ${other.id} is too far away; walk over first`);
-      try{ const to=other.logicalPos||b; walk(g,{type:'coord',x:Math.round(to.x),z:Math.round(to.z)}); }catch{}
+      try{ const to=other.turnMove?.end||b; walk(g,{type:'coord',x:Math.round(to.x),z:Math.round(to.z)}); }catch{}
     }
     stock.qty=(stock.qty??1)-1; if(stock.qty<=0) inv.items=inv.items.filter(i=>i!==stock);
     setBrainConfig(g.id,{inventory:inv});
