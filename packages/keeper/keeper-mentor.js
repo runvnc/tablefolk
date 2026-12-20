@@ -58,13 +58,13 @@ export function createMentor(ctx) {
     // first lesson could not be read (1280 wide; QA, 2026-12-18)
     // an open side panel (Messages, on the left) counts too; and where the gap is too narrow for a readable box it
     // stands at the left above the bars, over the rock: in the middle it hid the very creatures it talked about (2026-12-19)
-    const D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(), panel = S?.width && S.right > 80 ? S.right : 0,
+    const D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(), panel = S?.width && S.right > 80 && (document.getElementById('sidePanel').checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true) ? S.right : 0,
       bar = document.getElementById('powerBar')?.getBoundingClientRect().right || 0, R = (D?.width ? D.left : innerWidth) - 12;
     let L = Math.max(bar, panel) + 12;
     if (R - L < 500) L = (panel || 6) + 12;
-    { const w = Math.min(430, Math.max(330, R - (panel || 0) - 24)); m.style.boxSizing = 'border-box'; m.style.minWidth = '0'; m.style.width = w + 'px'; m.style.transform = 'none'; m.style.left = (panel || 0) + 12 + 'px'; L = -1; }   // (at the left: in the middle it lay on the room being built, 2026-12-20)
+    { const w = Math.min(460, Math.max(330, R - (panel || 0) - 24)); m.style.boxSizing = 'border-box'; m.style.minWidth = '0'; m.style.width = w + 'px'; m.style.transform = 'none'; m.style.left = (panel || 0) + 12 + 'px'; L = -1; }   // (at the left: in the middle it lay on the room being built, 2026-12-20)
     const c = m.getBoundingClientRect();
-    if (L >= 0 && c.left < L || c.right > R || L < bar) { const w = Math.max(340, Math.min(L < bar ? 540 : c.width, R - L)); m.style.boxSizing = 'border-box'; m.style.width = w + 'px'; m.style.left = (L < bar ? L : Math.max(L, R - w)) + w / 2 + 'px'; }
+    if (L >= 0 && (c.left < L || c.right > R || L < bar)) { const w = Math.max(340, Math.min(L < bar ? 540 : c.width, R - L)); m.style.boxSizing = 'border-box'; m.style.width = w + 'px'; m.style.left = (L < bar ? L : Math.max(L, R - w)) + w / 2 + 'px'; }
     const r = m.getBoundingClientRect(); let lift = 0;
     for (const id of ['tfPickBar', 'powerBar']) {
       const b = document.getElementById(id); if (!b || b.hidden) continue;
@@ -95,7 +95,7 @@ export function createMentor(ctx) {
 #kMentor .kMsg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(600px,calc(100vw - 720px));min-width:340px;pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:linear-gradient(160deg,rgba(40,26,16,.96),rgba(20,13,9,.96));border:1px solid #9a7a44;border-radius:12px;padding:10px 12px;color:#f1e2c0;box-shadow:0 6px 24px #000a}
 #kMentor .kMsg[hidden],#kMentor .kMsg.tuck{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
 #kMentor .kBody{flex:1;min-width:0}#kMentor .kWho{font:700 12px Georgia,serif;color:#e8b860;letter-spacing:.06em;text-transform:uppercase}
-#kMentor .kText{font:15px/1.4 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
+#kMentor .kText{max-height:38vh;overflow:auto;font:14.5px/1.38 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
 #kMentor .kWas{font-size:13px;line-height:1.35;opacity:.72;max-height:72px;overflow:auto;border-bottom:1px solid #6a5030;margin-bottom:5px;padding-bottom:4px}#kMentor,#kMentor *{user-select:none;-webkit-user-select:none}#kMentor input{user-select:text;-webkit-user-select:text}#kMentor .kAct{display:flex;gap:6px;align-items:center}#kMentor .kAct button{flex:0 0 auto;width:auto;background:#3a2818;color:#f3dca8;border:1px solid #8a6a3a;border-radius:7px;padding:3px 9px;cursor:pointer;font:600 12px system-ui}
 #kMentor .kAct input{flex:1 1 auto;width:auto;min-width:0;background:#120c08;color:#f3dca8;border:1px solid #6a5030;border-radius:7px;padding:4px 8px;font:13px system-ui}
 @media (max-width:1100px){#kMentor .kMsg{bottom:auto;top:96px;width:calc(100vw - 24px);min-width:0}}@media (max-width:760px){#kMentor{top:50px}#kMentor .kText{font-size:13.5px}}`;
@@ -107,7 +107,7 @@ export function createMentor(ctx) {
     const l = cur(), el = root.querySelector('.kObj');
     const raid = ctx.coming?.(); el.classList.toggle('war', !!raid || !!ctx.fighting?.());
     if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · they come ${esc(raid.where || 'by the front gate')}`; return; }
-    if (ctx.fighting?.()) { el.innerHTML = `⚔ <b>${esc(ctx.fightLine?.() || 'Visitors!')}</b> · press a hero to soak them, one of yours to heal them`; return; }
+    if (ctx.fighting?.()) { const t = ctx.fightLine?.(); el.innerHTML = t ? `⚔ <b>${esc(t)}</b>` : `⚔ <b>Visitors!</b> · press a hero to soak them, one of yours to heal them`; return; }
     const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, next = phase !== 'exam' && term && !l?.start?.raid && !ctx.fighting?.() ? ` <span class="pr">visitors in ${mmss(Math.max(0, visitIn / (ctx.speed?.() || 1)))}</span>` : '';
     if (!l || done) { el.innerHTML = phase === 'free' ? `🏆 <b>${esc(fillStats(term?.free || 'The dungeon is yours. Visits seen off: {visits}', ctx.stats()))}</b>${next}` : done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
     el.innerHTML = phase === 'term' ? `🎓 <b>Term, task ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}${next}` : `📜 <b>Question ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}`;

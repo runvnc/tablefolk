@@ -42,18 +42,19 @@ export function createVisits(ctx, rand = Math.random) {
   const each = f => { for (const h of all()) f(h); };
   function end(kind) {
     if (!on) return; const t = on.t, H = all(); on = null; tally[kind]++;
-    if (kind === 'right') { each(h => { ctx.hurt(h, Math.max(1, Math.min(Math.round(ctx.hp(h).max * VISIT.hurt), ctx.hp(h).hp - 1)), 'is taken in'); ctx.daze(h, VISIT.dazed); ctx.badge(h, 'dazed!'); }); ctx.sound('hit', H[0]); ctx.toast('👏 ' + t.hit, 'success'); ctx.narrate(t.hit); }
+    if (kind === 'right') { each(h => { ctx.hurt(h, Math.max(1, Math.min(Math.round(ctx.hp(h).max * VISIT.hurt), ctx.hp(h).hp - 1)), 'is taken in'); ctx.daze(h, VISIT.dazed); ctx.badge(h, 'dazed!'); }); ctx.sound('hit', H[0]); ctx.narrate(t.hit); }
     else if (kind === 'soaked') { each(h => ctx.daze(h, VISIT.dazed / 2)); ctx.narrate('That is the end of that. Nobody keeps it up with wet socks.'); }
-    else { each(h => { ctx.heal(h, Math.ceil(ctx.hp(h).max * VISIT.heals)); ctx.badge(h, 'much better!'); }); const s = kind === 'late' ? 'Nobody stopped them, and it has done them a world of good.' : t.miss; ctx.toast('🩹 ' + s, 'warn'); ctx.narrate(s); }
+    else { each(h => { ctx.heal(h, Math.ceil(ctx.hp(h).max * VISIT.heals)); ctx.badge(h, 'much better!'); }); const s = kind === 'late' ? 'Nobody stopped them, and it has done them a world of good.' : t.miss; ctx.narrate(s); }
   }
   function tick(dt = .6) {
     const H = all(); if (!H.length) { if (group) { group = null; on = null; } return; }
-    const gr = H[0]._threat?.group; if (gr && gr !== group && !H.some(h => h._threat?.group === group)) { group = gr; set = trickOf(gr.spec); next = 0; on = null; used = 0; buckleAt = 0; whole = 0; most.clear(); }
+    const gr = H[0]._threat?.group; if (group && gr?.spec?.round2) group = gr;   // (the one by the back way is the same party)
+    if (gr && gr !== group && !H.some(h => h._threat?.group === group)) { group = gr; set = trickOf(gr.spec); next = 0; on = null; used = 0; buckleAt = 0; whole = 0; most.clear(); }
     for (const h of H) if (!most.has(h.id)) { most.set(h.id, ctx.hp(h).max); whole += ctx.hp(h).max; }   // (the one who comes round the back joins later)
     if (on) { if (!ctx.paused()) on.left -= dt * ctx.speed(); if (on.left <= 0) end('late'); return; }
     const t = set?.turns[next]; if (!t || health() > VISIT.at[next] || !H.some(ctx.engaged)) return;
-    next++; tally.begun++; on = { t, left: VISIT.waits, swap: rand() < .5 }; const who = H[0], name = group.spec?.title || (group.spec?.lord ? 'The Inspector' : 'They');
-    ctx.say(who, t.say); for (const h of H) ctx.badge(h, 'cannot be hit'); ctx.sound('keeper_bell', who); ctx.toast(`${name} ${t.what} Choose at the top.`, 'warn'); ctx.narrate(`${name} ${t.what}`);
+    next++; tally.begun++; on = { t, left: VISIT.waits, swap: rand() < .5 }; const who = H[0];
+    ctx.say(who, t.say); for (const h of H) ctx.badge(h, 'cannot be hit'); ctx.sound('keeper_bell', who);
   }
   return {
     tick, active: () => !!on, blocks: h => !!on && !!h?._threat, stats: () => ({ ...tally }), clear: () => { group = on = null; },
