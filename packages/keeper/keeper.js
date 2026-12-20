@@ -917,7 +917,7 @@ export default function (api) {
   }
 
   // ---------------------------------------------------------------- arrivals
-  const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix'], orc: ['gorza', 'thrak', 'urga'], warlock: ['morvane', 'ilsabet', 'quill'], dwarf: ['durin', 'grimbo'], gnoll: ['yip', 'skree', 'tik'], spider: ['skitter', 'webb'], skeleton: ['rattle', 'bones', 'clatter', 'marrow', 'knuckles', 'femur', 'tibia', 'spindle', 'chalky'] };
+  const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix'], orc: ['gorza', 'thrak', 'urga'], warlock: ['morvane', 'ilsabet', 'quill'], dwarf: ['durin', 'grimbo'], gnoll: ['yip', 'skree', 'tik'], spider: ['skitter', 'webb'], skeleton: ['rattle', 'bones', 'clatter', 'marrow', 'knuckles', 'femur', 'tibia', 'spindle', 'chalky', 'patella', 'coccyx', 'ribsy', 'shinbad', 'ossian', 'scapula', 'mandible', 'dusty', 'creak', 'sternum', 'wishbone'] };
   const PERSON = {
     goblin: 'a goblin: cheerful, greedy and quick to complain; loves the canteen and gold.',
     orc: 'an orc warrior: proud, gruff, lives to fight and train; despises slackers and late wages.',
@@ -1148,13 +1148,14 @@ export default function (api) {
   }
   // the best joke down there passed unseen: the beaten Inspector, uncollected, on the payroll as Rattle (2026-12-19).
   // The camera goes there, the Headmaster announces it, and the skeleton remembers who it was
+  let risenSaid = 0;
   function risen(s, was, at) {
     const old = called(was), now = title(s), lord = /inspector|pleasance|honoria|headm/i.test(was + ' ' + old), c = R.get(s.id); if (c) c.was = old;
     note('risen', { id: s.id, was }); slow('lost property has been emptied'); if (!heroes().length) glide(at.x, at.z, 1400);
     try { api.setBrainConfig(s.id, { personality: `${now}, a skeleton on the staff of an apprentice villain; until last week ${old} of St Merrimoor's School for Heroes, who came to put out the furnace and was never collected from lost property. Pompous, precise, rather enjoying the work, and will not admit it.` }); } catch {}
     burst(at.x, at.z, [.75, .85, 1], 220, 1600); badge(s, '💀 new staff');
     mentor.say(lord ? `A moment of silence. Nobody came to collect ${old}. The shelf has done what shelves do, and they now work for us, as ${now}, for ${R.wageOf(s.id)} gold a pay day. They came to close this school down. They will be doing the filing. I have waited a hundred and forty years for this, and I find I have something in my eye.`
-      : creatures().some(o => o !== s && R.get(o.id)?.was) ? pick([`${old} was never collected, and is now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. That is another one the school will call "promoted".`, `Another one nobody called for. ${old} is now ${now}, a skeleton, for ${R.wageOf(s.id)} gold a pay day. I have begun a drawer for the school ties.`, `${old} has been on the shelf a week, and has come off it as ${now}, a skeleton. ${R.wageOf(s.id)} gold a pay day, and no appetite. They are my favourite sort of colleague.`])
+      : creatures().some(o => o !== s && R.get(o.id)?.was) ? [`${old} was never collected, and is now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. That is another one the school will call "promoted".`, `Another one nobody called for. ${old} is now ${now}, a skeleton, for ${R.wageOf(s.id)} gold a pay day. I have begun a drawer for the school ties.`, `${old} has been on the shelf a week, and has come off it as ${now}, a skeleton. ${R.wageOf(s.id)} gold a pay day, and no appetite. They are my favourite sort of colleague.`][(risenSaid++) % 3]
       : `Nobody came to collect ${old}. After a week on the shelf, lost property belongs to the finder: they are now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. St Merrimoor's will ask where they went. Say "promoted".`, { show: [at.x, at.z], lesson: true, now: !heroes().length });
     setTimeout(() => { if (byId(s.id)) try { api.say(s, lord ? `I came here to close you down. I appear to have a coat hook with my name on it.` : pick([`I was ${old}. Nobody even wrote. ... Is there a canteen?`, `${old}? Never met them. I am ${now}. I have always been ${now}.`, 'I feel lighter. I think it is the skin.', 'Tell my mother I got a job.']), true); } catch {} }, 2600);
   }
