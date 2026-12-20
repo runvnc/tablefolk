@@ -636,10 +636,10 @@ export default function (api) {
   // a door is as wide as you are: walking at its frame, or at the wall beside it, slides you into it (QA 2026-12-19: an hour on a post)
   const DOORS = [[9, 4.5, 'z', .45], [15, -3, 'x', 0], [7, -11, 'z', 0]]; let jamAt = null, jam = 0;
   function doors() {
-    const g = me(), w = g?.root.position, dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000); if (!w || g.turnMove || !KEYS.size || typing()) { jamAt = null; jam = 0; return; }
-    const y = api.state.fpYaw || 0, c = api.state.camera?.alpha || 0, f = api.state.firstPerson ? { x: Math.sin(y), z: Math.cos(y) } : { x: -Math.cos(c), z: -Math.sin(c) }, n = (...k) => k.some(x => KEYS.has(x)) ? 1 : 0, a = n('w', 'arrowup') - n('s', 'arrowdown'), b = n('d', 'arrowright') - n('a', 'arrowleft'), v = { x: f.x * a + f.z * b, z: f.z * a - f.x * b };
-    for (const [x, z, across, half] of DOORS) { const on = across === 'z' ? 'x' : 'z', along = { x, z }[on] - w[on], o = { x, z }[across] - w[across], off = Math.sign(o) * Math.max(0, Math.abs(o) - half); if (Math.abs(along) > 1.5 || Math.abs(off) > 1.6 || Math.abs(along) > .15 && Math.sign(v[on]) !== Math.sign(along) || Math.abs(v[on]) < .55) continue;
-      if (jamAt != null && Math.abs(w[on] - jamAt) < dt * .7) jam += dt; else jam = 0; jamAt = w[on]; if (jam > .1 && Math.abs(off) > .03) w[across] += Math.sign(off) * Math.min(Math.abs(off), dt * 2.2); return; }
+    const g = me(), w = g && { x: (g.logicalPos || g.root.position).x, z: (g.logicalPos || g.root.position).z }, dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000); if (!w || g.turnMove || !KEYS.size || typing()) { jamAt = null; jam = 0; return; }
+    const y = api.state.fpYaw || 0, c = api.state.camera?.alpha || 0, f = api.state.firstPerson ? { x: Math.sin(y), z: Math.cos(y) } : { x: -Math.cos(c), z: -Math.sin(c) }, n = (...k) => k.some(x => KEYS.has(x)) ? 1 : 0, a = n('w', 'arrowup') - n('s', 'arrowdown'), b = api.state.firstPerson ? 0 : n('d', 'arrowright') - n('a', 'arrowleft'), v = { x: f.x * a + f.z * b, z: f.z * a - f.x * b };
+    for (const [x, z, across, half] of DOORS) { const on = across === 'z' ? 'x' : 'z', along = { x, z }[on] - w[on], o = { x, z }[across] - w[across], off = Math.sign(o) * Math.max(0, Math.abs(o) - half); if (Math.abs(along) > 2.4 || Math.abs(off) > 1.6 || Math.abs(along) > .15 && Math.sign(v[on]) !== Math.sign(along) || Math.abs(v[on]) < .55) continue;
+      if (jamAt != null && Math.abs(w[on] - jamAt) < dt * .7) jam += dt; else jam = 0; jamAt = w[on]; if (jam > .1 && Math.abs(off) > .03) { w[across] += Math.sign(off) * Math.min(Math.abs(off), dt * 2.2); W.setCharacterLogicalPosition?.(g, new W.BABYLON.Vector3(w.x, 0, w.z)); } return; }
     jamAt = null; jam = 0;
   }
   const eyeObs = api.scene.onBeforeRenderObservable.add(() => {

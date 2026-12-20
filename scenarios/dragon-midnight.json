@@ -271,7 +271,7 @@
  "agents": [
   {
    "id": "pike",
-   "model": "swordswoman",
+   "model": "guard",
    "at": [
     7,
     9
