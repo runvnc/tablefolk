@@ -498,7 +498,7 @@ export default function (api) {
     const doIt = it => { note('pick', id, it.id); answer(it.run()); };
     try {
       const told = foretell(id, text); if (told) return answer(told);
-      const list = T.items(id, G), r = { ...M.read(text, { id }), text, plain: norm(text).trim().split(/\s+/).length < 7 }; current = { id, list };
+      const list = T.items(id, G), r = { ...M.read(text, { id }), text, plain: norm(text).trim().split(/\s+/).length < 7 }; const yes = M.meant(L, id, text); if (yes && !r.asks.length) r.topic = yes; current = { id, list };
       const key = list.find(i => i.id === 'secret'); if (key && strict([key], text)) return doIt(key);
       const held = id === 'midge' && L.egg.where === 'midge' ? strict(list, text) : null; if (held) return doIt(held);
       const weak = /^(greet|thanks|help|whoare|company|hands)$/.test(r.topic || '') && !r.asks.length;
@@ -510,6 +510,7 @@ export default function (api) {
         if (r2) { const a = M.respond(G, id, { ...r2, text }); if (a) { note('understood', id, a.why, 'by the model'); return answer(a.line); } }
       } else { const it = await matchTyped('dm_' + id, list.filter(i => !OWN.test(i.id)), text); if (L !== was) return; if (it) return doIt(it); }
       const warn = list.find(i => /^(warn|truth)$/.test(i.id)); if (warn && /\b(dragon|burn(s|ed)?)\b/i.test(text) && !r.q) return doIt(warn);
+      if (L.asked?.[id] && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
       if (M.concerns(text) && !r.q) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
       answer(await freeTalk(id, text, true));
     } catch (e) { console.warn('[dragon] hear', e); answer((T.SHRUG[id] || ['...'])[0]); } finally { clearTimeout(thinks); waiting--; if (hearing === id) hearing = null; }
