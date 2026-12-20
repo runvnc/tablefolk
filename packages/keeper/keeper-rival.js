@@ -6,7 +6,7 @@
 // the line is said when it happened. Nothing waits for the model: calls are of the kind 'rival', called off when the player types.
 //   createRival(game) -> { lead(spec, visit), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
 //     heard(hero, text), mail(), open(), where(), out(), data(), load(x), clear(), dispose(), state }
-import { clash, HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
+import { mind, clash, HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
 const W = window, RETURNS = 3;   // (beaten on her third return, she can be caught)
 export function createRival(G) {
   const { api, B, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, portalOpen, openLine, narrate, toast, badge, tell, talk, piles, prisoners, despawn, freeze, daze, hp, hurt, heal, visitIn, traps, save, acting, brainUsable, hiring, shelf } = G;
@@ -78,9 +78,12 @@ export function createRival(G) {
     if (p.brings.some(b => b.item === 'planks') && !r.planked && !live.used.has('planks') && hurtNow < .45 && h0) { live.used.add('planks'); speak('idle'); }
     if (p.weakness === 'hunger' && !live.ate) { const c = roomsOf('hatchery').flatMap(q => q.cells).find(c => H.some(h => dist(posOf(h), c) < 5)); if (c) { live.ate = now + 8000 / (W.tablefolkModes?.speed || 1); live.halt = live.ate; for (const h of H) { daze(h, 8000); badge(h, 'lunch!'); } narrate('They have had no lunch, and they have smelt the canteen. Everybody stops.'); } }
   }
+  // (talked to face to face, she knows her own notebook and plan)
+  const h0Of = H => H.find(h => h.id === HESTER.id), learnHer = id => { try { api.setBrainConfig(id, { personality: mind(facts(S.history), live?.plan || null, acting() === 'strong') }); } catch {} };
   // what they carry is seen on them
   function dress(H) {
     live.dressed = H.length; const p = live.plan; if (!p) return; const mat = (n, c) => { const m = new (B().StandardMaterial)(n, api.scene); m.diffuseColor = B().Color3.FromHexString(c); m.emissiveColor = m.diffuseColor.scale(.35); m.backFaceCulling = false; return m; };
+    if (h0Of(H)) learnHer(h0Of(H).id);
     for (const [i, h] of H.entries()) { if (h._rivalGear) continue; h._rivalGear = true;
       if (p.brings.some(b => b.item === 'umbrellas')) { const u = B().MeshBuilder.CreateCylinder('rival_umbrella', { height: .34, diameterTop: 0, diameterBottom: 1.25, tessellation: 8, cap: 0 }, api.scene); u.material = mat('rival_umb', ['#a33a4a', '#2f5a8a', '#c9a13a', '#4a7a4a'][i % 4]); u.parent = h.root; u.position.y = (h.height || 1.6) + .22; u.isPickable = false; meshes.push(u); }
       if (p.brings.some(b => b.item === 'planks') && i < 2) { const q = B().MeshBuilder.CreateBox('rival_plank', { width: .22, height: 1.5, depth: .07 }, api.scene); q.material = mat('rival_wood', '#a9743c'); q.parent = h.root; q.position.set(0, .95, -.3); q.rotation.z = .35; q.isPickable = false; meshes.push(q); } }
@@ -113,7 +116,7 @@ export function createRival(G) {
   // struck down. She gets away, until her third return
   function fell(h) {
     if (!live) return false; live.r.fell.push(h.id); if (h.id !== HESTER.id) return false;
-    if (S.led > RETURNS) { S.caught = true; cut('caught', 'visit ' + S.led); setTimeout(() => toast('📓 You have caught Hester Crabbe, notebook and all.', 'success'), 2500); return false; }
+    if (S.led > RETURNS) { S.caught = true; cut('caught', 'visit ' + S.led); setTimeout(() => learnHer(HESTER.id), 3500); setTimeout(() => toast('📓 You have caught Hester Crabbe, notebook and all.', 'success'), 2500); return false; }
     speakNow(h, 'beaten'); setTimeout(() => { try { despawn(h); } catch {} narrate('Hester Crabbe is not where she fell. There is a gap under the gate, and one sensible shoe.'); }, 2600); return true;
   }
   function speakNow(h, event) { const own = fits(event), text = own || pick(LINES[event]); live.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: own ? live.plan.linesBy || 'model' : 'code', untrue: live.plan ? honest(text, live.plan, event) : '' }); }
@@ -133,6 +136,8 @@ export function createRival(G) {
     const o = await W.tablefolkLLM.chat.completions.create({ messages, max_tokens: max, temperature, agentId: HESTER.id, kind: 'rival', thinking, priority: 0 }); S.stats.replies.push(Math.round(performance.now() - t)); while (S.stats.replies.length > 30) S.stats.replies.shift();
     return String(o?.choices?.[0]?.message?.content || '');
   }
+  // the letters before this visit: hers and the player's
+  const thread = () => !S.letter?.reply && !S.letter?.thread ? [] : [...(S.letter.thread || []), ...(S.letter.reply ? [{ from: 'her', text: S.letter.text }, { from: 'you', text: S.letter.reply }] : [])];
   const quiet = () => !heroes().length && !hiring() && performance.now() - typedAt > 6000;
   async function think() {
     const my = seq, F = facts(S.history), w = world(), mine = () => my === seq; busy = true;
@@ -140,13 +145,15 @@ export function createRival(G) {
       let p = null;
       if (strong() && tries < 4) {
         tries++; S.stats.asked++; const party = partyOf(nextSpec() || {}), T = W.TablefolkSchemes;
-        const raw = await ask(prompt(F, w, { round: S.led + 1, party }), 5000, true, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing: its thinking took all the room');
-        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const again = check(T.parse(await ask(prompt(F, w, { round: S.led + 1, party, again: got.errors.join('; ') }), 1600, false, .6)), F, w);   // (without thinking: it has had its time)
+        const raw = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread() }), 5000, true, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing: its thinking took all the room');
+        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const again = check(T.parse(await ask(prompt(F, w, { round: S.led + 1, party, letters: thread(), again: got.errors.join('; ') }), 1600, false, .6)), F, w);   // (without thinking: it has had its time)
            if (!mine()) return; if (again.errors.length < got.errors.length) got = again; S.stats.dropped += got.errors.length; }
         S.stats.untrue += got.plan.untrue.length; p = complete(got.plan, F, w); if (p.lines.arrive && honestMention(p)) delete p.lines.arrive;
       }
       p ||= complete(codePlan(F, w), F, w);
-      S.plan = p; plan0 = true; tries = 0; cut('plan', { ...p }); if (!S.letter || S.letter.old) S.letter = { text: p.letter, lie: p.lie, read: false, reply: S.letter?.reply || '', at: performance.now(), shown: !!S.letter }; save();
+      S.plan = p; plan0 = true; tries = 0; cut('plan', { ...p }); const was = S.letter;
+      if (was?.reply && p.by === 'model' && p.letter) { S.letter = { text: p.letter, lie: p.lie, read: false, reply: '', at: performance.now(), thread: [...thread()] }; toast('✉ Hester Crabbe has written back.', 'info'); api.sound('keeper_pin'); S.letter.told = true; }
+      else if (!was) S.letter = { text: p.letter, lie: p.lie, read: false, reply: S.letter?.reply || '', at: performance.now(), }; save();
       if (p.by === 'code' && brainUsable()) { p.linesBy = 'model'; const L = { arrive: arriveLine(p) }; for (const b of p.brings) L[b.item] = pick(LINES[b.item]); for (const k of ['tricked', 'beaten', ...(p.brings.some(b => b.item === 'lunch') ? ['lunch_no'] : [])]) L[k] = pick(LINES[k]);
         for (const [k, t] of Object.entries(L)) { while (mine() && !quiet() && S.plan === p && visitIn() > 14) await new Promise(r => setTimeout(r, 1500)); if (!mine() || S.plan !== p || visitIn() <= 14) return; let q = ''; try { q = spoken((await ask(reword(t, k, p), 70, false, .8)).replace(/\n+/g, ' ')); } catch { continue; }
           if (q.length > 8 && !honest(q, p, k) && !(k === 'arrive' && honestMention({ ...p, lines: { arrive: q } }, true))) { if (mine() && S.plan === p) p.lines[k] = q; } else S.stats.untrue++; } }
@@ -170,10 +177,10 @@ export function createRival(G) {
   function open() {
     if (!S.letter) return; if (card) return closeCard(); S.letter.read = true;
     if (!document.getElementById('kRivalCss')) { const c = document.createElement('style'); c.id = 'kRivalCss'; c.textContent = '#kLetter{position:fixed;left:50%;top:150px;transform:translateX(-50%);width:min(430px,92vw);z-index:60;background:#efe3c4;color:#2c2014;border:1px solid #8a6a3a;border-radius:4px;box-shadow:0 10px 34px #000b;padding:16px 18px;font:15px/1.45 Georgia,serif}#kLetter p{margin:0 0 10px;white-space:pre-line}#kLetter .row{display:flex;gap:6px}#kLetter input{flex:1;min-width:0;padding:7px 9px;border:1px solid #a98a55;border-radius:6px;background:#fffaf0;color:#2c2014;font:14px Georgia,serif}#kLetter button{width:auto;flex:0 0 auto;padding:6px 11px;border-radius:6px;border:1px solid #8a6a3a;background:#5a3c14;color:#ffe2a0;cursor:pointer;font:600 13px Georgia,serif}#kLetter small{display:block;opacity:.75;margin-top:8px}'; document.head.appendChild(c); }
-    card = document.createElement('div'); card.id = 'kLetter'; const p = document.createElement('p'); p.textContent = S.letter.text; card.append(p);
+    card = document.createElement('div'); card.id = 'kLetter'; const last = S.letter.thread?.at(-1); if (last) { const q = document.createElement('p'); q.style.fontStyle = 'italic'; q.textContent = `You wrote: "${last.text}"`; card.append(q); } const p = document.createElement('p'); p.textContent = S.letter.text; card.append(p);
     if (S.letter.reply) { const q = document.createElement('p'); q.style.fontStyle = 'italic'; q.textContent = `You wrote back: "${S.letter.reply}"`; card.append(q); }
     const row = document.createElement('div'); row.className = 'row'; const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.onclick = closeCard;
-    if (!S.letter.reply) { const i = document.createElement('input'); i.maxLength = 200; i.placeholder = 'Write back. It need not be true.'; const s = document.createElement('button'); s.type = 'button'; s.textContent = 'Send'; s.onclick = () => reply(i.value); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') reply(i.value); if (e.key === 'Escape') closeCard(); }); row.append(i, s); setTimeout(() => i.focus(), 30); }
+    if (!S.letter.reply) { const i = document.createElement('input'); i.maxLength = 200; i.placeholder = 'Write back, if you like. Anything. It need not be true.'; const s = document.createElement('button'); s.type = 'button'; s.textContent = 'Send'; s.onclick = () => reply(i.value); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') reply(i.value); if (e.key === 'Escape') closeCard(); }); row.append(i, s); setTimeout(() => i.focus(), 30); }
     row.append(x); card.append(row); const n = document.createElement('small'); n.textContent = S.letter.reply ? 'She has your answer.' : 'She believes what she has seen with her own eyes, and some of what she is told.'; card.append(n); document.body.append(card);
   }
   function reply(text) {

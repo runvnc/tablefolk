@@ -17,6 +17,8 @@ export const ITEMS = {
 export const ROUTES = { gate: 'the front gate', portal: 'the portal, which is the back door', both: 'most by the front gate, one by the portal' };
 export const TARGETS = { furnace: 'strike the furnace', treasury: 'carry gold off from the treasury', prisoners: 'let your friends out of the lost property office' };
 export const WEAK = { water: 'no defence against cold water: a bucket stops you for twice as long', traps: 'you run, and do not look down: a trap hurts twice as much', talk: 'your party believes what it is told: a right answer to its nonsense hurts more', hunger: 'nobody has had lunch: you all stop to eat when you come near the canteen' };
+// what she may count on in the dungeon: the things code can hold against what is there on the day. What she makes of a note is hers alone
+export const COUNTS = { portal: 'nobody is guarding the portal', water: 'there is no cold water to fear', traps: 'there are no traps in your way', gold: 'the treasury is full', staff: 'the one you bring lunch for is unhappy' };
 const COVERS = { umbrellas: 'water', planks: 'traps', coaching: 'talk' };
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
@@ -122,6 +124,7 @@ export function check(raw, F, world = {}) {
   }
   p.target = wordOf(R.target, Object.keys(TARGETS)); if (p.target === 'prisoners' && !has(F, 'caught').length) { errors.push('nobody of yours is on their shelf'); p.target = null; } else if (p.target === 'treasury' && !has(F, 'gold.much').length && !has(F, 'gold.little').length) { errors.push('you have never seen or heard of their treasury'); p.target = null; } else if (!p.target) errors.push(`"target" must be one of: ${Object.keys(TARGETS).join(', ')}`);
   p.weakness = wordOf(R.weakness, Object.keys(WEAK)); if (!p.weakness) errors.push(`"weakness" must be one of: ${Object.keys(WEAK).join(', ')}`); else if (p.brings.some(b => COVERS[b.item] === p.weakness)) { errors.push(`"${p.weakness}" is no weakness of a party that brings ${p.brings.find(b => COVERS[b.item] === p.weakness).item}`); p.weakness = null; }
+  if (Array.isArray(R.counts_on)) p.counts = R.counts_on.map(c => ({ key: wordOf(typeof c === 'string' ? c : c?.what, Object.keys(COUNTS)), n: Number(c?.note) })).filter((c, i, a) => c.key && F.some(f => f.n === c.n) && a.findIndex(x => x.key === c.key) === i);
   const L = R.lines && typeof R.lines === 'object' ? R.lines : {}; p.lines = {}; p.untrue = [];
   if (p.route) for (const k of Object.keys(EVENTS)) { const t = spoken(L[k]); if (!t) continue; const bad = honest(t, p, k); if (bad) p.untrue.push(`${k}: ${bad}`); else p.lines[k] = t; }
   p.letter = typeof R.letter === 'string' ? clip(R.letter, 640) : clip(R.letter?.text, 640); if (p.letter.length < 15) p.letter = '';
@@ -135,9 +138,10 @@ export function complete(p, F, world, rand = Math.random) {
   if (!p.because?.length) p.because = c.because; p.lines ||= {}; p.learnt ||= c.learnt; p.hopes ||= c.hopes;
   const cited = F.filter(f => p.because.includes(f.n)), rest = (...keys) => [...cited, ...F].find(f => keys.some(k => keysOf(f).includes(k)));
   p.rests = []; const add = (key, f) => { if (f) p.rests.push({ key, n: f.n, how: f.how, text: f.text }); };
+  if (p.counts) for (const c of p.counts) add(c.key, F.find(f => f.n === c.n)); else {   // (a strong brain says itself what it counts on; for the others it is read off the notes)
   if (p.route !== 'gate') add('portal', rest('portal.open')); if (p.target === 'treasury') add('gold', rest('gold.much'));
   for (const b of p.brings) if (b.item === 'lunch') add('staff', rest('sad.' + b.for));
-  if (!p.brings.some(b => b.item === 'umbrellas')) add('water', has(F, 'water.none', true).find(f => f.how === 'told')); if (!p.brings.some(b => b.item === 'planks')) add('traps', has(F, 'traps.none', true).find(f => f.how === 'told'));
+  if (!p.brings.some(b => b.item === 'umbrellas')) add('water', has(F, 'water.none', true).find(f => f.how === 'told')); if (!p.brings.some(b => b.item === 'planks')) add('traps', has(F, 'traps.none', true).find(f => f.how === 'told')); }
   p.lie = !!p.letter && (!!honest(p.letter, p) || p.route !== 'gate' && /\bfront (?:gate|door)\b/i.test(p.letter));
   return p;
 }
@@ -168,12 +172,14 @@ export function codePlan(F, world = {}, rand = Math.random) {
 }
 
 // ---- the prompts. The strong one plans; the small one only puts a written line into words of its own
-export function prompt(F, world, { again = '', party = '', round = 2 } = {}) {
+export function prompt(F, world, { again = '', party = '', round = 2, letters = [] } = {}) {
   return [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} The world is a comic dark fantasy for all ages. You lead visits to the dungeon of an apprentice villain ("the apprentice"), who beats you each time. You are planning your next visit, and you want to surprise them with how well you understood the last one.
 
 Your notebook. Nothing else is known to you:
 ${F.map(f => `${f.n}. [${f.how}] ${f.text}`).join('\n')}
-What you saw is usually true, but the apprentice may have staged it. What you were told by the apprentice may be a lie.
+What you saw is usually true, but the apprentice may have staged it. What you were told by the apprentice may be a lie, a joke, a threat, an offer, or the plain truth. What you make of it is up to you.
+${letters.length ? `\nYour letters so far, before this visit:\n${letters.map(l => `${l.from === 'her' ? 'You wrote' : 'The apprentice answered'}: "${l.text}"`).join('\n')}\nThey have answered you: think again, and let "letter" be your reply to what they wrote.\n` : ''}
+Think, conclude and write whatever you like. Only what you DO is limited, because the dungeon can carry out nothing else.
 
 A plan is made only of these parts:
 - "route", one of: ${Object.entries(ROUTES).filter(([k]) => k === 'gate' || world.portal !== false).map(([k, t]) => `"${k}" (${t})`).join(', ')}
@@ -186,12 +192,14 @@ ${Object.entries(WEAK).map(([k, t]) => `  "${k}": ${t}`).join('\n')}
 Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.kind}`).join(', ') || 'nobody'}.
 
 Answer with one JSON object and nothing else:
-{"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
- "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
+{"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
+ "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. They need not answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
 Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. Write only the lines for things you bring, and for "idle", "tricked" and "beaten"; each as if that had just happened. They are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
 }
+// what she knows, for talk with her face to face: her notebook, and the plan as it is
+export const mind = (F, p, full) => `${HESTER.name}, ${HESTER.who} You are in the dungeon of an apprentice villain, and it is the apprentice who speaks to you. ${full ? `Your notebook: ${F.slice(-14).map(f => `[${f.how}] ${f.text}`).join(' ')} ` : ''}${p ? `Today you came by ${ROUTES[p.route]}, to ${TARGETS[p.target]}. You brought ${list(p.brings.map(b => b.item === 'lunch' ? `a packed lunch for ${niceName(b.for)}` : ARRIVE[b.item])) || 'your notebook'}, and nothing else. ` : ''}You make up your own mind about what you are told.`;
 export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];
 // true things a kobold may pick up, one at a time
 export function gossip(p) {
