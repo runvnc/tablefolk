@@ -142,15 +142,39 @@ function showGfxRecoveryBanner(reason){
   document.body.appendChild(bar);
 }
 let _tfFallbackReloading = false;
+// The world is gone from the screen until the page has opened again: say so, hold the game still (tablefolkGraphicsLost, and
+// the event for whatever keeps its own time), and reload as soon as the card gives out a device that lives.
+async function openAgain(){
+  window.tablefolkGraphicsLost=true; try{ window.dispatchEvent(new CustomEvent('tablefolk-graphics-lost')); }catch{}
+  const c=document.createElement('div'); c.id='tfGfxAgain'; c.setAttribute('role','status');
+  c.style.cssText='position:fixed;inset:0;z-index:99998;display:grid;place-items:center;background:rgba(15,12,10,.94);color:#ede6d9;font:17px/1.5 system-ui,sans-serif;text-align:center;padding:24px';
+  c.innerHTML='<div><b>The browser\'s graphics stopped for a moment.</b><br>The world opens again by itself, where it was last saved.</div>'; document.body.appendChild(c);
+  // Babylon would build every texture and pipeline again in this page, which is about to go (7 s of a busy page)
+  if(state.engine) state.engine._restoreEngineAfterContextLost=()=>{};
+  try{ state.engine?.stopRenderLoop(); }catch{}   // the games keep most of their time by the frames
+  // and what still runs by timers behind this curtain (a scene, a line, the end of an evening) is not kept: the player did not see it
+  try{ const set=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ if(this!==localStorage) return set.call(this,k,v); }; Storage.prototype.removeItem=function(){}; }catch{}
+  const nap=ms=>new Promise(r=>setTimeout(r,ms)), t0=performance.now(); let calm=0;
+  while(calm<2 && performance.now()-t0<7000){
+    await nap(500);
+    const d=await Promise.race([(async()=>{ const a=await navigator.gpu.requestAdapter(); return a?await a.requestDevice():null; })().catch(()=>null), nap(2500)]);
+    const ok=!!d && await Promise.race([d.lost.then(()=>false), d.queue.onSubmittedWorkDone().then(()=>nap(300)).then(()=>true,()=>false)]);
+    try{ d?.destroy(); }catch{} calm=ok?calm+1:0; console.warn('[WebGPU] the card', ok?'answers':d?'loses the device again':'gives no device', 'after', Math.round(performance.now()-t0), 'ms');
+  }
+  location.reload();
+}
 function triggerRetroFallback(why){
   if(_tfFallbackReloading) return;
   let already=false; try{ already=sessionStorage.getItem('tablefolk_oom_reloaded')==='1'; }catch{}
   // The browser's graphics process can crash with plenty of memory free (seen 13 minutes into a game, 2 of 12 GB used):
-  // after a minute of good running, the first loss opens WebGPU again; a second one means Retro 3D.
-  let retried=true; try{ retried=sessionStorage.getItem('tablefolk_webgpu_retried')==='1'; }catch{}
-  if(!already && !retried && performance.now()>60000 && /lost|destroyed|unknown/i.test(String(why)) && !/memory/i.test(String(why))){
-    try{ sessionStorage.setItem('tablefolk_webgpu_retried','1'); _tfFallbackReloading=true; }catch{}
-    if(_tfFallbackReloading){ console.warn('[WebGPU] lost after', Math.round(performance.now()/1000), 's: opening it again:', why); location.reload(); return; }
+  // after a minute of good running the world opens in WebGPU again. A page opened again at once can lose the new device
+  // too, seconds later, in the same crash (tools/qa/gpu-loss.mjs, the third crash of one Chrome): so first wait until the
+  // card answers, and one more loss is forgiven. Five minutes of good running and the count starts over.
+  const ran=performance.now(); let tries=9; try{ tries=+sessionStorage.getItem('tablefolk_webgpu_retried')||0; }catch{}
+  if(ran>300000) tries=Math.min(tries,0);
+  if(!already && tries<2 && (tries || ran>60000) && /lost|destroyed|unknown/i.test(String(why)) && !/memory/i.test(String(why))){
+    try{ sessionStorage.setItem('tablefolk_webgpu_retried',String(tries+1)); _tfFallbackReloading=true; }catch{}
+    if(_tfFallbackReloading){ console.warn('[WebGPU] lost after', Math.round(ran/1000), 's: opening it again:', why); openAgain(); return; }
   }
   window._tfWebGPUFailedReason=why;
   recordGfxChoice('WebGPU OOM/lost', why, why);
@@ -6016,11 +6040,28 @@ function walkOk(g,px,pz,fx,fz){
   }
   return true;
 }
+// Walking straight at an anvil, a lamp post, a table's end or a door frame: things stand in whole squares and the keys go
+// four ways, so there was nothing to slide along and you stood there (a player lost a quarter of an hour on an anvil).
+// When the way on is free within ROUND squares to one side, you go round, on the nearer side. A wall is still a wall.
+const ROUND=1.25;
+function roundIt(g,x,z,ux,uz,step){
+  let best=0;
+  for(let o=.1; o<=ROUND+1e-6 && !best; o+=.1) for(const s of [g._roundSide||1,-(g._roundSide||1)]){
+    const px=x-uz*o*s, pz=z+ux*o*s; let clear=walkOk(g,px+ux*.12,pz+uz*.12,px,pz) && walkOk(g,px+ux*.45,pz+uz*.45,px,pz);
+    for(let k=.1; clear && k<=o+1e-6; k+=.1) clear=walkOk(g,x-uz*k*s,z+ux*k*s,x,z);
+    if(clear){ best=s; break; }
+  }
+  if(!best) return null; g._roundSide=best;
+  const nx=x-uz*step*best, nz=z+ux*step*best; return walkOk(g,nx,nz,x,z)?{x:nx,z:nz}:null;
+}
 // Move the avatar by a velocity (squares/s) for dt seconds; returns how far it went ({dx, dz, d}).
 function moveAvatar(g,vx,vz,dt){
   const lp=g.logicalPos||g.root.position; let x=lp.x, z=lp.z;
   const n=Math.max(1,Math.ceil(Math.hypot(vx,vz)*dt/.08)), sx=vx*dt/n, sz=vz*dt/n;
-  for(let i=0;i<n;i++){ if(sx && walkOk(g,x+sx,z,x,z)) x+=sx; if(sz && walkOk(g,x,z+sz,x,z)) z+=sz; }
+  for(let i=0;i<n;i++){
+    const x0=x, z0=z; if(sx && walkOk(g,x+sx,z,x,z)) x+=sx; if(sz && walkOk(g,x,z+sz,x,z)) z+=sz;
+    const l=Math.hypot(sx,sz); if(l && ((x-x0)*sx+(z-z0)*sz)/l<l*.3){ const r=roundIt(g,x,z,sx/l,sz/l,l); if(r){ x=r.x; z=r.z; } }
+  }
   const dx=x-lp.x, dz=z-lp.z, moved={dx,dz,d:Math.hypot(dx,dz)};
   if(!moved.d){
     // a locked door ahead opens if you carry its key (locks.js); asked once a second
@@ -6791,9 +6832,10 @@ function updateBubbles(dt){
     const p=project(b.node,1.0), up=stack.get(b.node)||0;
     // the history card lists these lines too, in their place
     // in the card, or its speaker hidden (indoors under a building shell, in the fog of war): not shown
-    const inCard=HIST.who?.root===b.node && !b.thought, gone=b.node?.isEnabled && !b.node.isEnabled(); b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
-    // (a speaker in view near the edge: the whole bubble stays on the page)
-    const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=0&&p.x<=vw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
+    const inCard=HIST.who?.root===b.node && !b.thought, gone=(b.node?.isEnabled && !b.node.isEnabled()) || state.firstPerson && (b.node===state.playerAvatar?.root || p.z>1);   // (at eye level: your own words come out of the camera, and a place behind you lands mirrored in front)
+    b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
+    // (a speaker in view or just out of it: the whole bubble stays on the page, or is off it altogether)
+    const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=-hw&&p.x<=vw+hw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
     const bh=b.div.offsetHeight, y0=p.y-42-up, min=(low.get(b.node)??topPad)+bh, by=p.y>=0&&p.y<=window.innerHeight&&y0<min ? (low.set(b.node,min+6),min) : y0;
     b.div.style.left=bx+'px'; b.div.style.top=by+'px';
     stack.set(b.node,up+b.div.offsetHeight+6);

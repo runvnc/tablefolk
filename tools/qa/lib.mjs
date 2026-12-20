@@ -45,7 +45,7 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
   // from here on a reload is the game's own doing, and a finding
   page.on('load', async () => { const why = await page.evaluate(() => sessionStorage.getItem('tablefolk_fallback_why')).catch(() => '?'); problems.push({ kind: 'reload', text: 'the page RELOADED itself while playing; fallback reason: ' + why }); console.log('RELOADED', why); });
   // (a reload takes the mirror with it: every picture after one showed an empty map, and two testers reported it as a bug)
-  page.on('load', async () => { try { await page.waitForFunction(() => window.tablefolkScenario?.active && window.state?.scene?.getEngine()._device && window.__qaGpu?.device, null, { timeout: 60000 }); await mirror(page); } catch {} });
+  page.on('load', () => remirror(page).catch(e => console.log('NO PICTURE after a reload:', e.message.slice(0, 120))));
   await mirror(page);
   await sleep(4000);   // walls are rebuilt, models still arrive
   return problems;
@@ -60,6 +60,14 @@ export const CAPTURE = () => {
   P.configure = function (c) { if (this.canvas.id === 'renderCanvas') { c = { ...c, usage: (c.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC }; g.device = c.device; g.format = c.format; } return conf.call(this, c); };
   P.getCurrentTexture = function () { const t = get.call(this); if (this.canvas.id === 'renderCanvas') g.tex = t; return t; };
 };
+// After a reload: the scripts of `openWorld` live only as long as the connection that put them there, and drive.mjs opens one
+// for every command, so a page that reloaded itself had no capture and no mirror, and its pictures were black for as long as
+// the tester looked ("the world stayed black", two games, 2026-12-19: the world was drawing all the time). Put them back late.
+export async function remirror(page, timeout = 60000) {
+  await page.waitForFunction(() => window.tablefolkScenario?.active && typeof state !== 'undefined' && state.scene?.getEngine(), null, { timeout });
+  if (await page.evaluate(() => !!window.__qaMirror || !state.scene.getEngine()._device)) return;
+  await page.evaluate(CAPTURE); await page.evaluate(() => { if (!__qaGpu.device) state.scene.getEngine()._configureContext(); }); await mirror(page);
+}
 export const mirror = page => page.evaluate(() => {
   if (window.__qaMirror || !state.scene.getEngine()._device) return !!window.__qaMirror;
   const g = window.__qaGpu; if (!g?.device) throw new Error('the frame capture was not in the page before its scripts');

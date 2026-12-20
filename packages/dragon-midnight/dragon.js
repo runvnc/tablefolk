@@ -13,8 +13,9 @@ import * as M from './dragon-mind.js';
 import { createUI } from './dragon-ui.js';
 import { createThings } from './dragon-things.js';
 import { createMarigold } from './dragon-marigold.js';
+import { createRun } from './dragon-keys.js';
 
-const SAVE = 'tablefolkDragonMidnight';
+const SAVE = 'tablefolkDragonMidnight', HOLD_T = 550;
 const P = C.PLACES, FOLK = ['pike', 'hodge', 'rusk', 'farthing', 'midge'];
 
 export default function (api) {
@@ -46,8 +47,9 @@ export default function (api) {
   function go(g, to, near = .8) {
     if (!g || g.turnMove || g._gone) return false;
     const p = posOf(g); if (dist(p, to) <= near) { fails[g.id] = 0; return true; }
-    let x = Math.round(to.x), z = Math.round(to.z);
-    if (W.occupantAt(x, z, g)) { const c = api.freeCell(x, z, 2); if (c) { x = c.x; z = c.z; } if (dist(p, { x, z }) < .6) return true; }
+    let x = Math.round(to.x), z = Math.round(to.z); const you = g !== me() && L.phase !== 'opening' ? playerPos() : null;
+    if (you && dist({ x, z }, you) < .95) { const c = beside(g, you, { x, z }); if (c) { x = c.x; z = c.z; } if (dist(p, { x, z }) < .6) return true; }   // not into you: the next square
+    else if (W.occupantAt(x, z, g)) { const c = api.freeCell(x, z, 2); if (c) { x = c.x; z = c.z; } if (dist(p, { x, z }) < .6) return true; }
     const route = W.findRoute(V(p.x, p.z), V(x, z));
     if (!route?.length) { if ((fails[g.id] = (fails[g.id] || 0) + 1) > 8) { fails[g.id] = 0; note('stuck', g.id, x, z); put(g, api.freeCell(x, z, 3) || { x, z }); } return false; }
     W.startTurnPath(g, route, { force: true }); if (!g.turnMove) return false;
@@ -55,6 +57,8 @@ export default function (api) {
     const tm = g.turnMove; setTimeout(() => { if (g.anim === 'walk' && (!g.turnMove || g.turnMove === tm)) { g.anim = 'idle'; W.playRig(g, 'idle', true); } }, tm.dur * 1000 + 90);
     return false;
   }
+  // a free square near `to` that is not on top of `you`
+  function beside(g, you, to) { let best = null; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const c = { x: Math.round(to.x) + dx, z: Math.round(to.z) + dz }; if (dist(c, you) < 1 || W.cellPassable?.(c.x, c.z, g) === false || W.occupantAt(c.x, c.z, g)) continue; const s = dist(c, to) + dist(c, posOf(g)) * .2; if (!best || s < best.s) best = { ...c, s }; } return best; }
   function put(g, p, face) { if (!g) return; delete g.turnMove; W.setCharacterLogicalPosition(g, V(p.x, p.z)); if (face) { g.dir = new B.Vector3(face[0], 0, face[1]); g.root.rotation.y = W.yawForDir(g.dir); g._faceAt = null; g._walkYaw = null; } if (g.anim !== 'idle') { g.anim = 'idle'; W.playRig(g, 'idle', true); } }
   const stop = g => { if (g?.turnMove) { const p = g.root.position; delete g.turnMove; W.setCharacterLogicalPosition(g, V(p.x, p.z)); g.anim = 'idle'; W.playRig(g, 'idle', true); } };
 
@@ -115,7 +119,7 @@ export default function (api) {
       return P.table;
     }
     if (id === 'bishop') return L.cow ? { ...L.cow, near: 1.2 } : m < 18 * 60 + 40 ? { x: 12, z: 9 } : m < 19 * 60 + 5 ? { x: 11, z: 4 } : { x: 17, z: 9 };
-    if (id === 'corporal') { const p = byId('pike'); return L.dogSits ? { x: 1, z: 7 } : p ? { x: posOf(p).x + 1, z: posOf(p).z + 1, near: 1.9 } : null; }
+    if (id === 'corporal') { const p = byId('pike'); return L.dogSits ? { x: 1, z: 7 } : supperTime() ? { x: 10, z: 6 } : p ? { x: posOf(p).x + 1, z: posOf(p).z + 1, near: 1.9 } : null; }
     return null;
   }
   function midnightTarget(id) {
@@ -129,11 +133,12 @@ export default function (api) {
     if (id === 'hodge') return P.smithyBack; if (id === 'farthing') return L.farthingIn ? { x: -9, z: 7 } : { x: -14, z: -5 }; if (id === 'corporal') return { x: 8, z: -6 }; return { x: 17, z: 9 };
   }
   // Nobody is a wall: push against somebody for a moment and they step aside (the gap between the tables is one person wide)
-  const KEYS = new Set(), WALK = /^(w|a|s|d|arrowup|arrowdown|arrowleft|arrowright)$/; let pushed = 0, stoodAt = null;
+  const KEYS = new Set(), WALK = /^(w|a|s|d|arrowup|arrowdown|arrowleft|arrowright)$/; let pushed = 0, stoodAt = null; const inYou = {};
   const keyDown = e => { const k = e.key.toLowerCase(); if (WALK.test(k) && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) KEYS.add(k); }, keyUp = e => KEYS.delete(e.key.toLowerCase()), keysOff = () => KEYS.clear();
   W.addEventListener('keydown', keyDown, true); W.addEventListener('keyup', keyUp, true); W.addEventListener('blur', keysOff);
   function squeeze(dt) {
-    const p = playerPos(); if (!KEYS.size || me()?.turnMove || stoodAt && dist(p, stoodAt) > .12) { pushed = 0; stoodAt = { x: p.x, z: p.z }; return; }
+    const p = playerPos(); if (L.phase !== 'opening') for (const id of [...FOLK, 'bishop', 'corporal']) { const g = byId(id); if (!g || g._gone || g.turnMove || held[id] || dist(posOf(g), p) > .5) { delete inYou[id]; continue; } if ((inYou[id] = (inYou[id] || 0) + dt) > .5) { inYou[id] = -1; const c = beside(g, p, posOf(g)); if (c) { go(g, c, .2); note('out of you', id); } } }
+    if (!KEYS.size || me()?.turnMove || stoodAt && dist(p, stoodAt) > .12) { pushed = 0; stoodAt = { x: p.x, z: p.z }; return; }
     if ((pushed += dt) < .35) return; pushed = -.5;
     const g = [...FOLK, 'bishop', 'corporal'].map(byId).filter(g => g && !g._gone && !g.turnMove && dist(posOf(g), p) < 1.75).sort((a, b) => dist(posOf(a), p) - dist(posOf(b), p))[0]; if (!g) return;
     const q = posOf(g); let best = null; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const c = { x: Math.round(q.x) + dx, z: Math.round(q.z) + dz }; if (!dx && !dz || dist(c, p) < 1.9 || W.cellPassable?.(c.x, c.z, g) === false || W.occupantAt(c.x, c.z, g)) continue; const s = dist(c, q) - dist(c, p) * .3; if (!best || s < best.s) best = { ...c, s }; }
@@ -162,10 +167,15 @@ export default function (api) {
   // ---------------------------------------------------------------- the clock
   const busy = () => !!W.tablefolkMenu?.active || ui.reading || waiting > 0;
   let aim = null, last = performance.now(), slateN = 0, pumpedAt = -1e9, pumping = null;
+  let drawn = -1, drawnAt = 0;
   function tick() {
     const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t;
+    if (started) ui.settle();
     if (!started || ended) { ui.beat(null); return; }
+    // no picture, no story: while nothing is drawn (the graphics card gone, a tab behind another) the clock stands
+    if (W.TABLEFOLK_FRAMES !== drawn) { drawn = W.TABLEFOLK_FRAMES; drawnAt = t; } else if (W.tablefolkGraphicsLost || t - drawnAt > 1500) return;
     if (W.tablefolkLive?.userPaused) return;
+    if (W.tablefolkMenu?.active !== boxSeen) { boxSeen = W.tablefolkMenu?.active; boxAt = t; }
     const still = writing(), talking = busy() || still; if (talking && warp > 1) toggleWait(false); holdTarget();
     // the second evening waits for you: nobody can be expected to find the Captain in half a minute
     const holding = L.n === 2 && L.phase === 'evening' && L.min < 18 * 60 + 14 && !Object.keys(L.told).length && warp === 1;
@@ -181,12 +191,12 @@ export default function (api) {
     // once started you go on pumping until you walk away, or the fire is out: the hours can pass (T) while you do
     if (pumping) { if (dist(playerPos(), pumping) > .6 || !L.forge.lit || L.phase === 'morning') { pumping = null; } else if (performance.now() - pumpedAt > 1900) { pumpedAt = performance.now(); things.pump(); beatAt = pumpedAt + 950; if (!struck && rhythm > 0) rhythm--; struck = false; } }
     ui.beat(pumping && L.phase === 'evening' && warp === 1 && !busy() && !ui.covered ? { at: beatAt, n: rhythm } : null); if (!pumping || warp > 1) rhythm = 0; forgeAsks();
-    if (L.phase !== 'opening') { const pumpers = (['rusk', 'pike'].some(i => L.jobs[i].bellows && at(i, P.bellows, 1.4)) ? 1 : 0) + (performance.now() - pumpedAt < 5200 ? 1 + Math.min(1, rhythm * .25) : 0) + (L.sung > L.min ? .25 : 0), was = L.forge.heat; C.forgeStep(L, dm, pumpers); L.pumpers = pumpers;
+    if (L.phase !== 'opening') { const pumpers = (['rusk', 'pike'].some(i => L.jobs[i].bellows && at(i, P.bellows, 1.4)) ? 1 : 0) + (performance.now() - pumpedAt < 5200 ? 1 + Math.min(1, rhythm * .25) : 0) + (L.sung > L.min ? .25 : 0) + (L.pushed > L.min ? .5 : 0), was = L.forge.heat; C.forgeStep(L, dm, pumpers); L.pumpers = pumpers;
       if (L.egg.where === 'forge' && was < C.WHITE && L.forge.heat >= C.WHITE && !L.saidWhite) { L.saidWhite = true; say('hodge', "White. Look at that. That's *white*."); learn('forge'); } }
     if (L.egg.where !== 'given') { const was = L.egg.warm; L.egg.warm = Math.max(0, Math.min(1, was + C.warmRate(L.egg.where, L.forge.heat, was) * dm)); if (L.egg.where === 'forge') for (const [k, line] of [[.35, 'It has stopped shivering.'], [.6, 'Something in the coals turns over.'], [.97, 'A hairline crack, with light in it. It is ready. Now he only has to ask.']]) if (was < k && L.egg.warm >= k) { ui.caption(line, 4500); things.sound.heart(); } }
     if (L.phase === 'midnight' && api.state.firstPerson && !looking && !drake.onWords && performance.now() - eyeMine > 5000 && drake.pos.x > -17 && byId('dragon') && !byId('dragon')._gone) eye(byId('dragon'), 0, 900);   // nobody looks anywhere else while he walks about
     sky(); people(); squeeze(dt); crateWork(dt); nearby(); names(); mark(); dark(); things.update(L, { player: me(), farthing: byId('farthing'), midge: byId('midge'), pike: byId('pike'), loads, folk: byId, dragon: drake });
-    const nx = L.phase === 'evening' && L.n > 1 ? C.next(K, L, { carry: L.egg.where === 'player' }) : { text: '' }; aim = nx.at; ui.clock(L, K, C, warp, talking || holding, draft() && L.phase === 'evening' ? 'The evening waits while you write. (Enter says it, Esc drops it)' : nx.text); if ((slateN = (slateN + 1) % 5) === 0) ui.slate(L, C); if (slateN === 1 && L.phase === 'evening') keepEvening();
+    const nx = L.phase === 'evening' && L.n > 1 ? C.next(K, L, { carry: L.egg.where === 'player' }) : { text: '' }; aim = nx.at; ui.clock(L, K, C, warp, talking || holding, draft() && L.phase === 'evening' ? 'The evening waits while you write. (Enter says it, Esc drops it)' : nx.text); if ((slateN = (slateN + 1) % 5) === 0) ui.slate(L, C, K); if (slateN === 1 && L.phase === 'evening') keepEvening();
   }
   // The bellows have a beat: E as the ring closes. In time, the fire takes more air than one pair of arms can give it, and Rusk is
   // free to fetch charcoal. Nothing is lost by missing it, and nobody has to.
@@ -254,7 +264,7 @@ export default function (api) {
       if (hands.length && L.sheets && !L.saidSheets && you) { L.saidSheets = true; say(hands[0], 'The washing. Somebody take the washing off her first.'); }
       if (L.cow || L.stuck) { /* nobody is going anywhere */ }
       else if (!L.sheets && n && C.haulRate(n)) { if (L.haul < .45 && L.haul + C.haulRate(n) * dm >= .45) { L.stuck = 3; L.stuckFor = 0; things.sound.thump(.6); say(hands[0], { pike: 'Stop, stop. Wheel\'s in a rut. Somebody get behind her.', hodge: 'Wheel\'s stuck. Course it is.', rusk: 'She\'s sat down! Auntie\'s sat down!' }[hands[0]]); } L.haul = Math.min(1, L.haul + C.haulRate(n) * dm); things.creak(); if (L.haul >= 1) { const g = hands[0]; say(g, { pike: 'There. Right there. She can see the whole road from there.', hodge: 'There. Nobody move her. Nobody move *me*.', rusk: 'We did it! We moved a war!' }[g]); ui.toast('Auntie is on the green.'); for (const id of ['pike', 'hodge', 'rusk']) L.jobs[id].haul = false; } }
-      if (L.sheets && hands.length) { L.sheetsFor = (L.sheetsFor || 0) + dm; if (L.sheetsFor > 22) { L.sheets = false; say(hands[0], 'I\'ll do it, then. (The washing goes on the fence.)'); ui.slate(L, C); } }
+      if (L.sheets && hands.length) { L.sheetsFor = (L.sheetsFor || 0) + dm; if (L.sheetsFor > 22) { L.sheets = false; say(hands[0], 'I\'ll do it, then. (The washing goes on the fence.)'); ui.slate(L, C, K); } }
       if (n === 1 && you && !L.saidOne) { L.saidOne = true; say(hands[0], "Two can drag her. Three can drag her *well*. One can't."); }
     }
     const made = L.bolts.straight + L.bolts.bent;
@@ -293,6 +303,7 @@ export default function (api) {
     who.forEach((id, i) => setTimeout(() => { if (L.phase !== 'evening') return; const b = L.belief[id], line = T.TRUE_LINES[id][Math.min(b - 1, T.TRUE_LINES[id].length - 1)] || '...'; const g = byId(id), near = g && dist(posOf(g), playerPos()) < 13, word = id === 'pike' && b >= 2 && !K.secrets.pike; if (near) { say(id, line); if (word) setTimeout(() => { if (L.phase !== 'evening') return; say('pike', T.MARROW); marrow(); }, 3800); } else (L.pendingLine ||= {})[id] = word ? line + ' ' + T.MARROW : line; ui.belief(T.NAMES[id], b); }, 1800 + i * 1800));
   }
 
+  let coldNext = 0;
   const marrow = () => { if (K.secrets.pike) return; K.secrets.pike = true; learn('secret_pike'); ui.caption('Captain Pike: ' + T.MARROW, 7000, true); save(); };
   // what there is to see after dark, and what goes wrong with a plan: every one is said aloud, and can be put right
   function sight(id) {
@@ -309,7 +320,9 @@ export default function (api) {
   function troubles(dm) {
     if (L.cow && (L.cowFor += dm) > 30) { L.cow = null; ui.caption('Bishop loses interest and wanders off.', 3000); }
     if (L.stuck && (L.stuckFor += dm) > 35) { L.stuck = 0; ui.caption('They get the wheel out at last.', 3000); }
+    if (L.pikeLooks && !L.pikeKnows && byId('midge') && !byId('midge')._gone && at('pike', posOf(byId('midge')), 4)) { L.pikeLooks = 0; L.pikeKnows = true; say('pike', 'There you are. *Stay* where I can see you.'); ui.caption('Captain Pike has found Midge. She goes back to work.', 4000); }   // (she looked for a child who stood two steps from her)
     if (L.pikeLooks && (L.pikeKnows || L.min > L.pikeLooks)) L.pikeLooks = 0;
+    if (L.plan === 'hatch' && !L.forge.lit && L.min > 20 * 60 + 50 && warp === 1 && !busy() && !writing() && inSmithy(playerPos()) && L.min > (L.coldAt || 0) && performance.now() > coldNext) { const k = L.cold = (L.cold || 0) + 1, l = [...T.COLD.slice(k - 1), ...T.COLD].find(([id]) => byId(id) && !byId(id)._gone && dist(posOf(byId(id)), playerPos()) < 7); L.coldAt = L.min + 11; coldNext = performance.now() + 11000; if (l) say(...l); }
     // supper ends when it is over: whoever said yes is already on the way to the door
     if (L.plan && L.spoke && L.min > C.SUPPER + 8 && !L.supperOver) L.supperOver = true;
     if (!L.plan && !L.ownPlan && L.min > C.SUPPER_ENDS + 5 && L.belief.pike >= 2 && (K.awake.pike || L.asked && Object.keys(L.asked).length || K.facts.coldGift)) { if (at('pike', playerPos(), 9) && !busy() && !writing()) { L.ownPlan = true; say('pike', 'He\'ll be here at midnight, and there\'s nothing on my slate. Say what we\'re doing, and I\'ll do it.'); } }   // whoever has felt it move does not get the siege engine out by herself
@@ -344,12 +357,13 @@ export default function (api) {
     if (b === 0) know.push('You do not believe in any dragon. Nothing ever happens here.'); if (b === 1) know.push('This porter said something would happen and it did. You are a little uneasy.'); if (b >= 2) know.push('You believe the porter: a dragon will come at midnight and burn the village unless you all stop it.');
     if (id === 'hodge' && L.key.hodge) know.push('Your hands shake, and the porter knows it and is being kind about it.');
     if (id === 'farthing') know.push(K.facts.farthing ? 'You remember every evening, and so does the porter. You stole an egg and you are ashamed.' : 'You are hiding something about the crate and you will not say what.');
+    know.push(L.egg.where === 'crate' ? 'The crate the porter came with is nailed shut. Nobody has seen inside it: you do not know what is in it, and you never say what is in it.' : ''); know.push('Marigold is a name in Rusk\'s family grace; people suppose she was a cow.');
     if (id === 'midge') know.push('You hide under tables and see where people put things.');
     const jobs = Object.keys(L.jobs[id] || {}).filter(j => L.jobs[id][j]).map(j => ({ haul: 'haul the siege engine', aim: 'aim the siege engine at midnight', wind: 'wind the siege engine', bolt: 'forge a bolt', count: 'count heads in the watch house', hands: 'hold the iron for Hodge', water: 'carry water and soak the houses', fill: 'fill buckets at the well', forge: 'keep the forge white hot', bellows: 'pump the bellows', coal: 'fetch charcoal', gate: 'meet the dragon with a lantern and no sword', sit: 'sit with the egg', tend: 'keep the fire in the inn', mind: 'watch the fire in the inn' }[j])).filter(Boolean); if (jobs.length) know.push('You have promised to ' + jobs.join(' and ') + '.');
     return `${api.getBrainConfig(id)?.personality || ''} ${T.VOICE[id][0]} You talk like this: ${T.VOICE[id][1].map(s => `"${s}"`).join(' ')} It is ${C.fmt(L.min)} on a Thursday evening in the village of Cold Supper. ${know.join(' ')} Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Do not repeat those examples. Never promise to do anything new. Never give advice about the egg, the fire or the dragon, and never invent facts about them.`;
   }
   // a model's line that is out of character, or advice it cannot know: the written ones are better
-  const flat = (id, s) => id === 'hodge' && /\b(the|a|our) (black)?smith\b/i.test(s) || /\b(egg|forge|bellows|charcoal|steady|glow|temperature|embers?|hatch\w*|incubat\w*)\b/i.test(s) && !L.key[id] || /\b(as an ai|language model|friend[.!]$|adventurer|traveler)\b/i.test(s) || T.VOICE[id][1].some(v => C2(s).includes(C2(v)) || C2(s).startsWith(C2(v).slice(0, 18))) || s.split(/\s+/).length < 3;
+  const flat = (id, s) => /\b(crates?|box(es)?|cheeses?|crackers?)\b/i.test(s) && /\b(just|only|full|nothing|stale|zero|empty|inside|it's|it is|there's|there are)\b/i.test(s) || /\bmarigold\b/i.test(s) && !/\bcow\b/i.test(s) || id === 'hodge' && /\b(the|a|our) (black)?smith\b/i.test(s) || /\b(egg|forge|bellows|charcoal|steady|glow|temperature|embers?|hatch\w*|incubat\w*)\b/i.test(s) && !L.key[id] || /\b(as an ai|language model|friend[.!]$|adventurer|traveler)\b/i.test(s) || T.VOICE[id][1].some(v => C2(s).includes(C2(v)) || C2(s).startsWith(C2(v).slice(0, 18))) || s.split(/\s+/).length < 3;
   const C2 = s => String(s).toLowerCase().replace(/[^a-z]+/g, '');
   async function freeTalk(id, text, quietly = false) {
     const g = byId(id); let line = null;
@@ -367,13 +381,13 @@ export default function (api) {
   const coming = {}; const G = {
     ask: (id, a) => M.ask(G, id, a),
     get L() { return L; }, get K() { return K; },
-    enlist(id) { if (!L.plan) return; C.join(L, id, L.plan); note('join', id, L.plan); ui.slate(L, C); },
-    plan(p, by) { const same = L.plan === p; if (!same) { C.setPlan(L, p); for (const k of Object.keys(loads)) delete loads[k]; } if (by) C.join(L, by, p); for (const id of FOLK) if (L.pledge?.[id] === p && !L.crew[id]) { C.join(L, id, p); delete L.pledge[id]; note('pledge kept', id, p); if (id !== by) setTimeout(() => { if (L.plan === p) ui.toast(`${T.NAMES[id]} said yes before, and comes.`); }, 2500); } L.slate = true; K.lastPlan = p; if (p === 'fight') learn('slate'); note('plan', p); ui.slate(L, C); save(); },
-    unplan() { C.setPlan(L, null); for (const k of Object.keys(loads)) delete loads[k]; ui.slate(L, C); },
+    enlist(id) { if (!L.plan) return; C.join(L, id, L.plan); note('join', id, L.plan); ui.slate(L, C, K); },
+    plan(p, by) { const same = L.plan === p; if (!same) { C.setPlan(L, p); for (const k of Object.keys(loads)) delete loads[k]; } if (by) C.join(L, by, p); for (const id of FOLK) if (L.pledge?.[id] === p && !L.crew[id]) { C.join(L, id, p); delete L.pledge[id]; note('pledge kept', id, p); if (id !== by) setTimeout(() => { if (L.plan === p) ui.toast(`${T.NAMES[id]} said yes before, and comes.`); }, 2500); } L.slate = true; K.lastPlan = p; if (p === 'fight') learn('slate'); note('plan', p); ui.slate(L, C, K); save(); },
+    unplan() { C.setPlan(L, null); for (const k of Object.keys(loads)) delete loads[k]; ui.slate(L, C, K); },
     player: { get egg() { return L.egg.where === 'player'; }, get crate() { return L.crate === 'player'; } },
     aloneWith: id => FOLK.every(o => o === id || o === 'midge' || !byId(o) || byId(o)._gone || dist(posOf(byId(o)), posOf(byId(id))) > 4.5),   // Midge does not count: it was she who told you
-    learn, count, reveal: () => things.reveal(true), assign(id, job) { L.jobs[id][job] = true; note('job', id, job); ui.slate(L, C); },
-    assigned(id, job) { delete loads[id]; note('job', id, job); ui.slate(L, C); },
+    learn, count, reveal: () => things.reveal(true), assign(id, job) { L.jobs[id][job] = true; note('job', id, job); ui.slate(L, C, K); },
+    assigned(id, job) { delete loads[id]; note('job', id, job); ui.slate(L, C, K); },
     // Pike believes: nobody need stand about for the cow. Supper is when the Captain says it is
     early() {
       const was = L; ui.talkingTo = null; setTimeout(async () => {
@@ -385,7 +399,8 @@ export default function (api) {
       }, 2600);
     },
     // who came along when a plan began, or changed
-    began(p, by, was, came) { note('began', p, by, came.join()); const was2 = L; setTimeout(() => { if (L === was2 && L.plan === p && L.phase === 'evening') ui.plan(C.PLANS[p].name, C.PLANS[p].does, 1 + came.length); }, 6500); if (came.length) setTimeout(() => { if (L === was2 && L.plan === p) ui.caption(`${came.map(i => T.NAMES[i]).join(' and ')} ${came.length > 1 ? 'come' : 'comes'} too.`, 3600); }, 4500); },
+    began(p, by, was, came) { note('began', p, by, came.join()); const was2 = L; setTimeout(() => { if (L === was2 && L.plan === p && L.phase === 'evening') ui.plan(C.planName(K, p), C.planDoes(K, p), 1 + came.length); }, 6500); if (came.length) setTimeout(() => { if (L === was2 && L.plan === p) ui.caption(`${came.map(i => T.NAMES[i]).join(' and ')} ${came.length > 1 ? 'come' : 'comes'} too.`, 3600); }, 4500); },
+    relayed(id, line) { const was = L; setTimeout(() => { if (L === was && L.phase === 'evening') say(id, line); }, 2600); return true; },
     relay(from, to, a) { const g = byId(to), p = a.plan === 'warm' || !a.plan ? L.plan || 'hatch' : a.plan; if (!g || g._gone) return `${T.NAMES[to]}'s gone.`; const ok = from !== to && (L.plan === p && L.crew[to] || C.willJoin(L, to, p, { supper: from === 'pike' || L.belief.pike >= 2, keep: K }).yes), was = L; if (ok) { if (L.plan !== p) (L.pledge ||= {})[to] = p; const line = M.ask(G, to, { ...a, plan: a.job === 'hands' ? a.plan : p }); if (dist(posOf(g), playerPos()) < 14) setTimeout(() => { if (L === was && L.phase === 'evening') { say(to, line); eye(g); } }, 3200); else ui.toast(`${T.NAMES[to]} is on the way.`); } return M.relayLine(G, from, to, a, ok); },
     whereis(id, who) { const g = byId(who), p = g && placeOf(posOf(g)); return !g || g._gone ? 'Gone. I don\'t know where.' : dist(posOf(g), posOf(byId(id))) < 5 ? ({ midge: `Right *there*. Look.` }[id] || 'There. You could touch them.') : { pike: `${cap(p)}. I keep track.`, hodge: `${cap(p)}, last I looked. I don't look much.`, rusk: `${cap(p)}, I should think!`, farthing: `${cap(p)}, I believe.`, midge: `${cap(p)}. I always know.` }[id]; },
     giveCrate() { L.crate = 'farthing'; note('crate given'); },
@@ -400,8 +415,7 @@ export default function (api) {
   const tableYes = (l, plan) => {
     if (L.crew[l.id] && L.plan === plan && M.ONIT[l.id]) return M.ONIT[l.id];   // they began hours ago: not a decision, a report
     const n = M.evenings(K, l.id, plan); return n > 1 && M.AGAIN[plan]?.[l.id] ? M.AGAIN[plan][l.id][(n - 2) % M.AGAIN[plan][l.id].length] : l.line; };
-  const planItems = (all = false) => [['hatch', all || C.knowsHatch(K), 'We hatch the egg, in Hodge\'s forge.', ['hatch', 'forge', 'furnace', 'smithy', 'white hot', 'wake it', 'wake the baby']], ['keep', all || !!K.facts.egg && !K.facts.forge, 'We keep the egg warm by this fire, and give it to him.', ['keep it warm', 'by the fire', 'by this fire', 'this fire', 'give it back', 'give it to him', 'give him', 'egg back', 'hand it over', 'return it', 'wants his egg', 'let him have']], ['fight', true, 'We fight him. Auntie on the green, and a bolt.', ['fight', 'kill', 'shoot', 'auntie', 'weapon', 'bolt', 'attack', 'siege']], ['water', true, 'We soak every house, so nothing burns.', ['water', 'soak', 'bucket', 'buckets', 'wet', 'drench', 'roofs']]]
-    .filter(x => x[1]).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
+  const planItems = (all = false) => T.speeches(K, all);
   function openSupper(line) {
     if (W.tablefolkMenu?.active) return; ui.hush(); if (warp > 1) toggleWait(false); ui.talkingTo = 'supper'; const items = planItems();
     W.tablefolkMenu.open({ id: 'dm_supper', title: 'Supper', text: line || 'You stand up. It goes quiet, except for Rusk, who is chewing. "A dragon is coming at midnight. This is what we do."', other: true, take: takes('pike', t => { ui.talkingTo = 'supper'; supperWords(t); }), items: [...items.map(i => ({ ...i, set: { dm_pick: i.id }, say: i.label.replace(/\s*\(As last night\.\)$/, '') })), { id: 'bye', label: 'Sit down again' }] }, { agentId: 'pike' }).then(r => { if (!r || r.item?.id === 'bye') ui.talkingTo = null; }).catch(() => { ui.talkingTo = null; });
@@ -417,13 +431,13 @@ export default function (api) {
     say('pike', 'That\'s a speech. What do you want us to *do?*'); await sleep(1500); if (supperTime() && !L.spoke) openSupper('Everybody is looking at you. Captain Pike: "What do you want us to do?"'); else ui.talkingTo = null;
   }
   async function supperPlan(plan, text = '') {
-    if (L.phase !== 'evening') return; const was = L, lines = T.supperLines(L, K, plan), yes = lines.filter(l => l.yes && l.id !== 'midge'); L.speeches = (L.speeches || 0) + 1; L.spoke = yes.length > 0 || L.speeches > 2; for (const id of FOLK) (L.asked ||= {})[id] = plan; if (plan === 'hatch') { learn('egg'); learn('forge'); } note('supper', plan, yes.map(l => l.id).join(',')); ui.talkingTo = 'supper';
+    if (L.phase !== 'evening') return; const was = L, lines = T.supperLines(L, K, plan), yes = lines.filter(l => l.yes && l.id !== 'midge'); L.speeches = (L.speeches || 0) + 1; L.spoke = yes.length > 0 || L.speeches > 2; for (const id of FOLK) (L.asked ||= {})[id] = plan; if ((plan === 'hatch' || plan === 'keep') && M.EGGSAID.test(text)) learn('egg'); if (plan === 'hatch' && K.facts.egg) learn('forge'); note('supper', plan, yes.map(l => l.id).join(',')); ui.talkingTo = 'supper';
     for (const id of FOLK) talkAt[id] = performance.now() + 1200 + lines.reduce((a, l) => a + 2950 + l.line.length * 30, 0);   // nobody leaves the table while somebody is speaking
     if (yes.length) G.plan(plan); L.refused = {};
-    for (const l of lines) { if (L !== was || L.phase !== 'evening') return; if (l.id === 'midge' && !yes.length) continue; await quiet(); eye(byId(l.id)); await sleep(api.state.firstPerson ? 500 : 0); if (l.yes && !l.moved) l.line = tableYes(l, plan); say(l.id, l.line); ui.caption(`${T.NAMES[l.id]}: ${l.line}`, 2600 + l.line.length * 28, true); if (l.yes && yes.length) G.enlist(l.id); else if (!l.yes && l.id !== 'midge') { L.refused[l.id] = l.why; ui.slate(L, C); } await sleep(2400 + l.line.length * 30); }
+    for (const l of lines) { if (L !== was || L.phase !== 'evening') return; if (l.id === 'midge' && !yes.length) continue; await quiet(); eye(byId(l.id)); await sleep(api.state.firstPerson ? 500 : 0); if (l.yes && !l.moved) l.line = tableYes(l, plan); say(l.id, l.line); ui.caption(`${T.NAMES[l.id]}: ${l.line}`, 2600 + l.line.length * 28, true); if (l.yes && yes.length) G.enlist(l.id); else if (!l.yes && l.id !== 'midge') { L.refused[l.id] = l.why; ui.slate(L, C, K); } await sleep(2400 + l.line.length * 30); }
     if (L === was && L.plan && text) for (const [id, job] of parts(text)) if (L.crew[id] && !L.jobs[id][job]) { const r = C.assign(L, id, job), line = T.taskLine(id, job, r); if (r.yes) G.assigned(id, job); eye(byId(id)); say(id, line); ui.caption(`${T.NAMES[id]}: ${line}`, 4200, true); await sleep(3400); if (L !== was) return; }
     if (L !== was) return; ui.talkingTo = null; if (L.crew.pike && L.crew.midge) L.pikeKnows = true;   // she heard where Midge will be
-    if (yes.length) { L.supperOver = true; ui.plan(C.PLANS[plan].name, C.PLANS[plan].does, yes.length); things.sound.bell(.35, true); } else ui.caption('Nobody gets up. Somebody gives you more goose. But they have told you what would change their minds, and supper is not over.', 6000);
+    if (yes.length) { L.supperOver = true; ui.plan(C.planName(K, plan), C.planDoes(K, plan), yes.length); things.sound.bell(.35, true); } else ui.caption('Nobody gets up. Somebody gives you more goose. But they have told you what would change their minds, and supper is not over.', 6000);
   }
   // words typed while a menu is open are a sentence like any other: shown, heard, and answered (a number is still a choice)
   const takes = (id, to = null) => text => { if (/^\s*\d\s*$/.test(text)) return false; W.tablefolkMenu.close(); setTimeout(() => { if (to) { note('you', text); W.showSpeechBubble?.(me(), text, { cls: 'player-bubble' }); letGo(); to(text); } else W.dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: id, text, claimed: false } })); }, 0); return true; };
@@ -442,7 +456,7 @@ export default function (api) {
   }
   function choose(id, iid, { typed = false } = {}) {
     const it = (current?.id === id ? current.list : T.items(id, G)).find(i => i.id === iid); if (!it) return false;
-    const was = L, line = it.run(); note('pick', id, iid); ui.slate(L, C); talkAt[id] = performance.now() + 6000;
+    const was = L, line = it.run(); note('pick', id, iid); ui.slate(L, C, K); talkAt[id] = performance.now() + 6000;
     (async () => {
       const out = line;   // the written answer, at once (Gemma 4 E2B saying it its own way took 5 to 10 s and was worse: 2026-12-19)
       await sleep(typed ? 100 : 650); if (L !== was) return; say(id, out); if (L.phase === 'evening' && dist(posOf(byId(id)), playerPos()) < 4) { await sleep(150); if (!W.tablefolkMenu.active && L === was) talkTo(id, out); } else ui.talkingTo = null;
@@ -495,18 +509,19 @@ export default function (api) {
   // One sentence to one person, at every level of AI: what it asks for (dragon-mind.js), then the menu's subjects, then a model that
   // sorts it, then small talk. Something is always said, and within a moment something is always seen.
   async function hear(id, text) {
-    id = M.calledBy(text) || id; const g = byId(id), was = L, close = playerPos(); if (!g || g._gone) { notice(`${T.NAMES[id]} is not here.`); ui.talkingTo = null; return; }
+    const off = FOLK.includes(id) && M.offered(T.items(id, G), text); if (!off) id = M.calledBy(text) || id; const g = byId(id), was = L, close = playerPos(); if (!g || g._gone) { notice(`${T.NAMES[id]} is not here.`); ui.talkingTo = null; return; }
     if (dist(posOf(g), close) > reach(text)) { notice(`${T.NAMES[id]} is ${placeOf(posOf(g))}, and cannot hear you from here.`); ui.talkingTo = null; return; }
     talkAt[id] = performance.now() + 14000; stop(g); eye(g); W.faceToward?.(g, me()); if (api.state.selected !== g) W.selectCharacter?.(g); waiting++; hearing = id;
-    const thinks = setTimeout(() => { if (L === was) { W.showSpeechBubble?.(g, '…'); note('thinks', id); } }, 900), answer = line => { clearTimeout(thinks); if (L !== was) return; const out = fresh2(id, line); say(id, out); if (/\(/.test(out) && dist(posOf(g), playerPos()) > 5) ui.caption(`${T.NAMES[id]}: ${clean(out)}`, 4200, true); ui.slate(L, C); answered(id, out); };
+    const thinks = setTimeout(() => { if (L === was) { W.showSpeechBubble?.(g, '…'); note('thinks', id); } }, 900), answer = line => { clearTimeout(thinks); if (L !== was) return; const out = fresh2(id, line); say(id, out); if (/\(/.test(out) && dist(posOf(g), playerPos()) > 5) ui.caption(`${T.NAMES[id]}: ${clean(out)}`, 4200, true); ui.slate(L, C, K); answered(id, out); };
     const doIt = it => { note('pick', id, it.id); answer(it.run()); };
     try {
+      if (off) { current = { id, list: [off] }; return doIt(off); }   // the words of a choice are that choice
       const told = foretell(id, text); if (told) return answer(told);
       const list = T.items(id, G), r = { ...M.read(text, { id }), text, plain: norm(text).trim().split(/\s+/).length < 7 }; const yes = M.meant(L, id, text); if (yes && !r.asks.length) r.topic = yes; current = { id, list };
       const key = list.find(i => i.id === 'secret'); if (key && strict([key], text)) return doIt(key);
       const held = id === 'midge' && L.egg.where === 'midge' ? strict(list, text) : null; if (held) return doIt(held);
       const weak = /^(greet|thanks|help|whoare|company|hands)$/.test(r.topic || '') && !r.asks.length;
-      if (r.asks.length || r.stop || r.topic && !weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why, r.asks.map(x => [x.who || id, x.plan, x.job].join('/')).join(' ')); return answer(a.line); } }
+      if (r.asks.length || r.stop || r.topic && !weak || M.matters(text)) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why, r.asks.map(x => [x.who || id, x.plan, x.job].join('/')).join(' ')); return answer(a.line); } }
       const subject = strict(list.filter(i => !OWN.test(i.id) && i.id !== 'secret'), text); if (subject && !(subject.id === 'give' && r.q)) return doIt(subject);
       if (weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why); return answer(a.line); } }
       // "Evening, Hodge! Bit nippy without your coals, isn't it?" asks for nothing: no sorting it into a job
@@ -525,19 +540,24 @@ export default function (api) {
   // said to everyone, away from the table: each in turn, the ones who were named first
   async function hearAll(text, r) {
     const was = L, by = r.asks.filter(a => a.who).map(a => a.who), here = [...new Set([...by, ...FOLK])].filter(i => byId(i) && !byId(i)._gone && dist(posOf(byId(i)), playerPos()) <= 13), p = M.planOf(r); let any = 0;
-    for (const id of here.slice(0, 5)) { const a = r.asks.find(x => x.who === id) || (p ? { plan: p, job: null } : null); if (!a || id === 'farthing' && !L.farthingIn && by.length) continue; if (any++) await sleep(2600); if (L !== was || L.phase !== 'evening') return; eye(byId(id)); const line = fresh2(id, M.ask(G, id, a)); say(id, line); ui.caption(`${T.NAMES[id]}: ${clean(line)}`, 4200, true); ui.slate(L, C); }
+    for (const id of here.slice(0, 5)) { const a = r.asks.find(x => x.who === id) || (p ? { plan: p, job: null } : null); if (!a || id === 'farthing' && !L.farthingIn && by.length) continue; if (any++) await sleep(2600); if (L !== was || L.phase !== 'evening') return; eye(byId(id)); const line = fresh2(id, M.ask(G, id, a)); say(id, line); ui.caption(`${T.NAMES[id]}: ${clean(line)}`, 4200, true); ui.slate(L, C, K); }
     const far = by.filter(i => !here.includes(i)); if (far.length) notice(`${far.map(i => T.NAMES[i]).join(' and ')} cannot hear you from here.`);
     if (!any && !far.length) { const id = nearest(9.5); if (id) hear(id, text); else notice('There is nobody near enough to hear you.'); }
   }
   // at supper: in the room, or in the doorway with your hat still on
+  const MOOR = /^\W*(?:oh,? |please,? |come,? |dear )?marigold\b(?!'s)[^?]*[,!.]/i, BREATHE = /\b(breathe|(your|thy) (own )?(fire|breath|flame)|(warm|heat|hatch) it yourself)\b/i;
   const atTable = () => { const p = playerPos(); return supperTime() && !L.spoke && (taproom(p) || p.x > 5.5 && p.x <= 9 && Math.abs(p.z - 4) < 3.5); };
   api.on('tablefolk-player-chat', e => {
     const d = e.detail; if (!d || d.claimed || !started) return; d.claimed = true; draftTo = null; letGo();
     const text = String(d.text || ''); note('you', text); let id = d.agentId; const called = M.calledBy(text), r = M.read(text, { id });
+    if (L.phase === 'midnight' && BREATHE.test(text)) L.plea = true;
     if (drake.onWords || L.phase === 'opening') { drake.hear(text); return; }
     if (L.phase === 'midnight' && (id === 'dragon' || !called && !FOLK.includes(id))) { drake.hear(text); if (!L.facing && !L.given) ui.caption('He has not turned to you yet. He will ask.', 3200, true); return; }
-    if (L.phase === 'morning' || ended) { const who = called || nearest(20); if (who) say(who, 'It\'s Friday.'); return; }
-    if (!FOLK.includes(id)) id = called || nearest(reach(text)); if (!id) { notice('There is nobody near enough to hear you.'); return; }   // the dog does not answer, and he is not here yet
+    if (L.phase === 'morning' || ended) { const who = called || nearest(20); if (who) say(who, T.FRIDAY[who][count('friday_' + who) % T.FRIDAY[who].length]); return; }
+    if (!FOLK.includes(id) || !called && byId(id) && dist(posOf(byId(id)), playerPos()) > reach(text)) id = called || nearest(reach(text)) || (FOLK.includes(id) ? id : null);   // whoever was last in the box may be a field away: the nearest hears it
+    if (L.phase === 'evening' && MOOR.test(text) && !/\?/.test(text)) { (L.called ||= []).push(text); ui.caption(L.called.length < 2 ? 'Your voice goes out over the wall and up the moor. Nothing answers. The frogs stop for a moment, and then go on.' : 'A long way up in the dark, something turns its head.', 5200, true); note('to the moor'); return; }
+    if (!id) { notice('There is nobody near enough to hear you.'); return; }   // the dog does not answer, and he is not here yet
+    if (FOLK.includes(id) && ui.talkingTo !== 'supper' && M.offered(T.items(id, G), text)) { hear(id, text); return; }
     if (atTable() && (ui.talkingTo === 'supper' || r.all || r.asks.length || M.planOf(r))) { ui.talkingTo = 'supper'; if (!taproom(playerPos())) go(me(), { x: 11, z: 4 }, .8); supperWords(text); return; }
     if (r.all && (r.asks.length || r.hint)) { hearAll(text, r); return; }
     hear(id, text);
@@ -545,23 +565,23 @@ export default function (api) {
 
   // ---------------------------------------------------------------- things you can do: E
   function actions() {
-    const p = playerPos(), out = [], add = (label, at2, r, runIt, bias = 0) => { const d = dist(p, at2), y = api.state.firstPerson && d > .6 ? api.state.fpYaw : null, seen = y == null ? 0 : ((at2.x - p.x) * Math.sin(y) + (at2.z - p.z) * Math.cos(y)) / d; if (d <= r) out.push({ label, d: d - bias - seen * 1.4, run: runIt }); };   // at eye level: what you are looking at, before what is at your elbow
+    const p = playerPos(), want = aim && typeof aim === 'object' ? aim : null, face = me()?.root.rotation.y || 0, ahead = (q, d) => d > .4 ? ((q.x - p.x) * -Math.sin(face) + (q.z - p.z) * -Math.cos(face)) / d : 0, out = [], add = (label, at2, r, runIt, bias = 0) => { const d = dist(p, at2), y = api.state.firstPerson && d > .6 ? api.state.fpYaw : null, seen = y == null ? 0 : ((at2.x - p.x) * Math.sin(y) + (at2.z - p.z) * Math.cos(y)) / d; const wanted = want && bias < 3 && dist(at2, want) < 1.3 ? 1.6 : 0; if (d <= r) out.push({ label, d: d - bias - wanted - (y == null ? ahead(at2, d) * .5 : seen * 1.4), run: runIt }); };   // what the line under the clock asks for, before what stands beside it; at eye level: what you are looking at, before what is at your elbow
     if (L.phase !== 'evening' && L.phase !== 'midnight' || L.egg.where === 'hatched' || L.shot) return out;
     const a = auntie(), carry = L.egg.where === 'player';
     const n2 = L.n > 1, hands2 = L.bucket || L.sack || carry, h = nearHouse(p);
-    if (supperTime() && !L.spoke && L.min >= C.SUPPER - 2 && taproom(p)) add('Stand up and speak to everyone', p, 9, openSupper, 9);
+    if (supperTime() && !L.spoke && L.min >= C.SUPPER - 2 && taproom(p)) add('Stand up and speak to everyone', p, 9, openSupper, 3);   // (before whoever sits beside you; the book with pages left and the hearth, with the egg in your arms, come before it)
     if (L.bucket) { if (h) add(L.fire?.[h] > 0 ? `Throw it on the fire` : `Throw it on ${C.BUILDINGS[h].name}${(L.wet[h] || 0) >= C.SOAKED ? ' (soaked already)' : ''}`, p, 9, () => { L.bucket = false; if (!L.plan && !(L.fire?.[h] > 0) && !L.thrown) { L.thrown = true; C.setPlan(L, 'water'); L.slate = true; K.lastPlan = 'water'; note('plan', 'water alone'); } wetHouse(h, C.THROW.you, playerPos()); }, 7); }
-    else if (n2 && !hands2) add('Fill a bucket', { x: -6, z: 7 }, 3.5, () => { L.bucket = true; things.sound.dip(playerPos()); if (!L.saidBucket) { L.saidBucket = true; ui.toast('Throw it on a house: the Goose, the smithy or the watch house. Wet straw does not burn.'); } }, L.plan === 'water' ? 2 : 0);
+    else if (n2 && !hands2) add('Fill a bucket', { x: -6, z: 7 }, 3.5, () => { L.bucket = true; things.sound.dip(playerPos()); if (!L.saidBucket) { L.saidBucket = true; ui.toast('Throw it on a house: the Goose, the smithy or the watch house. Wet straw does not burn.'); } }, L.plan === 'water' ? (dist(p, { x: -6, z: 7 }) < 2.8 ? 5 : 2) : 0);
     if (L.cow && byId('bishop') && at('bishop', L.cow, 3)) add('Move Bishop along', posOf(byId('bishop')), 2.6, () => { L.cow = null; things.sound.moo(); ui.caption('You lean on the cow. After some thought, the cow moves.', 3500); }, 4);
     if (L.stuck) add(`Put your shoulder to the wheel${L.stuck < 3 ? ' again' : ''}`, a, 3.2, () => { L.stuck--; things.creak(true); if (!L.stuck) { ui.caption('She comes out of the rut all at once.', 3000); say('rusk', 'She\'s up! She\'s rolling!'); } }, 5);
     if (L.egg.where === 'farthing' && byId('farthing') && !byId('farthing')._gone) add('Stop Mr. Farthing', posOf(byId('farthing')), 3.2, () => { L.egg.where = 'player'; L.thief = 'caught'; stop(byId('farthing')); say('farthing', '...I wasn\'t going to sell it. I was going to keep *walking* with it. (He gives it to you, with both hands.)'); ui.toast('You are carrying the egg.'); }, 6);
     if (L.forge.lit || L.jobs.hodge.forge) {
       if (L.sack) add('Empty the sack into the forge', { x: -13, z: 3 }, 4.4, () => { L.sack = false; L.forge.coal = Math.min(4, L.forge.coal + 1); things.sound.coal(playerPos()); (K.stats.sacks ||= 0); K.stats.sacks++; }, 5);
       if (carry) add('Lay the egg in the coals', P.forge, 5.4, () => { L.egg.where = 'forge'; things.sound.heart(); ui.caption('You lay it in the coals with the tongs. Nothing bad happens. Then it hums.', 5500); setTimeout(() => say('midge', 'It *likes* it.'), 2500); }, 6);
-      else if (L.forge.lit) add(pumping ? 'Push, in time' : 'Pump the bellows', P.bellows, 2.6, () => { if (pumping) { push(); return; } const p0 = playerPos(); pumping = { x: p0.x, z: p0.z }; pumpedAt = performance.now(); C.pump(L); things.pump(); if (!L.saidPump) { L.saidPump = true; ui.toast('You go on pumping until you walk away. Press E as the ring closes: in time, two can do the work of three. T lets time pass.'); } }, 1.4);
+      else if (L.forge.lit) add(pumping ? 'Push, in time' : 'Pump the bellows', P.bellows, 2.6, () => { if (pumping) { push(); return; } const p0 = playerPos(); pumping = { x: p0.x, z: p0.z }; pumpedAt = performance.now(); C.pump(L); things.pump(); if (!L.saidPump) { L.saidPump = true; ui.toast('You go on pumping until you walk away. Press E as the ring closes: in time, two can do the work of three. Hold T, and time passes.'); } }, 1.4);
     }
     if (!hands2 && (L.plan === 'hatch' || L.forge.lit)) add('Take a sack of charcoal', P.coal, 2.2, () => { L.sack = true; api.sound('pickup'); }, .5);
-    if (L.sheets) add('Take the washing off Auntie', a, 2.6, () => { L.sheets = false; ui.toast('A siege engine. It says AUNTIE on the side.'); learn('slate'); ui.slate(L, C); });   // (her name is painted on)
+    if (L.sheets) add('Take the washing off Auntie', a, 2.6, () => { L.sheets = false; ui.toast('A siege engine. It says AUNTIE on the side.'); learn('slate'); ui.slate(L, C, K); });   // (her name is painted on)
     if (L.phase === 'midnight' && L.haul >= 1 && L.bolts.straight + L.bolts.bent && !at('pike', a, 3)) add('Aim Auntie yourself', a, 2.4, () => { L.aimedByYou = true; const s = L.bolts.straight ? 'straight' : 'bent'; L.bolts[s]--; things.bolts(L.bolts); things.shoot(a, { x: 0, z: -12 }, false); ui.caption('The bolt goes backwards. The statue loses its head.', 4000); });
     if (!L.tongs) add("Take Hodge's tongs", P.tongs, 2.6, () => { L.tongs = true; api.sound('pickup'); ui.toast('Smithy tongs. They would open most things.'); }, dist(p, P.tongs) < 1.9 && (L.whereKnown || K.facts.egg) && L.crate !== 'open' ? 3.6 : .2);   // (Hodge stands at his bench: wanted tongs come before a word with him)
     if (L.crate === 'player') { if (L.tongs) add('Prise open the crate', p, 9, () => openCrate(p), -1.2); }
@@ -569,11 +589,11 @@ export default function (api) {
     if (L.egg.where === 'open') add(L.eggTouched ? `Pick up the egg (${C.warmth(L.egg.warm)})` : 'Put your hand on it', L.eggAt, 1.9, () => {
       if (!L.eggTouched) { L.eggTouched = true; learn('egg'); things.sound.heart(); ui.caption('It is the size of a good cheese. It is ' + C.warmth(L.egg.warm) + '. Something inside it turns over and leans against your hand. You know that weight: you carried it here.', 8000); return; }
       L.egg.where = 'player'; ui.toast('You are carrying the egg. Whoever puts a bare hand on it will remember.'); }, .8);
-    if (carry) add('Lay the egg by the fire', P.hearth, 2.6, () => { L.egg.where = 'hearth'; ui.caption('You bank the embers round it. After a while it stops shivering. You had not noticed it was shivering.', 5500); if (at('rusk', P.hearth, 5)) setTimeout(() => say('rusk', "Is that for breakfast? ...No. No, I can see that it isn't."), 1800); }, 3);
+    if (carry) add('Lay the egg by the fire', P.hearth, 2.6, () => { L.egg.where = 'hearth'; ui.caption('You bank the embers round it. After a while it stops shivering. You had not noticed it was shivering.', 5500); if (at('rusk', P.hearth, 5)) setTimeout(() => say('rusk', "Is that for breakfast? ...No. No, I can see that it isn't."), 1800); }, 4.6);
     if (L.egg.where === 'hearth') add(`Take the egg (${C.warmth(L.egg.warm)})`, P.hearth, 2.4, () => { L.egg.where = 'player'; things.sound.heart(); }, -.2);
     if (L.plate === 1 && !inGoose(p) && p.x < 7 && p.x > -8 && p.z < 14) add('Set out the cold supper here', p, 9, () => { L.plate = 2; L.supper = { x: p.x, z: p.z }; ui.toast('A goose on a plate, in the middle of a village, at night. Everyone thinks you are mad.'); }, -1.6);
     if (K.facts.egg && !K.facts.forge && L.pagesLeft) add('Look for eggs in the old book', P.shelf, 1.8, () => { const pg = T.BOOK.filter(b => b[0] === 'Of the Egg'); ui.pages(pg, 'The Worm of Cold Supper', 'So that is what it needs.').then(() => { for (const x of pg[0][2]) learn(x); }); }, .4);
-    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, L.pagesLeft && K.pages < T.BOOK.length && dist(p, P.shelf) < 1.4 ? 3 : -.1);
+    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, L.pagesLeft && K.pages < T.BOOK.length && dist(p, P.shelf) < 1.4 ? 4.4 : -.1);
     if (L.phase === 'evening') for (const id of FOLK) { const g = byId(id); if (g && !g._gone) add('Talk to ' + T.NAMES[id], posOf(g), 2.5, () => talkTo(id), id === aim ? 2 : .5); }
     return out.sort((x, y) => x.d - y.d);
   }
@@ -592,7 +612,7 @@ export default function (api) {
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   const onKey = e => {
     if (!started || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
-    if (ui.covered) { if (/^[^e]$/.test(k) && k !== ' ' || e.repeat) keyedAt = performance.now(); if (/^(enter|e| |escape|j)$/.test(k) || WALK.test(k)) { if (WALK.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); KEYS.delete(k); return; } e.preventDefault(); e.stopImmediatePropagation(); if (!writing() && performance.now() - ui.cardAt > 700) ui.next(); } return; }
+    if (ui.covered) { if (/^[^ej]$/.test(k) && k !== ' ' || e.repeat) keyedAt = performance.now(); if (/^(enter|e| |escape|j)$/.test(k) || WALK.test(k)) { if (WALK.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); KEYS.delete(k); return; } e.preventDefault(); e.stopImmediatePropagation(); if (!writing() && performance.now() - ui.cardAt > 700) ui.next(); } return; }
     const c = chat();
     if (document.activeElement === c && c) {
       if (e.repeat && /^[wasd]$/.test(k) && c.value.trim().toLowerCase() === k) { e.preventDefault(); c.value = ''; keyedAt = -1e9; W.tablefolkMenu?.close?.(); c.blur(); return; }   // a walking key held down was never a sentence: he walks off
@@ -600,21 +620,41 @@ export default function (api) {
       if (!e.repeat && /^[1-9]$/.test(k) && /^[wasd]{1,3}$/i.test(c.value) && +k <= (W.tablefolkMenu?.active?.items?.length || 0)) { e.preventDefault(); e.stopImmediatePropagation(); c.value = ''; keyedAt = -1e9; draftTo = null; c.blur(); W.tablefolkMenu.offer(k); return; }
       if (k === 'escape' && draft()) c.value = ''; else if (e.key.length === 1 || k === 'backspace') keyedAt = performance.now(); return;
     }
-    if (!typing() && c?.offsetParent && e.key.length === 1 && !e.repeat && (writing() || waiting > 0 && /^[a-z]$/.test(k))) { e.stopImmediatePropagation(); c.focus(); keyedAt = performance.now(); return; }   // the rest of a sentence, or the next one
+    if (!typing() && c?.offsetParent && e.key.length === 1 && !e.repeat && writing()) { e.stopImmediatePropagation(); c.focus(); keyedAt = performance.now(); return; }   // the rest of a sentence, or the next one
     if (!typing() && k === 'enter' && writing()) { e.preventDefault(); e.stopImmediatePropagation(); if (draft()) c.focus(); return; }
     if (!typing() && (/^forge_/.test(W.tablefolkMenu?.active?.id || '') && /^[et]$/.test(k) || k === 'e' && !draft() && performance.now() - pushedAt < 2500)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the hand was still on the bellows
     // a letter while somebody waits for an answer begins a sentence: it goes to the chat box, not to the game's shortcuts
-    if (!typing() && W.tablefolkMenu?.active && /^[a-z]$/.test(k)) { e.stopImmediatePropagation(); if (e.repeat) e.preventDefault(); else { c?.focus(); keyedAt = performance.now(); } return; }   // (a walking key still held down is not a sentence)
-    if (typing() || W.tablefolkMenu?.active) return;
-    if (k === 'i' || k === 'tab') { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the engine's adventurer sheet (health, gold, attack) is another kind of game
-    if (k === 'p') { e.stopImmediatePropagation(); return; }   // "living on their own" is not for this game: the timetable moves everyone
-    if (k === 'e') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) act(); }
-    else if (k === 't') { e.stopImmediatePropagation(); if (!e.repeat) toggleWait(); }
-    else if (k === 'j') { e.stopImmediatePropagation(); if (!e.repeat) ui.notebook(K, L, T.FACTS, C); }
+    if (typing()) return; const box = W.tablefolkMenu?.active, now = performance.now(); if (box !== boxSeen) { boxSeen = box; boxAt = now; }
+    if (e.key.length === 1 && !e.repeat && c?.offsetParent) {
+      const text = hand.down(e.key, now, { talking: !!box || waiting > 0 });
+      if (text != null) { e.stopImmediatePropagation(); later(null); holdT(false); KEYS.clear(); c.value = text; c.focus(); c.setSelectionRange?.(text.length, text.length); keyedAt = now; hand.clear(); note('a sentence'); return; }   // (and this letter lands after it)
+    }
+    if (box && /^[a-z]$/.test(k)) {   // W A S D and E are no sentence yet: a box that opens under a walking hand does not write them down. Held, they walk away from a talk
+      e.stopImmediatePropagation(); if (!WALK.test(k)) { e.preventDefault(); return; }
+      if (e.repeat && downAt[k] > boxAt && now - boxAt > 500 && FOLK.some(i => box.id === 'dm_' + i)) W.tablefolkMenu.close(); return;
+    }
+    if (box) return;
+    if (k === 'tab') { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the engine's adventurer sheet (health, gold, attack) is another kind of game
+    if (!/^[a-z]$/.test(k) || WALK.test(k)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;   // and so are its other letters (camera, window view, attack, map)
+    if (k === 'e') { const said = lastNear?.label; if (pumping) act(); else later(() => act(said), hand.alone(now) ? 150 : 400); }
+    else if (k === 't') { if (warp > 1) { toggleWait(false); hand.clear(); } else holdT(true); }
+    else if (k === 'j') later(() => ui.notebook(K, L, T.FACTS, C), 260);
+    else if (k === 'v') later(() => W.tablefolk.setCameraView(api.state.firstPerson ? 'follow' : 'first'), 420);
   };
-  W.addEventListener('keydown', onKey, true);
-  function act() { const a = actions()[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (T lets time pass.)'); }
-  ui.onPrompt = act;
+  // E, J and V wait a moment for the next letter: with one behind it, it was a word. T is held down, which no word does.
+  const hand = createRun(), downAt = {}; let boxSeen = null, boxAt = 0, laterT = 0, holding = 0;
+  const later = (f, ms) => { clearTimeout(laterT); const go = () => { if (started && !writing() && !typing() && !W.tablefolkMenu?.active && !ui.covered) f(); }; laterT = f ? setTimeout(() => { laterT = setTimeout(go, 40); }, ms - 40) : 0; };   // (in two steps: after a busy frame the timer would come before the letters that were typed in it)
+  function holdT(on) {
+    if (on) { if (L.phase !== 'evening' || holding) return; ui.holding(HOLD_T); holding = setTimeout(() => { holding = 0; ui.holding(0); hand.clear(); if (!writing() && !typing()) toggleWait(); }, HOLD_T); return; }
+    if (!holding) return; clearTimeout(holding); holding = 0; ui.holding(0);
+  }
+  const onUp = e => { const k = (e.key || '').toLowerCase(), now = performance.now(); if (k.length === 1) hand.up(k, now); if (k === 't' && holding) { holdT(false); if (hand.alone(now)) setTimeout(() => { if (started && !writing() && !ui.covered && now - toldT > 6000) { toldT = now; ui.toast('Hold T down to let time pass.'); } }, 450); } };
+  let toldT = -1e9; const onDown = e => { const k = (e.key || '').toLowerCase(); if (!e.repeat) downAt[k] = performance.now(); };
+  W.tablefolkOwnLetters = true;   // (app/sentence-keys.js leaves the letters to onKey)
+  W.addEventListener('keydown', onDown, true); W.addEventListener('keydown', onKey, true); W.addEventListener('keyup', onUp, true);
+  // said: what stood on the screen when the key went down. Somebody who walks by in the moment after does not take its place
+  function act(said) { const l = actions(), a = typeof said === 'string' && l.find(x => x.label === said) || l[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (Hold T: time passes.)'); }
+  ui.onPrompt = () => act();
 
   // ---------------------------------------------------------------- midnight
   // The camera at midnight: behind you, looking at him. Dragging it yourself wins for six seconds.
@@ -649,8 +689,16 @@ export default function (api) {
       if (jamAt != null && Math.abs(w[on] - jamAt) < dt * .7) jam += dt; else jam = 0; jamAt = w[on]; if (jam > .1 && Math.abs(off) > .03) { w[across] += Math.sign(off) * Math.min(Math.abs(off), dt * 2.2); W.setCharacterLogicalPosition?.(g, new W.BABYLON.Vector3(w.x, 0, w.z)); } return; }
     jamAt = null; jam = 0;
   }
+  // the bellows are built in code, and no square of the map: you do not stand in them, and nor does whoever pumps
+  const LUNG = { x: P.forge.x, z: P.forge.z + 1.15, r: .85 };
+  function solid() { for (const g of [me(), byId('rusk'), byId('pike')]) { if (!g || g._gone || g.turnMove) continue; const p = g.logicalPos || g.root.position, dx = p.x - LUNG.x, dz = p.z - LUNG.z, d = Math.hypot(dx, dz); if (d >= LUNG.r - .01) continue;
+      // and walking straight at them you go round, as round an anvil: by the south to the east, where the smithy is (the forge and the wall are on the other sides)
+      const a = (d > .05 ? Math.atan2(dz, dx) : 0) + (dx > .5 ? 0 : dz > -.1 ? -.05 : .05), wall = Math.cos(a) * LUNG.r < -.67;   // (and not into the wall behind them: nobody walks out of a wall)
+      W.setCharacterLogicalPosition(g, wall ? V(LUNG.x - .67, LUNG.z + .53) : V(LUNG.x + Math.cos(a) * LUNG.r, LUNG.z + Math.sin(a) * LUNG.r));
+    }
+  }
   const eyeObs = api.scene.onBeforeRenderObservable.add(() => {
-    doors();
+    doors(); solid();
     const st = api.state; if (!st.firstPerson) { looking = null; eyeYaw = null; return; } const now = performance.now();
     if (eyeYaw != null && Math.abs(Math.atan2(Math.sin(st.fpYaw - eyeYaw), Math.cos(st.fpYaw - eyeYaw))) > .004) { eyeMine = now; if (looking && now - looking.until + 2600 > 250) looking = null; }
     if (looking && now < looking.until && now - eyeMine > 900) { const q = looking.g.root.position, p = playerPos(), a = Math.atan2(q.x - p.x, q.z - p.z), d = Math.hypot(q.x - p.x, q.z - p.z), da = Math.atan2(Math.sin(a - st.fpYaw), Math.cos(a - st.fpYaw)), k = 1 - Math.exp(-Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000) * 5); if (Math.abs(da) > .12 || looking.on) { looking.on = Math.abs(da) > .02; st.fpYaw += da * k; } let y = looking.y + (d < 4 ? .13 + .16 / Math.max(.8, d) : 0);   // close to: the face above the box of choices, not behind it
@@ -760,7 +808,7 @@ export default function (api) {
     }
     L.egg.where = 'given'; ui.caption((fire || yours ? 'He takes it from you as if it were glass.' : 'He takes it out as if it were glass.'), 5000); drake.take(); await sleep(4200); if (!live(t)) return true;
     if (hot) return true;
-    const breathe = /\b(breathe|(your|thy) (own )?(fire|breath|flame)|(warm|heat|hatch) it yourself)\b/i.test(drake.words || ''); if (breathe) { voice('MY FIRE ENDS THINGS. IT HAS NEVER BEGUN ONE.'); await sleep(4600); if (!live(t)) return true; }
+    const breathe = L.plea || BREATHE.test(drake.words || ''); if (breathe) { voice('MY FIRE ENDS THINGS. IT HAS NEVER BEGUN ONE.'); await sleep(4600); if (!live(t)) return true; }
     if (L.given.warm >= C.WARM) { voice('IT IS WARM. IT IS STILL ASLEEP.'); await sleep(4000); if (!live(t)) return true; voice('THAT IS A FIRE FOR SOUP. THE ONE THAT BENDS IRON WOULD WAKE IT.'); learn('forge'); await sleep(2600); } else { voice('IT IS COLD.'); learn('coldGift'); learn('warm'); }
     await sleep(3200); return true;
   }
@@ -791,11 +839,14 @@ export default function (api) {
     else if (v.end === 'stood') { ui.caption('There is nothing left here that will burn. He lies down on the green, and puts his chin on the ground, and closes his eyes.', 6000); await lieDown(t); await sleep(6500); if (!live(t)) return; say('rusk', 'We did it! ...Did we do it?'); await sleep(3400); voice('WHERE?'); await sleep(3600); }
     else if (v.end === 'burned') { drake.face(playerPos()); drake.breathe(); await sleep(1400); }
     else { ui.caption('In his mouth, very small, it begins to cry.', 4500); things.sound.cry(); await sleep(4500); }
-    if (!live(t)) return; await round(v);
+    if (!live(t)) return;
+    // the goal was the houses, and the houses stand: said aloud, the first time, and that it changes nothing
+    if (L.n > 1 && !L.burned.length && !K.facts.saved) { ui.caption('Nothing is burning. The Goose, the smithy, the watch house: all of it stands. You did what you set out to do.', 5600); await sleep(2200); if (!live(t)) return; say('rusk', 'It\'s all still here! We can have *breakfast!*'); await sleep(4200); if (!live(t)) return; things.sound.bell(.4); ui.caption('Twelve. It ought to be Friday. A bird starts up, the one that sings at six in the evening.', 5600); learn('saved'); await sleep(5800); if (!live(t)) return; }
+    await round(v);
   }
   // the first morning in the game
   async function morning(t) {
-    ended = true; L.phase = 'morning'; morningAt = performance.now(); pumping = null; ui.beat(null); ui.prompt(''); ui.goal(''); ui.names([]); ui.slate(L, C); ui.mark(null); if (api.state.firstPerson) W.tablefolk.setCameraView('follow'); ui.caption('It climbs his leg, and then his neck, and sits down between his ears. He turns round, which takes some time, and walks home.', 7000); things.lantern(false); setTimeout(() => ui.caption('And all the evenings arrive in everyone\'s head at once.', 5000), 8200); drake.leave(() => L.baby = { back: true });
+    ended = true; L.phase = 'morning'; morningAt = performance.now(); pumping = null; ui.beat(null); ui.prompt(''); ui.goal(''); ui.names([]); ui.slate(L, C, K); ui.mark(null); if (api.state.firstPerson) W.tablefolk.setCameraView('follow'); ui.caption('It climbs his leg, and then his neck, and sits down between his ears. He turns round, which takes some time, and walks home.', 7000); things.lantern(false); setTimeout(() => ui.caption('And all the evenings arrive in everyone\'s head at once.', 5000), 8200); drake.leave(() => L.baby = { back: true });
     for (const id of FOLK) held[id] = true; const spots = { pike: [3, 1], hodge: [-3, 2], rusk: [4, 4], midge: [1, -1], farthing: [-3, 5] }; setTimeout(() => go(me(), { x: 0, z: 5 }, .6), 6000);
     for (const id of FOLK) { const g = byId(id); if (g) { if (g._gone) { g._gone = false; g.root.setEnabled(true); } go(g, { x: spots[id][0], z: spots[id][1] }, .6); } }
     const t0 = performance.now(), T0 = 24, T1 = 31.2, dur = 16000;
@@ -813,7 +864,7 @@ export default function (api) {
   async function round(v) {
     const t = ++run; ended = true; ui.prompt(''); await quiet(); W.tablefolkMenu?.close?.(); drake.onWords = null; await ui.white(true, v.end === 'burned');
     const c = C.cause(L, v, K), standing = Object.keys(C.BUILDINGS).filter(b => !L.burned.includes(b)).map(b => C.BUILDINGS[b].name);
-    const r = { n: L.n, end: v.end, cause: c, standing, shots: L.shots.length, learned: (L.n === 1 ? 2 : 0) + L.learned.filter(f => T.FACTS[f]).length + L.learned.filter(f => /^pred_/.test(f)).length };
+    const r = { n: L.n, end: v.end, cause: c, standing, saved: L.n > 1 && !L.burned.length, shots: L.shots.length, learned: (L.n === 1 ? 2 : 0) + L.learned.filter(f => T.FACTS[f]).length + L.learned.filter(f => /^pred_/.test(f)).length };
     K.last = M.keepLast(L, v); K.reckonings.push(r); const hint = C.lead(K, L, v); K.n++; if (K.n >= 7 && !K.awake.midge) K.awake.midge = true; if (v.end === 'asleep') learn('warm'); if (L.roadEnd) K.seen.road = true; if (K.n === 2) { K.preds.tray = K.preds.cow = true; learn('goal'); learn('searching'); }
     save(); const t0 = performance.now(); resetWorld(); const ms = performance.now() - t0; resetMs.push(+ms.toFixed(1)); note('reset', ms.toFixed(1));
     await ui.reckoning(r, hint, C); if (t !== run) return;
@@ -822,7 +873,7 @@ export default function (api) {
   // Put the same world back: people, what they remember, things, fire, light. Returns nothing; timed by its caller.
   function resetWorld() {
     toggleWait(false); W.tablefolkMenu?.close?.(); things.reset(); drake.reset(); for (const k of Object.keys(held)) delete held[k]; for (const k of Object.keys(talkAt)) delete talkAt[k];
-    L = C.newLoop(K.n, K); countOf = {}; for (const k of Object.keys(loads)) delete loads[k]; pumpedAt = -1e9; pumping = null; hatchling(null); things.wet(L.wet); things.ambience(true); things.lantern(false); ui.talkingTo = null; ui.slate(L, C);
+    L = C.newLoop(K.n, K); countOf = {}; for (const k of Object.keys(loads)) delete loads[k]; pumpedAt = -1e9; pumping = null; hatchling(null); things.wet(L.wet); things.ambience(true); things.lantern(false); ui.talkingTo = null; ui.slate(L, C, K);
     const homes = { pike: [P.gatePost, [1, 0]], hodge: [P.smithyBack, [1, 0]], rusk: [P.gooseBar, [0, 1]], farthing: [P.farthingWaits, [0, 1]], midge: [K.awake.midge ? P.milestone : { x: 12, z: 5 }, [0, 1]], bishop: [{ x: 12, z: 9 }, [0, 1]], corporal: [{ x: 4, z: 9 }, [0, 1]] };
     for (const [id, [p, f]] of Object.entries(homes)) { const g = byId(id); if (!g) continue; if (g._gone) { g._gone = false; g.root.setEnabled(true); } g.defeated = false; g._lines = []; g._said = []; g._heard = g._spoke = null; put(g, p, f);
       if (id !== 'bishop' && id !== 'corporal') { const c = api.getBrainConfig(id); api.setBrainConfig(id, { messages: [], pendingChat: [], recent: [], mind: null, hp: c.maxHp || 20, defeated: false }); } }
@@ -832,15 +883,15 @@ export default function (api) {
     W.tablefolkSky?.setTimeOfDay(18); skyAt = 0;
   }
   function begin() {
-    ui.goal('Stop the village burning at midnight.');
+    ui.goal(C.goalText(K));
     ended = false; L.phase = 'evening'; last = performance.now(); things.give(L.crate); note('evening', L.n);
     const eyes = api.state.firstPerson && L.n > 2; if (api.state.firstPerson && !eyes) W.tablefolk.setCameraView('follow'); if (eyes) { api.state.fpYaw = Math.PI; api.state.fpPitch = 0; }
     api.state.followAlpha = Math.PI / 2; api.state.followBeta = .92; api.state.followRadius = 16; api.state.followOffset = null; if (eyes) { /* as it was */ } else if (api.state.cameraMode !== 'follow') W.tablefolk.setCameraView('follow'); else { const c = api.state.camera; c.alpha = Math.PI / 2; c.beta = .92; c.radius = 16; c.setTarget(new B.Vector3(0, .6, P.road.z), false, false, true); }
-    ui.slate(L, C);
+    ui.slate(L, C, K);
     const t = run;
     (async () => {
       await sleep(900); if (t !== run) return;
-      if (L.n === 2) { ui.caption('The south road. Six in the evening. Birds. A crate on your back.', 5000); await sleep(5200); if (t !== run) return; ui.caption('It burned. You burned. It is six o\'clock, and nobody here knows but you.', 5500); ui.goal('Stop the village burning at midnight.'); }
+      if (L.n === 2) { ui.caption('The south road. Six in the evening. Birds. A crate on your back.', 5000); await sleep(5200); if (t !== run) return; ui.caption('It burned. You burned. It is six o\'clock, and nobody here knows but you.', 5500); ui.goal(C.goalText(K)); }
       else if (K.awake.midge && !K.seen.midgeRoad) { K.seen.midgeRoad = true; save(); ui.caption('Somebody is sitting on the milestone, swinging her legs.', 4500); await sleep(2500); if (t !== run) return; say('midge', K.facts.kill ? 'You killed him and it *cried*.' : 'There\'s something humming in your crate. I put my hand on it.'); await sleep(4200); if (t !== run) return; say('midge', "You're late. You're not late, you're exactly the same. That's what I mean."); }
       else { const up = FOLK.filter(id => K.awake[id] && id !== 'midge'); ui.caption(up.length ? `The south road. Six o'clock. ${up.map(i => T.NAMES[i]).join(' and ')} ${up.length > 1 ? 'are' : 'is'} already looking this way.` : ['The south road. Six o\'clock. The same birds.', 'The south road. Six o\'clock. You know which bird is next.', 'Six o\'clock. Your back already hurts.'][L.n % 3], 4500); }
     })();
@@ -850,11 +901,11 @@ export default function (api) {
   async function firstEvening() {
     const t = run; L = C.newLoop(1, K); L.min = 23 * 60 + 54; L.phase = 'opening'; L.crate = 'none'; W.tablefolkSky?.setTimeOfDay(23.9);
     put(me(), { x: 13, z: 0 }, [-1, 0]); put(byId('rusk'), { x: 11, z: -2 }, [1, 1]); put(byId('midge'), { x: 14, z: 2 }, [0, -1]); put(byId('farthing'), { x: 10, z: 2 }, [-1, 0]); put(byId('pike'), { x: 7, z: 4 }, [1, 0]); put(byId('hodge'), P.smithyBack, [1, 0]); for (const id of FOLK) held[id] = true;
-    W.tablefolk.setCameraView('first'); api.state.fpYaw = -Math.PI / 2; api.state.fpPitch = 0; ui.slate(L, C); things.give('none'); drake.patience = 2;
+    W.tablefolk.setCameraView('first'); api.state.fpYaw = -Math.PI / 2; api.state.fpPitch = 0; ui.slate(L, C, K); things.give('none'); drake.patience = 2;
     await ui.title(); if (t !== run) return; last = performance.now();
     say('rusk', 'Four mugs I dropped tonight. Four! And the fifth one bounced. And then a cow.'); ui.caption('Rusk: Four mugs I dropped tonight. Four! And the fifth one bounced. And then a cow.', 5000); await sleep(4600); if (t !== run) return;
     say('midge', "I'm not here."); await sleep(1500); things.sound.chime(); ui.caption('The mugs on the shelf begin to chime. They stop. They chime. Something is walking.', 4500); things.sound.thump(.5); drake.enterOpening(); drake.patience = 2; await sleep(2600); if (t !== run) return;
-    things.sound.bell(.7, true); api.state.fpYaw = -Math.PI / 2 + .75; go(byId('pike'), { x: 10, z: 4 }, .6); await sleep(1500); if (t !== run) return; say('pike', 'Dragon. At the gate. If he gets past the green, we burn. Midnight, six minutes. Nobody goes outside.'); ui.caption('Pike: There is a dragon at the gate. If he gets past the green, we burn. Nobody goes outside.', 5000); ui.goal('Stop the village burning at midnight.'); L.goalAt = performance.now(); await sleep(4200); if (t !== run) return;
+    things.sound.bell(.7, true); api.state.fpYaw = -Math.PI / 2 + .75; go(byId('pike'), { x: 10, z: 4 }, .6); await sleep(1500); if (t !== run) return; say('pike', 'Dragon. At the gate. If he gets past the green, we burn. Midnight, six minutes. Nobody goes outside.'); ui.caption('Pike: There is a dragon at the gate. If he gets past the green, we burn. Nobody goes outside.', 5000); ui.goal(C.goalText(K)); L.goalAt = performance.now(); await sleep(4200); if (t !== run) return;
     held.pike = true; go(byId('pike'), { x: 6, z: 6 }, .6); ui.caption('(She goes outside.)', 2000); await turn(-Math.PI / 2, 900); go(byId('farthing'), { x: 10, z: 6 }, .6); await drake.atWindow(); if (t !== run) return;
     ui.caption('The window goes dark. Then it blinks.', 4200); api.state.fpPitch = -.08; things.sound.growl(); await drake.look(5200); if (t !== run) return;
     ui.caption('He is not looking at you. He is looking at your hands.', 3800); await drake.look(3400); if (t !== run) return;
@@ -878,10 +929,10 @@ export default function (api) {
     let was = null; try { was = JSON.parse(localStorage.getItem(NOW) || 'null'); } catch {}   // read before the clock starts: it writes the same key
     ended = K.n > 1; ui.mount(); started = true; last = performance.now();
     if (K.n > 1) { await ui.white(true); resetWorld();
-      begin(); if (was?.L?.n === K.n && was.L.phase === 'evening' && was.L.min > C.START + 5) { L = { ...L, ...was.L }; run++; put(me(), was.p); for (const id of [...FOLK, 'bishop', 'corporal']) { const t = target(id), c = t && api.freeCell(Math.round(t.x), Math.round(t.z), 3); if (c) put(byId(id), c); } if (L.crate === 'hidden') things.hideAt(C.hideFor(L.n)); if (L.eggAt) things.open(L.eggAt); things.bolts(L.bolts); ui.slate(L, C); }
+      begin(); if (was?.L?.n === K.n && was.L.phase === 'evening' && was.L.min > C.START + 5) { L = { ...L, ...was.L }; run++; put(me(), was.p); for (const id of [...FOLK, 'bishop', 'corporal']) { const t = target(id), c = t && api.freeCell(Math.round(t.x), Math.round(t.z), 3); if (c) put(byId(id), c); } if (L.crate === 'hidden') things.hideAt(C.hideFor(L.n)); if (L.eggAt) things.open(L.eggAt); things.bolts(L.bolts); ui.slate(L, C, K); }
       await ui.white(false); } else firstEvening().catch(e => console.error('[dragon] opening', e));
   });
   document.body.classList.add('dm-game'); api.every(200, tick);
   W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = { ...C.newKeep(), ...keep }; save(); ui.white(false); resetWorld(); begin(); }, get ended() { return ended; } };
-  return { dispose() { run++; started = false; W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
+  return { dispose() { run++; started = false; W.tablefolkOwnLetters = false; later(null); holdT(false); W.removeEventListener('keydown', onDown, true); W.removeEventListener('keyup', onUp, true); W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
 }

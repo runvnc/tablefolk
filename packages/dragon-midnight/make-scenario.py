@@ -35,7 +35,7 @@ objects = [
     O("barrel", 17, -6), O("barrel", 16, -6), O("barrel", 17, -5), O("apple_barrel", 10, -6), O("shelf_fungus", 10, -4),
     O("anvil", -13, 4), O("workbench", -13, 7), O("weapon_stand", -16, 7), O("bucket", -11, 7),
     O("bed", 12, -13), O("table", 9, -13), O("chest", 12, -10),
-    O("tent", -14, -8), O("cart", -10, -8), O("boulder", 4, 13), O("signpost", -4, 12), O("lantern", 3, 9), O("lantern", -3, 9),
+    O("tent", -14, -8), O("cart", -10, -8), O("boulder", 4, 13), O("signpost", -4, 12), O("lantern", 5, 9), O("lantern", -3, 9),
     O("lantern", 7, 6), O("lantern", -8, 1), O("lantern", 5, -9), O("hay", -18, -9), O("flowers", 6, 8), O("flowers", -8, 9),
 ]
 objects = [o for o in objects if o["type"] != "shelf_fungus"]

@@ -34,11 +34,13 @@ async function to(where, near = 1.2, secs = 22) {
   }
   await keys([]); say('could not reach', JSON.stringify(where)); await shot('lost'); return false;
 }
-const press = async k => { await page.keyboard.press(k); await sleep(300); };
+// T is held to let time pass, and tapped to stop it
+const press = async k => { if (k === 't' && !(await D(() => /Stop/.test(document.querySelector('#dmKeys')?.innerText || '')))) await page.keyboard.press('t', { delay: 700 }); else await page.keyboard.press(k); await sleep(300); };
 async function pick(re) { for (let i = 0; i < 12; i++) { const s = await st(), k = s.menu.findIndex(t => re.test(t)); if (k >= 0) { say('  pick:', s.menu[k]); await press(String(k + 1)); await sleep(1300); return true; } await sleep(200); } say('  no choice', String(re), 'among', JSON.stringify((await st()).menu)); return false; }
 const leave = async () => { if ((await st()).menu.length) await press('Escape'); await sleep(200); };
 async function talk(id, ...res) { await leave(); for (let i = 0; i < 16; i++) { await to(id, i ? 1.4 : 1.8); const s = await st(); if (!new RegExp('Talk to .*' + id, 'i').test(s.prompt)) { await sleep(300); continue; } await press('e'); if ((await st()).menu.length) break; } const s = await st(); say(`talk ${id} [${s.menu.length - 1} choices]`); let ok = true; for (const r of res) ok = await pick(r) && ok; await leave(); return ok; }
-async function act(re, where, near) { if (where) await to(where, near || 1.2); for (let i = 0; i < 8; i++) { const s = await st(); if (re.test(s.prompt)) { say('  do:', s.prompt.replace(/\s+/g, ' ')); await press('e'); return true; } await sleep(200); } say('  no prompt', String(re), 'but', (await st()).prompt); return false; }
+async function act(re, where, near) { if (/^dm_(pike|hodge|rusk|midge|farthing)$/.test(await D(() => tablefolkMenu.active?.id || ''))) await leave();   // (asked by mistake: a person closes the box and walks on)
+  if (where) await to(where, near || 1.2); for (let i = 0; i < 8; i++) { const s = await st(); if (re.test(s.prompt)) { say('  do:', s.prompt.replace(/\s+/g, ' ')); await press('e'); return true; } await sleep(200); } say('  no prompt', String(re), 'but', (await st()).prompt); return false; }
 async function until(min, { ff = true, each } = {}) { let s = await st(); while (s.phase === 'evening' && s.m < min) { await errors(); if (each) await each(s); else if (ff && !s.menu.length && !(await D(() => /Stop/.test(document.querySelector('#dmKeys [data-k=wait]').innerText)))) await press('t'); await sleep(300); s = await st(); } if (await D(() => /Stop/.test(document.querySelector('#dmKeys [data-k=wait]').innerText))) await press('t'); return s; }
 const T = (h, m = 0) => h * 60 + m;
 async function start(keep) { await D((d, k) => { d.startAt(k); return 1; }, keep); await sleep(1200); const s = await st(); if (s.card) await press('Enter'); await sleep(1500); }

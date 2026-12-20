@@ -9,7 +9,7 @@
 // Every command but note ends with a screenshot after --settle ms (default 700). work/<run>/log.jsonl keeps it all.
 import fs from 'node:fs';
 import path from 'node:path';
-import { HERE, arg, connect, openWorld, positional, sleep } from './lib.mjs';
+import { HERE, arg, connect, openWorld, positional, remirror, sleep } from './lib.mjs';
 const [cmd, ...a] = positional(), run = String(arg('run', 'play')), DIR = path.join(HERE, 'work', run), LOG = path.join(DIR, 'log.jsonl'); fs.mkdirSync(DIR, { recursive: true });
 const lines = () => fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 const write = o => fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), ...o }) + '\n');
@@ -30,6 +30,7 @@ try {
   else if (cmd === 'scroll') { await page.mouse.move(n[1] || 640, n[2] || 360); await page.mouse.wheel(0, n[0]); }   // (each command is a new connection: the pointer would be at 0,0)
   else if (cmd === 'wait') await sleep(Math.min(60, n[0] || 5) * 1000);
   else if (cmd !== 'look') throw new Error('unknown command: ' + cmd);
+  if (cmd !== 'open' && cmd !== 'resume') await remirror(page, 8000).catch(() => {});   // the page may have reloaded itself since the last command
   await sleep(+arg('settle', 700));
   const shot = path.join(DIR, `${String(lines().filter(l => l.shot).length + 1).padStart(4, '0')}.jpg`); await page.screenshot({ path: shot, type: 'jpeg', quality: 82 });
   const st = await page.evaluate(() => ({ errors: (window.__qaErr || []).splice(0), qa: !!window.__qaErr, gpu: !!state.scene?.getEngine()._device })).catch(e => ({ errors: [e.message] }));
