@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- **The Dragon Comes at Midnight, round five** (a fourth player's notes). Handing over the egg works in any words, and the dragon asks once and
+  does not contradict himself; people run the errands you give them (fetch the tongs, fetch somebody, come along, lead the cow) and arrive; a guess
+  is not knowledge and nobody is named before you have heard of them; opening the crate is a moment; everything said stays readable above the chat box.
+- **A menu waits while somebody is writing** (`app/menus.js`), and a sentence begun before it opened is sent as a sentence, never taken as its answer.
+- **Speech bubbles step aside from a game's own panels** (`window.tablefolkBubbleAvoid`, a list of rectangles).
+- `tools/qa/dragon-evenings.mjs`: the change of evening many times over with a model loaded, counting meshes, memory and reloads.
 - **A sentence typed with no text box open goes to the chat box, in every world** (`app/sentence-keys.js`). A single letter is still a
   shortcut (it waits 0.35 s to see whether it is alone); W A S D never wait. `tools/qa/typed-anywhere.mjs` types at three speeds.
 - **Menus: the space after letters just typed is no choice.** "We soak every house" over an open menu chose the line that was lit (W and E
