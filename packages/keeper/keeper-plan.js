@@ -315,6 +315,11 @@ function onSide(a, side, x, z) {
 // the open floor next to the dungeon you own: where a tunnel starts
 function dugFrom(map, x, z) { return map.isOpen ? map.isOpen(x, z) : map.isFloor(x, z); }
 // cheapest path through rock from any open square to a goal (the squares of rock to dig), 4-way
+// (keeper-place.js: the cheapest way through the rock to any of these squares; from a place, when one is named and reached)
+export function digWay(map, goals, from = null) {
+  goals = goals.flatMap(c => map.isRock(c.x, c.z) ? [c] : [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => ({ x: c.x + x, z: c.z + z })).filter(q => map.isRock(q.x, q.z)));   // (a sealed place: the rock round it)
+  const p = from && { ...map, isOpen: (x, z) => map.isOpen(x, z) && x >= from.x0 - 1 && x <= from.x1 + 1 && z >= from.z0 - 1 && z <= from.z1 + 1 }; return (p && tunnel(p, goals, boundsOf(map))) || tunnel(map, goals, boundsOf(map));
+}
 function tunnel(map, goals, bounds) {
   const goal = new Set(goals.map(c => K(c.x, c.z))), dist = new Map(), q = [];
   for (let x = bounds.x0; x <= bounds.x1; x++) for (let z = bounds.z0; z <= bounds.z1; z++) if (dugFrom(map, x, z)) { dist.set(K(x, z), 0); q.push([0, x, z, null]); }
