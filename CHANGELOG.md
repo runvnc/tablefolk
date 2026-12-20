@@ -8,6 +8,11 @@ skill (internals); `git log` has every commit.
 
 - **A sentence typed with no text box open goes to the chat box, in every world** (`app/sentence-keys.js`). A single letter is still a
   shortcut (it waits 0.35 s to see whether it is alone); W A S D never wait. `tools/qa/typed-anywhere.mjs` types at three speeds.
+- **Menus: the space after letters just typed is no choice.** "We soak every house" over an open menu chose the line that was lit (W and E
+  are keys of the game, and space chooses).
+- **No graphics adapter yet is asked again** for four seconds before the page says this browser cannot run Tablefolk: while the browser's
+  graphics process starts, a good card has none.
+- At eye level no speech bubble for your own words (it came out of the camera) or for a speaker behind you (it landed mirrored in front).
 - **Walking straight at an anvil, a lamp post or a table's end goes round it** (`moveAvatar`), instead of stopping dead.
 - **A lost graphics card**: the page waits until the card answers, says what is happening and holds the game still, then opens the world
   again in WebGPU; a second loss right after it is forgiven too (it used to mean Retro 3D). `tools/qa/gpu-loss.mjs` kills the browser's
