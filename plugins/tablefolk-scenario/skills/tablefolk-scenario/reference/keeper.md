@@ -125,6 +125,8 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
 ("the purple swirly thing") or what is done there ("next to where we eat"):
 `keeper-words.js`. Tunnels and rooms start only from ground joined to the furnace.
 
+- **What you type goes to whoever the box names.** Only a name at the start of the line changes that: "Headmaster, ...", "Hester, ...", or staff ("Grub and Yip, hide in the canteen and
+  ambush them", "tell Webb and Mogg: guard the treasury"), and then each of them hears it. A box that opens by itself takes neither the keyboard nor the line.
 - **A place is shown before it is marked** (`keeper-show.js`): an order that names a place or a size glows on the map with its size and price, and the camera goes there. ✓, a click on
   it or "yes" takes it; dragging it, clicking other squares, "further north", "two to the left", "bigger", "other side" move it; ✕ drops it. Left alone for 9 s it is taken, but only
   when it keeps everything that was said; else it waits. An order without a place goes ahead at once. The kobold's words are made from the squares (`describe`).
@@ -229,7 +231,7 @@ bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
-- `after` (seconds to wait first); `start: { "raid": { count, who, name, names, hp, announce, lord, warn, warning } }` sends heroes as it begins (`hpEach`: health per creature in your service, from 60 up to `hp`; `names`: an id for each; `warn` seconds of countdown first, with the camera at their gate and `warning` as the line; the Headmaster keeps his messages until the raid is over; `lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, names, hp, announce, lord, warn, warning } }` sends heroes as it begins (`hpEach`: health per creature in your service, from 60 up to `hp`; `names`: an id for each; `warn` seconds of countdown first, with the camera at their gate and `warning` as the line; the Headmaster keeps his messages until the raid is over; `lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s, and `warn` is 90 s at least: time to lay a trap, heal and place guards; `warning` is said in the last 12 s).
 - `lend`: the gold is made up to this much as the lesson begins, when there is less. `{captive}` in `say` and `goal` is the prisoner's name.
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
@@ -388,6 +390,8 @@ raid is on.
   - You hear of it: the ✉ button holds her letter, which may lie. Two kobolds bring gossip, at 72 and at 42 seconds before; gossip is always true.
   - You can fool her. Leave the portal empty while she looks, hide the gold, or write back something untrue (over 75 s before the visit she
     plans again with it). When she finds out, the whole party stands dazed, she says so, and her next plan knows who lied.
+  - A small brain (Gemma 4 E2B) does not plan, but it writes her letters: shown your last words, it takes them up as it likes (`letterPrompt`, `letterText` in
+    `rival-core.js`; the written letters are for when it gives nothing usable). An answer sent too late for this visit is taken up in the next letter.
   - Nobody has to read or answer a letter. With a strong brain she writes back, and what she makes of your words (an offer, a joke, a lie) is up to her:
     she names herself which of five things she counts on (nobody at the portal, no water, no traps, gold, an unhappy one), and those are what code looks at on the day.
   - Where `tablefolkAgency.acting()` is `strong` the model makes the plan and writes her lines, in the background; code checks every part, asks again

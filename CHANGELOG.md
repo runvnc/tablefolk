@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- Apprentice of Malice, after a first player's 78 minutes on E2B: a typed line goes to whoever the box names (soon after the Headmaster's box had closed it went to him); a line that begins with names
+  of the staff reaches each of them; 90 s before the Inspector and the Headmistress; the word rules doubt only what could move a room (of 29 right orders in the 60 unseen ones 7 wait for
+  a yes, 16 before; still 1 of 18 wrong ones goes ahead), "south of" means beside its own columns, a smaller room than usual waits for a yes, and every order the game suggests is tested; a button
+  that names work marks it at once; E2B writes Hester's letters and takes up what you wrote; a prisoner let go with a question answers it first; deaths are spoken of before the report card; raiders
+  never carry the name of somebody who is a skeleton on your staff; fights: first names on the buttons (two rows at most), a furnace to see through, a steeper view, the Headmaster's box away;
+  the last word of an interview stays on its card; the Headmaster answers small talk as himself.
 - Apprentice of Malice, **orders that name a place are shown on the map first** (`keeper-show.js`): the squares glow, with size and price; ✓, "yes", or some quiet seconds
   take them, a drag, a click elsewhere or "further north", "bigger" moves them. What a kobold says is written from what is marked. With a brain that acts (Qwen 4) the model reads the place
   against a text map (`keeper-place.js`); code checks it and sends it back once. 60 unseen orders, judged on the map by somebody who did not know whose they were: Qwen 4 52 right, 5 partly,
