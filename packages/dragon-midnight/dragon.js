@@ -171,6 +171,7 @@ export default function (api) {
     const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t;
     if (!started || ended) { ui.beat(null); return; }
     if (W.tablefolkLive?.userPaused) return;
+    if (W.tablefolkMenu?.active !== boxSeen) { boxSeen = W.tablefolkMenu?.active; boxAt = t; }
     const still = writing(), talking = busy() || still; if (talking && warp > 1) toggleWait(false); holdTarget();
     // the second evening waits for you: nobody can be expected to find the Captain in half a minute
     const holding = L.n === 2 && L.phase === 'evening' && L.min < 18 * 60 + 14 && !Object.keys(L.told).length && warp === 1;
@@ -607,7 +608,7 @@ export default function (api) {
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   const onKey = e => {
     if (!started || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
-    if (ui.covered) { if (/^[^e]$/.test(k) && k !== ' ' || e.repeat) keyedAt = performance.now(); if (/^(enter|e| |escape|j)$/.test(k) || WALK.test(k)) { if (WALK.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); KEYS.delete(k); return; } e.preventDefault(); e.stopImmediatePropagation(); if (!writing() && performance.now() - ui.cardAt > 700) ui.next(); } return; }
+    if (ui.covered) { if (/^[^ej]$/.test(k) && k !== ' ' || e.repeat) keyedAt = performance.now(); if (/^(enter|e| |escape|j)$/.test(k) || WALK.test(k)) { if (WALK.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); KEYS.delete(k); return; } e.preventDefault(); e.stopImmediatePropagation(); if (!writing() && performance.now() - ui.cardAt > 700) ui.next(); } return; }
     const c = chat();
     if (document.activeElement === c && c) {
       if (e.repeat && /^[wasd]$/.test(k) && c.value.trim().toLowerCase() === k) { e.preventDefault(); c.value = ''; keyedAt = -1e9; W.tablefolkMenu?.close?.(); c.blur(); return; }   // a walking key held down was never a sentence: he walks off
@@ -682,8 +683,11 @@ export default function (api) {
       if (jamAt != null && Math.abs(w[on] - jamAt) < dt * .7) jam += dt; else jam = 0; jamAt = w[on]; if (jam > .1 && Math.abs(off) > .03) { w[across] += Math.sign(off) * Math.min(Math.abs(off), dt * 2.2); W.setCharacterLogicalPosition?.(g, new W.BABYLON.Vector3(w.x, 0, w.z)); } return; }
     jamAt = null; jam = 0;
   }
+  // the bellows are built in code, and no square of the map: you do not stand in them, and nor does whoever pumps
+  const LUNG = { x: P.forge.x, z: P.forge.z + 1.15, r: .85 };
+  function solid() { for (const g of [me(), byId('rusk'), byId('pike')]) { if (!g || g._gone || g.turnMove) continue; const p = g.logicalPos || g.root.position, dx = p.x - LUNG.x, dz = p.z - LUNG.z, d = Math.hypot(dx, dz); if (d < LUNG.r - .01) { const k = LUNG.r / (d || 1), q = { x: LUNG.x + (d > .05 ? dx : 1) * k, z: LUNG.z + (d > .05 ? dz : 0) * k }; W.setCharacterLogicalPosition(g, V(q.x, q.z)); } } }
   const eyeObs = api.scene.onBeforeRenderObservable.add(() => {
-    doors();
+    doors(); solid();
     const st = api.state; if (!st.firstPerson) { looking = null; eyeYaw = null; return; } const now = performance.now();
     if (eyeYaw != null && Math.abs(Math.atan2(Math.sin(st.fpYaw - eyeYaw), Math.cos(st.fpYaw - eyeYaw))) > .004) { eyeMine = now; if (looking && now - looking.until + 2600 > 250) looking = null; }
     if (looking && now < looking.until && now - eyeMine > 900) { const q = looking.g.root.position, p = playerPos(), a = Math.atan2(q.x - p.x, q.z - p.z), d = Math.hypot(q.x - p.x, q.z - p.z), da = Math.atan2(Math.sin(a - st.fpYaw), Math.cos(a - st.fpYaw)), k = 1 - Math.exp(-Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000) * 5); if (Math.abs(da) > .12 || looking.on) { looking.on = Math.abs(da) > .02; st.fpYaw += da * k; } let y = looking.y + (d < 4 ? .13 + .16 / Math.max(.8, d) : 0);   // close to: the face above the box of choices, not behind it

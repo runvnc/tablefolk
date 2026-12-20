@@ -6016,11 +6016,28 @@ function walkOk(g,px,pz,fx,fz){
   }
   return true;
 }
+// Walking straight at an anvil, a lamp post, a table's end or a door frame: things stand in whole squares and the keys go
+// four ways, so there was nothing to slide along and you stood there (a player lost a quarter of an hour on an anvil).
+// When the way on is free within ROUND squares to one side, you go round, on the nearer side. A wall is still a wall.
+const ROUND=1.25;
+function roundIt(g,x,z,ux,uz,step){
+  let best=0;
+  for(let o=.1; o<=ROUND+1e-6 && !best; o+=.1) for(const s of [g._roundSide||1,-(g._roundSide||1)]){
+    const px=x-uz*o*s, pz=z+ux*o*s; let clear=walkOk(g,px+ux*.12,pz+uz*.12,px,pz) && walkOk(g,px+ux*.45,pz+uz*.45,px,pz);
+    for(let k=.1; clear && k<=o+1e-6; k+=.1) clear=walkOk(g,x-uz*k*s,z+ux*k*s,x,z);
+    if(clear){ best=s; break; }
+  }
+  if(!best) return null; g._roundSide=best;
+  const nx=x-uz*step*best, nz=z+ux*step*best; return walkOk(g,nx,nz,x,z)?{x:nx,z:nz}:null;
+}
 // Move the avatar by a velocity (squares/s) for dt seconds; returns how far it went ({dx, dz, d}).
 function moveAvatar(g,vx,vz,dt){
   const lp=g.logicalPos||g.root.position; let x=lp.x, z=lp.z;
   const n=Math.max(1,Math.ceil(Math.hypot(vx,vz)*dt/.08)), sx=vx*dt/n, sz=vz*dt/n;
-  for(let i=0;i<n;i++){ if(sx && walkOk(g,x+sx,z,x,z)) x+=sx; if(sz && walkOk(g,x,z+sz,x,z)) z+=sz; }
+  for(let i=0;i<n;i++){
+    const x0=x, z0=z; if(sx && walkOk(g,x+sx,z,x,z)) x+=sx; if(sz && walkOk(g,x,z+sz,x,z)) z+=sz;
+    const l=Math.hypot(sx,sz); if(l && ((x-x0)*sx+(z-z0)*sz)/l<l*.3){ const r=roundIt(g,x,z,sx/l,sz/l,l); if(r){ x=r.x; z=r.z; } }
+  }
   const dx=x-lp.x, dz=z-lp.z, moved={dx,dz,d:Math.hypot(dx,dz)};
   if(!moved.d){
     // a locked door ahead opens if you carry its key (locks.js); asked once a second
@@ -6792,8 +6809,8 @@ function updateBubbles(dt){
     // the history card lists these lines too, in their place
     // in the card, or its speaker hidden (indoors under a building shell, in the fog of war): not shown
     const inCard=HIST.who?.root===b.node && !b.thought, gone=b.node?.isEnabled && !b.node.isEnabled(); b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
-    // (a speaker in view near the edge: the whole bubble stays on the page)
-    const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=0&&p.x<=vw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
+    // (a speaker in view or just out of it: the whole bubble stays on the page, or is off it altogether)
+    const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=-hw&&p.x<=vw+hw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
     const bh=b.div.offsetHeight, y0=p.y-42-up, min=(low.get(b.node)??topPad)+bh, by=p.y>=0&&p.y<=window.innerHeight&&y0<min ? (low.set(b.node,min+6),min) : y0;
     b.div.style.left=bx+'px'; b.div.style.top=by+'px';
     stack.set(b.node,up+b.div.offsetHeight+6);
