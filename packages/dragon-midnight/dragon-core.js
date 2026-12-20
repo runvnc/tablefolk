@@ -151,8 +151,14 @@ export const PATIENCE = n => n === 1 ? 1 : 4;
 export function answer(text, { name = false } = {}) {
   const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9?' ]+/g, ' ') + ' ';
   if (/\bmar[iy]gold\b/.test(t)) return 'name';
+  // "I lost it, somebody took it" tells him nothing: only a name or a place does
+  const dunno = /\b(idk|dunno|(don'?t|do not|didn'?t) (even |really )?(know|have)|no (idea|clue)|(somebody|someone) (else )?(took|stole|must|has|moved)|i('ve)? lost it|(isn'?t|not) here)\b/.test(t) && !/\b(farthing|merchant|crate|back room|tent|bell tower|forge|coals|by the fire)\b/.test(t);
+  if (dunno) return /\b(please|sorry|mercy|spare)\b/.test(t) ? 'plea' : 'deny';
   if (/\b(farthing|merchant|thief|stole|took it|he has it|crate|back room|tent|bell tower|behind)\b/.test(t)) return 'tell';
-  if (/\b(here|in the (forge|fire|coals)|by the fire|take it|this is yours|your egg|i have it|i've got it|your (child|baby|little one)|brought)\b/.test(t)) return 'here';
+  const leave = /\b(get|go|stay|keep|far|away|out) (away |out )?(of |from )?here\b/.test(t), asks = /^ (but |so |um |uh |hey |sorry )*(what|who|why|where|how)\b/.test(t);
+  if (/\b(don'?t|not|stop) (burn|hurt|touch|eat|smash)\w* (the |our |his |my )?(forge|smithy|inn|village|chimney|houses?|home|us|me)\b/.test(t) && !/\b(here|egg|child|baby|little one|safe|warm)\b/.test(t)) return 'plea';
+  if (!leave && !asks && (/\b(here|take it|this is yours|your egg|i have it|i've got it|your (child|baby|little one)|brought|at my feet|beside me|next to me|in my (arms|hands))\b/.test(t)
+    || /\b(hearth|fireplace|furnace|chimney|forge|smithy|coals|by (the|our|my|this) (\w+ )?fire|in(side)? (the|our|my|this) (\w+ )?fire|(safe|warm)\w* (in|by|beside|at|near))\b/.test(t))) return 'here';
   if (/\b(please|sorry|mercy|spare|don'?t (burn|hurt|kill|eat))\b/.test(t)) return 'plea';
   if (/\b(kill|die|fight|leave or|get out|go away|beast|monster|stab)\b/.test(t)) return 'threat';
   if (/\?|\bwho\b|\bwhat\b|\bwhy\b/.test(t)) return 'question';
