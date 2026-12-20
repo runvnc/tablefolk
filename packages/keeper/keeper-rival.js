@@ -1,4 +1,4 @@
-// Switched off for now: window.tablefolkRivalOn = true or ?rival=1 turns her on, for work on her.
+// ?rival=0 or window.tablefolkRivalOn = false leaves her out.
 // keeper-rival.js: Hester Crabbe in the game (design/apprentice-rival.md; her head is rival-core.js). She leads every visit of the term.
 // Code keeps the record of what she saw and was told; between visits a plan is made in the background (by the model where
 // tablefolkAgency.acting() is 'strong', else by code, with the model only wording her lines), checked, and carried out here:
@@ -15,7 +15,7 @@ export function createRival(G) {
   const clear = () => { seq++; S = fresh(); live = null; plan0 = false; retryAt = 0; tries = 0; queue = []; busy = false; card?.remove(); card = null; gone(); };
   const gone = () => { for (const m of meshes) try { m.dispose(); } catch {} meshes = []; };
   const pick = a => a[Math.floor(Math.random() * a.length)], cut = (k, v) => { S.log.push({ k, v }); while (S.log.length > 60) S.log.shift(); };
-  const enabled = () => W.tablefolkRivalOn === true || /[?&]rival=1\b/.test(location.search);
+  const enabled = () => W.tablefolkRivalOn !== false && !/[?&]rival=0\b/.test(location.search);
   const her = () => api.state.characters.find(g => g.id === HESTER.id && !g.defeated && g._threat);
   const staffNow = () => { const m = new Map(); for (const r of S.history) for (const s of r.staff) if (R.get(s.id)) m.set(s.id, s); return [...m.values()]; };
   const world = () => ({ staff: staffNow(), portal: !!portalOpen() }), strong = () => acting() === 'strong' && brainUsable();
@@ -121,12 +121,12 @@ export function createRival(G) {
     return { x: Math.round(posOf(g).x), z: Math.round(posOf(g).z), act() { live.r.freed.push(id); prisoners().delete(id); try { despawn(g); } catch {} narrate(`${niceName(id)} is let out of the lost property office, and runs for it.`); toast(`${niceName(id)} has been let out!`, 'warn'); } };
   }
   // struck down. She gets away, until her third return
-  function fell(h) {
-    if (!live) return false; live.r.fell.push(h.id); if (h.id !== HESTER.id) return false;
+  function fell(h, by) {
+    if (!live) return false; live.r.fell.push(h.id); { const w = String(by?.id || by || '').toLowerCase().replace(/ /g, '_'), s = creatures().find(o => o.id === w); if (s) ((live.r.struck ||= {})[s.id] ||= []).push(h.id); } if (h.id !== HESTER.id) return false;
     if (S.led > RETURNS) { S.caught = true; cut('caught', 'visit ' + S.led); setTimeout(() => learnHer(HESTER.id), 3500); setTimeout(() => toast('📓 You have caught Hester Crabbe, notebook and all.', 'success'), 2500); return false; }
     const quick = live.plan && strong() && !live.done.has('say:beaten'); if (!quick) speakNow(h, 'beaten');
-    else { live.done.add('say:beaten'); let said = false; const l = live, go = t => { if (said) return; said = true; speakNow(h, 'beaten', t, l); }; now(`You have just been struck down, and are about to slip away. ${l.r.fooled.length ? `You were tricked today: ${l.r.fooled.map(f => f.text).join(' ')}` : ''}`, 'beaten').then(go); setTimeout(go, 1800); }
-    setTimeout(() => { try { despawn(h); } catch {} narrate('Hester Crabbe is not where she fell. There is a gap under the gate, and one sensible shoe.'); }, quick ? 5000 : 2600); return true;
+    else { live.done.add('say:beaten'); let said = false; const l = live, go = t => { if (said) return; said = true; speakNow(h, 'beaten', t, l); }; now(`You have just been struck down, and are about to slip away. ${l.r.fooled.length ? `You were tricked today: ${l.r.fooled.map(f => f.text).join(' ')}` : ''}`, 'beaten').then(go); setTimeout(go, 2500); }
+    setTimeout(() => { try { despawn(h); } catch {} narrate('Hester Crabbe is not where she fell. There is a gap under the gate, and one sensible shoe.'); }, quick ? 5600 : 2600); return true;
   }
   function speakNow(h, event, fresh = '', l = live) { const own = fresh || fits(event, l), text = own || pick(LINES[event]); l.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: fresh ? 'model, then and there' : own ? l.plan.linesBy || 'model' : 'code', untrue: l.plan ? honest(text, l.plan, event) : '' }); }
   function over() {

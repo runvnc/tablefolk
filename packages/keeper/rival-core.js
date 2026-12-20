@@ -32,9 +32,10 @@ export function facts(history = []) {
   for (const r of history.slice(-3)) {
     const v = r.visit, at = `Visit ${v}: `;
     add(v, 'came.' + r.route, `${at}you came by ${ROUTES[r.route] || r.route}${r.party ? ` with ${r.party}` : ''}, and were driven off.`);
-    if (r.traps?.length) add(v, 'traps', `${at}${list(r.traps.map(niceName))} trod on ${r.traps.length > 1 ? 'spike traps' : 'a spike trap'} on the way in.`); else if (r.planked) add(v, 'traps', `${at}your planks covered ${r.planked} trap${r.planked > 1 ? 's' : ''}.`); else add(v, 'traps.none', `${at}nobody trod on a trap.`);
+    if (r.traps?.length) add(v, 'traps', `${at}${list([...new Set(r.traps)].map(x => x === HESTER.id ? 'you' : niceName(x)))} trod on ${r.traps.length > 1 ? 'spike traps' : 'a spike trap'} on the way in.`); else if (r.planked) add(v, 'traps', `${at}your planks covered ${r.planked} trap${r.planked > 1 ? 's' : ''}.`); else add(v, 'traps.none', `${at}nobody trod on a trap.`);
     if (r.buckets) add(v, 'water', `${at}the apprentice threw ${r.buckets} bucket${r.buckets > 1 ? 's' : ''} of cold water.`); else add(v, 'water.none', `${at}no cold water was thrown.`);
     if (r.right) add(v, 'talk', `${at}your party was fooled ${r.right === 1 ? 'once' : r.right + ' times'} in the middle of its own nonsense.`);
+    for (const [id, down] of Object.entries(r.struck || {})) { const s = (r.staff || []).find(s => s.id === id); add(v, 'struck.' + id, `${at}${niceName(id)}${s ? ` the ${s.kind}` : ''} struck down ${list(down.map(d => d === HESTER.id ? 'you' : niceName(d)))}.`); }
     if (r.caught?.length) add(v, 'caught', `${at}${list(r.caught.map(niceName))} ${r.caught.length > 1 ? 'were' : 'was'} put on the shelf in the lost property office.`);
     if (r.portal?.near) add(v, r.portal.staff >= 2 || r.portal.trap ? 'portal.guarded' : 'portal.open', r.portal.trap ? `${at}there was a trap by the portal.` : r.portal.staff >= 2 ? `${at}${r.portal.staff} of the staff stood by the portal.` : `${at}you passed the portal, the back door, and ${r.portal.staff ? 'only one of the staff was near it' : 'nobody was guarding it'}.`);
     for (const s of r.staff || []) if (s.happy < 50) add(v, 'sad.' + s.id, `${at}${niceName(s.id)} the ${s.kind} looked unhappy at work.`); else if (s.happy >= 75) add(v, 'happy.' + s.id, `${at}${niceName(s.id)} the ${s.kind} looked happy at work.`);
