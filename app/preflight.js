@@ -231,6 +231,10 @@
         const late = {}, ask = () => Promise.race([navigator.gpu.requestAdapter(), new Promise(r => setTimeout(() => r(late), 12000))]);
         adapter = await ask();
         if (adapter === late) adapter = await ask();
+        // no adapter: while the browser's graphics process is starting (or starting again after a crash) there is none for a
+        // second or two, and a good card was told "this browser cannot run Tablefolk" (a rented box, 2026-12-20): ask again
+        let again = 0; try { again = sessionStorage.getItem('tablefolk_webgpu_retried') ? 9 : 4; } catch { again = 4; }
+        for (; !adapter && again > 0; again--) { await new Promise(r => setTimeout(r, 900)); adapter = await ask(); }
         if (adapter === late) {
           showCompatibility('The graphics system is not answering.', 'This usually clears when you close the browser completely and open it again. If it keeps happening, restart the computer or update the graphics driver.', 'The world cannot be drawn just now.');
           return;
