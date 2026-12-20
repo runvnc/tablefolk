@@ -20,6 +20,7 @@
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 import { isOrder, forbids, parseOrder, readOrder as readWords, sortPrompt, parseSort, nearIn, kindIn, planNear as planOrder, bedsIn, ANYWHERE } from './keeper-plan.js';
 import { readLine, agrees } from './keeper-ask.js';
+import { createVisits, VISIT } from './keeper-visits.js';
 import { createTalk } from './keeper-talk.js';
 import { createCamera } from './keeper-camera.js';
 import { spoken, ROOM_LABEL, PLACE_LABEL, placeName, roomKindOf, readFreedom } from './keeper-words.js';
@@ -906,6 +907,8 @@ export default function (api) {
     for (const b of stripB.values()) b._seen = false;
     const raid = on ? heroes() : [], p = on ? R.pending() : null, gold = Math.floor(api.resource('gold') || 0);
     if (raid.length) {
+      visits.buttons().forEach((t, i) => stripButton('t:' + i, 'trick', `${esc(t)}${i ? '' : ` <small>${visits.left()}</small>`}`, () => { visits.answer(i); strip(); }, false, 'They cannot be hit until this ends: choose'));
+      { const b = visits.buckles(); if (b) stripButton('buckles', 'trick', `🗡 Go for the buckles! <small>${b.left}</small>`, () => { visits.buckle(); strip(); }, !b.ready, 'His armour is on back to front: a piece comes off each time'); }
       const bar = g => { const h = W.tablefolkCombat?.hpOf?.(g) || { hp: hpOf(g), max: maxHpOf(g) }; return `<span class="kB"><i style="width:${Math.max(0, Math.min(100, 100 * h.hp / Math.max(1, h.max))).toFixed(0)}%"></i></span>`; };
       const at = g => ({ who: g, x: Math.round(posOf(g).x), z: Math.round(posOf(g).z) });
       if (mentor.unlocked('slap')) for (const h of raid) stripButton('h:' + h.id, 'foe', `🪣 ${esc(called(h))}${bar(h)}`, () => W.tablefolkPowers?.use?.('slap', at(h)), false, 'Cold water: they gasp, and miss their next blow');
@@ -979,8 +982,13 @@ export default function (api) {
   // ---------------------------------------------------------------- heroes
   // close in on a foe and strike (both sides: the core's fighters wait for a line of sight a tunnel's corner hides)
   const lastBlow = new Map();
+  // what a party gets up to in the fight, and the player's two buttons for it (keeper-visits.js)
+  const hpNow = g => { const h = W.tablefolkCombat?.hpOf?.(g) || { hp: hpOf(g), max: maxHpOf(g) }; return { hp: h.hp, max: Math.max(1, h.max) }; };
+  const visits = createVisits({ heroes: () => heroes(), hp: hpNow, engaged: h => creatures().concat(kobolds()).some(o => !o.defeated && !held.includes(o) && dist(posOf(o), posOf(h)) < 2.2),
+    hurt: (g, n, how) => { try { api.combat.hurt(g, n, null, how); } catch {} }, heal: (g, n) => { try { api.combat.heal(g, n); } catch {} }, daze: (g, ms) => lastBlow.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)),
+    say: (g, t) => api.say(g, t, true), toast: (t, k) => toast(t, k), narrate: t => narrate(t), badge: (g, t) => badge(g, t), sound: (id, g) => { try { api.sound(id, g); } catch {} }, speed: () => W.tablefolkModes?.speed || 1, paused: () => !!W.tablefolkModes?.paused, knowsLord: () => !!api.flag('keeper_lordWeak'), called });
   async function closeAndStrike(g, foe, walk) {
-    const p = posOf(foe);
+    const p = posOf(foe); if (visits.active() && dist(posOf(g), p) < 2.4) { if (g._threat || visits.blocks(foe)) { if (!g._threat && Math.random() < .25) badge(g, 'no use!'); return 900; } }   // (their nonsense, keeper-visits.js: no blow lands, either way, until it ends)
     if (dist(posOf(g), p) > 1.45) {
       if (!g.turnMove) { const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dz]) => ({ x: Math.round(p.x) + dx, z: Math.round(p.z) + dz })).filter(q => !isRock(q.x, q.z) && W.cellPassable?.(q.x, q.z) && !W.occupantAt?.(q.x, q.z, g)).sort((a, b) => dist(a, posOf(g)) - dist(b, posOf(g)));
         // (the nearest square beside it may have no way in: the next one, or it stood there for the rest of the fight)
@@ -1359,7 +1367,7 @@ export default function (api) {
     const p = posOf(g); api.sound('keeper_splash', g);
     for (const o of api.state.characters.filter(o => !o.defeated && !held.includes(o) && !captive(o) && (o === g || dist(posOf(o), p) < 1.6))) {
       const main = o === g, kind = g._threat || frozen.has(o.id); clip(o, 'hit'); frozen.delete(o.id);   // (kind: meant for a hero, or to wake them from the whistle: nobody holds it against you)
-      if (o._threat) { lastBlow.set(o.id, performance.now() + 2500); badge(o, 'gasps!'); continue; }   // (its next blow comes later)
+      if (o._threat) { visits.soaked(); lastBlow.set(o.id, performance.now() + 2500); badge(o, 'gasps!'); continue; }   // (its next blow comes later)
       if (jobs.slapped(o)) continue;
       badge(o, main ? 'soaked!' : 'splashed'); jobs.slap(o); slapped.set(o.id, gm() + (main ? 60 : 30));
       if (R.get(o.id) && !kind) { R.adjust(o.id, main ? R.rules.slap : Math.round(R.rules.slap / 2), 'soaked with cold water'); if (main && Math.random() < .5) grumble(o, 'slap'); }
@@ -2032,7 +2040,8 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     const now = performance.now(), dt = Math.min(2, (now - comingAt) / 1000); comingAt = now; if (!comingRaid) return;
     if (W.tablefolkModes?.paused || !W.tablefolkLive?.on && W.tablefolkLive) return;
     comingRaid.left -= dt; if (comingRaid.left > 0) return;
-    const s = comingRaid.spec; comingRaid = null; W.tablefolkThreats?.now?.('heroes', s);
+    const s = comingRaid.spec; comingRaid = null; const back = s.round; W.tablefolkThreats?.now?.('heroes', s);
+    if (back) setTimeout(() => { if (on && heroes().length) { W.tablefolkThreats?.now?.('heroes', back); toast('⚠ ' + back.announce, 'warn'); } }, 5000 / (W.tablefolkModes?.speed || 1));
     spawning = performance.now();
   }
   let spawning = -1e9;
@@ -2049,10 +2058,12 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     raid: spec => {
       scaleRaid(); spec = { sound: 'keeper_hero', ...spec };
       // a visit of the term: as many as the staff can be expected to see off, a little stronger every time
-      if (+spec.grow) { const q = heroParty({ day: +spec.grow, creatures: R.list().filter(c => !c.leaving).map(c => ({ kind: c.kind, level: c.level })) }); let n = Math.min(+spec.max || 6, q.heroes.length); if (api.flag('keeper_stayedHome') && n > 1) { n--; api.flag('keeper_stayedHome', false); spec.warning = (spec.warning || '') + ' (One of them stayed at home. You were kind to a friend of theirs.)'; } spec.count = n; spec.hp = q.hp + 4; spec.who = q.heroes.map(h => h.kind); }
+      if (+spec.grow) { const q = heroParty({ day: +spec.grow, creatures: R.list().filter(c => !c.leaving).map(c => ({ kind: c.kind, level: c.level })) }); let n = Math.min(+spec.max || 6, q.heroes.length); if (api.flag('keeper_stayedHome') && n > 1) { n--; api.flag('keeper_stayedHome', false); spec.warning = (spec.warning || '') + ' (One of them stayed at home. You were kind to a friend of theirs.)'; } spec.count = n; spec.hp = q.hp + 4; spec.who = q.heroes.map(h => h.kind); spec.hp = Math.round(spec.hp * VISIT.health);
+        // (from the second visit on one of them comes in by the back way, so that a guard at the gate is no answer to everything)
+        if (+spec.grow > 1 && spec.count > 1 && stats().portalOpen) { spec.count--; spec.round = { count: 1, who: [spec.who[spec.count]], hp: spec.hp, names: [(W.tablefolkThreats?.KINDS?.heroes?.names || [])[spec.count]].filter(Boolean), from: 'portal', announce: 'One of them has come round the back, by the portal, and is making for the furnace!' }; } }
       // (as strong as the staff can bear: 140 health was too much for three beginners, too little is no exam)
-      if (+spec.hpEach) spec.hp = Math.max(60, Math.min(+spec.hp || 1e9, creatures().filter(c => !c.defeated).length * +spec.hpEach));
-      if (spec.lord && !spec.title && api.flag('keeper_lordWeak')) { spec.hp = Math.ceil((+spec.hp || 12) / 2); spec.announce = (spec.announce || '') + ' You know his secret: his armour is on back to front.'; }
+      if (+spec.hpEach) spec.hp = Math.max(60, Math.min(+spec.hp || 1e9, creatures().filter(c => !c.defeated).length * +spec.hpEach) * VISIT.lordHealth);
+      if (spec.lord && !spec.title && api.flag('keeper_lordWeak')) spec.announce = (spec.announce || '') + ' You know his secret: his armour is on back to front. Go for the buckles!';
       // "warn": seconds to get ready in: the line at the top counts down, and the camera goes to where they come in
       const warn = +spec.warn || 0; slow('visitors are coming'); if (!warn) { W.tablefolkThreats?.now?.('heroes', spec); return; }
       const said = String(spec.warning || 'Heroes are on their way!'); comingRaid = { at: performance.now() + warn * 1000, left: warn, spec: { ...spec, warn: 0 } };
@@ -2212,7 +2223,7 @@ html.keeper-game #powerBar button{flex:0 0 auto;min-width:48px;padding:3px 4px;f
 html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:138px}html.keeper-game .scn-meta{display:none}html.keeper-game #chatAnswer{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
 html.keeper-game #chatDock .chat-send-row:not(.dev-only){display:flex;flex-wrap:wrap}html.keeper-game #chatDock #chatInput{order:-2;flex:1 1 60%;min-width:0;font-size:14px}html.keeper-game #chatDock #chatSend{order:-1;flex:0 0 62px}html.keeper-game #powerBar button .ic{font-size:17px}
 #kStrip{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;pointer-events:none}#kStrip:empty{display:none}#kStrip button{pointer-events:auto;width:auto;flex:0 0 auto;min-width:0;white-space:nowrap;min-height:0;padding:4px 10px;border-radius:9px;border:1px solid #8a6a3a;background:rgba(32,21,14,.94);color:#f3dca8;font:600 12.5px system-ui;cursor:pointer;box-shadow:0 2px 8px #0008}#kStrip button:disabled{cursor:default;opacity:.62}
-#kStrip .plot{max-width:min(420px,80vw);overflow:hidden;text-overflow:ellipsis;background:#3b2450;border-color:#b48ae0;color:#f0e2ff}#kStrip .pay{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px}#kStrip .late{background:#7a2c12;border-color:#ff9a6a}#kStrip .foe{border-color:#c0503a}#kStrip .ice{background:#1d5a78;border-color:#9fe0ff;color:#eaf8ff}
+#kStrip .plot{max-width:min(420px,80vw);overflow:hidden;text-overflow:ellipsis;background:#3b2450;border-color:#b48ae0;color:#f0e2ff}#kStrip .pay{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px}#kStrip .trick{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px;padding:7px 14px}#kStrip .late{background:#7a2c12;border-color:#ff9a6a}#kStrip .foe{border-color:#c0503a}#kStrip .ice{background:#1d5a78;border-color:#9fe0ff;color:#eaf8ff}
 #kStrip .kB{display:block;height:5px;margin-top:3px;border-radius:3px;background:#0008;overflow:hidden}#kStrip .kB i{display:block;height:100%;background:#69c85a}#kStrip .foe .kB i{background:#e0503a}
 .kHp{position:fixed;left:0;top:0;z-index:29;width:44px;height:6px;border-radius:4px;background:#1a0d0a;border:1px solid #0009;box-shadow:0 1px 3px #000a;pointer-events:none;overflow:hidden}.kHp i{display:block;height:100%;background:#69c85a;transition:width .25s}.kHp.foe i{background:#e0503a}
 #kEnd{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(8,4,3,.55)}#kEnd .kCard{width:min(520px,92vw);padding:22px 26px;border-radius:16px;border:1px solid #9a7a44;background:linear-gradient(160deg,#2c1c12,#150d09);color:#f1e2c0;text-align:center;box-shadow:0 12px 50px #000c;font:16px/1.5 Georgia,serif}
@@ -2248,7 +2259,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
     W.tablefolkModes?.setSpeed?.(1);
     document.documentElement.classList.add('keeper-game');
-    followUps.length = 0; promises.clear(); schemes.clear(); resetTally(); mentor.start(scn); markTool(true); jobs.start(scn.keeper?.adverts);
+    followUps.length = 0; visits.clear(); promises.clear(); schemes.clear(); resetTally(); mentor.start(scn); markTool(true); jobs.start(scn.keeper?.adverts);
     // the Headmaster's voice ready before his second line (a library voice: its sample read, and for ZONOS3-Mini its embedding)
     setTimeout(() => { try { W.tablefolkTTS?.prepare?.([mentor.voice()]); } catch {} }, 1500);
     bar();
@@ -2262,7 +2273,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   api.on('tablefolk-defeated', e => { try { onDefeated(e); } catch (err) { console.warn('[keeper] defeated', err); } });
   api.every(1500, () => { pauseButton(); try { if (on) goingTick(); } catch (e) { console.warn('[keeper] going', e); } });
   api.every(10000, () => { if (on) settle(); });
-  api.every(600, () => { try { trapTick(); if (on) { watchRaid(); whistleTick(); raidWatch(); strip(); } } catch (e) { console.warn('[keeper] raid', e); } });
+  api.every(600, () => { try { trapTick(); if (on) { watchRaid(); visits.tick(.6); whistleTick(); raidWatch(); strip(); } } catch (e) { console.warn('[keeper] raid', e); } });
   api.every(50, () => { if (on) try { fightBars(); drawPools(); } catch {} });
   api.every(2000, () => { if (on) impTick().catch(e => console.warn('[keeper] kobold', e)); });
   api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
