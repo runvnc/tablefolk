@@ -358,7 +358,7 @@ export function plan(intent, map) {
     const came = new Map(st.map(c => [K(c.x, c.z), null])), q = st.slice(); let end = null; const atHeart = c => c.x >= h.p.x0 - 2 && c.x <= h.p.x1 + 2 && c.z >= h.p.z0 - 2 && c.z <= h.p.z1 + 2;
     while (q.length && !end) { const c = q.shift(); if (atHeart(c)) { end = c; break; } for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = { x: c.x + ex, z: c.z + ez }, k = K(n.x, n.z); if (came.has(k) || !inB(n.x, n.z) || !open(n.x, n.z)) continue; came.set(k, c); q.push(n); } }
     let way = []; for (let c = end; c; c = came.get(K(c.x, c.z))) way.unshift(c); if (!way.length) way = [...came.keys()].map(k => ({ x: +k.split(',')[0], z: +k.split(',')[1] }));
-    const inside = c => c.x >= from.p.x0 && c.x <= from.p.x1 && c.z >= from.p.z0 && c.z <= from.p.z1, cells = way.filter(c => map.isFloor(c.x, c.z) && !inside(c) && !map.isTrap?.(c.x, c.z)).filter((c, i) => i % 2 === 1).slice(0, intent.n || 1);
+    const inside = c => c.x >= from.p.x0 && c.x <= from.p.x1 && c.z >= from.p.z0 && c.z <= from.p.z1, cells = way.filter(c => map.isFloor(c.x, c.z) && !inside(c) && !map.isTrap?.(c.x, c.z)).filter((c, i, all) => all.length < 3 || i % 2 === 1).slice(0, intent.n || 1);
     if (!cells.length) return { dig: [], room: null, error: `there is no open floor by the ${near} to put a trap on` };
     return { dig: [], room: null, trap: cells, text: `${cells.length > 1 ? cells.length + ' traps' : 'a trap'} by the ${placeName(from.p.id, from.p.kind)}, on the way to the furnace` };
   }
