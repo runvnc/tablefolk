@@ -19,6 +19,7 @@
 // "portal" and "hero_gate"; the grid's outer ring cannot be dug.
 import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady, RAID } from './keeper-core.js';
 import { isOrder, forbids, parseOrder, readOrder as readWords, sortPrompt, parseSort, nearIn, kindIn, planNear as planOrder, bedsIn, ANYWHERE } from './keeper-plan.js';
+import { readLine, agrees } from './keeper-ask.js';
 import { createTalk } from './keeper-talk.js';
 import { createCamera } from './keeper-camera.js';
 import { spoken, ROOM_LABEL, PLACE_LABEL, placeName, roomKindOf, readFreedom } from './keeper-words.js';
@@ -1484,6 +1485,10 @@ export default function (api) {
       isRock, isVein: (x, z) => veins.has(key(x, z)), isEdge: (x, z) => edge.has(key(x, z)) || x <= x0 || x >= x1 || z <= z0 || z >= z1,
       // (a square to dig from must be one a kobold can stand on: not the heart's crystals or a torch stand)
       isOpen: (x, z) => ours.has(key(x, z)) && !!W.cellPassable?.(x, z),
+      // (squares marked for a room, or waiting for their rock to go, are spoken for: a library asked for right after a dormitory was
+      // put on the dormitory's own squares, and never built, 2026-12-20)
+      reserved: (x, z, kind) => (W.tablefolkDesignate?.list() || []).some(d => d.status === 'open' && ROOM[d.kind] && d.kind !== kind && d.cells.some(c => c.x === x && c.z === z)) || followUps.some(f => f.room.kind !== kind && f.room.cells.some(c => c.x === x && c.z === z)),
+      isTrap: (x, z) => traps.some(t => t.x === x && t.z === z) || (W.tablefolkDesignate?.list() || []).some(d => d.status === 'open' && d.kind === 'trap' && d.cells.some(c => c.x === x && c.z === z)),
       isFloor: (x, z) => ours.has(key(x, z)) && !roomOf(x, z) && !fixed(x, z) && !!W.cellPassable?.(x, z),
     };
   }
@@ -1491,8 +1496,9 @@ export default function (api) {
   const wordsOf = text => readWords(text, { places: planMap().places });
   // code reads the words; what it is not sure of a model sorts, and then the kobold asks before anything is marked
   // -> { work, sure, intent, why, said, by } (work false: it was talk)
+  const lineOf = text => readLine(text, { places: planMap().places });
   async function readOrder(text) {
-    const pl = planMap().places, r = readWords(text, { places: pl });
+    const pl = planMap().places, l = readLine(text, { places: pl }), r = l.orders.length ? l.orders[0] : { work: false, intent: null, sure: false, why: '' };
     if (!r.work || r.sure || !brainUsable()) return { ...r, by: 'code' };
     try {
       W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: 'player', kind: 'order' } }));
@@ -1527,6 +1533,8 @@ export default function (api) {
     if (intent.act === 'cannot') return { error: intent.say.replace(/^\w/, c => c.toUpperCase()), joke: true };
     if (intent.act === 'room' && !ROOM[intent.kind]) return { error: `this dungeon has no ${intent.kind} room to build` };
     if (intent.act === 'room' && !mentor.unlocked(intent.kind)) return { error: `the Headmaster has not taught you the ${ROOM[intent.kind]?.label || intent.kind} yet` };
+    if (intent.act === 'trap' && !mentor.unlocked('trap')) return { error: 'the Headmaster has not taught you traps yet' };
+    if (intent.act === 'trap' && !R.traps() && !roomsOf('workshop').length) return { error: 'traps are made in a workshop, and we have none', needs: 'workshop' };
     if (intent.act !== 'room' && !mentor.unlocked('dig')) return { error: 'the Headmaster has not taught you digging yet' };
     const r = planOrder(intent, planMap()); if (r.error) return r;
     return { ...r, cost: r.room ? (COST[r.room.kind] || 0) * r.room.cells.length : 0 };
@@ -1537,6 +1545,7 @@ export default function (api) {
     const r = planned(intent); if (r.error) return { ...r, intent, by };
     const D = W.tablefolkDesignate, made = [];
     const same = r.dig.length && already('dig', r.dig); if (same) return { ...r, again: true, intent, by, made: [same] };
+    if (r.trap) made.push(D.add({ kind: 'trap', cells: r.trap, priority: 5, by: 'player', text: r.text }));
     if (r.dig.length) made.push(D.add({ kind: 'dig', cells: r.dig, priority: 4, by: 'player', text: r.room ? `dig out the ${ROOM[r.room.kind].label}` : r.text }));
     if (r.room) {
       const dup = !made.length && already(r.room.kind, r.room.cells);
@@ -1544,12 +1553,13 @@ export default function (api) {
       if (made.length) followUps.push({ dig: made[0].id, room: r.room, text: r.text });
       else made.push(D.add({ kind: r.room.kind, cells: r.room.cells, priority: 4, by: 'player', text: r.text }));
     }
-    const rec = { ids: made.map(d => d.id), kind: r.room?.kind || 'dig', cells: (r.room ? r.room.cells : r.dig).slice(), text: r.text, who, at: performance.now() };
+    const rec = { ids: made.map(d => d.id), kind: r.room?.kind || (r.trap ? 'trap' : 'dig'), cells: (r.room ? r.room.cells : r.trap || r.dig).slice(), text: r.text, who, at: performance.now() };
     orders.push(rec); if (orders.length > 8) orders.shift();
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'order', text, intent, by, made: rec.ids } }));
     return { ...r, intent, by, made, rec };
   }
   async function order(text) {
+    const many = lineOf(text).orders.filter(o => o.sure && o.intent); if (many.length > 1) { const all = many.map(o => carryOut(o.intent, text)), ok = all.filter(q => !q.error); return ok.length ? { ...ok[0], text: ok.map(q => q.text).join('; ') + (ok.length < all.length ? ` (not: ${all.filter(q => q.error).map(q => q.error).join('; ')})` : ''), made: ok.flatMap(q => q.made || []) } : all[0]; }
     const r = await readOrder(text);
     if (!r.intent || !r.sure) return { error: questionBack(r).text, intent: r.intent, by: r.by, unsure: true };
     const p = planned(r.intent); if (p.instead) return { error: `${p.instead}. What fits is ${p.text}`, intent: r.intent, by: r.by };
@@ -1587,12 +1597,15 @@ export default function (api) {
   function followUp() {
     const D = W.tablefolkDesignate; if (!D) return;
     for (let i = followUps.length - 1; i >= 0; i--) {
-      const f = followUps[i], d = D.list().find(x => x.id === f.dig);
-      if (d && d.status === 'open' && f.room.cells.some(c => isRock(c.x, c.z))) continue;
+      const f = followUps[i], d = D.list().find(x => x.id === f.dig), left = f.room.cells.filter(c => isRock(c.x, c.z));
+      if (d && d.status === 'open' && left.length) continue;
+      if (d?.status === 'cancelled' && left.length) { followUps.splice(i, 1); continue; }   // the digging was called off: no room on the part that was dug
+      // (the mark was lost with a reload, or given up in a fight: the rest of the rock is marked again, not the room forgotten)
+      if (left.length && (f.again = (f.again || 0) + 1) <= 5) { try { f.dig = D.add({ kind: 'dig', cells: left, priority: 4, by: 'player', text: `dig out the ${ROOM[f.room.kind].label}` }).id; const o = orders.find(o => o.kind === f.room.kind && o.cells.length === f.room.cells.length && o.cells.every((c, j) => c.x === f.room.cells[j].x && c.z === f.room.cells[j].z)); if (o) o.ids.push(f.dig); continue; } catch (e) { console.warn('[keeper] digging again', e); } }
       followUps.splice(i, 1);
-      if ((!d || d.status === 'cancelled') && f.room.cells.some(c => isRock(c.x, c.z))) continue;   // the digging was called off: no room on the part that was dug
       const cells = f.room.cells.filter(c => !isRock(c.x, c.z) && !roomOf(c.x, c.z));
-      if (cells.length) try { D.add({ kind: f.room.kind, cells, priority: 4, by: 'player', text: f.text }); } catch (e) { console.warn('[keeper] follow-up', e); }
+      let ok = false; if (cells.length) try { ok = !!D.add({ kind: f.room.kind, cells, priority: 4, by: 'player', text: f.text }); } catch (e) { console.warn('[keeper] follow-up', e); }
+      if (!ok || cells.length < f.room.cells.length) narrate(`The kobolds cannot ${ok ? `get at all of the ${ROOM[f.room.kind].label}: ${cells.length} of ${f.room.cells.length} squares are left for it` : `build the ${ROOM[f.room.kind].label} where it was marked`}. Mark it somewhere else, or tell a kobold.`);
     }
   }
   const ORDER_OK = ['Right away, boss: {t}.', 'Yes, boss. {T}: marked, and we are on it.', 'Marked: {t}. Picks out, lads!', 'As you say, boss: {t}.'];
@@ -1753,8 +1766,48 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (want?.act === 'gold' && want.side) { const p = planOrder(want, planMap()).dig || [], v = p.filter(c => veins.has(key(c.x, c.z))); if (v.length && !v.some(c => r.dig.some(q => q.x === c.x && q.z === c.z))) return true; }
     return want?.act === 'room' && r.room?.kind !== want.kind;
   }
+  // ---- the rule (2026-12-20, after a third player's first four minutes): a kobold sounds like a yes only when there is a mark. A line
+  // that may be an order and was not understood is answered with that, and the likeliest work as one click: what its nouns
+  // say, else what the Headmaster's question asks for
+  function lessonWork() {
+    const l = mentor.lesson?.(); if (!l) return null;
+    const kind = (String(l.done || '').match(/\brooms\.(\w+)/) || [])[1], i = l.id === 'gold' ? { act: 'gold', near: 'heart', side: 'e' } : l.id === 'portal' ? { act: 'tunnel', to: 'portal' } : kind && ROOM[kind] && !followUps.some(f => f.room.kind === kind) ? { act: 'room', kind, w: 3, h: 3, near: places().some(p => p.kind === 'cavern') ? 'cavern' : null, side: null } : null;
+    if (!i) return null; for (const q of [i, { ...i, side: null }, { ...i, near: i.act === 'room' ? null : i.near, side: null }]) { const p = planned(q); if (!p.error) return (p.room ? already(p.room.kind, p.room.cells) : p.dig.length && already('dig', p.dig)) ? null : p.intent || q; }
+    return null;
+  }
+  const said1 = t => t.replace(/ \(\d+ squares?\)$/, '');
+  function offer(g, text, likely, lead = 'I have not marked anything yet, boss: I was not sure what you meant.') {
+    const p = likely && planned(likely), not = p?.error && /^the Headmaster/.test(p.error) ? `Not yet, boss: ${p.error}.` : p?.needs ? `Can't yet, boss: ${p.error}.` : '', i = p && !p.error ? likely : p?.needs && !planned({ act: 'room', kind: p.needs, w: 3, h: 3 }).error ? { act: 'room', kind: p.needs, w: 3, h: 3, near: null, side: null } : lessonWork();
+    if (!i) { tell(g, not || (p?.error ? `Can't, boss: ${p.error}.` : `${lead} ${OWN_UP}`)); return { error: 'not understood', asked: true }; }
+    return propose(g, text, i, 'code', '', not || lead);
+  }
+  // "what are you waiting for?", "how is that library coming along?": how the work stands, from the marks themselves
+  function standing(g, text, kind) {
+    const p = pending.get(g.id); if (p?.intent && (!kind || kind === p.intent.kind)) return propose(g, p.text, p.intent, p.by, '', 'For your word, boss.');
+    const D = W.tablefolkDesignate, open = (D?.list() || []).filter(d => d.status === 'open' && d.by === 'player' && (!kind || d.kind === kind)), f = followUps.filter(q => !kind || q.room.kind === kind).at(-1), d = f ? D.list().find(q => q.id === f.dig) : open.at(-1), gold = Math.floor(api.resource('gold'));
+    if (!d) {
+      if (kind && roomsOf(kind).length) { const t = `The ${ROOM[kind].label} is done, boss: ${roomsOf(kind).reduce((n, q) => n + q.cells.length, 0)} squares of it.`; tell(g, t); return { talk: true, line: t }; }
+      return offer(g, text, kind ? { act: 'room', kind, w: 3, h: 3, near: null, side: null } : lastMiss.get(g.id) || null, kind ? `Nobody has marked a ${ROOM[kind]?.label || kind}, boss.` : orders.length ? 'All that you marked is done, boss.' : 'There is nothing marked for us yet, boss.');
+    }
+    const n = d.cells.length, done = d.cells.filter(c => c.st === 'done').length, stuck = d.cells.filter(c => c.st === 'blocked').length, at = d.cells.filter(c => c.st === 'claimed').length, cost = COST[d.kind] || 0, label = f ? `the ${ROOM[f.room.kind].label}` : d.kind === 'dig' ? 'the digging' : d.kind === 'trap' ? 'the trap' : `the ${ROOM[d.kind]?.label || d.kind}`;
+    const t = (d.kind === 'trap' && !R.traps() ? `For the workshop, boss: it has no trap ready. ${label.replace(/^t/, 'T')} goes down as soon as one is made.` : d.kind === 'dig' ? `${f ? `For ${label} we have rock to clear first, boss` : 'We are digging, boss'}: ${done} of ${n} squares done.` : cost && gold < cost ? `For gold, boss. ${label.replace(/^t/, 'T')} has ${done} of ${n} squares, and the next costs ${cost}.` : `${label.replace(/^t/, 'T')} has ${done} of ${n} squares, boss.`) + (stuck ? ` We cannot get at ${stuck} of them: is there a way in?` : !at && d.kind !== 'trap' && !(cost && gold < cost) ? ' Nobody is on it just now; I am going.' : '');
+    if (!at && !stuck) { try { D.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {} }
+    tell(g, t); return { talk: true, line: t };
+  }
+  const lastMiss = new Map();   // kobold id -> the likeliest work of the last line it did not understand
+  // two things in one line: each is done, or said why not
+  function doMany(g, text, list) {
+    const done = [], not = []; for (const o of list) { const p = planned(o.intent), r = p.error ? p : carryOut(p.instead ? p.intent : o.intent, text, 'code', g.id); (r.error ? not : done).push(r); }
+    try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
+    const cost = done.reduce((n, r) => n + (r.again ? 0 : r.cost || 0), 0), recs = done.map(r => r.rec).filter(Boolean);
+    tell(g, (done.length ? `${done.length > 1 ? `${['', '', 'Two', 'Three', 'Four'][done.length]} things, boss, all marked` : 'Marked, boss'}: ${done.map(r => r.text).join('; and ')}.${cost ? ` ${cost} gold in all, paid as we claim it.` : ''}` : '') + not.map(r => ` ${done.length ? 'But ' : "Can't, boss: "}${r.error}.`).join(''), recs.length ? [{ label: '↩ Take it back', run: () => { const t = recs.map(takeBack).reduce((n, q) => n + (q?.gold || 0), 0); tell(g, `Undone, boss, all of it${t ? `, and ${t} gold is back` : ''}.`); } }] : null);
+    return { ...(done[0] || not[0]), made: done.flatMap(r => r.made || []), many: done.length };
+  }
   async function orderFrom(g, text) {
-    badge(g, '…'); pending.delete(g.id);
+    badge(g, '…'); const line = lineOf(text);
+    if (line.nag) return standing(g, text, line.nag.kind);
+    pending.delete(g.id); if (!line.orders.some(o => o.sure) && line.maybe) lastMiss.set(g.id, line.likely); else lastMiss.delete(g.id);
+    { const sure = line.orders.filter(o => o.sure && o.intent); if (sure.length > 1) return doMany(g, text, sure); if (sure[0]?.intent.act === 'trap') return doOrder(g, text, sure[0].intent, 'code'); }
     if (brainReads()) {
       const r = await modelOrder(g, text).catch(e => { console.warn('[keeper] model order', e); return null; });
       const empty = misread(r, text);
@@ -1766,7 +1819,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
           if (done) { try { D2().board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {} }
         } else if (r.asked) reply = `Where, boss? ${(r.why || 'I can find no rock for that').replace(/^./, c => c.toUpperCase())}.`;   // (it meant to work, and nothing came of it: no promise)
         // (no work given: no yes either, whatever the model wrote)
-        if (!done && PROMISES.test(reply || '') && !/\?/.test(reply)) reply = questionBack(wordsOf(text)).text;
+        if (!done && (agrees(reply, text) || PROMISES.test(reply || '')) && !/\?/.test(reply)) return offer(g, text, line.likely);
         tell(g, reply || (done ? 'Yes, boss!' : 'Where, boss?'), done?.rec ? [{ label: '↩ Take it back', run: () => undo(g, done.rec) }] : null);
         const past = told.get(g.id) || []; past.push({ order: String(text).slice(0, 160), reply: (reply || '').slice(0, 160), at: Date.now() }); told.set(g.id, past.slice(-4));
         return done ? { ...done, by: 'model' } : { error: reply || 'not understood', by: 'model' };
@@ -1789,7 +1842,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     // ("put it wherever it fits", right after an order that has its place)
     { const last = orders.at(-1), w = wordsOf(text); if (ANYWHERE.test(text) && !w.intent && !w.known?.kind) { const t = last && performance.now() - last.at < 90000 ? `It has its place already, boss: ${last.text}. Say "take it back" and I'll look for another.` : 'Gladly, boss. Put what wherever it fits?'; tell(g, t); return { talk: true, line: t }; } }
     const r = await readOrder(text);
-    if (!r.work) return chatWith(g, text);
+    if (!r.work) return line.maybe ? offer(g, text, line.likely) : chatWith(g, text);
+    if (!r.intent && !r.said && !r.known?.kind && r.why !== 'to' && (line.likely || lessonWork())) return offer(g, text, line.likely);
     if (!r.intent || r.why === 'where' && r.said) return askBack(g, text, r);
     if (!r.sure) return propose(g, text, r.intent, r.by);
     return doOrder(g, text, r.intent, r.by);
@@ -1798,21 +1852,22 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   function doOrder(g, text, intent, by) {
     const near = planned(intent); if (near.instead) return propose(g, text, near.intent, by, near.instead);   // (not what was asked for: said first, and nothing is marked before a yes)
     const r = carryOut(intent, text, by, g.id);
+    if (r.needs) return offer(g, text, intent);
     if (r.error) { tell(g, /^the Headmaster/.test(r.error) ? `Not yet, boss: ${r.error}.` : `Can't, boss: ${r.error}.`); if (intent.act === 'room' && ROOM[intent.kind] && mentor.unlocked(intent.kind)) pending.set(g.id, { intent: null, text, by, at: gm(), known: { kind: intent.kind }, want: 'near' }); return r; }
     // the kobold told drops its old work for the order (it ran around to another room's digging, 2026-12-14)
     try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     if (r.again) { tell(g, pick(['That is marked already, boss. We are on it.', 'Already on the list, boss!'])); return r; }
-    const t = r.text || 'the work', short = r.cost && api.resource('gold') < r.cost ? ` You have ${Math.floor(api.resource('gold'))}: we claim a square whenever there is gold for it.` : '';
+    const t = r.text || 'the work', short = r.trap ? R.traps() ? '' : ' The workshop has none ready: it goes down as soon as one is made.' : r.cost && api.resource('gold') < r.cost ? ` You have ${Math.floor(api.resource('gold'))}: we claim a square whenever there is gold for it.` : '';
     tell(g, fill(pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r) + short, [{ label: '↩ Take it back', run: () => undo(g, r.rec) }]);
     return r;
   }
   // not sure of the words: it says what it made of them and what that costs, and waits for a yes
   const pending = new Map();   // kobold id -> { intent, text, by, known, at, line }
-  function propose(g, text, intent, by, instead = '') {
+  function propose(g, text, intent, by, instead = '', lead = '') {
     const r = planned(intent); instead ||= r.instead || ''; if (r.instead) intent = r.intent; if (r.error) { tell(g, /^the Headmaster/.test(r.error) ? `Not yet, boss: ${r.error}.` : `Can't, boss: ${r.error}.`); return r; }
     if (intent.act === 'room' && already(intent.kind, r.room.cells)) { tell(g, 'That is marked already, boss. We are on it.'); return r; }
     const p = { intent, text, by, at: gm(), known: { kind: intent.kind, near: intent.near || intent.to } };
-    p.line = tell(g, instead ? `I'll say it now, boss: ${instead}. What fits is ${r.text}${intent.kind === 'lair' ? `, about ${bedsIn(r.room.cells.length)} beds` : ''}${r.cost ? `, for ${r.cost} gold` : ''}. Shall we?` : `You want ${/^dig/.test(r.text) ? 'us to ' : /^(a|an) /.test(r.text) ? '' : 'a '}${r.text}${r.cost ? `, for ${r.cost} gold` : ''}? Shall we?`, [{ label: 'Yes, do it', run: () => { pending.delete(g.id); doOrder(g, text, intent, by); } }, { label: 'No', run: () => { pending.delete(g.id); tell(g, pick(NEVER_MIND)); } }]);
+    p.line = tell(g, instead ? `I'll say it now, boss: ${instead}. What fits is ${r.text}${intent.kind === 'lair' ? `, about ${bedsIn(r.room.cells.length)} beds` : ''}${r.cost ? `, for ${r.cost} gold` : ''}. Shall we?` : `${lead ? lead + ' Do you want' : 'You want'} ${/^dig/.test(r.text) ? 'us to ' : /^(a|an) /.test(r.text) ? '' : 'a '}${r.text}${r.cost ? `, for ${r.cost} gold` : ''}? Shall we?`, [{ label: 'Yes, do it', run: () => { pending.delete(g.id); doOrder(g, text, intent, by); } }, { label: 'No', run: () => { pending.delete(g.id); tell(g, pick(NEVER_MIND)); } }]);
     pending.set(g.id, p); return { ...r, asked: true, intent, by };
   }
   const NEVER_MIND = ['Never happened, boss. Say it another way?', 'Right, boss: we leave it. What did you want?'];
@@ -1862,7 +1917,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   }
   // a kobold's plain talk: its own words from the model, but never a promise of work (there is none behind it), and an
   // order nobody understood is owned up to
-  const CHATTER = ['Heh. Yes, boss. My claws itch when I stand still.', 'Rock is better company than goblins, boss. Present boss excepted.', 'I had an uncle who dug up. We don\'t talk about him.', 'It is warm by the furnace. It looks at me, though.', 'Nobody asks us things, boss. It\'s nice.'];
+  const CHATTER = ['Heh. My claws itch when I stand still, boss.', 'Rock is better company than goblins, boss. Present boss excepted.', 'I had an uncle who dug up. We don\'t talk about him.', 'It is warm by the furnace. It looks at me, though.', 'Nobody asks us things, boss. It\'s nice.'];
   const OWN_UP = 'I only dig and build, boss, and I want to get it right. Say what, and where: "a 3 by 3 treasury in the cavern", "dig a tunnel to the portal".';
   const PROMISES = /\b(i|we)('?ll| will| shall| can do| am on| are on| got it)\b|\b(i'?m|we'?re|i am|we are) (on it|going|gonna|starting|digging|building|off to|right on)\b|\b(on it|right away|at once|will do|consider it|got it|you got it|as you (wish|command|say)|coming (right )?up|straight away|immediately|let'?s (dig|build|go|get|make)|yes,? boss,? (right|we|i)|aye,? boss)\b/i;
   const said = new Map();   // kobold id -> the last lines of the talk with it
@@ -1879,10 +1934,12 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
         const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, ...past.slice(-6), { role: 'user', content: `The boss says: "${String(text).slice(0, 300).replace(/"/g, "'")}"` }], max_tokens: 70, temperature: .8, agentId: g.id, thinking: false, priority: 3 });
         const out = await Promise.race([call, new Promise(q => setTimeout(() => q(null), 12000))]);
         const t = String(out?.choices?.[0]?.message?.content || '').replace(/\([^)]*\)|\*[^*]*\*/g, ' ').replace(/^\s*[\w ]{1,20}:\s*/, '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim();
-        if (/^\W*work\b\W*$/i.test(t) || /\bWORK\b/.test(t)) { line = OWN_UP; } else if (t && !PROMISES.test(t)) { line = spoken(t, g.id, 260); by = 'model'; } else if (t) { console.info('[keeper] a promise with nothing behind it, not said:', t); line = /\?\s*$/.test(text) || !ASKING.test(text) ? null : OWN_UP; }
+        if (/^\W*work\b\W*$/i.test(t) || /\bWORK\b/.test(t)) return offer(g, text, lineOf(text).likely); else if (t && !PROMISES.test(t) && !agrees(t, text)) { line = spoken(t, g.id, 260); by = 'model'; } else if (t) { console.info('[keeper] a promise with nothing behind it, not said:', t); line = /\?\s*$/.test(text) || !ASKING.test(text) ? null : OWN_UP; }
       } catch (e) { console.warn('[keeper] talk', e); }
     } else if (ASKING.test(text)) line = OWN_UP;
-    line ||= pick(CHATTER); tell(g, line);
+    line ||= pick(CHATTER);
+    // (while the Headmaster's question waits for work, every chat with a kobold has it as one click)
+    const work = kobolds().includes(g) ? lessonWork() : null, w = work && planned(work); tell(g, line, w && !w.error ? [{ label: `⛏ ${said1(w.text).replace(/^\w/, c => c.toUpperCase())}`, run: () => doOrder(g, text, work, 'code') }] : null);
     past.push({ role: 'user', content: String(text).slice(0, 200) }, { role: 'assistant', content: line }); said.set(g.id, past.slice(-8));
     return { talk: true, line, by };
   }
@@ -1913,6 +1970,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     if (g && isImp(g) && !g.defeated) {
       const recent = orders.at(-1), regret = /^\W*(?:(?:hang on|wait|no|oh|actually|sorry),? )*(?:never ?mind|forget (?:it|that|about it)|scratch that|cancel)\b/i.test(words) && recent && performance.now() - recent.at < 60000;
       if (UNDO.test(words) || regret || /^\W*(never ?mind|cancel)\b/i.test(words) && pending.has(g.id)) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
+      if (lineOf(words).nag) { d.claimed = true; standing(g, words, lineOf(words).nag.kind); return; }
       if (answered(g, words)) { d.claimed = true; return; }
     }
     // (somebody with a plan of their own: told to stop, offered gold, or answered what it asked; then orders; then any talk)
@@ -1926,7 +1984,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     if (!g || !isImp(g)) return;
     // work, or what may be work: read here, and answered from what was marked. The rest is talk; a kobold's own turn
     // promised whatever it liked ("Go get the gold near the sign": "Got it!", and nothing; 2026-12-19)
-    const w = wordsOf(words);
+    const w = lineOf(words); w.work ||= w.maybe;
     if (!w.work && !followOn && !isOrder(words) && brainReads()) return;   // (a strong brain talks for itself)
     d.claimed = true;
     (w.work || followOn || isOrder(words) || ANYWHERE.test(words.toLowerCase()) ? orderFrom(g, words) : chatWith(g, words)).catch(err => console.warn('[keeper] order', err));

@@ -37,7 +37,7 @@ export function createSchemes({ api, game }) {
   const W = window, B = () => W.BABYLON, C = W.TablefolkSchemes;
   const pick = a => a[Math.floor(Math.random() * a.length)], key = (x, z) => Math.round(x) + ',' + Math.round(z);
   const level = () => { try { return W.tablefolkAgency?.acting?.() || 'none'; } catch { return 'none'; } };
-  const acts = () => { const l = level(); return l === 'middle' || l === 'strong'; };
+  const acts = () => { if (!W.tablefolkSchemesOn && !/[?&]schemes=1\b/.test(location.search)) return false; const l = level(); return l === 'middle' || l === 'strong'; };
   const gold = () => Math.floor(api.resource('gold'));
   const cap = s => String(s).replace(/^\w/, c => c.toUpperCase());
 

@@ -110,7 +110,7 @@ const DESC = "(?:the|that|this|those|my|our|your|a|an)\\s+(?:(?!(?:and|or|so|for
 const DIG2 = /\b(dig|digs|mine|tunnel|excavate|carve|hollow|burrow|bore|drill|chisel|hack|smash|bash|break|knock|chip|cut|clear|open|pick(?:axe)?|scoop|shovel|demolish|remove|claw|scrape|gouge|punch|blast|chop|crack|plough|plow|widen|expand|enlarge|extend|quarry|hew|whack down|take (?:out|down)|bring down|level|work your way|get digging|start digging|keep digging|digging)\b/;
 const WAYWORD = /\b(tunnel|passage\w*|path|pathway|way|route|road|corridor|hallway|connection|link|opening|shortcut|short cut|burrow|doorway|access|entrance|hole)\b/;
 const GET = /\b(get|fetch|grab|collect|gather|bring|take|harvest|loot|nab|snatch|nick|pinch|extract|pull|pry|prise|chip|free|fish|haul|retrieve|scoop|secure|want|need|have|go for|go after|help yourself to|relieve)\b/;
-const GOLD2 = /\b(gold(?:en)?|veins?|seams?|glitter\w*|sparkl\w*|shin(?:y|ies)|glint\w*|gleam\w*|ore|nuggets?|glow(?:y|ing) (?:yellow|rocks?|stones?|bits?|squares?|cracks)|yellow (?:\w+ )?(?:rocks?|stones?|bits?|squares?|stuff|cracks|streaks|lines|veins?|patches)|lava|treasure)\b/;
+const GOLD2 = /\b(gold(?:en)?|veins?|seams?|glitter\w*|sparkl\w*|shin(?:y|ies)|glint\w*|gleam\w*|ore|nuggets?|(?:bright|glow(?:y|ing)) (?:yellow|stuff|rocks?|stones?|bits?|squares?|cracks)|yellow (?:\w+ )?(?:rocks?|stones?|bits?|squares?|stuff|cracks|streaks|lines|veins?|patches)|lava|treasure)\b/;
 const BUILD2 = /\b(build|make|lay|put|place|set up|set (?:me |us )?up|create|claim|turn|want|need|give (?:me|us)|like|construct|sort (?:me |us )?out|rustle up|knock up|throw up|throw together|add|arrange|prepare|stick|whip up|fix up|got to have|have|get|furnish|erect|install|start|organi[sz]e|found|establish|pop|convert|designate|plonk|bung|chuck|carve|dig|require|deserve|could (?:do with|use)|designed|fit out|see to)\b/;
 // is somebody being asked? A verb at the head, "can you", "I want", "we need", "let's"... (and not "I dug", "you said you would")
 const HEAD = "^(?:(?:oi|hey|hi|hello|yo|ok(?:ay)?|right|now|so|and|well|good|great|nice|job|work|done|thanks|thank you|please|pls|plz|kindly|then|next|also|listen(?: up)?|quick(?:ly)?|hurry|you lot|you|lads?|boys|guys|team|everyone|everybody|all of you|kobolds?|my|dear|little|friend|friends|minions?|servants?|slaves?|diggers?|just|go(?: and)?|come on|get (?:to work|going|busy|moving|up)|start|chop|up|first|today|time|to|your|task|is|orders?|of|business|the|a|big|one)[\\s,.!:;-]+)*";
@@ -352,6 +352,16 @@ export function plan(intent, map) {
     const dig = [...new Map([...path, ...g].map(c => [K(c.x, c.z), c])).values()];
     return { dig, room: null, text: `dig out ${g.length} square${g.length > 1 ? 's' : ''} of gold${intent.side ? ` ${sideName(intent.side)} of the ${near}` : ''}${path.length > g.length ? ` (with a tunnel of ${dig.length - g.length})` : ''}` };
   }
+  if (intent.act === 'trap') {   // on the way the heroes take: from the gate (or the place named) to the furnace, open floor, no room on it
+    const h = anchor(map, 'heart'), from = a || anchor(map, 'hero_gate'), open = (x, z) => map.isOpen ? map.isOpen(x, z) : map.isFloor(x, z); if (!from || !h) return { dig: [], room: null, error: 'there is nowhere to put it' };
+    const st = []; for (let x = Math.floor(from.p.x0); x <= Math.ceil(from.p.x1); x++) for (let z = Math.floor(from.p.z0); z <= Math.ceil(from.p.z1); z++) st.push({ x, z });
+    const came = new Map(st.map(c => [K(c.x, c.z), null])), q = st.slice(); let end = null; const atHeart = c => c.x >= h.p.x0 - 2 && c.x <= h.p.x1 + 2 && c.z >= h.p.z0 - 2 && c.z <= h.p.z1 + 2;
+    while (q.length && !end) { const c = q.shift(); if (atHeart(c)) { end = c; break; } for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = { x: c.x + ex, z: c.z + ez }, k = K(n.x, n.z); if (came.has(k) || !inB(n.x, n.z) || !open(n.x, n.z)) continue; came.set(k, c); q.push(n); } }
+    let way = []; for (let c = end; c; c = came.get(K(c.x, c.z))) way.unshift(c); if (!way.length) way = [...came.keys()].map(k => ({ x: +k.split(',')[0], z: +k.split(',')[1] }));
+    const inside = c => c.x >= from.p.x0 && c.x <= from.p.x1 && c.z >= from.p.z0 && c.z <= from.p.z1, cells = way.filter(c => map.isFloor(c.x, c.z) && !inside(c) && !map.isTrap?.(c.x, c.z)).filter((c, i) => i % 2 === 1).slice(0, intent.n || 1);
+    if (!cells.length) return { dig: [], room: null, error: `there is no open floor by the ${near} to put a trap on` };
+    return { dig: [], room: null, trap: cells, text: `${cells.length > 1 ? cells.length + ' traps' : 'a trap'} by the ${placeName(from.p.id, from.p.kind)}, on the way to the furnace` };
+  }
   if (intent.act === 'tunnel') {
     const to = anchor(map, intent.to); if (!to) return { dig: [], room: null, error: `there is no place called "${placeName(intent.to)}"` };
     const goals = []; for (let x = Math.floor(to.p.x0); x <= Math.ceil(to.p.x1); x++) for (let z = Math.floor(to.p.z0); z <= Math.ceil(to.p.z1); z++) goals.push({ x, z });
@@ -360,14 +370,14 @@ export function plan(intent, map) {
     if (goals.some(c => map.isFloor(c.x, c.z)) && !ring.length) return { dig: [], room: null, error: `the ${placeName(intent.to)} is already open to the dungeon` };
     const path = tunnel(map, ring.length ? ring : goals, B);
     if (!path || !path.length) return { dig: [], room: null, error: `the ${placeName(intent.to)} is already reachable` };
-    return { dig: path, room: null, text: `dig a tunnel to the ${placeName(intent.to)} (${path.length} squares)` };
+    return { dig: path, room: null, text: `dig a tunnel to the ${placeName(intent.to)} (${path.length} square${path.length > 1 ? 's' : ''})` };
   }
   // a rectangle w x h: on open floor if one fits near the anchor, else dug out of the rock beside the dungeon
   const w = intent.w || 3, h = intent.h || 3, at = a || anchor(map, 'heart') || { x: 0, z: 0 };
   const rects = [];
   for (let x = B.x0; x <= B.x1 - w + 1; x++) for (let z = B.z0; z <= B.z1 - h + 1; z++) {
     const cells = []; let floor = 0, rock = 0, bad = false;
-    for (let i = 0; i < w && !bad; i++) for (let j = 0; j < h; j++) { const cx = x + i, cz = z + j; if (!inB(cx, cz) || map.isEdge(cx, cz)) { bad = true; break; } if (map.isFloor(cx, cz)) floor++; else if (map.isRock(cx, cz)) rock++; else { bad = true; break; } cells.push({ x: cx, z: cz }); }
+    for (let i = 0; i < w && !bad; i++) for (let j = 0; j < h; j++) { const cx = x + i, cz = z + j; if (!inB(cx, cz) || map.isEdge(cx, cz) || map.reserved?.(cx, cz, intent.kind)) { bad = true; break; } if (map.isFloor(cx, cz)) floor++; else if (map.isRock(cx, cz)) rock++; else { bad = true; break; } cells.push({ x: cx, z: cz }); }
     if (bad) continue;
     const c = { x: x + (w - 1) / 2, z: z + (h - 1) / 2 };
     if (a && intent.side && !onSide(at, intent.side, c.x, c.z)) continue;
@@ -387,5 +397,5 @@ export function plan(intent, map) {
   const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
   if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} square${dig.length > 1 ? 's' : ''} to dig first)` : ''}` };
 }
