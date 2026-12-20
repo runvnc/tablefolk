@@ -79,6 +79,8 @@ export function readLine(text, { places = [] } = {}) {
   if (orders.length === 1 && !orders[0].sure && orders[0].intent?.act === 'dig' && kindIn(t)) orders = [{ ...orders[0], intent: { act: 'room', kind: kindIn(t), w: 3, h: 3, near: null, side: null } }];
   // ("a treasury room on the east side": a side with no place is a side of the cave)
   { const m = t.match(/\b(?:on|to|in|at|by) the (?:far )?(north|south|east|west|left|right)(?:ern)?(?:[- ]?hand)?(?: side| end| part| wall)?\b(?! (?:of|corner|side of))/), cave = m && places.find(p => p.kind === 'cavern'); if (cave) for (const o of orders) if (o.intent?.act === 'room' && !o.intent.near && !o.intent.side && !o.intent.corner) { o.intent.near = cave.id; o.intent.side = { north: 'n', south: 's', east: 'e', west: 'w', left: 'w', right: 'e' }[m[1]]; } }
+  // ("on the far side from the dormitory", "as far from the beds as you can")
+  { const m = t.match(/\b(?:far(?:thest|ther|ther away)?|furthest|further|away|opposite)(?: (?:side|end|away|corner))? from (?:the |my |our )?([a-z ]{3,24})/), far = m && nearIn(m[1], places), cave = places.find(p => p.kind === 'cavern'); if (far && cave) for (const o of orders) if (o.intent?.act === 'room') o.intent = { ...o.intent, far, near: cave.id, side: null, corner: null }; }
   const work = orders.length > 0, nag = !orders.some(o => o.sure && usable(o)) && NAG.test(t) ? { kind: kindIn(t) } : null;
   // the likeliest thing meant, by its nouns alone (offered, never done unasked)
   const asking = sentences.filter(s => !REMARK.test(s)), cue = CUES.test(t) || asking.some(s => /^\W*(?:the|that|those|all|some|both|more|a|an|one|another)\b/.test(s) && WORKISH.test(s)), body = asking.join(' ');

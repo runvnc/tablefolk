@@ -428,11 +428,13 @@ export function plan(intent, map) {
     if (!r) return { dig: [], room: null, error: `no solid rock ${w}×${h} there to dig` };
     return { dig: r.cells, room: null, text: `dig out a ${w}×${h} space${intent.side ? ` ${sideName(intent.side)} of the ${near}` : ''}` };
   }
+  // (as far as can be from a place: inside the one named)
+  const away = intent.far && anchor(map, intent.far); if (away && a) { const f = rects.filter(q => q.cells.every(c => c.x >= a.p.x0 && c.x <= a.p.x1 && c.z >= a.p.z0 && c.z <= a.p.z1)); if (f.length) { for (const q of f) q.score = -Math.hypot(q.c.x - away.x, q.c.z - away.z); rects.length = 0; rects.push(...f); } }
   const r = rects.sort((p, q) => p.score - q.score)[0];
   // "in the cavern" means there or right beside it, not solid rock on the far side of the dungeon
   const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
   if (!r && spot) { const p = spot.p, taken = map.places.find(q => q !== p && q.x0 != null && ROOM_LABEL[q.kind] && (!intent.corner.x || (intent.corner.x === 'e' ? q.x0 <= p.x0 + 1 : q.x1 >= p.x1 - 1)) && (!intent.corner.z || (intent.corner.z === 'n' ? q.z0 <= p.z0 + 1 : q.z1 >= p.z1 - 1))); return { dig: [], room: null, error: taken && !spot.any && spot.name !== 'middle' ? `the ${spot.name} of the ${placeName(p.id, p.kind)} is taken: the ${placeName(taken.id, taken.kind)} stands there` : `a ${w}×${h} ${roomWord(intent.kind)} does not fit in ${spot.any ? 'any corner' : `the ${spot.name}`} of the ${placeName(p.id, p.kind)}` }; }
   if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${spot ? ` in ${spot.any ? 'a corner' : `the ${spot.name}`} of the ${placeName(spot.p.id, spot.p.kind)}` : a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} square${dig.length > 1 ? 's' : ''} to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${spot ? ` in ${spot.any ? 'a corner' : `the ${spot.name}`} of the ${placeName(spot.p.id, spot.p.kind)}` : away ? ` in the ${near}, far from the ${placeName(away.p.id, away.p.kind)}` : a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} square${dig.length > 1 ? 's' : ''} to dig first)` : ''}` };
 }
