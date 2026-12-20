@@ -6,7 +6,7 @@
 // the line is said when it happened. Nothing waits for the model: calls are of the kind 'rival', called off when the player types.
 //   createRival(game) -> { lead(spec, visit), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
 //     heard(hero, text), mail(), open(), where(), out(), data(), load(x), clear(), dispose(), state }
-import { mind, moment, clash, HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
+import { mind, moment, truth, clash, HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
 const W = window, RETURNS = 3;   // (beaten on her third return, she can be caught)
 export function createRival(G) {
   const { api, B, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, portalOpen, openLine, narrate, toast, badge, tell, talk, piles, prisoners, despawn, freeze, daze, hp, hurt, heal, visitIn, traps, save, acting, brainUsable, hiring, shelf } = G;
@@ -43,7 +43,7 @@ export function createRival(G) {
   // her lines, one after the other: the plan's own, or the written one
   function speak(event) {
     if (!live || live.done.has('say:' + event)) return; if (event !== 'arrive') speak('arrive'); live.done.add('say:' + event);
-    if (event === 'tricked' && live.plan && strong()) { const q = { event, text: fits(event) || pick(LINES[event]), by: 'model', wait: performance.now() + 3000 }; queue.push(q); now(`You have just found out that you were tricked: ${live.r.fooled.at(-1)?.text}`, event).then(t => { if (t) { q.text = t; q.by = 'model, then and there'; } q.wait = 0; }); return; }
+    if (event === 'tricked' && live.plan && strong()) { const q = { event, text: fits(event) || pick(LINES[event]), by: 'model', wait: performance.now() + 3000 }; queue.push(q); now(`You have just found out that you were tricked. ${truth(live.r.fooled.at(-1))}`, event).then(t => { if (t) { q.text = t; q.by = 'model, then and there'; } q.wait = 0; }); return; }
     const p = live.plan, own = fits(event), t = own || (event === 'arrive' ? (p ? arriveLine(p) : 'Crabbe, Upper Fifth. Do not mind me. I am only here to take notes.') : pick(LINES[event])); queue.push({ event, text: t, by: own ? p.linesBy || 'model' : 'code' });
   }
   // (asked at the moment itself; nothing waits longer than its three seconds, and what is not true of the plan and of the visit is not said)
@@ -125,7 +125,7 @@ export function createRival(G) {
     if (!live) return false; live.r.fell.push(h.id); { const w = String(by?.id || by || '').toLowerCase().replace(/ /g, '_'), s = creatures().find(o => o.id === w); if (s) ((live.r.struck ||= {})[s.id] ||= []).push(h.id); } if (h.id !== HESTER.id) return false;
     if (S.led > RETURNS) { S.caught = true; cut('caught', 'visit ' + S.led); setTimeout(() => learnHer(HESTER.id), 3500); setTimeout(() => toast('📓 You have caught Hester Crabbe, notebook and all.', 'success'), 2500); return false; }
     const quick = live.plan && strong() && !live.done.has('say:beaten'); if (!quick) speakNow(h, 'beaten');
-    else { live.done.add('say:beaten'); let said = false; const l = live, go = t => { if (said) return; said = true; speakNow(h, 'beaten', t, l); }; now(`You have just been struck down, and are about to slip away. ${l.r.fooled.length ? `You were tricked today: ${l.r.fooled.map(f => f.text).join(' ')}` : ''}`, 'beaten').then(go); setTimeout(go, 2500); }
+    else { live.done.add('say:beaten'); let said = false; const l = live, go = t => { if (said) return; said = true; speakNow(h, 'beaten', t, l); }; now(`You have just been struck down, and are about to slip away. ${l.r.fooled.length ? `You were tricked today. ${l.r.fooled.map(truth).join(' ')}` : ''}`, 'beaten').then(go); setTimeout(go, 2500); }
     setTimeout(() => { try { despawn(h); } catch {} narrate('Hester Crabbe is not where she fell. There is a gap under the gate, and one sensible shoe.'); }, quick ? 5600 : 2600); return true;
   }
   function speakNow(h, event, fresh = '', l = live) { const own = fresh || fits(event, l), text = own || pick(LINES[event]); l.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: fresh ? 'model, then and there' : own ? l.plan.linesBy || 'model' : 'code', untrue: l.plan ? honest(text, l.plan, event) : '' }); }
