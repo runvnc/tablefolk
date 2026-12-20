@@ -569,7 +569,7 @@ export default function (api) {
     if (L.phase !== 'evening' && L.phase !== 'midnight' || L.egg.where === 'hatched' || L.shot) return out;
     const a = auntie(), carry = L.egg.where === 'player';
     const n2 = L.n > 1, hands2 = L.bucket || L.sack || carry, h = nearHouse(p);
-    if (supperTime() && !L.spoke && L.min >= C.SUPPER - 2 && taproom(p)) add('Stand up and speak to everyone', p, 9, openSupper, 1.2);   // (the book, the hearth and whoever you are after come before it, when you are at them)
+    if (supperTime() && !L.spoke && L.min >= C.SUPPER - 2 && taproom(p)) add('Stand up and speak to everyone', p, 9, openSupper, 3);   // (before whoever sits beside you; the book with pages left and the hearth, with the egg in your arms, come before it)
     if (L.bucket) { if (h) add(L.fire?.[h] > 0 ? `Throw it on the fire` : `Throw it on ${C.BUILDINGS[h].name}${(L.wet[h] || 0) >= C.SOAKED ? ' (soaked already)' : ''}`, p, 9, () => { L.bucket = false; if (!L.plan && !(L.fire?.[h] > 0) && !L.thrown) { L.thrown = true; C.setPlan(L, 'water'); L.slate = true; K.lastPlan = 'water'; note('plan', 'water alone'); } wetHouse(h, C.THROW.you, playerPos()); }, 7); }
     else if (n2 && !hands2) add('Fill a bucket', { x: -6, z: 7 }, 3.5, () => { L.bucket = true; things.sound.dip(playerPos()); if (!L.saidBucket) { L.saidBucket = true; ui.toast('Throw it on a house: the Goose, the smithy or the watch house. Wet straw does not burn.'); } }, L.plan === 'water' ? 2 : 0);
     if (L.cow && byId('bishop') && at('bishop', L.cow, 3)) add('Move Bishop along', posOf(byId('bishop')), 2.6, () => { L.cow = null; things.sound.moo(); ui.caption('You lean on the cow. After some thought, the cow moves.', 3500); }, 4);
@@ -589,11 +589,11 @@ export default function (api) {
     if (L.egg.where === 'open') add(L.eggTouched ? `Pick up the egg (${C.warmth(L.egg.warm)})` : 'Put your hand on it', L.eggAt, 1.9, () => {
       if (!L.eggTouched) { L.eggTouched = true; learn('egg'); things.sound.heart(); ui.caption('It is the size of a good cheese. It is ' + C.warmth(L.egg.warm) + '. Something inside it turns over and leans against your hand. You know that weight: you carried it here.', 8000); return; }
       L.egg.where = 'player'; ui.toast('You are carrying the egg. Whoever puts a bare hand on it will remember.'); }, .8);
-    if (carry) add('Lay the egg by the fire', P.hearth, 2.6, () => { L.egg.where = 'hearth'; ui.caption('You bank the embers round it. After a while it stops shivering. You had not noticed it was shivering.', 5500); if (at('rusk', P.hearth, 5)) setTimeout(() => say('rusk', "Is that for breakfast? ...No. No, I can see that it isn't."), 1800); }, 3);
+    if (carry) add('Lay the egg by the fire', P.hearth, 2.6, () => { L.egg.where = 'hearth'; ui.caption('You bank the embers round it. After a while it stops shivering. You had not noticed it was shivering.', 5500); if (at('rusk', P.hearth, 5)) setTimeout(() => say('rusk', "Is that for breakfast? ...No. No, I can see that it isn't."), 1800); }, 4.6);
     if (L.egg.where === 'hearth') add(`Take the egg (${C.warmth(L.egg.warm)})`, P.hearth, 2.4, () => { L.egg.where = 'player'; things.sound.heart(); }, -.2);
     if (L.plate === 1 && !inGoose(p) && p.x < 7 && p.x > -8 && p.z < 14) add('Set out the cold supper here', p, 9, () => { L.plate = 2; L.supper = { x: p.x, z: p.z }; ui.toast('A goose on a plate, in the middle of a village, at night. Everyone thinks you are mad.'); }, -1.6);
     if (K.facts.egg && !K.facts.forge && L.pagesLeft) add('Look for eggs in the old book', P.shelf, 1.8, () => { const pg = T.BOOK.filter(b => b[0] === 'Of the Egg'); ui.pages(pg, 'The Worm of Cold Supper', 'So that is what it needs.').then(() => { for (const x of pg[0][2]) learn(x); }); }, .4);
-    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, L.pagesLeft && K.pages < T.BOOK.length && dist(p, P.shelf) < 1.4 ? 3 : -.1);
+    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, L.pagesLeft && K.pages < T.BOOK.length && dist(p, P.shelf) < 1.4 ? 4.4 : -.1);
     if (L.phase === 'evening') for (const id of FOLK) { const g = byId(id); if (g && !g._gone) add('Talk to ' + T.NAMES[id], posOf(g), 2.5, () => talkTo(id), id === aim ? 2 : .5); }
     return out.sort((x, y) => x.d - y.d);
   }
@@ -690,7 +690,12 @@ export default function (api) {
   }
   // the bellows are built in code, and no square of the map: you do not stand in them, and nor does whoever pumps
   const LUNG = { x: P.forge.x, z: P.forge.z + 1.15, r: .85 };
-  function solid() { for (const g of [me(), byId('rusk'), byId('pike')]) { if (!g || g._gone || g.turnMove) continue; const p = g.logicalPos || g.root.position, dx = p.x - LUNG.x, dz = p.z - LUNG.z, d = Math.hypot(dx, dz); if (d < LUNG.r - .01) { const k = LUNG.r / (d || 1), q = { x: LUNG.x + (d > .05 ? dx : 1) * k, z: LUNG.z + (d > .05 ? dz : 0) * k }; W.setCharacterLogicalPosition(g, V(q.x, q.z)); } } }
+  function solid() { for (const g of [me(), byId('rusk'), byId('pike')]) { if (!g || g._gone || g.turnMove) continue; const p = g.logicalPos || g.root.position, dx = p.x - LUNG.x, dz = p.z - LUNG.z, d = Math.hypot(dx, dz); if (d >= LUNG.r - .01) continue;
+      // and walking straight at them you go round, as round an anvil: by the south to the east, where the smithy is (the forge and the wall are on the other sides)
+      const a = (d > .05 ? Math.atan2(dz, dx) : 0) + (dx > .5 ? 0 : dz > -.1 ? -.05 : .05), wall = Math.cos(a) * LUNG.r < -.67;   // (and not into the wall behind them: nobody walks out of a wall)
+      W.setCharacterLogicalPosition(g, wall ? V(LUNG.x - .67, LUNG.z + .53) : V(LUNG.x + Math.cos(a) * LUNG.r, LUNG.z + Math.sin(a) * LUNG.r));
+    }
+  }
   const eyeObs = api.scene.onBeforeRenderObservable.add(() => {
     doors(); solid();
     const st = api.state; if (!st.firstPerson) { looking = null; eyeYaw = null; return; } const now = performance.now();
