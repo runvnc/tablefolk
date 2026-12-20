@@ -17,11 +17,13 @@ export const ITEMS = {
 export const ROUTES = { gate: 'the front gate', portal: 'the portal, which is the back door', both: 'most by the front gate, one by the portal' };
 export const TARGETS = { furnace: 'strike the furnace', treasury: 'carry gold off from the treasury', prisoners: 'let your friends out of the lost property office' };
 export const WEAK = { water: 'no defence against cold water: a bucket stops you for twice as long', traps: 'you run, and do not look down: a trap hurts twice as much', talk: 'your party believes what it is told: a right answer to its nonsense hurts more', hunger: 'nobody has had lunch: you all stop to eat when you come near the canteen' };
+// what she may count on in the dungeon: the things code can hold against what is there on the day. What she makes of a note is hers alone
+export const COUNTS = { portal: 'nobody is guarding the portal', water: 'there is no cold water to fear', traps: 'there are no traps in your way', gold: 'the treasury is full', staff: 'the one you bring lunch for is unhappy' };
 const COVERS = { umbrellas: 'water', planks: 'traps', coaching: 'talk' };
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 // spoken words only: a small model writes what she does in brackets, or tells of her ("She straightens her spine")
-export const spoken = t => { t = clip(String(t ?? '').replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
+export const spoken = t => { t = clip(String(t ?? '').replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
 export const niceName = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 // ---- what she saw or was told. r: { visit, route, traps: [who], plankedTraps, buckets, right, wrong, fell: [], caught: [], ran, portal: { near, staff, trap }, staff: [{ id, kind, happy }], gold, told: [{ text, claims, via }], fooled: [{ key, text }], worked: [], failed: [] }
@@ -30,9 +32,10 @@ export function facts(history = []) {
   for (const r of history.slice(-3)) {
     const v = r.visit, at = `Visit ${v}: `;
     add(v, 'came.' + r.route, `${at}you came by ${ROUTES[r.route] || r.route}${r.party ? ` with ${r.party}` : ''}, and were driven off.`);
-    if (r.traps?.length) add(v, 'traps', `${at}${list(r.traps.map(niceName))} trod on ${r.traps.length > 1 ? 'spike traps' : 'a spike trap'} on the way in.`); else if (r.planked) add(v, 'traps', `${at}your planks covered ${r.planked} trap${r.planked > 1 ? 's' : ''}.`); else add(v, 'traps.none', `${at}nobody trod on a trap.`);
+    if (r.traps?.length) add(v, 'traps', `${at}${list([...new Set(r.traps)].map(x => x === HESTER.id ? 'you' : niceName(x)))} trod on ${r.traps.length > 1 ? 'spike traps' : 'a spike trap'} on the way in.`); else if (r.planked) add(v, 'traps', `${at}your planks covered ${r.planked} trap${r.planked > 1 ? 's' : ''}.`); else add(v, 'traps.none', `${at}nobody trod on a trap.`);
     if (r.buckets) add(v, 'water', `${at}the apprentice threw ${r.buckets} bucket${r.buckets > 1 ? 's' : ''} of cold water.`); else add(v, 'water.none', `${at}no cold water was thrown.`);
     if (r.right) add(v, 'talk', `${at}your party was fooled ${r.right === 1 ? 'once' : r.right + ' times'} in the middle of its own nonsense.`);
+    for (const [id, down] of Object.entries(r.struck || {})) { const s = (r.staff || []).find(s => s.id === id); add(v, 'struck.' + id, `${at}${niceName(id)}${s ? ` the ${s.kind}` : ''} struck down ${list(down.map(d => d === HESTER.id ? 'you' : niceName(d)))}.`); }
     if (r.caught?.length) add(v, 'caught', `${at}${list(r.caught.map(niceName))} ${r.caught.length > 1 ? 'were' : 'was'} put on the shelf in the lost property office.`);
     if (r.portal?.near) add(v, r.portal.staff >= 2 || r.portal.trap ? 'portal.guarded' : 'portal.open', r.portal.trap ? `${at}there was a trap by the portal.` : r.portal.staff >= 2 ? `${at}${r.portal.staff} of the staff stood by the portal.` : `${at}you passed the portal, the back door, and ${r.portal.staff ? 'only one of the staff was near it' : 'nobody was guarding it'}.`);
     for (const s of r.staff || []) if (s.happy < 50) add(v, 'sad.' + s.id, `${at}${niceName(s.id)} the ${s.kind} looked unhappy at work.`); else if (s.happy >= 75) add(v, 'happy.' + s.id, `${at}${niceName(s.id)} the ${s.kind} looked happy at work.`);
@@ -77,7 +80,7 @@ export function honest(text, plan, event = '') {
   for (const [k, re] of Object.entries(TERMS)) if (re.test(t) && !plan.brings.some(b => b.item === k) && !not(re)) return k;
   if (AGAINST[event]?.test(t)) return 'the opposite of what it is for';
   if (event === 'arrive' && EARLY.test(t) && !not(EARLY)) return 'a deed not done yet';
-  if (OTHER.test(t) && !not(OTHER)) return t.match(OTHER)[0];
+  if (OTHER.test(t) && !not(OTHER) && (event !== 'answer' || new RegExp(`\\b(?:i|we)(?:'ve| have)? (?:brought|bring|carry|got|packed)\\b[^.!?]{0,40}${t.match(OTHER)[0]}`).test(t))) return t.match(OTHER)[0];
   const back = /\b(?:portal|back ?door|back way|round the back)\b/, front = /\bfront (?:gate|door)\b|\bby the gate\b/, me = /\b(?:i|we|us|our|me)\b/;
   if (back.test(t) && plan.route === 'gate' && me.test(t) && !not(back) && !/\b(?:your|you)\b[^.!?]{0,20}\b(?:portal|back)/.test(t)) return 'the portal';
   if (front.test(t) && plan.route === 'portal' && me.test(t) && !not(front) && !/\b(?:your|you|expect\w*|watch\w*|guard\w*|instead)\b/.test(t)) return 'the gate';
@@ -87,10 +90,13 @@ export function honest(text, plan, event = '') {
 // her lines are written before the visit: one that says how it went is held against what did happen (r: the visit's record, dry: buckets the
 // umbrellas still keep off). '' = nothing in it is wrong
 const PAST = /\b(?:was|were|got|am|are|been|stayed|kept|off|again|and|still|quite|perfectly|all)\b/;
-export function clash(text, r, dry = 0) {
+export function clash(text, r, dry = 0, event = '') {
   const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), wet = r.buckets - (r.worked.includes('umbrellas') ? 3 - dry : 0) > 0;
-  if (/\b(?:unharmed|unhurt|unscathed|untouched|undefeated|unbeaten)\b|\bnot a scratch\b/.test(t)) return 'unharmed';
+  if (/\b(?:unharmed|unhurt|unscathed|undefeated|unbeaten)\b|\b(?:we|i|us|party|society)\b[^.!?]{0,20}\buntouched\b|\bnot a scratch\b/.test(t)) return 'unharmed';
   if (wet && (/\b(?:bone )?dry\b/.test(t) && PAST.test(t) && !/\bnot\b[^.!?]{0,12}\bdry\b/.test(t) || /\b(?:no|not (?:a|one)) (?:drop|water|buckets?)\b/.test(t))) return 'dry';
+  { const m = t.match(/\b(two|three|four|five|six|seven|\d+)\b(?: \w+)?(?: of)? buckets?\b/), n = m && (+m[1] || { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[m[1]]); if (n > r.buckets) return 'so many buckets'; }
+  if ((r.fooled || []).some(f => f.key === 'staff') && /\b(?:was|is|were|are) (?:\w+ )?(?:unhappy|miserable)\b/.test(t) && !/\b(?:not|never|supposed|thought|believed|told|wrote|said|if|whether)\b[^.!?]{0,40}\b(?:unhappy|miserable)\b/.test(t)) return 'unhappy';
+  if (event === 'beaten') for (const s of r.staff || []) if (!r.struck?.[s.id] && new RegExp(`\\b${s.id.split('_')[0]}\\b`).test(t)) return `${s.id}, who struck nobody down`;
   if (!wet && /\b(?:soaked|drenched|dripping|sodden|wet)\b/.test(t) && !/\b(?:not|never|nobody)\b/.test(t)) return 'wet';
   if (!r.traps.length && !r.planked && /\b(?:trod|stepped|fell|walked|caught)\b[^.!?]{0,20}\b(?:trap|pit|spikes?|hole)/.test(t) && !/\b(?:no|not|never|nobody)\b/.test(t)) return 'a trap';
   if (r.traps.length && /\b(?:no|not one|not a single)\b[^.!?]{0,20}\b(?:trap|pit|spikes?)\b|\b(?:nobody|no one|none of us)\b[^.!?]{0,30}\btraps?\b/.test(t)) return 'no trap';
@@ -99,7 +105,7 @@ export function clash(text, r, dry = 0) {
 }
 
 // ---- the plan, checked part by part
-const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover a trap', umbrellas: 'a bucket of water runs off your umbrellas', coaching: 'your party is not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go (you do not know yet how, so say nothing of how)' };
+const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover the first trap', umbrellas: 'the first bucket of water runs off your umbrellas', coaching: 'your party is, this once, not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go (you do not know yet how, so say nothing of how)' };
 export const LINES = {
   planks: ['Trap. Plank. Next.', 'Mind the pit, everyone: it has a lid today.'], umbrellas: ['Umbrellas UP. Thank you. Page four: "water".', 'It is raining indoors, exactly as I wrote down.'],
   coaching: ['Nobody move! That is the trick. We practised this.', 'We have all been told about you. Twice, with diagrams.'], lunch: ['Cheese and pickle. Take your time. Nobody here has ever asked how you are, have they?'], lunch_no: ['You do not want it? But you looked so miserable! I wrote it DOWN.'],
@@ -111,7 +117,7 @@ const wordOf = (s, list) => { const w = String(s ?? '').toLowerCase().replace(/[
 export function check(raw, F, world = {}) {
   const errors = [], p = { brings: [], by: 'model' }, R = raw && typeof raw === 'object' ? raw : {}, staff = world.staff || [];
   p.because = [].concat(R.because ?? []).map(Number).filter(n => F.some(f => f.n === n)); if (!p.because.length) errors.push('"because" must give the numbers of the notes that the plan rests on');
-  p.learnt = clip(R.learnt, 200); p.hopes = clip(R.hopes, 200);
+  p.thoughts = clip(R.thoughts, 900); p.learnt = clip(R.learnt, 200); p.hopes = clip(R.hopes, 200);
   p.route = wordOf(R.route, Object.keys(ROUTES)); if (!p.route) errors.push(`"route" must be one of: ${Object.keys(ROUTES).join(', ')}`); else if (p.route !== 'gate' && world.portal === false) { errors.push('there is no way in by the portal now'); p.route = null; }
   const asked = [].concat(R.brings ?? R.bring ?? []);
   for (const b of asked) {
@@ -122,6 +128,7 @@ export function check(raw, F, world = {}) {
   }
   p.target = wordOf(R.target, Object.keys(TARGETS)); if (p.target === 'prisoners' && !has(F, 'caught').length) { errors.push('nobody of yours is on their shelf'); p.target = null; } else if (p.target === 'treasury' && !has(F, 'gold.much').length && !has(F, 'gold.little').length) { errors.push('you have never seen or heard of their treasury'); p.target = null; } else if (!p.target) errors.push(`"target" must be one of: ${Object.keys(TARGETS).join(', ')}`);
   p.weakness = wordOf(R.weakness, Object.keys(WEAK)); if (!p.weakness) errors.push(`"weakness" must be one of: ${Object.keys(WEAK).join(', ')}`); else if (p.brings.some(b => COVERS[b.item] === p.weakness)) { errors.push(`"${p.weakness}" is no weakness of a party that brings ${p.brings.find(b => COVERS[b.item] === p.weakness).item}`); p.weakness = null; }
+  if (Array.isArray(R.counts_on)) p.counts = R.counts_on.map(c => ({ key: wordOf(typeof c === 'string' ? c : c?.what, Object.keys(COUNTS)), n: Number(c?.note) })).filter((c, i, a) => c.key && F.some(f => f.n === c.n) && a.findIndex(x => x.key === c.key) === i);
   const L = R.lines && typeof R.lines === 'object' ? R.lines : {}; p.lines = {}; p.untrue = [];
   if (p.route) for (const k of Object.keys(EVENTS)) { const t = spoken(L[k]); if (!t) continue; const bad = honest(t, p, k); if (bad) p.untrue.push(`${k}: ${bad}`); else p.lines[k] = t; }
   p.letter = typeof R.letter === 'string' ? clip(R.letter, 640) : clip(R.letter?.text, 640); if (p.letter.length < 15) p.letter = '';
@@ -135,9 +142,11 @@ export function complete(p, F, world, rand = Math.random) {
   if (!p.because?.length) p.because = c.because; p.lines ||= {}; p.learnt ||= c.learnt; p.hopes ||= c.hopes;
   const cited = F.filter(f => p.because.includes(f.n)), rest = (...keys) => [...cited, ...F].find(f => keys.some(k => keysOf(f).includes(k)));
   p.rests = []; const add = (key, f) => { if (f) p.rests.push({ key, n: f.n, how: f.how, text: f.text }); };
+  const against = { portal: /^portal\.guarded/, water: /^water$/, traps: /^traps$/, gold: /^gold\.little/, staff: /^happy\./ }, covered = k => p.brings.some(b => COVERS[b.item] === k);   // (a note that says the opposite is no reason, and what she came prepared for is no trust)
+  if (p.counts) for (const c of p.counts.filter(c => !covered(c.key) && !keysOf(F.find(f => f.n === c.n)).some(k => against[c.key].test(k)))) add(c.key, F.find(f => f.n === c.n)); else {   // (a strong brain says itself what it counts on; for the others it is read off the notes)
   if (p.route !== 'gate') add('portal', rest('portal.open')); if (p.target === 'treasury') add('gold', rest('gold.much'));
   for (const b of p.brings) if (b.item === 'lunch') add('staff', rest('sad.' + b.for));
-  if (!p.brings.some(b => b.item === 'umbrellas')) add('water', has(F, 'water.none', true).find(f => f.how === 'told')); if (!p.brings.some(b => b.item === 'planks')) add('traps', has(F, 'traps.none', true).find(f => f.how === 'told'));
+  if (!p.brings.some(b => b.item === 'umbrellas')) add('water', has(F, 'water.none', true).find(f => f.how === 'told')); if (!p.brings.some(b => b.item === 'planks')) add('traps', has(F, 'traps.none', true).find(f => f.how === 'told')); }
   p.lie = !!p.letter && (!!honest(p.letter, p) || p.route !== 'gate' && /\bfront (?:gate|door)\b/i.test(p.letter));
   return p;
 }
@@ -153,7 +162,9 @@ export function codePlan(F, world = {}, rand = Math.random) {
   if (last('talk')) want.push([2.5, 'coaching', last('talk')]);
   const sad = F.filter(f => keysOf(f).some(k => k.startsWith('sad.') && staff.some(s => 'sad.' + s.id === k)) && (f.how === 'seen' || !liar) && !lies.some(x => x.key === 'fooled.staff' && x.visit >= f.visit)).at(-1);
   if (sad) want.push([2.2, 'lunch', sad]);
+  if (F.some(f => f.visit >= 2)) for (const k of ['planks', 'coaching']) if (!want.some(w => w[1] === k)) want.push([.6, k, null]);
   want.push([1 + (last('caught') ? .8 : 0), 'nurse', last('caught')]);
+  for (const w of want) if (last('worked.' + w[1]) || last('failed.' + w[1])) w[0] -= 1.6;   // (it did not win the last visit either: something else, unless nothing else is wanted as much)
   want.sort((a, b) => b[0] + rand() * .4 - a[0] - rand() * .4);
   for (const [, item, f] of want.slice(0, 2)) { why(f); p.brings.push(item === 'lunch' ? { item, for: keysOf(f).find(k => k.startsWith('sad.')).slice(4) } : { item }); }
   const open = trust('portal.open'), burnt = lies.some(f => f.key === 'fooled.portal');
@@ -163,17 +174,21 @@ export function codePlan(F, world = {}, rand = Math.random) {
   if (!p.because.length && F.length) p.because = [F.at(-1).n]; p.because = [...new Set(p.because)];
   p.learnt = p.because.map(n => F.find(f => f.n === n)?.text.replace(/^Visit \d+: /, '')).filter(Boolean).join(' ');
   p.hopes = { furnace: 'to put the furnace out while you are busy', treasury: 'to carry your gold off', prisoners: 'to have her friends back' }[p.target];
-  p.letter = `Dear apprentice, thank you for having us. I have written you up, and it came to six pages. ${p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : liar ? 'I shall not say which way we are coming. You would only tidy up.' : 'We shall of course come by the front gate again, as decent people do.'} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
+  const round = Math.max(1, ...F.map(f => f.visit)), head = last('water') ? 'Buckets' : last('traps') ? 'Floors, and What Is Under Them' : last('talk') ? 'Things We Ought Not to Have Believed' : 'Being Hit';
+  const open1 = ['thank you for having us. I have written you up, and it came to six pages.', `the first notebook is full, and I have had to buy another. Its first chapter is called "${head}".`, `the school has asked me to stop, and I have asked the school to wait. The chapter called "${head}" wants an ending.`][Math.min(2, round - 1)];
+  p.letter = `Dear apprentice, ${open1} ${p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : liar ? 'I shall not say which way we are coming. You would only tidy up.' : 'We shall of course come by the front gate again, as decent people do.'} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
   return p;
 }
 
 // ---- the prompts. The strong one plans; the small one only puts a written line into words of its own
-export function prompt(F, world, { again = '', party = '', round = 2 } = {}) {
+export function prompt(F, world, { again = '', party = '', round = 2, letters = [] } = {}) {
   return [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} The world is a comic dark fantasy for all ages. You lead visits to the dungeon of an apprentice villain ("the apprentice"), who beats you each time. You are planning your next visit, and you want to surprise them with how well you understood the last one.
 
 Your notebook. Nothing else is known to you:
 ${F.map(f => `${f.n}. [${f.how}] ${f.text}`).join('\n')}
-What you saw is usually true, but the apprentice may have staged it. What you were told by the apprentice may be a lie.
+What you saw is usually true, but the apprentice may have staged it. What you were told by the apprentice may be a lie, a joke, a threat, an offer, or the plain truth. What you make of it is up to you.
+${letters.length ? `\nYour letters so far, before this visit:\n${letters.map(l => `${l.from === 'her' ? 'You wrote' : 'The apprentice answered'}: "${l.text}"`).join('\n')}\nThey have answered you: think again, and let "letter" be your reply to what they wrote.\n` : ''}
+Think, conclude and write whatever you like. Only what you DO is limited, because the dungeon can carry out nothing else.
 
 A plan is made only of these parts:
 - "route", one of: ${Object.entries(ROUTES).filter(([k]) => k === 'gate' || world.portal !== false).map(([k, t]) => `"${k}" (${t})`).join(', ')}
@@ -182,16 +197,22 @@ ${Object.entries(ITEMS).map(([k, t]) => `  {"item": "${k}"${k === 'lunch' ? ', "
 - "target", one of: ${Object.entries(TARGETS).map(([k, t]) => `"${k}" (${t})`).join(', ')}
 - "weakness": what this plan leaves open, one of:
 ${Object.entries(WEAK).map(([k, t]) => `  "${k}": ${t}`).join('\n')}
-  (not one that a thing you bring protects you from)
+  (not one that a thing you bring protects you from: with umbrellas not "water", with planks not "traps", with coaching not "talk")
 Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.kind}`).join(', ') || 'nobody'}.
 
 Answer with one JSON object and nothing else:
-{"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
- "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
+{"thoughts": "<your own reasoning first, at most 120 words: what beat you, what of your notes you believe and why, what they will expect of you, how to surprise them>", "learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
+ "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. They need not answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
 Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. Write only the lines for things you bring, and for "idle", "tricked" and "beaten"; each as if that had just happened. They are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
-  { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
+  { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}. At most two things to bring. The JSON object only, beginning with {"thoughts":` }];
 }
+// what she knows, for talk with her face to face: her notebook, and the plan as it is
+export const mind = (F, p, full) => `${HESTER.name}, ${HESTER.who} You are in the dungeon of an apprentice villain, and it is the apprentice who speaks to you. ${full ? `Your notebook ("you" and "your party" in it are yourself and those you lead, never the apprentice): ${F.slice(-14).map(f => `[${f.how}] ${f.text}`).join(' ')} ` : ''}${p ? `Today you came by ${ROUTES[p.route]}, to ${TARGETS[p.target]}. You brought ${list(p.brings.map(b => b.item === 'lunch' ? `a packed lunch for ${niceName(b.for)}` : ARRIVE[b.item])) || 'your notebook'}, and nothing else. ` : ''}You make up your own mind about what you are told.`;
+// what she believed, and what was so: in full, for a brain that may read "was supposed to be unhappy" the wrong way round
+export const truth = f => ({ portal: 'You had believed that nobody was guarding the portal. It was not so: they were waiting for you there.', water: 'You had believed that they had no water left. It was not so: you are wet.', traps: 'You had believed that there were no traps left. It was not so: one of you trod on one.', gold: 'You had believed that the treasury was full. It was not so: it is as good as empty.' }[f.key] || `You had believed that ${(String(f.text).match(/^(\w+(?: \w+)?) was supposed/) || [])[1] || 'one of the staff'} was unhappy. It was not so: they are happy here, and did not touch your lunch.`);
+// said at the moment itself, by a brain that is quick and strong enough: what happened is told as it was, what she makes of it is hers
+export const moment = (F, p, what, how = '', full = true) => [{ role: 'system', content: `${mind(F, p, full).replace(/^Hester/, 'You are Hester')}` }, { role: 'user', content: `${what} ${how || 'Say aloud what you make of it, to the apprentice: '}one or two short sentences, at most 22 words. Only the words you speak. Claim nothing that is not in your notes.` }];
 export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];
 // true things a kobold may pick up, one at a time
 export function gossip(p) {

@@ -1030,7 +1030,7 @@ export default function (api) {
   const brinkSaid = new Map(), brink = new Map(); const BRINK = { hp: 5, ms: 10000 };
   const onBrink = g => { const b = brink.get(g.id); return b && !b.over && performance.now() < b.until ? Math.ceil((b.until - performance.now()) / 1000) : 0; };
   function spare(hero, g) {
-    if (!R.get(g.id)) return false; const hp = hpOf(g), near = heroes().filter(h => dist(posOf(h), posOf(g)) < 2.2).length, gr = hero._threat?.group, now = performance.now(); let b = brink.get(g.id);
+    if (!R.get(g.id)) return false; const hp = hpOf(g), near = heroes().filter(h => dist(posOf(h), posOf(g)) < 2.2).length, gr = tally.visits, now = performance.now(); let b = brink.get(g.id);
     if (hp > BRINK.hp * Math.max(1, Math.min(3, near))) { if (b && hp > b.hp + 2) brink.delete(g.id); return false; }
     if (!b || b.gr !== gr) { b = { gr, hp, until: now + BRINK.ms }; brink.set(g.id, b); badge(g, '✚ help!'); const told = brinkSaid.get(g.id) === gr; brinkSaid.set(g.id, gr); if (!told) toast(`${called(g)} is nearly done for! Heal them, or lift them out.`, 'warn'); try { api.sound('keeper_bell', g); } catch {} if (!told) try { api.say(g, pick(['Boss! A little help?', 'I can see my nan, boss. She is waving me over.', 'Boss? This is the bit where you do something!', 'Is it meant to look like that? Boss?']), true); } catch {} }
     if (W.tablefolkModes?.paused) b.until += 300; return now < b.until;
@@ -1103,7 +1103,7 @@ export default function (api) {
   function onDefeated(e) {
     const id = e.detail?.id, g = byId(id); if (!g || !on) return;
     if (g._threat) {
-      tally.heroesDown++; if (rival.fell(g)) return; if (g._threat.spec?.lord) { tally[g._threat.spec.title ? 'bossDown' : 'lordDown'] = true; g._keeperBoss = !!g._threat.spec.title; }
+      tally.heroesDown++; if (rival.fell(g, e.detail.by)) return; if (g._threat.spec?.lord) { tally[g._threat.spec.title ? 'bossDown' : 'lordDown'] = true; g._keeperBoss = !!g._threat.spec.title; }
       const pr = roomsOf('prison')[0];
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
@@ -1720,6 +1720,14 @@ export default function (api) {
   // between two squares a kobold has no square of its own for a moment: who was at what in the last few seconds
   const lastOn = new Map(), onNow = g => board()?.claimOf(g.id)?.d || (o => o && performance.now() - o.t < 4000 && o.d.status === 'open' && !whyIdle(o.d) ? o.d : null)(lastOn.get(g.id));
   const still = new Map(), pace = new Map(), stalls = [];   // mark id -> { done, hits, near, t, n }
+  // two on their way past each other, each to the square beside the other: they change places (a far vein lay idle while the one who stood at it
+  // was sent across the dungeon, and somebody else came all the way; 2026-12-20)
+  function swapTick(b) {
+    const H = hands().map(g => ({ g, h: b.claimOf(g.id) })).filter(q => q.h && !q.h.d.who && q.h.d.kind === 'dig');
+    for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const A = H[i], B = H[j], a = posOf(A.g), z = posOf(B.g);
+      if (dist(a, A.h.cell) + dist(z, B.h.cell) - dist(a, B.h.cell) - dist(z, A.h.cell) < 8) continue; b.release(A.g.id); b.release(B.g.id);
+      for (const [g, to] of [[A.g, B.h], [B.g, A.h]]) { const s = K()?.S(g); if (s) { s.dz = null; s.sub = {}; } b.claim(g.id, { eligible: q => q === to.d, ready: (q, c) => c === to.cell, pos: posOf(g) }); } return; }
+  }
   function watchMarks() {
     const b = board(); if (!b || W.tablefolkModes?.paused) { for (const p of pace.values()) p.t = performance.now(); return; }
     const now = performance.now(), open = marks(); for (const id of [...pace.keys()]) if (!open.some(d => d.id === id)) pace.delete(id);
@@ -1741,7 +1749,7 @@ export default function (api) {
       if (!g && d.kind === 'dig') { const o = sides(want.x, want.z).map(c => W.occupantAt?.(c.x, c.z, null)).find(o => o && !o._threat && !captive(o) && !held.includes(o)), h = heart(), c = o && api.freeCell(Math.round(h.x), Math.round(h.z) + 2, 2); if (c) { if (q.n < 1) K()?.goTo?.(o, K().S(o), c.x, c.z, 'out of the way')?.catch?.(() => {}); else { teleport(o, c.x, c.z); badge(o, 'steps aside'); } } }
       console.info('[keeper] a mark stood still, handed out again:', d.kind, d.id, g?.id || 'nobody free'); q.t = now; q.near = 99; q.n++;
     }
-    moveTick(); if (shown && pending.get(shown.who) !== shown.p) { shown = null; W.tablefolkDesignate?.ghost?.(null); }
+    swapTick(b); moveTick(); if (shown && pending.get(shown.who) !== shown.p) { shown = null; W.tablefolkDesignate?.ghost?.(null); }
   }
   let shown = null;   // the squares a kobold asks about, drawn while it waits for the answer
   const ORDER_OK = ['Right away, boss: {t}.', 'Yes, boss. {T}: marked, and we are on it.', 'Marked: {t}. Picks out, lads!', 'As you say, boss: {t}.'];
@@ -2039,6 +2047,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (p.intent && yes && t.split(' ').length < 7 && !(full && w.intent.act === 'room' && w.intent.kind !== p.intent.kind)) { pending.delete(g.id); talk.close(p.line); doOrder(g, p.text, p.intent, p.by); return true; }
     if (full) { pending.delete(g.id); talk.close(p.line); return false; }   // (a whole new order)
     if (no && t.split(' ').length < 4) { pending.delete(g.id); talk.close(p.line); tell(g, pick(NEVER_MIND)); return true; }
+    // ("all the gold you can find near the furnace" is work of its own, not where the treasury goes)
+    if (p.intent?.act !== 'gold' && /\bgold\b/.test(t) && /\b(?:all|any|more|find|get|fetch|seams?|veins?)\b/.test(t) && !/\b(?:treasur\w*|keep|store|put|for (?:the|my|our))\b/.test(t)) { pending.delete(g.id); talk.close(p.line); doOrder(g, text, w.intent?.act === 'gold' ? w.intent : { act: 'gold', near: nearIn(text, planMap().places) || 'heart', side: null }, 'code'); return true; }
     // a place or a kind alone completes what was said before
     const near = w.known?.near || nearIn(text, planMap().places), kind = w.known?.kind || kindIn(text);
     if (!near && p.known.kind && ANYWHERE.test(t)) { pending.delete(g.id); talk.close(p.line); doOrder(g, p.text + ' / ' + text, { act: 'room', kind: p.known.kind, w: p.intent?.w || 3, h: p.intent?.h || 3, near: null, side: null }, 'code'); return true; }
@@ -2270,7 +2280,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   function heard(e) {
     const d = e.detail; if (!on || !d || d.claimed) return;
     const g = byId(d.agentId);
-    mentor.worked?.(); if (g) { talk.add({ who: g.id, text: d.text, me: true }); talkTo.set(g.id, performance.now()); } schemes.spoke(g, d.text); rival.heard(g, d.text);
+    mentor.worked?.(); if (g) { talk.add({ who: g.id, text: d.text, me: true }); talkTo.set(g.id, performance.now()); } schemes.spoke(g, d.text); if (rival.heard(g, d.text)) { d.claimed = true; return; }
     const free = g && !isImp(g) && !jobs.is(g) && (captive(g) || R.get(g.id)) ? readFreedom(d.text) : null;
     if (free && !free.later) { d.claimed = true; letGo(g, free.gold || (wordGiven.get(g.id)?.gold ?? 0)); wordGiven.delete(g.id); return; }
     if (free && captive(g)) wordGiven.set(g.id, free);   // ("tell me, and you walk out with ten gold": kept in mind for when they do)
@@ -2557,7 +2567,7 @@ html.keeper-game #powerBar{left:12px;transform:none;bottom:12px;flex-wrap:nowrap
 html.keeper-game #powerBar button{flex:0 0 auto;min-width:48px;padding:3px 4px;font-size:10.5px}
 html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:max(138px,var(--keeper-top,0px))}@media (max-height:800px){html.keeper-game #kTalk{max-height:104px}html.keeper-game #chatDock{padding:8px 10px}}html.keeper-game .bubble{max-width:min(300px,30vw);font-size:13px}html.keeper-game .scn-meta{display:none}html.keeper-game #chatAnswer,html.keeper-game #chatDock .live-status{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
 html.keeper-game #chatDock .chat-send-row:not(.dev-only){display:flex;flex-wrap:wrap}html.keeper-game #chatDock #chatInput{order:-2;flex:1 1 60%;min-width:0;font-size:14px}html.keeper-game #chatDock #chatSend{order:-1;flex:0 0 62px}html.keeper-game #powerBar button .ic{font-size:17px}
-html.keeper-raid #toastStack{top:auto!important;bottom:96px!important;left:18px!important;width:260px}html.keeper-raid .tablefolk-toast{pointer-events:none;padding:7px 10px}#kTricks{display:none;gap:6px;justify-content:center;pointer-events:none}html.keeper-raid #kTricks{display:flex;height:40px;align-items:center;flex-wrap:nowrap}html.keeper-raid #kMentor .kObj{min-height:46px;display:grid;place-items:center;text-align:center;grid-auto-flow:column;gap:4px}#kTricks button{pointer-events:auto;width:auto;flex:0 0 auto;white-space:nowrap;background:#8a5a12;border:1px solid #ffd38a;border-radius:9px;color:#fff3d6;font:600 14px system-ui;padding:7px 14px;cursor:pointer;box-shadow:0 2px 8px #0008}
+html.keeper-raid #toastStack{top:auto!important;bottom:96px!important;left:18px!important;width:260px}html.keeper-raid .tablefolk-toast{pointer-events:none;padding:7px 10px}html.keeper-raid #narration{top:auto!important;bottom:104px!important;max-width:min(380px,34vw)!important;font-size:.92rem}#kTricks{display:none;gap:6px;justify-content:center;pointer-events:none}html.keeper-raid #kTricks{display:flex;height:40px;align-items:center;flex-wrap:nowrap}html.keeper-raid #kMentor .kObj{min-height:46px;display:grid;place-items:center;text-align:center;grid-auto-flow:column;gap:4px}#kTricks button{pointer-events:auto;width:auto;flex:0 0 auto;white-space:nowrap;background:#8a5a12;border:1px solid #ffd38a;border-radius:9px;color:#fff3d6;font:600 14px system-ui;padding:7px 14px;cursor:pointer;box-shadow:0 2px 8px #0008}
 #kStrip.raid{display:grid;grid-template-columns:repeat(5,122px);justify-content:center}#kStrip.raid button{width:122px;overflow:hidden;text-overflow:ellipsis;padding:4px 7px}#kStrip.raid .down{opacity:.4;filter:grayscale(1)}#kStrip .brink{background:#8a1f12;border-color:#ffb08a;animation:kBrink .5s infinite alternate}@keyframes kBrink{to{background:#d0442a}}
 #kStrip{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;pointer-events:none}#kStrip:empty{display:none}#kStrip button{pointer-events:auto;width:auto;flex:0 0 auto;min-width:0;white-space:nowrap;min-height:0;padding:4px 10px;border-radius:9px;border:1px solid #8a6a3a;background:rgba(32,21,14,.94);color:#f3dca8;font:600 12.5px system-ui;cursor:pointer;box-shadow:0 2px 8px #0008}#kStrip button:disabled{cursor:default;opacity:.62}
 #kStrip .plot{max-width:min(420px,80vw);overflow:hidden;text-overflow:ellipsis;background:#3b2450;border-color:#b48ae0;color:#f0e2ff}#kStrip .pay{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px}#kStrip .trick{order:-2;background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px;padding:7px 14px}#kStrip .late{background:#7a2c12;border-color:#ff9a6a}#kStrip .foe{border-color:#c0503a}#kStrip .ice{background:#1d5a78;border-color:#9fe0ff;color:#eaf8ff}
