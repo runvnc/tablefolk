@@ -31,4 +31,16 @@ for (const o of [fireAll, {}, { dead: true }, { given: { warm: .2 } }, { given: 
 for (const p of [null, 'fight', 'water', 'hatch']) for (const m of [1085, 1150, 1205, 1290, 1400]) { const l = C.newLoop(4, K); if (p) C.setPlan(l, p); l.min = m; assert.equal(typeof C.next(K, l).text, 'string'); }
 for (const [t, a] of [['Marigold', 'name'], ['here, take it', 'here'], ['farthing has it', 'tell'], ['we will kill you', 'threat'], ['what do you want?', 'question'], ['please do not', 'plea'], ['no idea', 'deny'], ["I don't know", 'deny'], ["please don't kill us", 'plea'], ['in the forge, look', 'here']]) assert.equal(C.answer(t), a, t);
 for (const x of Object.values(C.HIDES)) assert(x.where);
+// ---- dragon-mind.js: the right request never falls through
+{ const M = await import('./dragon-mind.js'), T = await import('./dragon-talk.js');
+  const world = (o = {}) => { const K = C.newKeep ? C.newKeep() : { n: 2, facts: {}, awake: {}, preds: {}, secrets: {}, seen: {}, saidYes: {}, reckonings: [] }, L = C.newEvening ? C.newEvening(2) : C.newLoop(2); const c = {}, G = { L, K, player: { egg: !!o.egg }, count: k => (c[k] = (c[k] || 0) + 1) - 1, learn: f => { K.facts[f] = 1; }, aloneWith: () => !o.crowd, assign() {}, assigned() {}, enlist(id) { C.join(L, id, L.plan); }, plan(p, by) { if (L.plan !== p) C.setPlan(L, p); if (by) C.join(L, by, p); for (const id of ['pike', 'hodge', 'rusk', 'midge', 'farthing']) if (L.pledge?.[id] === p && !L.crew[id]) C.join(L, id, p); }, unplan() { C.setPlan(L, null); }, touch: id => 'touched ' + id, relay: (f, t, a) => M.ask(G, t, a), whereis: () => 'there' }; return G; };
+  const say = (G, id, t) => M.respond(G, id, { ...M.read(t, { id }), text: t });
+  let G = world(); let a = say(G, 'hodge', 'Will you make the fire white hot for me?'); assert.ok(a && a.why === 'work' && !G.L.plan, 'Hodge, before anybody asked him kindly: a reason');
+  assert.notEqual(say(G, 'hodge', 'Will you make the fire white hot for me?').line, a.line, 'asked twice, answered twice');
+  G = world(); say(G, 'hodge', 'I know your hands shake. Let me hold the iron for you.'); assert.ok(G.L.key.hodge); say(G, 'hodge', 'Will you make the fire white hot for me?'); assert.equal(G.L.plan, 'hatch', 'Hodge can begin it, without the Captain'); assert.ok(G.L.jobs.hodge.forge);
+  G = world(); a = say(G, 'rusk', 'Rusk, will you pump the bellows in the smithy tonight?'); assert.ok(a); say(G, 'rusk', 'I will stay beside you all night'); say(G, 'rusk', 'So will you pump the bellows?'); assert.equal(G.L.pledge.rusk, 'hatch', 'his word, until there is a plan'); G.plan('hatch', 'hodge'); assert.ok(G.L.crew.rusk, 'and he keeps it');
+  G = world(); M.whyNot(G, 'rusk'); assert.equal(M.meant(G.L, 'rusk', 'Yes, of course'), 'company'); assert.equal(M.meant(G.L, 'midge', 'Yes'), null);
+  assert.equal(M.calledBy('Hello Hodge, how are you'), 'hodge'); assert.equal(M.calledBy('Mr Farthing can watch the goose'), null); assert.equal(M.calledBy('What does Hodge want?'), null);
+  G = world(); assert.ok(say(G, 'midge', 'Run and pump the bellows')); }
+
 console.log('core: all assertions passed');

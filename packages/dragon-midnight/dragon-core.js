@@ -51,7 +51,7 @@ export function willJoin(L, id, plan, { supper = false, keep = null } = {}) {
   if (id === 'farthing') return { yes: plan === 'hatch' && !!L.farthingIn, why: 'no' };
   const b = L.belief[id], awake = !!keep?.awake?.[id], pikeIn = L.belief.pike >= 2 && id !== 'pike' && !L.lied;
   if (id === 'pike') return b >= 2 && !L.lied ? { yes: true, why: 'yes' } : { yes: false, why: L.lied ? 'lied' : b ? 'nearly' : 'lunatic' };
-  if (id === 'rusk') return b >= 2 || awake || L.key.rusk && b >= 1 || supper && pikeIn ? { yes: true, why: 'yes' } : { yes: false, why: b ? 'alone' : 'lunatic' };
+  if (id === 'rusk') return b >= 2 || awake || L.key.rusk || supper && pikeIn ? { yes: true, why: 'yes' } : { yes: false, why: b ? 'alone' : 'lunatic' };
   // Hodge: the forge is the one thing he cannot do in front of people, until somebody has said it kindly
   if (plan === 'keep') return b >= 1 || L.key.hodge || supper && pikeIn ? { yes: true, why: 'yes' } : { yes: false, why: 'cant' };
   if (plan === 'hatch') return L.key.hodge ? { yes: true, why: 'yes' } : { yes: false, why: L.hodgeShut ? 'shut' : 'forge' };
