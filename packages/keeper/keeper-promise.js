@@ -13,7 +13,7 @@
 // Saved with the world (tablefolkSaveHooks.keeper_promises). The label under a creature (pointed at, or selected with a
 // promise) says who it is, what it does and what it has promised, with a ✕ to call it off.
 import { readTask, readPromise, modelPrompt, parseModel, mayAsk, describe, refuses, mention, placeLabel } from './promise-core.js';
-import { PLACE_WORDS as NAMES, placeName } from './keeper-words.js';
+import { PLACE_WORDS as NAMES, placeName, unstage } from './keeper-words.js';
 
 const SAY = {   // {do}: "guard the heart when heroes come"
   cheerful: ["Heh, right you are, boss! I'll {do}.", "I'll {do}, boss! Easy.", "Me? Ooh, yes! I'll {do}."],
@@ -25,6 +25,7 @@ const SAY = {   // {do}: "guard the heart when heroes come"
 const J0 = id => (window.tablefolkJobs?.places?.placeNamed?.(id)?.kind) || id;   // a place's kind, from its id
 const FIGHT_R = 7;   // how far from its post a guard goes for a hero
 
+const BATTLE = /\b(?:get|hit|fight|attack|strike|stop|charge|beat|smash|thump|clobber) (?:him|her|them|the|that|those|for)\b/, FOE = /\b(?:inspector|hero(?:es)?|visitors?|knights?|raiders?|party|pleasance|honoria|crabbe|hester|buckles)\b/, PICKS = /\b(?:build|dig|tunnel|corridor|carve|claim|excavate|room for|rock)\b/;
 export function createPromises({ api, game }) {
   const { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch, kit, brainUsable, isOrder, work, eat, rest, flee, strike, capacity, busyElsewhere, changed, captives = () => [], captiveNote = () => '' } = game;
   const W = window, BAB = () => W.BABYLON, V3 = (x, z) => new (BAB().Vector3)(x, 0, z);
@@ -128,7 +129,7 @@ export function createPromises({ api, game }) {
         W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: 'promise' } }));
         const ask = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 50, temperature: .7, agentId: g.id, thinking: false, priority: 3 });
         const out = await Promise.race([ask, new Promise(r => setTimeout(() => r(null), 9000))]);
-        let t = String(out?.choices?.[0]?.message?.content || '').replace(/\([^)]*\)|\*[^*]*\*/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+        let t = unstage(out?.choices?.[0]?.message?.content).replace(/\([^)]*\)/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
         t = t.replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim().slice(0, 220);
         // the line must say what was decided: no "yes" to a refusal, no "no" to a task, no other promise
         const p = t && readPromise(t, ctx), list = tasks || (about ? [about] : []), low = ' ' + t.toLowerCase().replace(/[^a-z0-9']+/g, ' ') + ' ';
@@ -184,7 +185,11 @@ export function createPromises({ api, game }) {
   // ---------------------------------------------------------------- the player speaks
   function hear(g, text) {
     if (!g || g.defeated || g._threat || !(R.get(g.id) || isImp(g))) return false;
-    const ctx = ctxFor(g), r = readTask(text, ctx), imp = isImp(g), low = String(text).toLowerCase();
+    // ("hide in the canteen and ambush them": lying in wait is keeping watch there, not staying out of the fight, 2026-12-20)
+    { const m = String(text).match(/\b(?:hide|wait|lurk|crouch|sneak|lie (?:low|in wait)) (?:in|at|by|behind|near|inside) (.{3,30}?),? (?:and|then|to)(?: then)? (?:ambush|jump|surprise|pounce|attack|get|hit|catch|grab|scare|bite|trip)\b/i) || String(text).match(/\bambush (?:them|him|her|the heroes|anyone|anybody|whoever comes|the visitors) (?:in|at|by|from|near) (.{3,30}?)(?=$|[,.!])/i); if (m) text = `Guard ${m[1]}`; }
+    const ctx = ctxFor(g), imp = isImp(g), low = String(text).toLowerCase(); let r = readTask(text, ctx);
+    // "the Inspector is coming, hit the buckles, go get him, and tell the goblins": a battle order, in whatever words, with nothing to dig in it
+    if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot') && BATTLE.test(low) && FOE.test(low) && !PICKS.test(low) && !/\?\s*$/.test(low)) r = { do: 'task', tasks: [{ act: 'attack', when: heroes().length ? null : 'heroes' }] };
     if (imp && game.isWork?.(text)) { if (of(g).length) { let_go(g); badge(g, 'back to digging'); } return false; }
     if (imp) {
       // digging and building are read elsewhere (keeper.js orderFrom); a new order there ends a promise made here
@@ -453,6 +458,8 @@ export function createPromises({ api, game }) {
       const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1 || p.x < -20 || p.x > innerWidth + 20 || p.y < 0 || p.y > innerHeight + 40; // (clear of the chat box and the screen's edges: above the creature when there is no room under it)
       const w = el.offsetWidth / 2, h = el.offsetHeight, d = document.getElementById('chatDock')?.getBoundingClientRect(), x = Math.max(w + 4, Math.min(innerWidth - w - 4, p.x)); let y = p.y + 10;
       if (y + h > innerHeight - 4 || d?.width && x + w > d.left && x - w < d.right && y + h > d.top && y < d.bottom) y = at(g, g.height || 1.2).y - h - 34;
+      // (and clear of what is being said: under the bubble, 2026-12-20)
+      for (const q of api.state.bubbles || []) { const r = q.div?.getBoundingClientRect?.(); if (r?.width && x + w > r.left && x - w < r.right && y + h > r.top && y < r.bottom && r.bottom + 4 + h < innerHeight) y = r.bottom + 4; }
       el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(Math.max(54, y)) + 'px';
     }
     for (const [id, el] of tags) if (!seen.has(id)) { el.remove(); tags.delete(id); }

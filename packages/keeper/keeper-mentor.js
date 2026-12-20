@@ -15,7 +15,7 @@
 // the clock, an end; then the dungeon is the player's, and the visits go on.
 // "done" and goal's {braces}: a stat name, a dotted one (rooms.treasury) and a comparison, joined by && or ||:
 //   "veinsDug >= 2", "rooms.lair >= 9 && creatures >= 1", "lordDown". No code from the scenario is run.
-import { ROOM_LABEL } from './keeper-words.js';
+import { ROOM_LABEL, unstage } from './keeper-words.js';
 export const PERSONA = 'You are the Headmaster of the Academy of Malice: an ancient, dry, sardonic schoolmaster of evil who trains apprentice villains. You grade, scold, and now and then grudgingly praise. Dark humour, never cruel to the player, never more than PG-13. You call the player "apprentice". Never break character, never mention being an AI, never use lists or stage directions.';
 
 // ---- the tiny condition language (no eval)
@@ -45,6 +45,18 @@ export function createMentor(ctx) {
   // open ("Show me" slid away from the click, 2026-12-19)
   const inUse = () => { const m = root?.querySelector('.kMsg'), i = root?.querySelector('input'); return !!m && !m.hidden && (m.matches(':hover') || m.contains(document.activeElement) || !!i?.value.trim()); };
   let placed = '';
+  // a box that went by itself while the player was on the way to it: a click on where its line for writing was opens it again, and what
+  // they type next is for him. Only a click that was already on its way: what is typed elsewhere stays where it was typed
+  let line = null, left = null, byHand = false;
+  function watch() {
+    const i = root?.querySelector('input'), r = i?.getBoundingClientRect(); if (r?.width && r.height) { line = { r, text: root.querySelector('.kText').textContent, open }; left = null; byHand = false; return; }
+    if (line && !byHand) left = { ...line, at: performance.now() }; line = null;
+  }
+  function came(e) {
+    const r = left?.r, soon = left && performance.now() - left.at < 4000; if (left && !soon) left = null; if (!r || !soon) return;
+    if (e.target?.closest?.('input,textarea,button,select') || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) { left = null; return; } e.stopImmediatePropagation(); e.preventDefault(); const o = left; left = null;
+    say(o.open?.text || o.text, { show: o.open?.show, lesson: o.open?.lesson, brief: o.open?.brief || '', quiet: true, now: true }); for (const ms of [0, 60]) setTimeout(() => root?.querySelector('input')?.focus(), ms);
+  }
   function dodge(force = false) {
     const m = root?.querySelector('.kMsg'); if (!m || m.hidden) return;
     // (Staff or the Notice is open: he waits behind it, or the two of them covered the dungeon; a raid's briefing does not wait)
@@ -78,9 +90,9 @@ export function createMentor(ctx) {
     root = document.createElement('div'); root.id = 'kMentor';
     root.innerHTML = `<div class="kObj" title="The examination question (click to read it again)"></div><button type="button" class="kNews" hidden title="The Headmaster has something to say">☠ <span></span></button><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="ask">Ask</button><button type="button" data-k="close" title="close (click the question at the top to read it again)" aria-label="close">✕</button></div></div></div>`;
     document.body.appendChild(root);
-    dodgeTimer = setInterval(dodge, 250);
+    dodgeTimer = setInterval(() => { dodge(); watch(); }, 250); addEventListener('pointerdown', came, true);
     root.querySelector('.kObj').onclick = () => { const l = cur(); if (l) say(fillStats(l.say, ctx.stats()), { show: l.show, lesson: true, now: true }); };
-    root.querySelector('[data-k="close"]').onclick = () => { shut = true; hideMsg(); };
+    root.querySelector('[data-k="close"]').onclick = () => { shut = byHand = true; hideMsg(); };
     root.querySelector('.kNews').onclick = () => { const n = news; hush(); if (n) say(n.text, { ...n, now: true, again: true }); };
     root.querySelector('[data-k="show"]').onclick = () => showMe(open?.show);
     const inp = root.querySelector('input');
@@ -91,7 +103,7 @@ export function createMentor(ctx) {
       const css = document.createElement('style'); css.id = 'kMentorCss';
       css.textContent = `#kMentor{position:fixed;left:0;right:0;margin:0 auto;top:58px;z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(640px,calc(100vw - 24px))}
 #kMentor .kObj{pointer-events:auto;cursor:pointer;background:linear-gradient(#2a1d14,#1a120c);border:1px solid #8a6a3a;color:#f3dca8;border-radius:10px;padding:5px 12px;font:600 13px/1.3 Georgia,serif;box-shadow:0 2px 10px #0008;max-width:100%}
-#kMentor .kObj:empty{display:none}#kMentor .kNews{pointer-events:auto;cursor:pointer;width:auto;max-width:min(460px,90vw);overflow:hidden;white-space:normal;text-align:center;background:rgba(32,21,14,.9);border:1px solid #8a6a3a;color:#e8cf9a;border-radius:9px;padding:3px 10px;font:12.5px Georgia,serif}#kMentor .kNews[hidden],html.keeper-raid #kMentor .kNews{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
+#kMentor .kObj:empty{display:none}#kMentor .kNews{pointer-events:auto;cursor:pointer;width:auto;max-width:min(460px,90vw);overflow:hidden;white-space:normal;text-align:center;background:rgba(32,21,14,.9);border:1px solid #8a6a3a;color:#e8cf9a;border-radius:9px;padding:3px 10px;font:12.5px Georgia,serif}#kMentor .kNews[hidden],html.keeper-raid #kMentor .kNews{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now):not(:focus-within){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
 #kMentor .kMsg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(600px,calc(100vw - 720px));min-width:340px;pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:linear-gradient(160deg,rgba(40,26,16,.96),rgba(20,13,9,.96));border:1px solid #9a7a44;border-radius:12px;padding:10px 12px;color:#f1e2c0;box-shadow:0 6px 24px #000a}
 #kMentor .kMsg[hidden],#kMentor .kMsg.tuck{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
 #kMentor .kBody{flex:1;min-width:0}#kMentor .kWho{font:700 12px Georgia,serif;color:#e8b860;letter-spacing:.06em;text-transform:uppercase}
@@ -106,7 +118,7 @@ export function createMentor(ctx) {
     if (!root) return;
     const l = cur(), el = root.querySelector('.kObj');
     const raid = ctx.coming?.(); el.classList.toggle('war', !!raid || !!ctx.fighting?.());
-    if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · they come ${esc(raid.where || 'by the front gate')}`; return; }
+    if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · ${/^nobody/.test(raid.where || '') ? `${esc(raid.where)} they come` : `they come ${esc(raid.where || 'by the front gate')}`}`; return; }
     if (ctx.fighting?.()) { const t = ctx.fightLine?.(); el.innerHTML = t ? `⚔ <b>${esc(t)}</b>` : `⚔ <b>Visitors!</b> · press a hero to soak them, one of yours to heal them`; return; }
     const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, next = phase !== 'exam' && term && !l?.start?.raid && !ctx.fighting?.() ? ` <span class="pr">visitors in ${mmss(Math.max(0, visitIn / (ctx.speed?.() || 1)))}</span>` : '';
     if (!l || done) { el.innerHTML = phase === 'free' ? `🏆 <b>${esc(fillStats(term?.free || 'The dungeon is yours. Visits seen off: {visits}', ctx.stats()))}</b>${next}` : done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
@@ -145,7 +157,7 @@ export function createMentor(ctx) {
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   const onResize = () => dodge(true); addEventListener('resize', onResize);
   // a fight to watch: what he is saying goes after ms
-  function brief(ms) { clearTimeout(hideTimer); const go = () => { if (inUse()) hideTimer = setTimeout(go, 1500); else hideMsg(true); }; hideTimer = setTimeout(go, ms); }
+  function brief(ms) { clearTimeout(hideTimer); const m = () => root?.querySelector('.kMsg'), go = () => { if (m()?.matches(':hover') || root?.querySelector('.kMsg input')?.value.trim()) hideTimer = setTimeout(go, 1500); else hideMsg(true); }; hideTimer = setTimeout(go, ms); }
   // (it went by itself: a click already on its way to it does nothing, instead of landing on the map behind)
   function hideMsg(alone = false) {
     const m = root?.querySelector('.kMsg'); open = null; if (!m || m.hidden) return;
@@ -194,7 +206,7 @@ export function createMentor(ctx) {
   function visits() {
     const now = performance.now(), dt = Math.min(2, (now - clockAt) / 1000) * (ctx.speed?.() || 1); clockAt = now;
     if (phase === 'exam' || !term?.visits?.length || ctx.still?.() || ctx.raiding?.() || cur()?.start?.raid && !done) return;
-    if (visitIn < 75 && performance.now() - raidAt < 3000) visitIn = 75;
+    if (visitIn < 150 && performance.now() - raidAt < 3000) visitIn = 150;   // (a win is enjoyed first)
     if ((visitIn -= dt) > 0) return;
     if ((ctx.stats().creatures || 0) < 2) { visitIn = 45; if (!heldBack && term.empty) { heldBack = true; say(term.empty); } return; }
     heldBack = false; const v = term.visits[Math.min(visit, term.visits.length - 1) === visit ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] || term.visits[0]; visit++; visitIn = +term.every || 240;
@@ -211,7 +223,7 @@ export function createMentor(ctx) {
     fold(); visits(); purse(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
-    if (!l._shown) { if (ctx.raiding?.()) raidAt = performance.now(); if (performance.now() >= waitUntil && (!l.start?.raid || (performance.now() - raidAt) * (ctx.speed?.() || 1) > 75000)) present(l); return; }   // (time to mend and pay after a party before the next: the bosses came 25 s after one)
+    if (!l._shown) { if (ctx.raiding?.()) raidAt = performance.now(); if (performance.now() >= waitUntil && !(l._again && !(ctx.stats().creatures > 0) && performance.now() - l._again < 240000) && (!l.start?.raid || (performance.now() - raidAt) * (ctx.speed?.() || 1) > 120000)) present(l); return; }   // (time to mend and pay after a party before the next: the bosses came 25 s after one)
     const st = ctx.stats();
     objective();
     // a raid is on (or at the door): no lesson, no praise, until some seconds after the last hero is down
@@ -245,7 +257,7 @@ export function createMentor(ctx) {
       W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: 'headmaster', kind: 'mentor' } }));
       const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: user }], max_tokens: max, temperature: .8, agentId: 'headmaster', thinking: false, priority: 3 });
       const out = await Promise.race([call, new Promise(r => setTimeout(() => r(null), ms))]);
-      const t = String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, '').replace(/^\s*(headmaster|the headmaster)\s*:\s*/i, '').replace(/^["“]|["”]$/g, '').trim();
+      const t = unstage(out?.choices?.[0]?.message?.content).replace(/^\s*(headmaster|the headmaster)\s*:\s*/i, '').replace(/^["“]|["”]$/g, '').trim();
       return t.length > 3 ? t.slice(0, 600) : null;
     } catch (e) { console.warn('[mentor] model', e); return null; }
   }
@@ -265,11 +277,17 @@ export function createMentor(ctx) {
   ];
   const MENDS = /\b(?:mend|heal|repair|restor|fix|refuel|feed|revive|rekindl|strengthen|replenish|recover)\w*\b[^.!?]*\bfurnace\b|\bfurnace\b[^.!?]*\b(?:mend|heal|repair|restor|fix|refuel|revive|rekindl|strengthen|replenish|recover)\w*\b/i;
   const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
+  let lastPlain = '';
   async function ask(q) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
 const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task stays above the answer: asking wiped it, 2026-12-19)
     root.querySelector('.kText').innerHTML = (brief ? `<div class="kWas">${esc(brief)}</div>` : '') + `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false; dodge();
-    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; nothing mends the furnace (no gold, no digging, no spell): it is only kept from harm by beating the heroes before they reach it; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
+    // (remarks, jokes and gossip go without the dungeon's books: with the rules before it the small model read them out, in an office's words, 2026-12-20)
+    const game = /\b(?:how (?:do|can|to|much|many|long|should)|where|help|stuck|what (?:should|now|next|do i|am i|must|happens|is (?:a|the|my)|are (?:the|my))|can i|do i|should i|may i|why (?:can'?t|won'?t|is|are|does|do|did) (?:i|my|the|they|it|nobody|no))\b/i.test(q);
+    // (what the small model says of the rules is wrong as often as right: "pay wages to see what gain might appear". The common questions have
+    // an answer of his own; a second time the model may try)
+    const known0 = game && W.tablefolkAgency?.acting?.() !== 'strong' ? plain(q) : null; if (known0 && known0 !== lastPlain) { lastPlain = known0; say(known0, { show: cur()?.show, q, quiet: true, brief }); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: 'code' } })); return known0; }
+    const t = await speak(game ? `${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; nothing mends the furnace (no gold, no digging, no spell): it is only kept from harm by beating the heroes before they reach it; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").` : `The apprentice, in your dungeon, says to you: "${q}"\nWhat they speak of may be true: take it up, by its name. Answer in one or two short sentences, at most 35 words, with a dry joke that fits these very words. No advice, no tasks, no buttons, and none of the words an office uses. This is how you talk: "Nothing has collapsed yet. I have marked you down for optimism." "We were engaged once, for a fortnight. The fortnight has asked not to be named."`, game ? 160 : 80);
     const l = cur(), wrong = t && t.split(/(?<=[.!?])\s+/).some(x => MENDS.test(x) && !/\b(?:not|never|nothing|no|cannot|can't|won't|don't)\b/i.test(x)), known = wrong ? 'Nothing mends the furnace, apprentice: not gold, not digging, not kind words. What it has lost it has lost. Stop the next heroes before they reach it: guards by the gate, healthy staff, a bucket in your hand.' : t ? null : plain(q);
     say(known || t || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true, brief });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));
@@ -277,10 +295,11 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   }
   // something happened: now and then a line about it (a model's, else none: the lessons speak for themselves)
   // the heart is broken: no more lessons
-  function fall() { done = true; hideMsg(); objective(); }
+  // (the question with a fight in it, once more: when there is staff again, or after four minutes)
+  function retry() { const l = cur(); if (!l?.start?.raid) return; l._shown = false; l._again = performance.now(); raidAt = performance.now(); objective(); }
   const name = id => ctx.called?.(id) || String(id || 'Somebody').replace(/_/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase());
   const REMARKS = {
-    room: e => [`A ${ROOM_LABEL[e.kind] || e.kind}. Nothing has collapsed yet. I have marked you down for optimism.`, `Another ${ROOM_LABEL[e.kind] || e.kind}. In my day we had one room, and it bit.`],
+    room: e => (r => [[1, `Nothing has collapsed yet. I have marked you down for optimism.`, `A ${r}. Nothing has collapsed yet. I have marked you down for optimism.`], [2, 'In my day we had one room, and it bit.', `Another ${r}. In my day we had one room, and it bit.`], [3, 'the walls are nearly straight', `So that is the ${r}. The walls are nearly straight. I shall say it was a style.`], [4, 'sign the plans', `A ${r}. I did not sign the plans for it. I did not sign the plans for the last explosion either.`]].filter(l => !used.has(l[1])).map(l => Object.assign(new String(l[2]), { once: l[1] })))(ROOM_LABEL[e.kind] || e.kind),
     arrived: e => [`${name(e.id)}. I know the family. Count the spoons.`, `${name(e.id)} has signed the contract. Nobody ever reads page nine.`, `${name(e.id)} had references. I have met the references.`, `${name(e.id)}: punctual, polite, and wanted in three counties. We have done worse.`],
     left: e => [`${name(e.id)} has left us. Do not look so wounded; look in the till.`, `${name(e.id)} resigned. I have kept the hat.`],
     paid: () => ['You paid them. Generosity is a phase. I had it once, for an afternoon.', 'Wages, on time. The other apprentices will think you are up to something.'],
@@ -293,9 +312,9 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   }, used = new Set(), shape = t => t.replace(/\b[A-Z]\w+( [A-Z]\w+)*/, '*');   // (the same joke about another name is the same joke)
   async function event(e) {
     if (done && phase === 'exam') return;
-    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(shape(t))); if (!lines?.length) return;
+    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(t.once || shape(t))); if (!lines?.length) return;
     if (performance.now() - lastRemark < 50000 || open || ctx.raiding?.()) return;
-    lastRemark = performance.now(); const t = lines[0]; used.add(shape(t)); say(t, { quiet: true });
+    lastRemark = performance.now(); const t = String(lines[0]); used.add(lines[0].once || shape(t)); say(t, { quiet: true });
   }
   // ---- the report card: two or three things that happened in this game, the oddest first, each in a written line
   const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
@@ -338,11 +357,11 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     all = !lessons.length; done = false; unlocked = new Set(k.unlocked || []); history = []; used.clear(); cardAt = 0; lastRemark = performance.now();
     if (lessons.length) begin(0); else { at = -1; objective(); ctx.unlock?.(null); }
   }
-  return { voice, worked,
+  return { voice, worked, 
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
-    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, nextVisit: () => term?.visits?.length ? term.visits[visit < term.visits.length ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] : null, soon: s => { visitIn = Math.min(visitIn, s); },
+    retry, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, nextVisit: () => term?.visits?.length ? term.visits[visit < term.visits.length ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] : null, soon: s => { visitIn = Math.min(visitIn, s); },
     state: () => ({ at, done, unlocked: [...unlocked], phase, visit, cardAt, visitIn: ctx.raiding?.() ? Math.max(visitIn, 60) : visitIn }),
     load(x) {
       if (!x || !lessons.length) return; hideMsg();
@@ -354,9 +373,10 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
       ctx.unlock?.(all ? null : [...unlocked]);
       if (done && phase === 'exam' && term) { startTerm(); return; }   // (the page went while the report card was up)
       const l = done ? null : cur(); startedAt = performance.now();
-      if (l?.start?.raid) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
+      if (l?.start?.raid && ctx.raiding?.()) say('Back again? They are where you left them. So is your staff, mostly.', { now: true });
+      else if (l?.start?.raid) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
       else if (l) say('Back again? Then pay attention this time. ' + fillStats(l.say, ctx.stats()), { show: l.show, lesson: true });
       objective(); },
-    dispose() { clearTimeout(hideTimer); clearInterval(dodgeTimer); removeEventListener('resize', onResize); try { root?.remove(); } catch {} root = null; },
+    dispose() { clearTimeout(hideTimer); clearInterval(dodgeTimer); removeEventListener('resize', onResize); removeEventListener('pointerdown', came, true); try { root?.remove(); } catch {} root = null; },
   };
 }

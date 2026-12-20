@@ -125,6 +125,14 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
 ("the purple swirly thing") or what is done there ("next to where we eat"):
 `keeper-words.js`. Tunnels and rooms start only from ground joined to the furnace.
 
+- **What you type goes to whoever the box names.** Only a name at the start of the line changes that: "Headmaster, ...", "Hester, ...", or staff ("Grub and Yip, hide in the canteen and
+  ambush them", "tell Webb and Mogg: guard the treasury"), and then each of them hears it. A box that opens by itself takes neither the keyboard nor the line.
+- **A place is shown before it is marked** (`keeper-show.js`): an order that names a place or a size glows on the map with its size and price, and the camera goes there. ✓, a click on
+  it or "yes" takes it; dragging it, clicking other squares, "further north", "two to the left", "bigger", "other side" move it; ✕ drops it. Left alone for 9 s it is taken, but only
+  when it keeps everything that was said; else it waits. An order without a place goes ahead at once. The kobold's words are made from the squares (`describe`).
+- **Who reads the place** (`keeper-place.js`): with `acting()` `strong` the model gets a text map (rooms, rock, gold, what is cut off, the passages and what they join, marks) and answers
+  with jobs in columns and rows, or a question; code checks that they can be built and reached, and sends them back once with the reason. Otherwise the word rules (`rulesOrder`) read it, and
+  any word they do not know makes it wait for a yes. Measure: `tools/qa/place-eval.mjs` (`--rules` or `--url=`), pictures for a judge with `place-dump.mjs`, `place-draw.py`, `place-sheets.py`.
 - **The whole line is read first** (`keeper-ask.js` `readLine`): two orders in one line (both are done), a trap ("something nasty in the
   corridor by the gate": set on the way from there to the furnace, by the workshop's stock), a nudge ("what are you waiting for?", "how is
   the library coming along?": answered from the marks), and whether the line *may* be an order. If it may and nothing was understood, the
@@ -134,6 +142,8 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   question back ("I don't know the flumph down here. Where do you want the treasury?") or a
   proposal with its price and Yes / No buttons. What a kobold cannot read as work, and the
   model answers with a promise, is owned up to instead.
+- **Saved at once**: a hire, an arrival, a death, a promise, a prisoner freed, turned or talking, and a defeat; the rest within 15 s. A visit on its way or in full swing is in the
+  save (`raid`) and goes on after a reload, with everybody's health.
 - **What cannot be kept is said first**: "nine beds right below the dormitory" with no room there gets what does fit, where, for
   how much, and Yes / No; nothing is marked before the yes. "Wherever it fits" is a place. A moat, a tower or anything with custard in it is refused.
 - **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"
@@ -148,7 +158,11 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   finish the library" hands the kobolds out (`readHands`, `handsMany`); "make the library 4 by 4" resizes what is marked; "move the canteen next to the dormitory"
   asks, builds the new one first and takes the old one down after. "Who is on what?", "how much gold?", "which traps have we got?", "what does a library do?" are
   answered by code from the marks (`facts`). When part of a line was not understood, the kobold says which part.
-- **Corners and middles**: "in the top left corner of the cave" is that corner, or the kobold says what stands there and what would fit. The
+- **Not there, and against what** (`keeper-where.js`, `node tools/keeper-where-test.mjs`): "not next to my gold", "far from the beds" keep two squares between; "up
+  against the north wall" is a room along that side of the cave. Said after a proposal ("no, not next to ...") they change that proposal. "Build one there"
+  is the room last spoken of, else the one the Headmaster's question is about.
+- **A question beside an order** ("who are you, anyway? oh, and dig to the portal") is answered as well, after the order.
+- **Corners and middles**: "in the top left corner of the cave" is that corner, or the nearest to it that fits (the cave is round), or the kobold says what stands there and what would fit. The
   squares a kobold asks about are drawn until it is answered.
 - **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ...", "Prudence, ..." for Prudence Pike). An order for
   picks given to one of the staff is passed on to the nearest kobold. The
@@ -217,7 +231,7 @@ bottom and "👁 Show me". With voices on he speaks his lines (`keeper.voice`, a
 of them unlock when the last lesson is done. A lesson:
 
 - `id`, `say` (his words), `goal` (the line; `{veinsDug}`, `{rooms.lair}` fill in), `done` (a condition), `praise`, `hint` (after `hintAfter` seconds, default 150), `show` (a place id, `vein`, `creature`, `heroes`, or `[x, z]`), `unlock` (room kinds and powers: `hand`, `slap`, `heal`, `call_to_arms`, `lightning`).
-- `after` (seconds to wait first); `start: { "raid": { count, who, name, names, hp, announce, lord, warn, warning } }` sends heroes as it begins (`hpEach`: health per creature in your service, from 60 up to `hp`; `names`: an id for each; `warn` seconds of countdown first, with the camera at their gate and `warning` as the line; the Headmaster keeps his messages until the raid is over; `lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s).
+- `after` (seconds to wait first); `start: { "raid": { count, who, name, names, hp, announce, lord, warn, warning } }` sends heroes as it begins (`hpEach`: health per creature in your service, from 60 up to `hp`; `names`: an id for each; `warn` seconds of countdown first, with the camera at their gate and `warning` as the line; the Headmaster keeps his messages until the raid is over; `lord: true` marks the realm's Lord: he blows a whistle at two thirds and one third of his health, and creatures within 6 squares stand to attention for 8 s, and `warn` is 90 s at least: time to lay a trap, heal and place guards; `warning` is said in the last 12 s).
 - `lend`: the gold is made up to this much as the lesson begins, when there is less. `{captive}` in `say` and `goal` is the prisoner's name.
 - `skip` (a condition) with `skipSay`: passed over when it can't be done (no prisoner to question).
 - Conditions: a stat, a comparison, `&&` and `||`, e.g. `"rooms.treasury >= 9 && creatures >= 1"`. No code runs. The stats: `veinsDug`, `goldDug`, `dug`, `rooms.<kind>`, `creatures`, `gold`, `heart`, `portalOpen`, `arrived`, `left`, `slaps`, `drops`, `lifts`, `paid`, `missed`, `councils`, `heroesDown`, `lordDown`, `secrets`, `converts`, `ghosts`, `captives`, `prisoners`.
@@ -313,8 +327,8 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 Below 45 it complains now and then (a templated line by its grievance: wages,
 food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
-leaves through the portal. **Pay day** comes every 8 game hours from the
-start: time drops to ×1 and a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
+leaves through the portal. **Pay day** comes every 16 game hours from the
+start: a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
 in its purse); "always pay" beside it pays by itself while there is gold. After the two hours the wages are late: they can still be
 paid, with a grumble, until the next pay day, which is then owed as well. Not paid by then, it is missed: happiness and loyalty fall
 and the **staff meeting** gathers at the furnace: up to five speak (the unhappiest
@@ -352,13 +366,20 @@ raid is on.
   them; one a hero catches strikes back.
 - **Nobody on the staff falls at once**: a blow that may be the last waits ten seconds (`BRINK`), with their button flashing at the top and a cry for
   help; healing them starts it afresh.
-- **Room to breathe**: 75 s at least between the end of one fight and the next party, the two bosses included.
+- **A visit always ends** (`keeper-wayon.js` `decide`, `node tools/keeper-wayon-test.mjs`): somebody with 6% of their health or less gives up after 5 s in which nothing
+  happens. With no fighter left for 3 s the kobolds fight. A visitor whose way is blocked climbs over the furniture after 10 s, or digs; after 45 s of nothing at all
+  they come out beside the furnace, which is defended or goes out. The times are game seconds. New nonsense or a new boss needs no rule of its own here, as long
+  as its end moves somebody's health, place or `visits.active()`.
+- **The furnace goes out**: in the term it is lit again for half the gold. In the examination too, and the question is asked again once there is staff (or after four minutes).
+- **Set down by the crane in a fight**, one of the staff is not hit for eight seconds.
+- **A death**: when the fight is over the camera goes to where they fell, and somebody who worked with them says a few words.
+- **Room to breathe**: 150 s at least (120 s before a boss) between the end of one fight and the next party, the two bosses included.
 - **Who comes**: raiders of the term have names of their own; whoever is in lost property, rose as a skeleton or was let go does not come again.
-- **At the top, a button for everyone in the fight**, each in one place from the first moment to the last (grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
+- **At the top, a button for everyone in the fight**, each in one place from then on (your own once they are hurt; grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
 - **Their nonsense** (`keeper-visits.js`): twice in a fight (a party that returns does the two things it has done least often; the first at the first blows, and at half their health; the Inspector once) a party begins
   something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it
   lasts. Two buttons at the top: the right one takes 22% of their health and leaves them dazed, the wrong one, or none for 16 s, gives
-  25% back; a bucket just ends it. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
+  12% back; a bucket just ends it. What it did is said at the top in numbers, and their bars flash. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
 - **The rival who learns** (`keeper-rival.js`, `rival-core.js`; `design/apprentice-rival.md`): Hester Crabbe leads every visit of the term. Beaten,
   she slips away, until her third return: then she can be caught.
   - Code keeps the record of what she saw and was told: the way in, traps trodden on, buckets, nonsense ended well, who fell to whom or was caught, the
@@ -369,6 +390,8 @@ raid is on.
   - You hear of it: the ✉ button holds her letter, which may lie. Two kobolds bring gossip, at 72 and at 42 seconds before; gossip is always true.
   - You can fool her. Leave the portal empty while she looks, hide the gold, or write back something untrue (over 75 s before the visit she
     plans again with it). When she finds out, the whole party stands dazed, she says so, and her next plan knows who lied.
+  - A small brain (Gemma 4 E2B) does not plan, but it writes her letters: shown your last words, it takes them up as it likes (`letterPrompt`, `letterText` in
+    `rival-core.js`; the written letters are for when it gives nothing usable). An answer sent too late for this visit is taken up in the next letter.
   - Nobody has to read or answer a letter. With a strong brain she writes back, and what she makes of your words (an offer, a joke, a lie) is up to her:
     she names herself which of five things she counts on (nobody at the portal, no water, no traps, gold, an unhappy one), and those are what code looks at on the day.
   - Where `tablefolkAgency.acting()` is `strong` the model makes the plan and writes her lines, in the background; code checks every part, asks again

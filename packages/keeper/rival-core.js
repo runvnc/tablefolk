@@ -6,6 +6,7 @@
 //   codePlan(facts, world, rand), complete(plan, facts, world), prompt(facts, world, notes), reword(line, event, plan)
 //   honest(text, plan) -> '' or what is untrue in it,  readClaims(text, staff) -> [{ key, text }]
 //   Tests: tools/keeper-rival-test.mjs
+import { unstage } from './keeper-words.js';
 export const HESTER = { id: 'hester_crabbe', name: 'Hester Crabbe', who: 'prefect of the Upper Fifth at St Merrimoor\'s School for Heroes: dry, exact, proud of her notebook, never cruel. She hates to be surprised, and respects whoever manages it.' };
 export const ITEMS = {
   planks: 'planks: the first two traps on your way are covered and do nothing',
@@ -23,7 +24,9 @@ const COVERS = { umbrellas: 'water', planks: 'traps', coaching: 'talk' };
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 // spoken words only: a small model writes what she does in brackets, or tells of her ("She straightens her spine")
-export const spoken = t => { t = clip(String(t ?? '').replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
+// ('Hester straightens, brushing dust from her robe. "Last time nobody was there.' is told, then said: what is said stays, 2026-12-20)
+const saidIn = t => { const m = /^\s*["“]?\s*(?:hester(?: crabbe)?|crabbe|she)\b(?!\s*:)[^"“”]*["“]([^"“”]{4,})/i.exec(t); return m ? m[1] : t; };
+export const spoken = t => { t = clip(unstage(saidIn(String(t ?? ''))).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
 export const niceName = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 // ---- what she saw or was told. r: { visit, route, traps: [who], plankedTraps, buckets, right, wrong, fell: [], caught: [], ran, portal: { near, staff, trap }, staff: [{ id, kind, happy }], gold, told: [{ text, claims, via }], fooled: [{ key, text }], worked: [], failed: [] }
@@ -176,8 +179,21 @@ export function codePlan(F, world = {}, rand = Math.random) {
   p.hopes = { furnace: 'to put the furnace out while you are busy', treasury: 'to carry your gold off', prisoners: 'to have her friends back' }[p.target];
   const round = Math.max(1, ...F.map(f => f.visit)), head = last('water') ? 'Buckets' : last('traps') ? 'Floors, and What Is Under Them' : last('talk') ? 'Things We Ought Not to Have Believed' : 'Being Hit';
   const open1 = ['thank you for having us. I have written you up, and it came to six pages.', `the first notebook is full, and I have had to buy another. Its first chapter is called "${head}".`, `the school has asked me to stop, and I have asked the school to wait. The chapter called "${head}" wants an ending.`][Math.min(2, round - 1)];
-  p.letter = `Dear apprentice, ${open1} ${p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : liar ? 'I shall not say which way we are coming. You would only tidy up.' : 'We shall of course come by the front gate again, as decent people do.'} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
+  p.letter = `Dear apprentice, ${open1} ${liar ? 'I shall not say which way we are coming. You would only tidy up.' : [p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : 'We shall of course come by the front gate again, as decent people do.', 'We shall call again. Please do not go to any trouble; you did last time.', 'You may expect us. I am told that is the polite thing to write.'][Math.min(2, round - 1)]} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
   return p;
+}
+
+// the letter from a brain that does not plan (Gemma 4 E2B): what was decided is decided, but what she makes of the apprentice's own words is
+// hers, freely. told: what they wrote or said last. (The written letters never took up a word of it: "it's a form letter", 2026-12-20)
+export function letterPrompt(F, { told = '', mine = '' } = {}) {
+  const seen = F.filter(f => f.how !== 'told').slice(-4).map(f => f.text).join(' ');
+  return [{ role: 'system', content: 'You are Hester Crabbe, Upper Fifth, prefect of St Merrimoor\'s School for Heroes, writing to an apprentice villain whose dungeon your party visits. You are about fifteen, exact, dry, polite and very funny without meaning to be; you keep a notebook. A comic school story for all ages. You write short letters, in your own words, with no stage directions.' },
+    { role: 'user', content: `${seen ? `From your notebook: ${seen}\n` : ''}${mine ? `Your last letter to them: "${clip(mine, 240)}"\n` : ''}${told ? `They wrote to you: "${told}"\n\nWrite your answer, two or three short sentences, at most 45 words. Take up the very things they wrote about, by name, and say what you make of them: believe it, doubt it, be offended, be tempted, ask one sharp question, as you please.` : `\nWrite them a letter before your next visit, two or three short sentences, at most 45 words: one thing from your notebook that is still on your mind, and a question.`} Do not say when or which way you are coming, nor what you will wear or bring. Begin with the first sentence: no "Dear", no date, no signature.` }];
+}
+export function letterText(raw, plan) {
+  let t = unstage(String(raw ?? '')).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/^\s*dear [^,\n]{0,40},\s*/i, '').replace(/\s*(?:yours|sincerely|regards|respectfully|signed|h\. crabbe|hester crabbe|hester)\b[^.!?]*$/i, '').replace(/\s+/g, ' ').replace(/^["“\s]+|["”\s]+$/g, '').trim();
+  t = t.match(/[^.!?]+[.!?]+["”’']?/g)?.slice(0, 4).join('').trim() || ''; if (t.length < 25 || t.length > 420 || /\b(?:as an ai|language model)\b/i.test(t) || honest(t, plan, 'answer')) return '';
+  return `Dear apprentice, ${t.replace(/^(?!I\b|I'|St )[A-Z](?=[a-z])/, c => c.toLowerCase())} Yours, H. Crabbe (Prefect)`;
 }
 
 // ---- the prompts. The strong one plans; the small one only puts a written line into words of its own
@@ -202,7 +218,7 @@ Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.ki
 
 Answer with one JSON object and nothing else:
 {"thoughts": "<your own reasoning first, at most 120 words: what beat you, what of your notes you believe and why, what they will expect of you, how to surprise them>", "learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
- "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. They need not answer>",
+ "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here; but speak of no clothes, gear, animals or helpers that are not on the list of things to bring, even as an answer to something they told you: they would look forward to it, and it would not come. They need not answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
 Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. Write only the lines for things you bring, and for "idle", "tricked" and "beaten"; each as if that had just happened. They are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}. At most two things to bring. The JSON object only, beginning with {"thoughts":` }];

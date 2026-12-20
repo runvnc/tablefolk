@@ -67,11 +67,35 @@ export function readFreedom(text) {
   return { gold: gold || 0, later: LATER.test(q) };
 }
 
+// "*sighs* Fine." -> "Fine.", but "I'm a *goblin*." keeps its word: stars mark a word that is stressed as often as something done, and
+// cutting both left holes in what people said ("I'm a . 3 gold", "because I was to the bit", 2026-12-20)
+// a computer's name in what is said -> a person's ("sir_pleasance1" -> "Sir Pleasance")
+export const niceNames = t => String(t ?? '').replace(/\b([A-Za-z]+(?:_[A-Za-z]+)+)(\d*)\b|\b([A-Z][a-z]{2,}|[a-z]{3,})(\d{1,2})(?=['’]?s?\b)/g, (m, a, n, b) => a ? a.split('_').map(w => /^(?:the|of)$/.test(w) ? w : w.replace(/^\w/, c => c.toUpperCase())).join(' ') : b.replace(/^\w/, c => c.toUpperCase()));
+// a name in small letters that is an ordinary word as well ("bones", "rattle", "grub"): a name only where a name can stand, at the start
+// or after a comma, with a comma or a full stop after it ("the Rattle emanates from my Bones", 2026-12-20)
+const WORDY = /^(?:bones|rattle|marrow|knuckles|femur|tibia|skull|shin|rib|ribs|spine|grub|snag|scrap|wick|tangle|fidget|dust|silk|mook|clatter|clack|moss|thorn|ash|soot|bramble|nettle|pebble|cinder|spindle|chalky|dusty|creak|sternum|patella|coccyx|scapula|mandible|wishbone|quill|rags|crumpet)$/;
+export const asName = (text, at, id) => !WORDY.test(String(id).toLowerCase()) || /(?:^|[.!?,:;"“]\s*)$/.test(text.slice(0, at)) && /^\s*(?:[,!?.:]|$)/.test(text.slice(at + id.length));
+// who a line is for when it begins with names of the staff: "Grub and Yip, hide...", "tell Webb, Mogg and Snik to guard..." -> { ids, text } | null
+export function addressed(text, ids) {
+  const t = String(text || '').trim(), m = /^\W*(?:(?:hey|oi|ok|okay|right|now|please|and),? )*(tell|ask|order|send|have|get)?\s*/i.exec(t), verb = (m[1] || '').toLowerCase(); let rest = t.slice(m[0].length), sep = ''; const found = [];
+  for (;;) { const w = /^(?:and |& |also )?([a-z][a-z' ]*?)(?=\s*(?:,|:|&|;|!|-|\band\b|\bto\b|\bthat\b|$))/i.exec(rest), n = w?.[1].trim().toLowerCase().replace(/ /g, '_'), id = n && ids.find(i => i.toLowerCase() === n || i.toLowerCase().replace(/\d+$/, '') === n); if (!id) break; found.push(id); rest = rest.slice(w[0].length).replace(/^\s*(?:,\s*and\b|,|&|and\b)\s*/i, s => { sep = s; return ''; }); }
+  // ("Snag and Mook dig the gold")
+  if (found.length && sep) { const w = /^([a-z]+)\s+(?=\S)/i.exec(rest), id = w && ids.find(i => i.toLowerCase() === w[1].toLowerCase()); if (id) { found.push(id); rest = rest.slice(w[0].length); } }
+  if (!found.length) return null; const s = /^\s*(?::|;|!|-|to\b|that (?:they|he|she) (?:should|must|can)\b)?\s*/i.exec(rest)[0], words = rest.slice(s.length).trim();
+  if (!words || words.split(/\s+/).length < 2 || !verb && !sep && !s.trim() || /^(?:is|are|was|were|has|have|said|says|and|will|can|do|does|did|look|looks|seem|seems)\b/i.test(words)) return null; return { ids: [...new Set(found)], text: words.replace(/^./, c => c.toUpperCase()) };
+}
+// a line that is our own list of things to do, read out ("Guard the furnace follow Snik"): nobody says that
+export const isOrders = t => /^\W*(?:guard|follow|patrol|fetch|train|rest|fight|wait|eat|attack|work|study)\b[^.,;!?]*\b(?:guard|follow|patrol|fetch|train|rest|fight|wait|eat|attack|work|study)\b[^.,;!?]*\W*$/i.test(String(t || '')) && !/\b(?:i|we|me|my|you|your|and|or|to|will|then)\b/i.test(t);
+export function unstage(text) {
+  return String(text ?? '').replace(/(\*+)([^*]+)\*+/g, (m, s, w, at, all) => { const before = all.slice(0, at).trimEnd(), after = all.slice(at + m.length).trimStart(), alone = (!before || /[.!?…"”:]$/.test(before)) && (!after || /^["“A-Z—.…'’]/.test(after)), act = /^[a-z]/.test(w) && (/\s/.test(w.trim()) || /(?:s|ing)\W*$/.test(w)) || /^(?:[A-Z][a-z]+ )?(?:he|she|they|[a-z]+s) /i.test(w) && w.trim().split(/\s+/).length > 2; return alone && act ? ' ' : w; }).replace(/\*/g, '');
+}
+
 // what a model wrote for somebody to say -> the spoken words only: no narration around the quotes or in front ("Rattle
 // rattles his jaw. 'I am fine.'"), and whole sentences
 export function spoken(text, name = '', max = 220) {
-  let t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) return '';
-  const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
+  let t = niceNames(text).replace(/\s+/g, ' ').trim(); if (!t || isOrders(t)) return '';
+  const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()).filter(w => /[.!?…,]$/.test(w)), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
+  // (a name in quotes is no speech: 'they always hummed "The Thornback Waltz"' came out as the waltz alone)
   if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
   t = t.replace(/^["“]|["”]$/g, '').trim().replace(/^[A-Z][a-z]+[!.:,] ["“](?=[A-Z])/, '');   // ('Yapping! "The old job was too boring!')
   t = t.replace(/^(?:[A-Z][a-z]+, )?(?:a|an|the) [a-z, ]{3,40}(?:kobold|goblin|digger)[^.!?:"]{0,30}:\s*["“]?/, '').replace(/[^.!?]*\b(?:comic dark fantasy|language model|the prompt|as an ai)\b[^.!?]*[.!?]*\s*/gi, '').trim();   // (its own instructions, read out)
@@ -80,4 +104,9 @@ export function spoken(text, name = '', max = 220) {
   if (tells) for (let i = 0; i < 2 && tells.test(t) && t.replace(tells, '').length > 8; i++) t = t.replace(tells, '');
   if (t.length > max) { const cut = t.slice(0, max), e = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), /[.!?]$/.test(cut) ? cut.length - 1 : -1); t = e > 30 ? cut.slice(0, e + 1) : cut.replace(/\s+\S*$/, '') + '...'; }
   return t.trim();
+}
+// is this nearly one of the lines said before? (four of five words of either are the other's)
+export function repeats(text, lines = []) {
+  const w = t => new Set((String(t).toLowerCase().match(/[a-z']+/g) || []).filter(x => x.length > 2)), a = w(text); if (a.size < 3) return false;
+  return (lines || []).some(l => { const b = w(l), both = [...a].filter(x => b.has(x)).length; return b.size > 2 && both / Math.min(a.size, b.size) >= .8 && both / Math.max(a.size, b.size) >= .6; });
 }

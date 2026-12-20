@@ -5,6 +5,7 @@
 // tools/browser-test/keeper-dev2.json was such a set once (first score 28/35 rooms, 16/30 places, 29/30 tunnels, 40/40 talk); tuned on since.
 // keeper-dev3.json: the next one (first score, with Gemma 4 E2B: 33/35, 21/30, 28/30, 40/41); tuned on since.
 import fs from 'fs';
+import { unstage, spoken, addressed, asName } from '../packages/keeper/keeper-words.js';
 import { readOrder } from '../packages/keeper/keeper-plan.js';
 export const PLACES = [{ id: 'furnace', kind: 'heart' }, { id: 'portal', kind: 'portal' }, { id: 'cavern', kind: 'cavern' }, { id: 'front_gate', kind: 'hero_gate' }, { id: 'notice_board', kind: 'board' }, { id: 'treasury', kind: 'treasury' }, { id: 'dormitory', kind: 'lair' }, { id: 'canteen', kind: 'hatchery' }];
 const R = (kind, near, ...l) => l.map(text => ({ text, act: 'room', kind, near })), T = (to, ...l) => l.map(text => ({ text, act: 'tunnel', to }));
@@ -42,4 +43,10 @@ for (const [k, list] of Object.entries(SET)) {
   for (const w of list) { const r = readOrder(w.text, { places: PLACES }), v = k === 'chat' ? r.sure ? 'WRONGLY AN ORDER' : r.work ? 'asks a model' : 'talk' : judge(r, w); n[v] = (n[v] || 0) + 1; if (!file && !['right', 'talk'].includes(v)) { bad++; console.log(`  ${v}: "${w.text}" ->`, JSON.stringify(r)); } }
   console.log(k, list.length, JSON.stringify(n));
 }
+// what is cut out of a spoken line, and what is not
+if (!file) for (const [t, w] of [["I'm a *goblin*. 3 gold.", "I'm a goblin. 3 gold."], ['*scratches his head* No idea, boss.', 'No idea, boss.'], ['I was *used* to the bit.', 'I was used to the bit.']]) { const g = unstage(t).replace(/\s+/g, ' ').trim(); if (g !== w) { bad++; console.log(`  unstage: "${t}" -> "${g}"`); } }
+if (!file) for (const [t, w] of [['Ask sir_pleasance1, boss.', 'Ask Sir Pleasance, boss.'], ['Guard the furnace follow Snik', ''], ['He always hummed "The Thornback Waltz" while he dug.', 'He always hummed "The Thornback Waltz" while he dug.'], ["Rattle rattles his jaw. \"I am fine, boss.\"", 'I am fine, boss.'], ['I guard the furnace, you follow Snik.', 'I guard the furnace, you follow Snik.']]) { const g = spoken(t); if (g !== w) { bad++; console.log(`  spoken: "${t}" -> "${g}"`); } }
+if (!file) { const ids = ['grub', 'yip', 'webb', 'mogg', 'snik', 'ratbag', 'mook', 'snag', 'bones'];   // whose names a line begins with
+  for (const [t, w] of [['Grub and Yip, hide in the canteen and ambush them', 'grub yip|Hide in the canteen and ambush them'], ['Tell Webb, Mogg, Snik and Ratbag: guard the treasury', 'webb mogg snik ratbag|Guard the treasury'], ['ask Bones and Webb to follow me', 'bones webb|Follow me'], ['Webb, guard the gate', 'webb|Guard the gate'], ['Webb and Mogg are tired', ''], ['Mogg is sad', ''], ['What about Yip, is he ill?', ''], ['Hey Snag. Nice work on the vault. Now dig me a tunnel', ''], ['dig out the gold', '']]) { const r = addressed(t, ids), g = r ? r.ids.join(' ') + '|' + r.text : ''; if (g !== w) { bad++; console.log(`  addressed: "${t}" -> "${g}"`); } }
+  for (const [t, id, w] of [['A dry rattle comes from my bones.', 'rattle', false], ['It is in my bones.', 'bones', false], ['bones, come here', 'bones', true], ['I told webb to wait', 'webb', true]]) if (asName(t, t.indexOf(id), id) !== w) { bad++; console.log(`  asName: ${t}`); } }
 if (!file) process.exit(bad ? 1 : 0);

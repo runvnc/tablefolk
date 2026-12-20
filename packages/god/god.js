@@ -386,8 +386,8 @@ export default function (api) {
     try {
       W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: 'god' } }));
       const out = await W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: max, temperature: .7, agentId: g.id, thinking: false });
-      // (stage directions in brackets or asterisks go: a small model likes to narrate before it speaks)
-      let t = String(out?.choices?.[0]?.message?.content || '').replace(/\([^)]*\)|\*[^*]*\*/g, ' ').replace(/[(*][^)*]*$/, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+      // (stage directions in brackets or asterisks go: a small model likes to narrate before it speaks; but "I'm a *god*" keeps its word: stars also mark what is stressed)
+      let t = String(out?.choices?.[0]?.message?.content || '').replace(/\*+([^*]+)\*+/g, (m, w) => w.trim().split(/\s+/).length < 3 && !/^\W*\w+(?:s|ing)\b/.test(w) ? w : ' ').replace(/\([^)]*\)/g, ' ').replace(/[(*][^)*]*$/, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
       t = t.replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim();
       return t.length > 3 ? t.slice(0, 200) : null;
     } catch (e) { console.warn('[god] brain', e); return null; }

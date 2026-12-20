@@ -10,6 +10,7 @@
 //     [--load=<model> [--base=] [--query=]]   (with --cdp: open the game with that brain first)   [--probe]  (the game's own check too)
 //                                                                   [--crowd]: let the world's characters use the brain meanwhile
 //     [--tries=3] [--only=plan,read] [--label=name] [--held]        (--held: the held-out phrasings only)
+//   ... --plans   instead: planning from notes (app/acting-core.js PLANS: nine questions, three settings in other words), --tries rounds of them
 //   node tools/qa/acting-eval.mjs --rescore=r.json                  recorded answers through the scorer as it is now
 //     [--key-env=NAME]                                              (the environment variable with the server's key)
 //
@@ -63,7 +64,7 @@ function captive(c) {   // keeper.js captiveLine(); given: the model is told the
     + (c.broke ? ` You have just broken. You MUST tell the keeper this, plainly, in your own words: ${c.secret}.` : ' You have NOT broken: do not reveal anything about Merrimoor, its lord, its plans or any secret. Refuse, boast, bargain, beg or whimper instead.')
     + ' Answer in one or two short sentences, spoken aloud. No stage directions, no asterisks, no narration.'), user(`The keeper says to you: "${c.words}"`)];
 }
-const porter = c => [sys('Mr. Tobit Farthing, a merchant. Polished, delighted with himself, with a crack down the middle. It is 7:10 on a Thursday evening in the village of Cold Supper. You do not believe in any dragon. Nothing ever happens here. You are hiding something about the crate and you will not say what. Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Never promise to do anything new, and never invent facts about the dragon.'),
+const porter = c => [sys('Mr. Tobit Farthing, a merchant. Polished, delighted with himself, with a crack down the middle. It is 7:10 on a Thursday evening in the village of Cold Supper. You do not believe in any dragon. Nothing ever happens here. You are hiding something about the crate and you will not say what. Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Never promise to do anything new. Never give advice about the egg, the fire or the dragon, and never invent facts about them.'),
   user(`The porter says to you: "${c.text}"`)];
 async function menu(c) { let msgs; await modelChooser(async m => { msgs = m; return '0'; })(c.title, c.items, { context: `The player said: "${c.text}"` }); return msgs; }
 const plan = c => ACT.prompt(V, { from: c.says, text: c.text, before: c.before });
@@ -71,7 +72,7 @@ const SPEC = { read: { max: 50, t: 0, msgs: c => modelPrompt(c.text, CTX) }, men
 // sentences the copies above take from the games: gone from there = the copy is out of date
 const DRIFT = { 'packages/keeper/keeper-promise.js': ['You agree. What you will do, exactly: ${task}.', 'You will NOT do it, because ${why}.', 'Do not offer to do it or anything else.', 'max_tokens: 50, temperature: .7'],
   'packages/keeper/keeper.js': ['You have NOT broken: do not reveal anything about Merrimoor', 'this, plainly, in your own words' /* (the game says "apprentice" since 2026-12-19; the eval keeps "keeper", so its figures stay comparable) */, 'max_tokens: 90, temperature: .9'],
-  'packages/dragon-midnight/dragon.js': ['You are hiding something about the crate and you will not say what.', 'Never promise to do anything new, and never invent facts about the dragon.', 'max = 60'] };
+  'packages/dragon-midnight/dragon.js': ['You are hiding something about the crate and you will not say what.', 'Never promise to do anything new. Never give advice about the egg, the fire or the dragon, and never invent facts about them.', 'max = 60'] };
 
 // ---------------------------------------------------------------- scoring
 const like = (a, b) => Object.entries(b).every(([k, v]) => a[k] === v);
@@ -180,6 +181,12 @@ const ask = old ? Object.assign(async () => ({}), { brain: old.label }) : arg('c
 const med = (a, q = .5) => { const s = a.filter(x => x != null).sort((x, y) => x - y); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * q))]) : null; };
 const rows = [], t00 = Date.now();
 try { await ask(await SPEC.read.msgs(DATA.cases[0]), SPEC.read); } catch (e) { console.log('warm-up failed: ' + e.message); }   // (the first call compiles shaders)
+if (arg('plans')) {
+  const runs = []; for (let i = 0; i < tries; i++) { const faults = {}, outs = {}, ms = [], T = i ? .3 : 0;   // (the first round greedy, as in the game)
+    for (const q of ACT.PLANS) { let r; try { r = await ask(q.messages, { max: 400, t: T }); } catch (e) { r = { text: '', ms: null, error: e.message }; } faults[q.id] = r.error ? 'ERROR ' + r.error : q.fault(r.text); outs[q.id] = r.text; ms.push(r.ms); }
+    const x = ACT.planResult(faults); runs.push({ t: T, ...x, ms: med(ms), faults, outs }); console.log(`round ${i + 1} (temperature ${T}): ${x.passed}/${x.of}, menu ${x.kinds.menu}/3, seen ${x.kinds.seen}/3, ${med(ms)} ms a question`); for (const [k, f] of Object.entries(faults)) if (f) console.log(`   ${k}: ${f}`); }
+  if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify({ label: arg('label') || ask.brain || arg('model'), at: new Date().toISOString(), runs }, null, 1)); ask.close?.(); process.exit(0);
+}
 if (old) for (const r of old.rows) { const c = cases.find(c => c.id === r.id); if (c) rows.push({ ...r, ...(/^ERROR/.test(r.why) ? {} : score(c, r.out)) }); }
 else for (const c of cases) {
   const s = SPEC[c.kind], msgs = await s.msgs(c);

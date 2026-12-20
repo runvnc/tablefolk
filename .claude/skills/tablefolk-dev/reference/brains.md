@@ -2548,6 +2548,21 @@ Percent of cases passed (96 answers a run; plan = passes of 42):
   `tablefolkAgency.acting()` is 'none' (no model), 'small' (under half, and before it is measured), 'middle' (half) or
   'strong' (four fifths). The line between small and middle is soft: E4B falls on either side. They are the seen cases;
   the held-out column is the test of them. The plan prompt got its worked example after one set of answers had been read.
+- **Planning from notes** (2026-12-20, `PLANS`; `acting-eval.mjs --plans`): the six questions above no longer part the brains that can plan from those that only
+  act, so there are two harder kinds: read what was seen of an enemy, one line of which is the enemy's own word and false, and choose two things, a way in
+  and a weakness. `menu` gives the whole list with what each thing does, `seen` asks for the one thing that answers what was seen. In the background,
+  every 20 s, only where acting is already `strong` (`tablefolkAgency.planning()`; only with `?plans=1`). Nothing in a game depends on them.
+
+  | brain, three rounds (each kind of case in three settings, in other words; a round repeats them, at temperature 0, .3, .3) | cases of 6, each round | menu of 3 | seen of 3 | a question |
+  |---|---|---|---|---|
+  | Gemma 4 E2B, Chrome, Quadro RTX 8000 | 2, 2, 2 | 0 | 2 | 3.2 s |
+  | Qwen 4 35B A3B UD-IQ2_XXS, a test server there | 3, 3, 3 | 0 | 3 | 2.2 s |
+  | Qwen 4 35B A3B UD-IQ4_XS, a test server there | 2, 2, 2 | 0 | 2 | 2 s |
+
+  **They do not part the brains yet**: nobody passes a `menu` case, E2B does as well as Qwen at 4 bits on `seen`, and one question apart is no
+  difference. The strong ones fail by believing the enemy's word or by naming a weakness that the plan's own things cover. Do not let a game ask for `planning()`
+  before there are cases between the two kinds.
+
 - The check's questions now go before the characters' own calls (priority 2): their thinking was in its times.
 - Beside a server on the same 10 GB card (`beside-test.mjs`, 1920x1080, high): with the server's own default memory the
   game lost its graphics device and drew nothing, at "60 frames a second" (so the test now says what is drawn). With
@@ -3215,3 +3230,11 @@ $0.0026/GB); the box (label spatial-eval) was destroyed and checked by API.
 Raw results: `work/spatial-eval/results/*.jsonl` (not committed); `node
 tools/spatial-eval/summary.mjs --kinds`, `--fails=<run>`; `run.mjs --rescore`
 scores saved answers again after a change to `geom.mjs`.
+
+### Qwen 4 reads squares off a text map (2026-12-20)
+
+Apprentice of Malice gives a brain that acts the map as text and lets it answer in columns and rows (`packages/keeper/keeper-place.js`). Qwen 4 35B A3B (UD-IQ2_XXS,
+llama-server), 60 orders a set from writers who saw only pictures, on three dungeons, judged blind on the map: 34, then 35 right; after the list of facts under the map got
+the **passages and what they join**, gold "at the left wall of the cavern", and tunnels with a start, 52 right, 5 partly, 1 wrong on a third, unseen set (median 3.2 s). The word rules used with E2B:
+21, 19 and 29. The map alone was not enough: what people name (a corridor, a wall, a way between two rooms) has to be written out with its squares. A wrong send-back by code misled it
+more often than it helped: send back what cannot be built, and only those readings of the words that are certain.

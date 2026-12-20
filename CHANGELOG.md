@@ -6,6 +6,32 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- Apprentice of Malice, after a first player's 78 minutes on E2B: a typed line goes to whoever the box names (soon after the Headmaster's box had closed it went to him); a line that begins with names
+  of the staff reaches each of them; 90 s before the Inspector and the Headmistress; the word rules doubt only what could move a room (of 29 right orders in the 60 unseen ones 7 wait for
+  a yes, 16 before; still 1 of 18 wrong ones goes ahead), "south of" means beside its own columns, a smaller room than usual waits for a yes, and every order the game suggests is tested; a button
+  that names work marks it at once; E2B writes Hester's letters and takes up what you wrote; a prisoner let go with a question answers it first; deaths are spoken of before the report card; raiders
+  never carry the name of somebody who is a skeleton on your staff; fights: first names on the buttons (two rows at most), a furnace to see through, a steeper view, the Headmaster's box away;
+  the last word of an interview stays on its card; the Headmaster answers small talk as himself.
+  A next order no longer loses the one still shown (marked first if it fitted), and praise ("nice work on the vault") is not taken for a place.
+- Every world, WebGPU: a character drawn in the moment it was made could stay invisible for good, with its light and speech bubble there (Babylon reports a new skeleton only after a moment, and the
+  shader built before that read its bones from a texture nobody fills). Bones are set to uniforms as the skeleton is made (`app/app.js`): 2 bodies of 12 invisible before, none of 12 after.
+- Apprentice of Malice, **orders that name a place are shown on the map first** (`keeper-show.js`): the squares glow, with size and price; ✓, "yes", or some quiet seconds
+  take them, a drag, a click elsewhere or "further north", "bigger" moves them. What a kobold says is written from what is marked. With a brain that acts (Qwen 4) the model reads the place
+  against a text map (`keeper-place.js`); code checks it and sends it back once. 60 unseen orders, judged on the map by somebody who did not know whose they were: Qwen 4 52 right, 5 partly,
+  1 wrong, 2 fairly asked back; E2B with the word rules 29 right, 10 partly, 18 wrong, 3 asked back (1 of the 18 goes ahead without a yes; the others wait).
+- Apprentice of Malice, after the first blind player on Qwen 4: the joke buttons say what they did in numbers; a death is spoken of when the fight is over; caught, Hester is still Hester;
+  prisoners do not share jokes; no words are cut out of sentences any more (stressed words in asterisks were taken for stage directions); a line for the Headmaster or for Hester reaches
+  them wherever it is typed; "I have 15 in total, so 5" is an offer of 5; your own staff are in the fight's button row only once they are hurt, and the camera goes to where blows fall; pay day is
+  every 16 hours and quiet; 150 s of peace after a visit; red squares are explained.
+- Apprentice of Malice, after a fifth first-time player: **no fight without a way on** (`keeper-wayon.js`). The Inspector stood for twelve minutes with an empty
+  bar, every fighter dead and the kobolds hiding. Now somebody with next to nothing left gives up, the last kobolds come out with their picks, and a
+  visitor whose way is blocked climbs, digs, or goes round. A reload in the middle of a visit goes on with the visit; a hire, a death, a promise and an
+  arrival are saved at once; the furnace going out in the examination asks the question again instead of ending the game.
+- Apprentice of Malice, words: "not next to my gold", "up against the north wall", "far from the beds", the corners of a round cave (what fits nearest is offered),
+  "ok, build one there"; a question in the same line as an order is answered too (`keeper-where.js`). The interview's buttons stay where they are. A prisoner
+  put down before the detention room is finished says why they go back. Somebody the crane sets down in a fight has eight seconds before anybody hits them.
+- Apprentice of Malice: a prisoner does not give the same answer twice, applicants do not share jokes or openings, and typing to Hester Crabbe costs her none of her plans.
+- The acting check has two harder cases, plans made from notes (`PLANS` in `app/acting-core.js`), asked in the background with a brain that already acts; nothing depends on them.
 - **The Dragon Comes at Midnight, round five** (a fourth player's notes). Handing over the egg works in any words, and the dragon asks once and
   does not contradict himself; people run the errands you give them (fetch the tongs, fetch somebody, come along, lead the cow) and arrive; a guess
   is not knowledge and nobody is named before you have heard of them; opening the crate is a moment; everything said stays readable above the chat box.
