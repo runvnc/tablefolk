@@ -1506,6 +1506,9 @@ function forceBodyTransform(mesh,pos){
   try{ mesh.physicsBody?.setTargetTransform?.(pos,q); }catch{}
   try{ mesh.physicsBody?.setPrestepType?.(BABYLON.PhysicsPrestepType.ACTION); }catch{}
 }
+// Where a body is seen: on a walk logicalPos is already the far end of the path, up to thirty metres from the body
+// (talking, hearing, handing things over and bumping go by this; the next step's planning by logicalPos).
+const bodyPos=g=>(g.turnMove && g.root ? g.root.position : g.logicalPos)||g.root?.position;
 function setCharacterLogicalPosition(g,pos){
   if(!g) return;
   g.logicalPos = new BABYLON.Vector3(pos.x, 0, pos.z);
@@ -3740,15 +3743,15 @@ function autoChatTarget(){
   const now=performance.now(); if(now-autoTargetAt<250) return; autoTargetAt=now;
   const g=state.playerAvatar; if(!g || g.defeated || window.TABLEFOLK_TABLETOP) return;
   if(state.selected && state.manualSelectAt && !state.selected.defeated){
-    const q=state.selected.logicalPos||state.selected.root?.position, pp=g.logicalPos||g.root.position;
+    const q=bodyPos(state.selected), pp=bodyPos(g);
     if(window.TABLEFOLK_DEV || now-state.manualSelectAt<12000 || (q && Math.hypot(q.x-pp.x,q.z-pp.z)<=6)) return;
   }
-  const p=g.logicalPos||g.root.position, y=state.firstPerson?(state.fpYaw??0):null;
+  const p=bodyPos(g), y=state.firstPerson?(state.fpYaw??0):null;
   const fx=y!=null?Math.sin(y):-Math.sin(g.root.rotation.y), fz=y!=null?Math.cos(y):-Math.cos(g.root.rotation.y);
   let best=null, bd=Infinity;
   for(const c of state.characters){
     if(c.defeated || !c.root) continue;
-    const q=c.logicalPos||c.root.position, dx=q.x-p.x, dz=q.z-p.z, d=Math.hypot(dx,dz);
+    const q=bodyPos(c), dx=q.x-p.x, dz=q.z-p.z, d=Math.hypot(dx,dz);
     if(d>2.8 || d<.05) continue;
     if((dx*fx+dz*fz)/d<.6) continue;   // within ~53 degrees of where you look
     if(d<bd){ bd=d; best=c; }
@@ -3852,7 +3855,7 @@ function activityMode(){ try{ const v=localStorage.getItem('tablefolkActivityBub
 function aboutPlayer(text){ const n=String(document.getElementById('chatName')?.value||state.player?.name||'').trim(); return /\bthe player\b/i.test(text) || (n.length>1 && new RegExp('\\b'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text)); }
 function focusedOn(g){ return !!g && (g===state.selected || (g._spoke?.to==='player' && performance.now()-g._spoke.at<20000) || (!!state.playerAvatar && g._heard?.who===state.playerAvatar && performance.now()-g._heard.at<20000)); }
 function nearOnScreen(g){
-  const me=state.playerAvatar, p=me?(me.logicalPos||me.root.position):state.camera?.target, q=g.logicalPos||g.root?.position;
+  const me=state.playerAvatar, p=me?bodyPos(me):state.camera?.target, q=bodyPos(g);
   if(!p||!q||Math.hypot(q.x-p.x,q.z-p.z)>ACT_NEAR) return false;
   if(g._shellHidden||g._fogHidden||g.root?.isEnabled?.()===false) return false;
   try{ const sc=state.scene, cam=sc.activeCamera, e=sc.getEngine(), w=e.getRenderWidth(), h=e.getRenderHeight();
@@ -4587,7 +4590,7 @@ function tradePartner(g,to=''){
 // is on its goal); otherwise it says no in a short line. Both remember it.
 function sellToCharacter(g,b,stock,price){
   const inv=charInventory(g), binv=charInventory(b), name=stock.name, m=window.tablefolkMind?.mindOf(b);
-  const a=g.logicalPos||g.root.position, q=b.logicalPos||b.root.position, d=Math.hypot(a.x-q.x,a.z-q.z);
+  const a=bodyPos(g), q=bodyPos(b), d=Math.hypot(a.x-q.x,a.z-q.z);
   if(d>(state.earshot||6)) return fail(g,`sale failed: ${b.id} is too far away; walk over to them first`);
   if(window.tablefolkMind?.refuses(g,b.id)) return fail(g,`sale refused: you will not deal with ${b.id} until they apologise`);
   const low=window.tablefolkTrade?.floor(g,name);
@@ -4764,7 +4767,7 @@ function give(g,item){
   const held=state.held?.get(g.id), heldType=held && !held.isDisposed?.() ? String(meta(held)?.type||'').replace(/_/g,' ') : '';
   if(!stock && heldType && (heldType===item.toLowerCase() || item.toLowerCase().includes(heldType) || heldType.includes(item.toLowerCase()))){
     if(other){
-      const a=g.logicalPos||g.root.position, b=other.logicalPos||other.root.position;
+      const a=bodyPos(g), b=bodyPos(other);
       if(Math.hypot(a.x-b.x,a.z-b.z)>(state.earshot||6)) return fail(g,`give failed: ${other.id} is too far away; walk over first`);
       state.held.delete(g.id); if(state.held.get(other.id)) drop(other,false);
       state.held.set(other.id,held); beginCarry(other,held); playRig(g,'idle',true);
@@ -4776,10 +4779,10 @@ function give(g,item){
   }
   if(!stock) return fail(g,`give failed: ${g.id} has no ${item} (it has ${inv.items.filter(i=>(i.qty??1)>0).map(i=>i.name).join(', ')||'nothing'})`);
   if(other){
-    const a=g.logicalPos||g.root.position, b=other.logicalPos||other.root.position, d=Math.hypot(a.x-b.x,a.z-b.z);
+    const a=bodyPos(g), b=bodyPos(other), d=Math.hypot(a.x-b.x,a.z-b.z);
     if(d>GIVE_RANGE){
       if(d>(state.earshot||6)) return fail(g,`give failed: ${other.id} is too far away; walk over first`);
-      try{ walk(g,{type:'coord',x:Math.round(b.x),z:Math.round(b.z)}); }catch{}
+      try{ const to=other.logicalPos||b; walk(g,{type:'coord',x:Math.round(to.x),z:Math.round(to.z)}); }catch{}
     }
     stock.qty=(stock.qty??1)-1; if(stock.qty<=0) inv.items=inv.items.filter(i=>i!==stock);
     setBrainConfig(g.id,{inventory:inv});
@@ -6007,7 +6010,7 @@ function walkOk(g,px,pz,fx,fz){
   if(isBlocked(px,pz) || !hasGroundAt(px,pz) || bigBodyAt(px,pz,g)) return false;
   for(const c of state.characters){
     if(c===g || c.defeated || !c.root || c.footHalf) continue;
-    const q=c.logicalPos||c.root.position, d=Math.hypot(px-q.x,pz-q.z);
+    const q=bodyPos(c), d=Math.hypot(px-q.x,pz-q.z);
     if(d<.55 && d<Math.hypot(fx-q.x,fz-q.z)) return false;
   }
   return true;
@@ -6563,7 +6566,7 @@ function installWorldAPI(){
     runAgentCommand:(agentId,raw)=>beginTurnForAgent(agentId,parseCommand(raw),'agent-text'),
     stepAgentTurn:beginTurnForAgent, markFailed, isFailedEntry, fail, addresseeOf, renderPlayerInventory:()=>renderPlayerInventory(),
     isTurnReady:()=>state.turn.phase==='ready',
-    canSeeEachOther, disposeWorldObject, setCharacterLogicalPosition,
+    canSeeEachOther, disposeWorldObject, setCharacterLogicalPosition, bodyPos,
     defaultVoiceFor,
     spawnCharacter, spawnProp, spawnAt, clearWorld, clearConversationHistory, buildAgentPrompt, leanPrompt, isSimpleBrain, onlySpokenTo, heardSpeech, saveWorldState, worldStateData, restoreWorldState,
   };

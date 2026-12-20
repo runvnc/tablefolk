@@ -42,7 +42,7 @@
   const sfx = (n, p) => window.tablefolkSfx?.play(n, p);
   const posOf = m => m.getAbsolutePosition?.() || m.position;
   const me = () => state.playerAvatar;
-  const myPos = () => { const g = me(); return g && (g.logicalPos || g.root.position); };
+  const myPos = () => { const g = me(); return g && ((g.turnMove ? g.root.position : g.logicalPos) || g.root.position); };   // (on a click's walk, where you are, not where it ends)
   const alive = m => m && !m.isDisposed?.();
   function note(text) { state.globalHistory = (state.globalHistory || []).concat([`T${state.turn?.index ?? 0} player: ${text}`]).slice(-20); log(text); }
 
@@ -162,7 +162,7 @@
     const consider = (kind, thing, q) => { if (!kind) return; const s = score(q); if (s != null && (!best || s < best.s)) best = { kind, thing, s }; };
     for (const m of state.props) if (alive(m)) consider(thingKind(m, false), m, posOf(m));
     for (const d of state.blocks) consider(thingKind(d, true), d, posOf(d));
-    for (const c of state.characters) consider(c.defeated ? (getBrainConfig(c.id).looted ? null : 'body') : 'person', c, c.logicalPos || c.root.position);
+    for (const c of state.characters) consider(c.defeated ? (getBrainConfig(c.id).looted ? null : 'body') : 'person', c, c.defeated ? c.logicalPos || c.root.position : window.tablefolk?.bodyPos?.(c) || c.logicalPos || c.root.position);
     return best?.kind ? best : null;
   }
   // What E does on a prop or a block (null: nothing).
@@ -324,7 +324,7 @@
   // inventory, and hears about it as something said to it, so it reacts.
   const GIVE_REACH = 3.2;
   const takers = () => state.characters.filter(c => c.root && !c.defeated && !getBrainConfig(c.id).defeated && c !== me());
-  const distTo = c => { const p = myPos(), q = c.logicalPos || c.root.position; return p ? Math.hypot(p.x - q.x, p.z - q.z) : Infinity; };
+  const distTo = c => { const p = myPos(), q = window.tablefolk?.bodyPos?.(c) || c.logicalPos || c.root.position; return p ? Math.hypot(p.x - q.x, p.z - q.z) : Infinity; };
   function nearestTaker() { let best = null; for (const c of takers()) if (distTo(c) <= GIVE_REACH && (!best || distTo(c) < distTo(best))) best = c; return best; }
   // the character drawn nearest a screen point (its middle, within 80 px)
   function characterAt(x, y) {

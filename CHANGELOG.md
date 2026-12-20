@@ -6,6 +6,8 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- People on a walk are where you see them, in every world: talking, pressing E, handing over, selling, small talk and bumping used the far end
+  of their path, up to thirty metres away (`bodyPos` in `app/app.js`; `tools/browser-test/walking-position-test.mjs`). Fights still use the old position.
 - `tools/qa/drive.mjs scroll` turns the wheel over the world (or over a given point); it used to do nothing, with the pointer at 0,0.
 - The start-up hang is found and fixed: a world could wait for ever for its characters (about one load in five on a test machine). Babylon
   closes its mesh-unpacking worker with jobs still waiting; bodies are now unpacked on the page (`app/meshopt.js`), from our own copy of the
