@@ -50,7 +50,7 @@ export function createRival(G) {
   async function now(what, event, how = '', ms = 0) {
     const l = live, plan = l.plan || { brings: [], route: l.r.route }; try { W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: HESTER.id, kind: 'rivalsay' } }));
       const call = W.tablefolkLLM.chat.completions.create({ messages: moment(facts([...S.history.slice(-1), event === 'answer' ? { ...l.r, told: l.r.told.slice(0, -1) } : l.r]), l.plan, what, how, strong()), max_tokens: 60, temperature: .8, agentId: HESTER.id, kind: 'rivalsay', thinking: false, priority: ms ? 3 : 1 }), o = ms ? await Promise.race([call, new Promise(r => setTimeout(r, ms))]) : await call;
-      const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' '), why = !t ? 'nothing' : honest(t, plan, event) || clash(t, l.r, l.dry, event); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
+      const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' ').replace(/([.!?])\s+[^.!?"”]*$/, '$1'), why = !t ? 'nothing' : honest(t, plan, event) || clash(t, l.r, l.dry, event); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
   }
   function voice() {
     if (!queue.length || performance.now() < Math.max(sayAt, queue[0].wait || 0)) return; const q = queue.shift(), g = her(); if (!g) { queue.length = 0; return; }   // (nobody says her lines for her)
@@ -143,7 +143,8 @@ export function createRival(G) {
   const speakLine = (h, text, by) => { try { api.say(h, text, true); } catch {} talk.add({ who: HESTER.id, text }); sayAt = performance.now() + 3200; S.said.push({ visit: S.led, event: 'answer', text, by, untrue: live?.plan ? honest(text, live.plan, 'answer') : '' }); while (S.said.length > 40) S.said.shift(); };
 
   // ---------------------------------------------------------------- between visits: the plan, in the background
-  const typing = e => { if (!e.target?.matches?.('input,textarea')) return; typedAt = performance.now(); if (busy) { try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} } };
+  let madeWay = false;   // (a plan called off for the player's sake is not one of her four tries)
+  const typing = e => { if (!e.target?.matches?.('input,textarea')) return; typedAt = performance.now(); if (busy) { madeWay = true; try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} } };
   document.addEventListener('input', typing, true);
   async function ask(messages, max, thinking, temperature) {
     const t = performance.now(); W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: HESTER.id, kind: 'rival' } }));
@@ -154,7 +155,7 @@ export function createRival(G) {
   const thread = () => !S.letter?.reply && !S.letter?.thread ? [] : [...(S.letter.thread || []), ...(S.letter.reply ? [{ from: 'her', text: S.letter.text }, { from: 'you', text: S.letter.reply }] : [])];
   const quiet = () => !heroes().length && !hiring() && performance.now() - typedAt > 6000;
   async function think() {
-    const my = seq, F = facts(S.history), w = world(), mine = () => my === seq; busy = true;
+    const my = seq, F = facts(S.history), w = world(), mine = () => my === seq; busy = true; madeWay = false;
     try {
       let p = null;
       if (strong() && tries < 4) {
@@ -172,13 +173,13 @@ export function createRival(G) {
       if (p.by === 'code' && brainUsable()) { p.linesBy = 'model'; const L = { arrive: arriveLine(p) }; for (const b of p.brings) L[b.item] = pick(LINES[b.item]); for (const k of ['tricked', 'beaten', ...(p.brings.some(b => b.item === 'lunch') ? ['lunch_no'] : [])]) L[k] = pick(LINES[k]);
         for (const [k, t] of Object.entries(L)) { while (mine() && !quiet() && S.plan === p && visitIn() > 14) await new Promise(r => setTimeout(r, 1500)); if (!mine() || S.plan !== p || visitIn() <= 14) return; let q = ''; try { q = spoken((await ask(reword(t, k, p), 70, false, .8)).replace(/\n+/g, ' ')); } catch { continue; }
           if (q.length > 8 && !honest(q, p, k) && !(k === 'arrive' && honestMention({ ...p, lines: { arrive: q } }, true))) { if (mine() && S.plan === p) p.lines[k] = q; } else S.stats.untrue++; } }
-    } catch (e) { if (mine()) { retryAt = performance.now() + 7000; cut('called off', String(e?.message || e).slice(0, 80)); } } finally { if (mine()) busy = false; }
+    } catch (e) { if (mine()) { if (madeWay && tries > 0) { tries--; S.stats.madeWay = (S.stats.madeWay || 0) + 1; } retryAt = performance.now() + 7000; cut('called off', String(e?.message || e).slice(0, 80)); } } finally { if (mine()) busy = false; }
   }
   // (the first line must say what she has brought: all of it for a reworded one)
   const honestMention = (p, all = false) => { const t = p.lines.arrive, n = p.brings.filter(b => !honest(t, { ...p, brings: p.brings.filter(x => x !== b) })).length; return p.brings.length > 0 && (all ? n > 0 : n === p.brings.length); };
   const nextSpec = () => G.nextVisit?.();
   // (words spoken into the microphone, or any other talk with the player, go first: her call makes way)
-  const makeWay = () => { try { if (busy && W.tablefolkModelCalls?.calls?.().some(c => c.prio >= 2 && c.startedAt == null && c.endedAt == null)) { typedAt = performance.now(); W.tablefolkModelCalls.cancel('rival'); } } catch {} };
+  const makeWay = () => { try { if (busy && W.tablefolkModelCalls?.calls?.().some(c => c.prio >= 2 && c.startedAt == null && c.endedAt == null)) { typedAt = performance.now(); madeWay = true; W.tablefolkModelCalls.cancel('rival'); } } catch {} };
   function slow() {
     makeWay();
     if (S.caught || !enabled() || live || !S.history.length || heroes().length || G.phase() === 'exam') return; const left = visitIn(), now = performance.now();
@@ -210,6 +211,8 @@ export function createRival(G) {
   clear();
   return { lead, over, tick, slow, trap, soak, right, goal, halted, fell, heard, mail, open, out: () => S.caught || !enabled(), clear, reply, state: () => S, live: () => live, think, facts: () => facts(S.history),
     where: () => S.led >= 1 && !S.caught ? 'nobody has seen which way' : '',
-    data: () => ({ ...S, log: S.log.slice(-20) }), load: x => { clear(); if (x) S = { ...fresh(), ...x, stats: { ...fresh().stats, ...x.stats } }; if (S.plan) plan0 = true; retryAt = performance.now() + 6000; },
+    // (the visit she is on is saved with her: after a reload in the middle of it she goes on from there)
+    data: () => ({ ...S, log: S.log.slice(-20), live: live && { r: live.r, planned: !!live.plan, dry: live.dry, planks: live.planks, stole: live.stole, hers: live.hers, done: [...live.done], used: [...live.used] } }),
+    load: x => { clear(); if (x) { const { live: l, ...s } = x; S = { ...fresh(), ...s, stats: { ...fresh().stats, ...s.stats } }; if (l) live = { ...l, plan: l.planned ? S.plan : null, done: new Set(l.done), used: new Set(l.used), t: performance.now(), arrived: 0, came: 0, whole: 0 }; } if (S.plan) plan0 = true; retryAt = performance.now() + 6000; },
     dispose() { document.removeEventListener('input', typing, true); clear(); } };
 }

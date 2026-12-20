@@ -453,6 +453,8 @@ export function createPromises({ api, game }) {
       const p = at(g, 0); el.hidden = p.z < 0 || p.z > 1 || p.x < -20 || p.x > innerWidth + 20 || p.y < 0 || p.y > innerHeight + 40; // (clear of the chat box and the screen's edges: above the creature when there is no room under it)
       const w = el.offsetWidth / 2, h = el.offsetHeight, d = document.getElementById('chatDock')?.getBoundingClientRect(), x = Math.max(w + 4, Math.min(innerWidth - w - 4, p.x)); let y = p.y + 10;
       if (y + h > innerHeight - 4 || d?.width && x + w > d.left && x - w < d.right && y + h > d.top && y < d.bottom) y = at(g, g.height || 1.2).y - h - 34;
+      // (and clear of what is being said: under the bubble, 2026-12-20)
+      for (const q of api.state.bubbles || []) { const r = q.div?.getBoundingClientRect?.(); if (r?.width && x + w > r.left && x - w < r.right && y + h > r.top && y < r.bottom && r.bottom + 4 + h < innerHeight) y = r.bottom + 4; }
       el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(Math.max(54, y)) + 'px';
     }
     for (const [id, el] of tags) if (!seen.has(id)) { el.remove(); tags.delete(id); }

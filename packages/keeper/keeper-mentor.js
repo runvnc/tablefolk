@@ -211,7 +211,7 @@ export function createMentor(ctx) {
     fold(); visits(); purse(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
-    if (!l._shown) { if (ctx.raiding?.()) raidAt = performance.now(); if (performance.now() >= waitUntil && (!l.start?.raid || (performance.now() - raidAt) * (ctx.speed?.() || 1) > 75000)) present(l); return; }   // (time to mend and pay after a party before the next: the bosses came 25 s after one)
+    if (!l._shown) { if (ctx.raiding?.()) raidAt = performance.now(); if (performance.now() >= waitUntil && !(l._again && !(ctx.stats().creatures > 0) && performance.now() - l._again < 240000) && (!l.start?.raid || (performance.now() - raidAt) * (ctx.speed?.() || 1) > 75000)) present(l); return; }   // (time to mend and pay after a party before the next: the bosses came 25 s after one)
     const st = ctx.stats();
     objective();
     // a raid is on (or at the door): no lesson, no praise, until some seconds after the last hero is down
@@ -277,10 +277,11 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   }
   // something happened: now and then a line about it (a model's, else none: the lessons speak for themselves)
   // the heart is broken: no more lessons
-  function fall() { done = true; hideMsg(); objective(); }
+  // (the question with a fight in it, once more: when there is staff again, or after four minutes)
+  function retry() { const l = cur(); if (!l?.start?.raid) return; l._shown = false; l._again = performance.now(); raidAt = performance.now(); objective(); }
   const name = id => ctx.called?.(id) || String(id || 'Somebody').replace(/_/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase());
   const REMARKS = {
-    room: e => [`A ${ROOM_LABEL[e.kind] || e.kind}. Nothing has collapsed yet. I have marked you down for optimism.`, `Another ${ROOM_LABEL[e.kind] || e.kind}. In my day we had one room, and it bit.`],
+    room: e => (r => [[1, `Nothing has collapsed yet. I have marked you down for optimism.`, `A ${r}. Nothing has collapsed yet. I have marked you down for optimism.`], [2, 'In my day we had one room, and it bit.', `Another ${r}. In my day we had one room, and it bit.`], [3, 'the walls are nearly straight', `So that is the ${r}. The walls are nearly straight. I shall say it was a style.`], [4, 'sign the plans', `A ${r}. I did not sign the plans for it. I did not sign the plans for the last explosion either.`]].filter(l => !used.has(l[1])).map(l => Object.assign(new String(l[2]), { once: l[1] })))(ROOM_LABEL[e.kind] || e.kind),
     arrived: e => [`${name(e.id)}. I know the family. Count the spoons.`, `${name(e.id)} has signed the contract. Nobody ever reads page nine.`, `${name(e.id)} had references. I have met the references.`, `${name(e.id)}: punctual, polite, and wanted in three counties. We have done worse.`],
     left: e => [`${name(e.id)} has left us. Do not look so wounded; look in the till.`, `${name(e.id)} resigned. I have kept the hat.`],
     paid: () => ['You paid them. Generosity is a phase. I had it once, for an afternoon.', 'Wages, on time. The other apprentices will think you are up to something.'],
@@ -293,9 +294,9 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   }, used = new Set(), shape = t => t.replace(/\b[A-Z]\w+( [A-Z]\w+)*/, '*');   // (the same joke about another name is the same joke)
   async function event(e) {
     if (done && phase === 'exam') return;
-    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(shape(t))); if (!lines?.length) return;
+    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(t.once || shape(t))); if (!lines?.length) return;
     if (performance.now() - lastRemark < 50000 || open || ctx.raiding?.()) return;
-    lastRemark = performance.now(); const t = lines[0]; used.add(shape(t)); say(t, { quiet: true });
+    lastRemark = performance.now(); const t = String(lines[0]); used.add(lines[0].once || shape(t)); say(t, { quiet: true });
   }
   // ---- the report card: two or three things that happened in this game, the oddest first, each in a written line
   const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
@@ -342,7 +343,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
-    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, nextVisit: () => term?.visits?.length ? term.visits[visit < term.visits.length ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] : null, soon: s => { visitIn = Math.min(visitIn, s); },
+    retry, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, nextVisit: () => term?.visits?.length ? term.visits[visit < term.visits.length ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] : null, soon: s => { visitIn = Math.min(visitIn, s); },
     state: () => ({ at, done, unlocked: [...unlocked], phase, visit, cardAt, visitIn: ctx.raiding?.() ? Math.max(visitIn, 60) : visitIn }),
     load(x) {
       if (!x || !lessons.length) return; hideMsg();
@@ -354,7 +355,8 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
       ctx.unlock?.(all ? null : [...unlocked]);
       if (done && phase === 'exam' && term) { startTerm(); return; }   // (the page went while the report card was up)
       const l = done ? null : cur(); startedAt = performance.now();
-      if (l?.start?.raid) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
+      if (l?.start?.raid && ctx.raiding?.()) say('Back again? They are where you left them. So is your staff, mostly.', { now: true });
+      else if (l?.start?.raid) { l._shown = false; waitUntil = performance.now() + 8000; say('Back again? Stand up straight. Where were we.'); }   // (the heroes did not wait: they come again)
       else if (l) say('Back again? Then pay attention this time. ' + fillStats(l.say, ctx.stats()), { show: l.show, lesson: true });
       objective(); },
     dispose() { clearTimeout(hideTimer); clearInterval(dodgeTimer); removeEventListener('resize', onResize); try { root?.remove(); } catch {} root = null; },

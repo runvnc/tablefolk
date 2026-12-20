@@ -134,6 +134,8 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   question back ("I don't know the flumph down here. Where do you want the treasury?") or a
   proposal with its price and Yes / No buttons. What a kobold cannot read as work, and the
   model answers with a promise, is owned up to instead.
+- **Saved at once**: a hire, an arrival, a death, a promise, a prisoner freed, turned or talking, and a defeat; the rest within 15 s. A visit on its way or in full swing is in the
+  save (`raid`) and goes on after a reload, with everybody's health.
 - **What cannot be kept is said first**: "nine beds right below the dormitory" with no room there gets what does fit, where, for
   how much, and Yes / No; nothing is marked before the yes. "Wherever it fits" is a place. A moat, a tower or anything with custard in it is refused.
 - **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"
@@ -148,7 +150,11 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   finish the library" hands the kobolds out (`readHands`, `handsMany`); "make the library 4 by 4" resizes what is marked; "move the canteen next to the dormitory"
   asks, builds the new one first and takes the old one down after. "Who is on what?", "how much gold?", "which traps have we got?", "what does a library do?" are
   answered by code from the marks (`facts`). When part of a line was not understood, the kobold says which part.
-- **Corners and middles**: "in the top left corner of the cave" is that corner, or the kobold says what stands there and what would fit. The
+- **Not there, and against what** (`keeper-where.js`, `node tools/keeper-where-test.mjs`): "not next to my gold", "far from the beds" keep two squares between; "up
+  against the north wall" is a room along that side of the cave. Said after a proposal ("no, not next to ...") they change that proposal. "Build one there"
+  is the room last spoken of, else the one the Headmaster's question is about.
+- **A question beside an order** ("who are you, anyway? oh, and dig to the portal") is answered as well, after the order.
+- **Corners and middles**: "in the top left corner of the cave" is that corner, or the nearest to it that fits (the cave is round), or the kobold says what stands there and what would fit. The
   squares a kobold asks about are drawn until it is answered.
 - **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ...", "Prudence, ..." for Prudence Pike). An order for
   picks given to one of the staff is passed on to the nearest kobold. The
@@ -352,6 +358,12 @@ raid is on.
   them; one a hero catches strikes back.
 - **Nobody on the staff falls at once**: a blow that may be the last waits ten seconds (`BRINK`), with their button flashing at the top and a cry for
   help; healing them starts it afresh.
+- **A visit always ends** (`keeper-wayon.js` `decide`, `node tools/keeper-wayon-test.mjs`): somebody with 6% of their health or less gives up after 5 s in which nothing
+  happens. With no fighter left for 3 s the kobolds fight. A visitor whose way is blocked climbs over the furniture after 10 s, or digs; after 45 s of nothing at all
+  they come out beside the furnace, which is defended or goes out. The times are game seconds. New nonsense or a new boss needs no rule of its own here, as long
+  as its end moves somebody's health, place or `visits.active()`.
+- **The furnace goes out**: in the term it is lit again for half the gold. In the examination too, and the question is asked again once there is staff (or after four minutes).
+- **Set down by the crane in a fight**, one of the staff is not hit for eight seconds.
 - **Room to breathe**: 75 s at least between the end of one fight and the next party, the two bosses included.
 - **Who comes**: raiders of the term have names of their own; whoever is in lost property, rose as a skeleton or was let go does not come again.
 - **At the top, a button for everyone in the fight**, each in one place from the first moment to the last (grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.

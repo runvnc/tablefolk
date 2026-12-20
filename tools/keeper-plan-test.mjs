@@ -69,5 +69,8 @@ for (const [a, b] of [['dig out the gold east of the furnace', 'dig out the gold
   for (const t of ['dig a tunnel to the portal', 'build a library by the furnace', 'there was a moat at my old school', 'do you like custard?']) ok('not refused: ' + t, R(t).intent?.act !== 'cannot'); }
 { const { spoken } = await import('../packages/keeper/keeper-words.js'); const S = (a, b, n = 'rattle') => ok('spoken: ' + a.slice(0, 40), spoken(a, n) === b, spoken(a, n));
   S('Rattle rattles his jaw slowly. I am fine, boss.', 'I am fine, boss.'); S('The skeleton sighs. "My knees are cold today," it says, rattling.', 'My knees are cold today,'); S('Yapping! "The old job was too boring!', 'The old job was too boring!'); S('I counted the gold twice.', 'I counted the gold twice.'); S('Rattle wants a hat.', 'Rattle wants a hat.'); S('"Yes, boss."', 'Yes, boss.'); }
+{ const { repeats } = await import('../packages/keeper/keeper-words.js'), was = ['I will tell you nothing, villain. St Merrimoor\'s does not break!'];
+  ok('repeats: the same', repeats('I will tell you nothing, villain! St Merrimoor\'s does not break.', was)); ok('repeats: nearly', repeats('I will tell you nothing, you villain. St Merrimoor\'s does not break!', was));
+  ok('repeats: another', !repeats('The gold? You will have to ask the Bursar about that.', was) && !repeats('I will tell you about the soup instead.', was) && !repeats('No.', was) && !repeats('Anything', [])); }
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

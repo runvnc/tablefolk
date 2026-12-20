@@ -79,7 +79,7 @@ export function createVisits(ctx, rand = Math.random) {
     answer(i) { if (!on) return false; const right = on.swap ? i === 1 : i === 0; end(right ? 'right' : 'wrong'); return right; },
     soaked() { if (on) end('soaked'); },
     // the Inspector's secret, used by hand: three times, with a pause between
-    buckles: () => ctx.knowsLord() && group?.spec?.lord && !group.spec.title && used < VISIT.buckles && !on ? { left: VISIT.buckles - used, ready: performance.now() > buckleAt } : null,
+    buckles: () => ctx.knowsLord() && group?.spec?.lord && !group.spec.title && used < VISIT.buckles && !on ? { left: VISIT.buckles - used, near: all().some(ctx.engaged), ready: performance.now() > buckleAt && all().some(ctx.engaged) } : null,   // (somebody has to be there to do it: he lost a piece of armour to nobody, 2026-12-20)
     buckle() { const b = this.buckles(), h = all()[0]; if (!b?.ready || !h) return false; used++; buckleAt = performance.now() + 9000 / ctx.speed(); ctx.hurt(h, Math.max(1, Math.round(ctx.hp(h).max * VISIT.buckle)), 'loses a piece of armour'); ctx.daze(h, 2500); ctx.say(h, ['Who told you about the buckles?', 'That was my BACK plate. My front one. My back one!', 'I shall have to write this down in my vest.'][used - 1]); return true; },
   };
 }

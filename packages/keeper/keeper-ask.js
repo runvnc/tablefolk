@@ -5,6 +5,7 @@
 // No game in it: tools/keeper-ask-test.mjs.
 //   readLine(text, { places }) -> { work, orders: [{ intent, sure, why, known, said }], maybe, nag: null | { kind }, likely: intent | null }
 //   agrees(reply, line) -> true when a reply sounds like a yes to work (it is not said then)
+import { whereIn } from './keeper-where.js';
 import { readOrder, nearIn, kindIn } from './keeper-plan.js';
 import { ROOM_WORDS } from './keeper-words.js';
 
@@ -48,7 +49,12 @@ function goldBit(b, places) {
   return { work: true, sure: true, why: '', known: {}, intent: { act: 'gold', near: nearIn(b, places) || 'heart', side: s ? s[0] : null } };
 }
 
-export function readLine(text, { places = [] } = {}) {
+export function readLine(text, opt = {}) {
+  const W = whereIn(text, opt.places || []), r = readLine1(W.notNear || W.wall || W.text !== String(text).replace(/\s+/g, ' ').trim() ? W.text : text, opt);
+  if (W.notNear || W.wall) { const cave = (opt.places || []).find(p => p.kind === 'cavern')?.id || null, put = i => i?.act !== 'room' || i.error ? i : { ...i, ...(W.notNear ? { notNear: W.notNear, near: i.near === W.notNear ? null : i.near } : {}), ...(W.wall ? { wall: W.wall, near: i.near && i.near !== W.notNear ? i.near : cave, side: null, corner: null } : {}) }; for (const o of r.orders) o.intent = put(o.intent); r.likely = put(r.likely); }
+  return r;
+}
+function readLine1(text, { places = [] } = {}) {
   const t0 = norm(text).replace(/ (?:n|&|an|nd|\+) (?=(?:also|then|make|dig|build|put|get|mine|a |some |the |tell|send)\b)/g, ' and ').replace(/\bif (?:there'?s|theres|there is|we(?:'ve| have)(?: got)?|i(?:'ve| have)(?: got)?) (?:any |some |enough |still )*(?:money|gold|room|coins?|cash)(?: (?:left(?: over)?|over|still|for it))?,? ?/g, ''), t = pronouns(sizes(t0), places), none = { work: false, orders: [], maybe: false, nag: null, likely: null }; if (!t) return none;
   const TWO = /,?\s+(?:and then|and also|then also|oh and|as well as|and after that|after that|plus|\+|and|then|also)\s+(?!(?:a half|so on|out|up|down|over|through|the )\b)|,\s+/;
   // ("To the purple portal!", "Onwards to the portal": a way there is meant, or feet: asked, not cheered)

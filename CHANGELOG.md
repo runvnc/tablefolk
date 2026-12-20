@@ -6,6 +6,15 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- Apprentice of Malice, after a fifth first-time player: **no fight without a way on** (`keeper-wayon.js`). The Inspector stood for twelve minutes with an empty
+  bar, every fighter dead and the kobolds hiding. Now somebody with next to nothing left gives up, the last kobolds come out with their picks, and a
+  visitor whose way is blocked climbs, digs, or goes round. A reload in the middle of a visit goes on with the visit; a hire, a death, a promise and an
+  arrival are saved at once; the furnace going out in the examination asks the question again instead of ending the game.
+- Apprentice of Malice, words: "not next to my gold", "up against the north wall", "far from the beds", the corners of a round cave (what fits nearest is offered),
+  "ok, build one there"; a question in the same line as an order is answered too (`keeper-where.js`). The interview's buttons stay where they are. A prisoner
+  put down before the detention room is finished says why they go back. Somebody the crane sets down in a fight has eight seconds before anybody hits them.
+- Apprentice of Malice: a prisoner does not give the same answer twice, applicants do not share jokes or openings, and typing to Hester Crabbe costs her none of her plans.
+- The acting check has two harder cases, plans made from notes (`PLANS` in `app/acting-core.js`), asked in the background with a brain that already acts; nothing depends on them.
 - **The Dragon Comes at Midnight, round five** (a fourth player's notes). Handing over the egg works in any words, and the dragon asks once and
   does not contradict himself; people run the errands you give them (fetch the tongs, fetch somebody, come along, lead the cow) and arrive; a guess
   is not knowledge and nobody is named before you have heard of them; opening the crate is a moment; everything said stays readable above the chat box.

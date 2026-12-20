@@ -81,3 +81,8 @@ export function spoken(text, name = '', max = 220) {
   if (t.length > max) { const cut = t.slice(0, max), e = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), /[.!?]$/.test(cut) ? cut.length - 1 : -1); t = e > 30 ? cut.slice(0, e + 1) : cut.replace(/\s+\S*$/, '') + '...'; }
   return t.trim();
 }
+// is this nearly one of the lines said before? (four of five words of either are the other's)
+export function repeats(text, lines = []) {
+  const w = t => new Set((String(t).toLowerCase().match(/[a-z']+/g) || []).filter(x => x.length > 2)), a = w(text); if (a.size < 3) return false;
+  return (lines || []).some(l => { const b = w(l), both = [...a].filter(x => b.has(x)).length; return b.size > 2 && both / Math.min(a.size, b.size) >= .8 && both / Math.max(a.size, b.size) >= .6; });
+}
