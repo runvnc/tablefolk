@@ -3230,3 +3230,11 @@ $0.0026/GB); the box (label spatial-eval) was destroyed and checked by API.
 Raw results: `work/spatial-eval/results/*.jsonl` (not committed); `node
 tools/spatial-eval/summary.mjs --kinds`, `--fails=<run>`; `run.mjs --rescore`
 scores saved answers again after a change to `geom.mjs`.
+
+### Qwen 4 reads squares off a text map (2026-12-20)
+
+Apprentice of Malice gives a brain that acts the map as text and lets it answer in columns and rows (`packages/keeper/keeper-place.js`). Qwen 4 35B A3B (UD-IQ2_XXS,
+llama-server), 60 orders a set from writers who saw only pictures, on three dungeons, judged blind on the map: 34, then 35 right; after the list of facts under the map got
+the **passages and what they join**, gold "at the left wall of the cavern", and tunnels with a start, 52 right, 5 partly, 1 wrong on a third, unseen set (median 3.2 s). The word rules used with E2B:
+21, 19 and 29. The map alone was not enough: what people name (a corridor, a wall, a way between two rooms) has to be written out with its squares. A wrong send-back by code misled it
+more often than it helped: send back what cannot be built, and only those readings of the words that are certain.

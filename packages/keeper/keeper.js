@@ -974,7 +974,7 @@ export default function (api) {
     orc: 'an orc warrior: proud, gruff, lives to fight and train; despises slackers and late wages.',
     warlock: 'a warlock: cold, clever, ambitious; studies forbidden books and expects to be paid well for it.',
     dwarf: 'a dark dwarf: dour, strong and patient; likes hammering at the workshop and hates being rushed.',
-    gnoll: 'a gnoll: twitchy and suspicious; guards the treasury and counts every coin twice.',
+    gnoll: 'a gnoll: twitchy and suspicious; guards the treasury and counts every coin twice, and only coins that are really there: never thanks anybody for gold that was not given.',
     spider: 'a giant spider: silent, watchful; minds the lost property office.',
     mistress: 'the school Matron: a brisk old vampire in a starched apron who runs detention; disapproves of crying, running and fresh air, and believes every ill is cured by cold porridge.',
     renegade: 'a hero of St Merrimoor\'s who changed sides in detention: sheepish, eager to prove useful, hates the lute.',
