@@ -84,6 +84,9 @@ blows, a vein four; a vein gives the kobold 30 gold, which it carries to the
 nearest treasury square, else to the furnace. The heart holds 100 gold, every
 treasury square 40 more; gold that does not fit is lost (a toast says so).
 
+**The kobolds' turns are the keeper's own** (`koboldTurns`, about two seconds each, `live.js` only asks `impTurn`): in the world's round each waited for
+everybody else. `tablefolkKeeper.marksNow()` has `still`: seconds since anything really moved at a mark.
+
 **Marks are watched** (`watchMarks`, each second): the square of a kobold who died or hangs on the crane goes free at once, and a mark with free
 hands and no progress for 12 s is handed out again. What keeps a mark waiting for a reason (no gold, no trap ready, rock nobody can get at,
 a raid, all hands at something more urgent) is left, and said when asked. `tablefolkKeeper.marksNow()` lists each mark, who is at it, why not, and for

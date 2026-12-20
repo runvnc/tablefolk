@@ -22,6 +22,9 @@ skill (internals); `git log` has every commit.
 - Apprentice of Malice, more words that work: put it back, carry on (but not the gold), "Snag on the gold, the others finish the library", a room made bigger or
   moved, one more, both, who is on what, how much gold, which traps, what a room is for. **A kobold killed just before a reload no longer stands up as a body that
   does nothing** in the only way to a mark; a square dug for one mark is ticked off in every other; a fault while an order is read is said, not talked over.
+- Apprentice of Malice: **the kobolds keep their pace in a big dungeon**. They waited for their turn among everybody in the world, and with two dozen on the
+  staff each struck the rock once in eight seconds; the keeper runs them itself now. "In that place", "between the canteen and the treasury", "far from the beds",
+  "the south one too". In a fight nothing moves or covers the buttons.
 - The Dragon Comes at Midnight is on /app, beside Apprentice of Malice: a first-time player finished it (70 minutes, Gemma 4 E2B) without wanting to quit.
 - Apprentice of Malice, after a third first-time player:
   - **A kobold never sounds like a yes unless there is a mark** (`keeper-ask.js`). A line that may be an order and was not understood gets
