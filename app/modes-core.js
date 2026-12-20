@@ -151,6 +151,8 @@
   //   calls() -> [{ n, agentId, kind, prio, queuedAt, startedAt, firstTokenAt, endedAt, engineDoneAt, outcome,
   //     ahead: [what was running or queued before it when it was queued], busyAtStart: [given-up calls the engine
   //     was still on when it started], error }]
+  //   cancel(kind, why) -> how many: the calls of that kind, waiting or running, called off at once ("called off": a
+  //     character's own planning, schemes-core.js, when the player speaks); a running one is aborted in its engine
   //   onGiveUp(call, line): the line names what was ahead of it and what the engine is still on
   function createModelCalls({ decide, slots = 1, hold = null, giveUpMs = 120000, graceMs = 10000, keep = 40, now = () => Date.now(), onChange = () => {}, onGiveUp = () => {} } = {}) {
     const Q = createQueue({ slots, hold }), list = [], open = new Set(); let n = 0;
@@ -164,7 +166,9 @@
       list.push(c); if (list.length > keep) list.shift();
       open.add(c); changed();
       return new Promise((resolve, reject) => {
+        c.stop = why => { if (c.outcome !== 'queued') return false; c.outcome = 'called off'; c.endedAt = now(); open.delete(c); reject(new Error(why)); changed(); return true; };
         Q.push(() => new Promise(slotDone => {
+          if (c.outcome === 'called off') { slotDone(); return; }
           c.startedAt = now(); c.outcome = 'running';
           c.busyAtStart = [...open].filter(o => o !== c && o.startedAt != null && o.endedAt != null).map(label);
           changed();
@@ -172,6 +176,7 @@
           let answered = false, grace = 0;
           const onToken = agent.onToken ? (...a) => { if (c.firstTokenAt == null) { c.firstTokenAt = now(); changed(); } return agent.onToken(...a); } : agent.onToken;
           const engineDone = () => { c.engineDoneAt = now(); open.delete(c); clearTimeout(timer); clearTimeout(grace); slotDone(); changed(); };
+          c.stop = why => { if (answered) return false; answered = true; c.endedAt = now(); c.outcome = 'called off'; clearTimeout(timer); try { ac?.abort(); } catch {} reject(new Error(why)); grace = setTimeout(() => { slotDone(); changed(); }, graceMs); changed(); return true; };
           const timer = setTimeout(() => {
             if (answered) return;
             answered = true; c.endedAt = now(); c.outcome = 'gave up';
@@ -191,16 +196,17 @@
           Promise.resolve().then(() => decide({ ...agent, onToken, signal: ac?.signal })).then(v => {
             engineDone();
             if (!answered) { answered = true; c.endedAt = now(); c.outcome = 'done'; resolve(v); }
-            else c.outcome = 'gave up (the engine finished it later)';
+            else if (c.outcome !== 'called off') c.outcome = 'gave up (the engine finished it later)';
           }, e => {
             engineDone();
             if (!answered) { answered = true; c.endedAt = now(); c.outcome = 'error'; c.error = String(e?.message || e); reject(e); }
-            else c.outcome = 'gave up' + (/cancel/i.test(String(e?.message || e)) ? ' (cancelled in the engine)' : ' (then failed)');
+            else if (c.outcome !== 'called off') c.outcome = 'gave up' + (/cancel/i.test(String(e?.message || e)) ? ' (cancelled in the engine)' : ' (then failed)');
           });
         }), c.prio, agent.agentId || null);
       });
     }
-    return { decide: decideQueued, queue: Q, calls: () => list.slice(), get open() { return [...open].map(label); } };
+    const cancel = (kind, why = 'called off') => [...open].filter(c => c.kind === kind && c.stop?.(why)).length;
+    return { decide: decideQueued, cancel, queue: Q, calls: () => list.slice(), get open() { return [...open].map(label); } };
   }
   // A lock with the same order: acquire(prio) -> release()
   function createLock() {

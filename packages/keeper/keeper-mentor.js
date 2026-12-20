@@ -48,7 +48,7 @@ export function createMentor(ctx) {
   function dodge(force = false) {
     const m = root?.querySelector('.kMsg'); if (!m || m.hidden) return;
     // (Staff or the Notice is open: he waits behind it, or the two of them covered the dungeon; a raid's briefing does not wait)
-    const tuck = !!document.querySelector('#tfPickBar:not([hidden]) .keeperPanel') && !(m.classList.contains('now') && !m.contains(document.activeElement)); m.classList.toggle('tuck', tuck); if (tuck || !force && inUse()) return;
+    const tuck = !!document.querySelector('#tfPickBar:not([hidden])') && !(m.classList.contains('now') && !m.contains(document.activeElement)); m.classList.toggle('tuck', tuck); if (tuck || !force && inUse()) return;
     const was = m.style.cssText; m.style.cssText = ''; place(m);
     placed = m.style.cssText; if (placed === was) return;
   }
@@ -58,12 +58,13 @@ export function createMentor(ctx) {
     // first lesson could not be read (1280 wide; QA, 2026-12-18)
     // an open side panel (Messages, on the left) counts too; and where the gap is too narrow for a readable box it
     // stands at the left above the bars, over the rock: in the middle it hid the very creatures it talked about (2026-12-19)
-    const D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(), panel = S?.width && S.right > 80 ? S.right : 0,
+    const D = document.getElementById('chatDock')?.getBoundingClientRect(), S = document.getElementById('sidePanel')?.getBoundingClientRect(), panel = S?.width && S.right > 80 && (document.getElementById('sidePanel').checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true) ? S.right : 0,
       bar = document.getElementById('powerBar')?.getBoundingClientRect().right || 0, R = (D?.width ? D.left : innerWidth) - 12;
     let L = Math.max(bar, panel) + 12;
     if (R - L < 500) L = (panel || 6) + 12;
+    { const w = Math.min(460, Math.max(330, R - (panel || 0) - 24)); m.style.boxSizing = 'border-box'; m.style.minWidth = '0'; m.style.width = w + 'px'; m.style.transform = 'none'; m.style.left = (panel || 0) + 12 + 'px'; L = -1; }   // (at the left: in the middle it lay on the room being built, 2026-12-20)
     const c = m.getBoundingClientRect();
-    if (c.left < L || c.right > R || L < bar) { const w = Math.max(340, Math.min(L < bar ? 540 : c.width, R - L)); m.style.boxSizing = 'border-box'; m.style.width = w + 'px'; m.style.left = (L < bar ? L : Math.max(L, R - w)) + w / 2 + 'px'; }
+    if (L >= 0 && (c.left < L || c.right > R || L < bar)) { const w = Math.max(340, Math.min(L < bar ? 540 : c.width, R - L)); m.style.boxSizing = 'border-box'; m.style.width = w + 'px'; m.style.left = (L < bar ? L : Math.max(L, R - w)) + w / 2 + 'px'; }
     const r = m.getBoundingClientRect(); let lift = 0;
     for (const id of ['tfPickBar', 'powerBar']) {
       const b = document.getElementById(id); if (!b || b.hidden) continue;
@@ -75,11 +76,12 @@ export function createMentor(ctx) {
   function mount() {
     if (root) return;
     root = document.createElement('div'); root.id = 'kMentor';
-    root.innerHTML = `<div class="kObj" title="The examination question (click to read it again)"></div><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="ask">Ask</button><button type="button" data-k="close" title="close (click the question at the top to read it again)" aria-label="close">✕</button></div></div></div>`;
+    root.innerHTML = `<div class="kObj" title="The examination question (click to read it again)"></div><button type="button" class="kNews" hidden title="The Headmaster has something to say">☠ <span></span></button><div class="kMsg" hidden><div class="kSeal">☠</div><div class="kBody"><div class="kWho">The Headmaster</div><div class="kText"></div><div class="kAct"><button type="button" data-k="show">👁 Show me</button><input type="text" placeholder="Ask the Headmaster…" maxlength="300"><button type="button" data-k="ask">Ask</button><button type="button" data-k="close" title="close (click the question at the top to read it again)" aria-label="close">✕</button></div></div></div>`;
     document.body.appendChild(root);
     dodgeTimer = setInterval(dodge, 250);
     root.querySelector('.kObj').onclick = () => { const l = cur(); if (l) say(fillStats(l.say, ctx.stats()), { show: l.show, lesson: true, now: true }); };
-    root.querySelector('[data-k="close"]').onclick = () => hideMsg();
+    root.querySelector('[data-k="close"]').onclick = () => { shut = true; hideMsg(); };
+    root.querySelector('.kNews').onclick = () => { const n = news; hush(); if (n) say(n.text, { ...n, now: true, again: true }); };
     root.querySelector('[data-k="show"]').onclick = () => showMe(open?.show);
     const inp = root.querySelector('input');
     const send = () => { const q = inp.value.trim(); if (!q) { inp.focus(); return; } inp.value = ''; ask(q); };
@@ -89,11 +91,11 @@ export function createMentor(ctx) {
       const css = document.createElement('style'); css.id = 'kMentorCss';
       css.textContent = `#kMentor{position:fixed;left:0;right:0;margin:0 auto;top:58px;z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(640px,calc(100vw - 24px))}
 #kMentor .kObj{pointer-events:auto;cursor:pointer;background:linear-gradient(#2a1d14,#1a120c);border:1px solid #8a6a3a;color:#f3dca8;border-radius:10px;padding:5px 12px;font:600 13px/1.3 Georgia,serif;box-shadow:0 2px 10px #0008;max-width:100%}
-#kMentor .kObj:empty{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
+#kMentor .kObj:empty{display:none}#kMentor .kNews{pointer-events:auto;cursor:pointer;width:auto;max-width:min(460px,90vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(32,21,14,.9);border:1px solid #8a6a3a;color:#e8cf9a;border-radius:9px;padding:3px 10px;font:12.5px Georgia,serif}#kMentor .kNews[hidden],html.keeper-raid #kMentor .kNews{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
 #kMentor .kMsg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(600px,calc(100vw - 720px));min-width:340px;pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:linear-gradient(160deg,rgba(40,26,16,.96),rgba(20,13,9,.96));border:1px solid #9a7a44;border-radius:12px;padding:10px 12px;color:#f1e2c0;box-shadow:0 6px 24px #000a}
 #kMentor .kMsg[hidden],#kMentor .kMsg.tuck{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
 #kMentor .kBody{flex:1;min-width:0}#kMentor .kWho{font:700 12px Georgia,serif;color:#e8b860;letter-spacing:.06em;text-transform:uppercase}
-#kMentor .kText{font:15px/1.4 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
+#kMentor .kText{max-height:38vh;overflow:auto;font:14.5px/1.38 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
 #kMentor .kWas{font-size:13px;line-height:1.35;opacity:.72;max-height:72px;overflow:auto;border-bottom:1px solid #6a5030;margin-bottom:5px;padding-bottom:4px}#kMentor,#kMentor *{user-select:none;-webkit-user-select:none}#kMentor input{user-select:text;-webkit-user-select:text}#kMentor .kAct{display:flex;gap:6px;align-items:center}#kMentor .kAct button{flex:0 0 auto;width:auto;background:#3a2818;color:#f3dca8;border:1px solid #8a6a3a;border-radius:7px;padding:3px 9px;cursor:pointer;font:600 12px system-ui}
 #kMentor .kAct input{flex:1 1 auto;width:auto;min-width:0;background:#120c08;color:#f3dca8;border:1px solid #6a5030;border-radius:7px;padding:4px 8px;font:13px system-ui}
 @media (max-width:1100px){#kMentor .kMsg{bottom:auto;top:96px;width:calc(100vw - 24px);min-width:0}}@media (max-width:760px){#kMentor{top:50px}#kMentor .kText{font-size:13.5px}}`;
@@ -105,16 +107,19 @@ export function createMentor(ctx) {
     const l = cur(), el = root.querySelector('.kObj');
     const raid = ctx.coming?.(); el.classList.toggle('war', !!raid || !!ctx.fighting?.());
     if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · they come ${esc(raid.where || 'by the front gate')}`; return; }
-    if (ctx.fighting?.()) { el.innerHTML = `⚔ <b>${esc(ctx.fightLine?.() || 'Visitors!')}</b> · press a hero to soak them, one of yours to heal them`; return; }
+    if (ctx.fighting?.()) { const t = ctx.fightLine?.(); el.innerHTML = t ? `⚔ <b>${esc(t)}</b>` : `⚔ <b>Visitors!</b> · press a hero to soak them, one of yours to heal them`; return; }
     const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, next = phase !== 'exam' && term && !l?.start?.raid && !ctx.fighting?.() ? ` <span class="pr">visitors in ${mmss(Math.max(0, visitIn / (ctx.speed?.() || 1)))}</span>` : '';
     if (!l || done) { el.innerHTML = phase === 'free' ? `🏆 <b>${esc(fillStats(term?.free || 'The dungeon is yours. Visits seen off: {visits}', ctx.stats()))}</b>${next}` : done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
     el.innerHTML = phase === 'term' ? `🎓 <b>Term, task ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}${next}` : `📜 <b>Question ${at + 1} of ${lessons.length}:</b> ${esc(fillStats(l.goal || l.id, ctx.stats()))}`;
   }
   // lesson: it stays until it is closed, done with, or the next thing is said; the rest goes by itself after a while.
   // In a raid he holds his tongue (now: the player asked for it); the last thing he meant to say comes after it
-  let held = null;
-  function say(text, { show = null, quiet = false, q = null, lesson = false, now = false, brief = '' } = {}) {
-    mount();
+  // what he says unasked after the player has shut his box waits at the top as one line (kNews); a new question opens it
+  let held = null, shut = false, news = null;
+  function hush() { news = null; const b = root?.querySelector('.kNews'); if (b) b.hidden = true; }
+  function say(text, { show = null, quiet = false, q = null, lesson = false, now = false, brief = '', hint = false, again = false } = {}) {
+    mount(); if (lesson && !hint || now || q) { shut = false; hush(); }
+    if ((hint || shut || document.documentElement.classList.contains('k-hiring')) && !now && !q && !ctx.raiding?.()) { news = { text, show, lesson }; const b = root.querySelector('.kNews'); b.hidden = false; b.querySelector('span').textContent = text.replace(/\s+/g, ' ').slice(0, 60) + (text.length > 60 ? '…' : ''); if (!again) { history.push({ at: Date.now(), text }); try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {} } return; }
     if (ctx.raiding?.() && !now && !q) { held = { text: (held?.lesson && !lesson ? held.text + ' ' : '') + text, show: show || held?.show, quiet, lesson: lesson || held?.lesson }; return; }
     root.querySelector('.kMsg').classList.toggle('now', !!(now || q));
     const m = root.querySelector('.kMsg'); m.hidden = false;
@@ -127,12 +132,16 @@ export function createMentor(ctx) {
     // spoken, when the game's voices are on: the same speech engine as the kobolds, in the Headmaster's own voice
     // (the scenario's keeper.voice, else Javert's; the old call went to a voice API that does not exist, and he was silent)
     try { W.tablefolkTTS?.speak?.({ id: 'headmaster', name: 'the Headmaster' }, text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''), voice()); } catch {}
-    dodge(); clearTimeout(hideTimer); if (lesson || brief) return; const ms = Math.min(60000, 14000 + text.length * 70);
+    dodge(); clearTimeout(hideTimer); readAt = performance.now(); readMs = 6000 + text.length * 45; if (lesson || brief) return; const ms = Math.min(60000, 14000 + text.length * 70);
     // the lesson stays up while the characters' model downloads: it was gone long before anyone could act on it
     // (nor while the player is writing to him: it closed under the question and the keys became game controls)
     const writing = () => { const i = root?.querySelector('input'); return !!i && (document.activeElement === i || !!i.value.trim()); };
     const later = () => { hideTimer = setTimeout(() => { if (!writing() && !inUse() && !m.classList.contains('tuck') && (W.tablefolk?.brainReady?.() || W.tablefolkBrainInfo?.()?.engine === 'none')) hideMsg(true); else later(); }, ms); }; later();
   }
+  // a question that was read and is being worked on folds into the line at the top (a click there opens it again)
+  let readAt = 0, readMs = 0, busyAt = 0;
+  function worked() { busyAt = performance.now(); }
+  function fold() { const m = root?.querySelector('.kMsg'); if (!m || m.hidden || !open?.lesson || inUse()) return; const t = performance.now() - readAt; if (busyAt > readAt && t > readMs || t > readMs + 45000 && W.tablefolk?.brainReady?.()) hideMsg(true); }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   const onResize = () => dodge(true); addEventListener('resize', onResize);
   // a fight to watch: what he is saying goes after ms
@@ -198,7 +207,7 @@ export function createMentor(ctx) {
     poorSaid = now; say(st.veins ? 'The purse is empty, apprentice. I shook it. There is still gold in the rock: tell a kobold to dig it out. They enjoy being asked; nobody else asks them anything.' : 'The purse is empty, and so is the rock. From here on you live as I do, on other people\'s hats: see off the next visit, and the Academy pays.', { now: true });
   }
   function tick() {
-    visits(); purse(); if (phase === 'free') objective();
+    fold(); visits(); purse(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
     if (!l._shown) { if (performance.now() >= waitUntil) present(l); return; }
@@ -217,7 +226,7 @@ export function createMentor(ctx) {
       objective(); return;
     }
     if (test(l.done, st)) {
-      const gift = l.gift?.gold ? ctx.gift?.(l.gift.gold) || 0 : 0, praise = (l.praise ? fillStats(l.praise, st) : '') + (gift ? ' ' + String(l.gift.say || 'The Academy pays you {n} gold.').replace('{n}', gift) : '');
+      const gift = l.gift?.gold ? ctx.gift?.(l.gift.gold) || 0 : 0, praise = (l.praise ? fillStats(l.praise, st).replace(/^She has gone\. She left/, m => ctx.bossHere?.() ? 'She has gone no further than our lost property office. She left' : m) : '') + (gift ? ' ' + String(l.gift.say || 'The Academy pays you {n} gold.').replace('{n}', gift) : '');
       setTimeout(() => ctx.save?.(), 50);
       // the realm won: every room and power is open (the sandbox after the lessons)
       if (at + 1 >= lessons.length) { if (phase === 'term') return endTerm(praise); done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(praise); return; }
@@ -226,7 +235,7 @@ export function createMentor(ctx) {
       if (n && !n.after) say((praise ? praise + ' ' : '') + fillStats(n.say, st) + lend(n), { show: n.show, lesson: true });
       else if (praise) say(praise);
       if (n && !n.after) { n._shown = true; if (n.start?.raid) try { ctx.raid(n.start.raid); } catch {} objective(); }
-    } else if (l.hint && performance.now() - startedAt > (l.hintAfter || 150) * 1000 && !l._hinted) { l._hinted = true; say(fillStats(l.hint, st), { show: l.show, lesson: true }); }
+    } else if (l.hint && performance.now() - startedAt > (l.hintAfter || 150) * 1000 && !l._hinted && !ctx.underway?.(l)) { l._hinted = true; say(fillStats(l.hint, st), { show: l.show, lesson: true, hint: true }); }
   }
   // ---- the model: questions, remarks, the report card
   async function speak(user, max = 110, ms = 15000) {
@@ -290,13 +299,14 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
   const CARD = [
     ['moat', d => { const w = d.some(x => x.custard) ? 'moat of custard' : d[0].what || 'moat'; return d.length > 1 ? `You asked more than once for a ${w}. I admire persistence in the criminally insane.` : `You asked the kobolds for a ${w}. I have applied for one every year since 1740.`; }],
+    ['scheme', d => { const x = d.filter(x => x.how === 'finished').at(-1) || d.at(-1), w = String(x.want).replace(/[.!]+$/, ''); return x.how === 'finished' ? `${name(x.id)} set out ${w}, and managed it under your nose. I have marked ${name(x.id)} higher than you.` : x.how === 'stopped' ? `${name(x.id)} set out ${w}. You put a stop to it, which is what staff remember.` : null; }],
     ['freed', d => `You gave ${name(d[0].id)} your word, and then let them go${d[0].gold ? ` with ${N(d[0].gold)} gold` : ''}. I have written "unorthodox", and underlined it.`],
     ['converted', d => `${name(d[0].id)} came to put out your furnace and stayed for the canteen.`],
     ['risen', d => { const r = d.find(x => /pleasance|honoria/i.test(x.was)) || d[0]; return `Nobody collected ${name(r.was)}, who now works for you as ${name(r.id)}. That is not in the syllabus. It will be.`; }],
     ['fell', d => `${d.length > 2 ? `${Cap(N(d.length))} of your staff` : d.map(x => name(x.id)).join(' and ')} fell in your service, and ${d.length > 1 ? 'are' : 'is'} marked down as absent.`],
     ['broken', d => `You promised ${name(d[0].id)} ${d[0].label}. There was none. It is the first truly promising thing I have seen you do.`],
     ['notice', d => { const t = d.at(-1).text.trim(); return `Your advertisement, "${t.length > 70 ? t.slice(0, 67).replace(/\s+\S*$/, '') + '...' : t.replace(/[.!]+$/, '')}", has been framed and hung in the staff room, as evidence.`; }],
-    ['secret', d => `You got ${name(d[0].id)} to talk. I was told to expect screaming, not conversation.`],
+    ['secret', d => { const x = d.find(x => x.talked); return x ? `You got ${name(x.id)} to talk. I was told to expect screaming, not conversation.` : d[0].by ? `${name(d[0].id)} told everything to ${d[0].by}, with nobody else in the room. I have promoted ${/wheel|desk/i.test(d[0].by) ? 'the furniture' : 'the Bard'}.` : null; }],
     ['kept', d => `You promised ${name(d[0].id)} ${d[0].label} and then, against every tradition of this school, provided it.`],
     ['missed', () => 'You missed a pay day. Your staff remember it, and I remember it fondly.'],
     ['soaked', d => d.length > 3 ? `Buckets of cold water thrown: ${N(d.length)}. Something has begun to grow on the kobolds.` : null],
@@ -326,7 +336,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     all = !lessons.length; done = false; unlocked = new Set(k.unlocked || []); history = []; used.clear(); cardAt = 0; lastRemark = performance.now();
     if (lessons.length) begin(0); else { at = -1; objective(); ctx.unlock?.(null); }
   }
-  return { voice,
+  return { voice, worked,
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),

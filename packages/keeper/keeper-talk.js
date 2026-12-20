@@ -13,12 +13,14 @@ export function createTalk({ name = id => id } = {}) {
     box = document.createElement('div'); box.id = 'kTalk'; box.setAttribute('role', 'log'); box.setAttribute('aria-live', 'polite'); dock.insertBefore(box, row);
     if (!document.getElementById('kTalkCss')) {
       const css = document.createElement('style'); css.id = 'kTalkCss';
-      css.textContent = `#kTalk{max-height:min(210px,30vh);overflow-y:auto;display:flex;flex-direction:column;gap:4px;font:13px/1.4 system-ui,sans-serif;color:#f1e6cf;padding:2px 4px 2px 2px;overscroll-behavior:contain}
-#kTalk:empty{display:none}#kTalk .ln{padding:4px 8px;border-radius:9px;background:rgba(255,233,180,.1);overflow-wrap:anywhere}#kTalk .ln b{color:#ffcf6a}
+      css.textContent = `#kTalk{max-height:78px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font:13px/1.4 system-ui,sans-serif;color:#f1e6cf;padding:2px 4px 2px 2px;overscroll-behavior:contain}
+#kTalk.fresh,#chatDock:hover #kTalk,#chatDock:focus-within #kTalk{max-height:min(150px,24vh)}#kTalk:empty{display:none}#kTalk .ln{padding:4px 8px;border-radius:9px;background:rgba(255,233,180,.1);overflow-wrap:anywhere}#kTalk .ln b{color:#ffcf6a}
 #kTalk .ln.me{background:rgba(120,170,255,.14);margin-left:22px}#kTalk .ln.me b{color:#a9c8ff}#kTalk .bt{display:flex;gap:6px;margin-top:5px}
 #kTalk button{width:auto;flex:0 0 auto;padding:4px 12px;border-radius:7px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12.5px system-ui;cursor:pointer}#kTalk button.yes{background:#5a3c14;color:#ffe2a0}`;
       document.head.appendChild(css);
     }
+    // (small until it is looked at or something new is said: it grew over the very prisoner being lifted, 2026-12-20)
+    for (const ev of ['mouseleave', 'focusout']) dock.addEventListener(ev, () => setTimeout(() => { if (box && !dock.matches(':hover') && !dock.contains(document.activeElement)) box.scrollTop = box.scrollHeight; }, 30));
     for (const l of lines) draw(l);
     return box;
   }
@@ -29,6 +31,7 @@ export function createTalk({ name = id => id } = {}) {
     if (l.buttons?.length) { const bt = document.createElement('div'); bt.className = 'bt'; for (const [i, b] of l.buttons.entries()) { const x = document.createElement('button'); x.type = 'button'; x.textContent = b.label; if (!i && l.buttons.length > 1) x.className = 'yes'; x.onclick = () => { close(l); b.run(); }; bt.append(x); } el.append(bt); }
     // (kept where the player has scrolled to: only at the end does it follow)
     const end = box.scrollHeight - box.scrollTop - box.clientHeight < 40 || l.me;
+    box.classList.add('fresh'); clearTimeout(box._t); box._t = setTimeout(() => { box?.classList.remove('fresh'); if (box) box.scrollTop = box.scrollHeight; }, 12000);
     box.append(el); if (end) box.scrollTop = box.scrollHeight;
   }
   function add({ who = '', text = '', me = false, buttons = null }) {

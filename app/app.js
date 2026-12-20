@@ -3864,6 +3864,7 @@ function nearOnScreen(g){
 }
 // 'show' | 'replace' (the character's shown activity bubble takes the new words) | 'skip'
 function activityBubble(g,text,kind){
+  if(/^\w+ failed: /.test(text) && !window.TABLEFOLK_DEV) return 'skip';   // (for the model and the log, not for the player: "eat failed: snik has no grub", 2026-12-20)
   if(!g || g===state.playerAvatar) return 'show';
   const mode=activityMode(); if(mode==='all') return 'show';
   if(kind==='event' || NOTEWORTHY.test(text) || aboutPlayer(text)) return 'show';

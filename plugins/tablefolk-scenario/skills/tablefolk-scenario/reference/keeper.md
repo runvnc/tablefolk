@@ -117,6 +117,11 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
 ("the purple swirly thing") or what is done there ("next to where we eat"):
 `keeper-words.js`. Tunnels and rooms start only from ground joined to the furnace.
 
+- **The whole line is read first** (`keeper-ask.js` `readLine`): two orders in one line (both are done), a trap ("something nasty in the
+  corridor by the gate": set on the way from there to the furnace, by the workshop's stock), a nudge ("what are you waiting for?", "how is
+  the library coming along?": answered from the marks), and whether the line *may* be an order. If it may and nothing was understood, the
+  kobold says that nothing is marked and offers the likeliest work as one click: what the nouns say, else what the Headmaster's question
+  asks for. Only plain talk is answered by the model, and a reply that sounds like a yes to work (`agrees`) is not said.
 - **A yes is spoken only after the marks exist.** A reading that is not certain gets a
   question back ("I don't know the flumph down here. Where do you want the treasury?") or a
   proposal with its price and Yes / No buttons. What a kobold cannot read as work, and the
@@ -159,6 +164,28 @@ promises nothing.
 - A creature on strike, badly unhappy, or unpaid and sour says no, or asks for its wages.
 - The label under a creature (point at it, or select it) and the 👹 Staff
   panel show the promise, with a button to call it off. Promises are saved.
+
+## Plans of their own (a brain that acts)
+
+**Switched off for now** (`window.tablefolkSchemesOn = true` or `?schemes=1` turns it on, for work on it).
+
+With a brain measured to do what it says (the This device pane's "acting": middle or strong; Gemma 4 12B, Bonsai 2.5 27B),
+the staff, the prisoners and now and then a kobold want things for themselves. With a smaller brain, or none, the game
+plays without this.
+
+- At a quiet moment one of them makes a plan out of something that happened to it: a bucket of cold water, wages not
+  paid, a broken promise, what you said to it. It has an aim and two to five steps: take (pies, gold, your bucket, the
+  wage book...), put, give, say, talk somebody into helping, ask you for something, pin up a note, balance the bucket
+  over a path, spill custard, dig a hole, stand guard, make a show of it, refuse to work, a shoving match, let a prisoner
+  out; a prisoner may try to escape.
+- You see it: a purple line under the objective ("👀 Grub: carrying 4 pies under one arm"; click it to go there), eyes over
+  its head, the things themselves lying about.
+- Talk to it. It answers knowing what it is really up to, and may own up or lie badly. "Stop that and put it back" always
+  works. Offer gold and it may drop the plan. What it asks you to your face is answered with Yes or No, typed or clicked.
+- Limits: one plan at a time; none in a raid, a staff meeting or while you talk; at most 12 gold and never more than a
+  tenth of what you have; one pie always stays; everything taken is found by a kobold some minutes later and put back; the
+  bucket is back on its hook when heroes come; nobody is hurt. While the bucket is gone, so is the cold-water power.
+- A plan that came off, or that you stopped, is mentioned at prize-giving.
 
 ## The Headmaster: lessons
 
@@ -304,6 +331,11 @@ raid is on.
 - **The kobolds flee**: behind the furnace while the heroes are far from it, else to the open square farthest from
   them; one a hero catches strikes back.
 - **At the top, a button for everyone in the fight**: a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
+- **Their nonsense** (`keeper-visits.js`): twice in a fight (at the first blows, and at half their health; the Inspector once) a party begins
+  something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it
+  lasts. Two buttons at the top: the right one takes 22% of their health and leaves them dazed, the wrong one, or none for 16 s, gives
+  25% back; a bucket just ends it. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
+- **The Inspector's secret** is a button, "Go for the buckles!": three times, a fifth of his health each.
 - **Heroes** go for the creatures within 6.5 squares (kobolds only when no creature is near, or one is in reach),
   else for the furnace, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
 
@@ -344,7 +376,10 @@ Possession is not built.
   `tortureLog`.
 - `tablefolkKeeper.promises`: `give(g, { act: 'guard', place: 'heart' })` (null, or why not), `of(g)`, `label(g)`,
   `callOff(id)`, `history`; event `tablefolk-promise`.
-- Tests: `tools/promise-test.mjs` (words to tasks), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
+- `tablefolkKeeper.schemes`: `core.make(id)` (a plan now), `core.live()`, `core.plans`, `core.log`, `core.stats`, `undo(plan)`, `happened(g)`,
+  `quiet()` (why none is made now); event `tablefolk-scheme` `{ id, what: 'begun' | 'finished' | 'stopped' | 'failed', want }`.
+- Tests: `tools/promise-test.mjs` (words to tasks), `tools/schemes-test.mjs` (plans of their own), `tools/keeper-ask-test.mjs` (whole lines; with `tools/browser-test/keeper-lines4.json` a set to
+  count), `tools/keeper-visits-test.mjs` (the parties' nonsense), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
   watched), `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
   `tools/keeper-torture-test.mjs`, `tools/keeper-words-test.mjs` (orders in a player's own words; with
   `tools/browser-test/keeper-heldout.json`, the set that was never tuned on) (Node); `tools/browser-test/keeper-lessons-test.mjs`

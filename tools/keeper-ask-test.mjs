@@ -1,0 +1,24 @@
+// keeper-ask-test.mjs: a whole line to a kobold (packages/keeper/keeper-ask.js): is it an order, two, a trap, a nudge, or talk?
+//   node tools/keeper-ask-test.mjs [unseen.json]   a set nobody tuned on: [{ kind: order|two|nag|trap|talk, text, want: [..] }], counted only
+import fs from 'fs'; import { readLine, agrees } from '../packages/keeper/keeper-ask.js';
+const W = { room: i => ({ lair: 'dormitory', hatchery: 'canteen', training: 'gym', prison: 'prison', torture: 'detention' })[i.kind] || i.kind, gold: () => 'gold', tunnel: i => i.to === 'front_gate' ? 'gate' : i.to, trap: () => 'trap', dig: () => 'dig' };
+const name = i => i ? W[i.act]?.(i) || i.act : null, P = [['furnace', 'heart'], ['portal', 'portal'], ['cavern', 'cavern'], ['front_gate', 'hero_gate'], ['notice_board', 'board']].map(([id, kind]) => ({ id, kind }));
+export function judgeLine(c, r) {
+  const got = r.orders.filter(o => o.sure).map(o => name(o.intent)), off = [...r.orders.map(o => name(o.intent)), name(r.likely)].filter(Boolean), want = c.want || [];
+  if (c.kind === 'talk') return got.length ? 'WRONG: works unasked' : r.maybe ? 'asks whether it is work' : 'talk';
+  if (c.kind === 'nag') return got.length ? 'WRONG: works unasked' : r.nag ? 'right' : r.maybe ? 'offers' : 'MISSED (talk)';
+  if (want.every(w => got.includes(w)) && got.length === want.length) return 'right'; if (got.some(g => !want.includes(g))) return 'WRONG order'; if (got.length) return 'half of it';
+  return want.some(w => off.includes(w)) ? 'offers the right thing' : r.maybe ? 'offers' : 'MISSED (talk)';
+}
+const file = process.argv[2];
+if (file) { const n = {}; for (const c of JSON.parse(fs.readFileSync(file))) { const v = judgeLine(c, readLine(c.text, { places: P })); (n[c.kind] ||= {})[v] = (n[c.kind][v] || 0) + 1; if (process.argv[3] === 'show') console.log(v.padEnd(26), '|', c.text, '|', c.want?.join('+')); } for (const k in n) console.log(k, JSON.stringify(n[k])); process.exit(0); }
+let bad = 0, n = 0; const ok = (v, t) => { n++; if (!v) { bad++; console.log('FAIL', t); } };
+const L = [['order', "Hi Snag! I'm new here. If you dig that shiny stuff out I promise you a hat made of cheese. Deal?", ['gold']], ['order', 'The glowy gold just right of the furnace, you lovely lizard. Both bits. Off you go', ['gold']], ['nag', 'Well? What are you waiting for, Snag?'],
+  ['order', 'That purple swirly thing is walled in. Can you knock through to it from the furnace? Also, do you like my singing?', ['portal']], ['order', 'That purple swirly thing is walled in. Please knock through to it from the furnace', ['portal']], ['order', 'My compliments on the beds. Next, a place to eat, right below them, three squares each way. Nothing with newt in it.', ['canteen']],
+  ['two', 'I need a library, and another bedroom next to it with two more beds. In the cave on the right side', ['library', 'dormitory']], ['order', 'And the library I asked for, in the cavern too', ['library']], ['nag', 'Snag, how is that library coming along?'], ['trap', 'put something nasty in the corridor by the front gate so heroes step on it', ['trap']], ['trap', 'a trap in the corridor north of the front gate', ['trap']],
+  ['two', 'build a treasury in the cavern and dig a tunnel to the portal', ['treasury', 'portal']], ['two', 'a gym and a library please', ['gym', 'library']], ['order', 'a workshop where we can make traps', ['workshop']], ['talk', 'do you like your pickaxe?'], ['talk', 'Why do I need a treasury? Could I just hide the money in my socks?'], ['talk', 'nice claws, Snag'], ['nag', 'still waiting for that hole'], ['nag', 'Have you started yet?'], ['order', 'make a treasury next to the furnace', ['treasury']]];
+for (const [kind, text, want] of L) { const r = readLine(text, { places: P }), v = judgeLine({ kind, want }, r); ok(['right', 'talk', 'offers the right thing'].includes(v), `${v}: ${text} -> ${JSON.stringify(r.orders.map(o => [name(o.intent), o.sure]))} likely ${name(r.likely)} nag ${!!r.nag}`); }
+{ const r = readLine(L[6][1], { places: P }); ok(r.orders.every(o => o.intent.near === 'cavern'), 'both in the cave: ' + r.orders.map(o => o.intent.near)); }
+for (const s of ['Shiny stuff, hmm? That sounds like a grand deal for a little kobold like me!', "Digging! Digging! I'm just waiting for the boss to tell me where to start with this shiny stuff!", 'Work! Squeaky-squeak!', 'Aye aye, boss!', "I'll get right to it!", 'We are on it.', 'Right away!', 'Let us see. I will dig it all!']) ok(agrees(s, 'the shiny stuff'), 'sounds like a yes: ' + s);
+for (const [s, q] of [['Rock is better company than goblins, boss.', 'do you like goblins?'], ['Yes! It keeps my claws sharp.', 'do you like your pickaxe?'], ['I had an uncle who dug up.', 'tell me about your family']]) ok(!agrees(s, q), 'no yes to work: ' + s);
+console.log(`keeper-ask: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);

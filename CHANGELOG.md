@@ -6,6 +6,21 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice, after a third first-time player:
+  - **A kobold never sounds like a yes unless there is a mark** (`keeper-ask.js`). A line that may be an order and was not understood gets
+    that for an answer, and the likeliest work as one click. "What are you waiting for?" and "how is the library coming along?" are
+    answered from the marks. Two orders in one line are both done. Traps can be asked for in words.
+  - **Every party from St Merrimoor's has its own nonsense in the fight** (`keeper-visits.js`): a scrum, a death scene, a petition. Nothing
+    gets through to them while it lasts, and two buttons at the top end it, one well and one badly. From the second visit on, one of them
+    comes in by the portal. The Inspector's buckles are a button, once you know about them.
+  - The Headmaster's box stands at the left and folds away once his question is read and you are at work on it; what he says after you shut
+    it waits at the top as one line. The talk box stays small until something is said. The interview card keeps its text box in sight, and
+    what you type goes to it until you click somewhere else.
+  - Nobody who died or left comes back under the same name, a death is told, and a promise dies with the one who gave it. A room whose
+    rock was still to be dug is no longer forgotten after a reload or a fight, and two rooms are no longer marked on the same squares.
+  - A click beside somebody walking counts as a click on them. A prisoner's nerve is shown while you talk to them, also on the shelf, and
+    they remember what they said. Notes meant for the model ("eat failed: ...") are not shown.
+- In the code, switched off: plans of their own for the staff and prisoners (`keeper-schemes.js`, `app/schemes-core.js`; `?schemes=1`).
 - People on a walk are where you see them, in every world: talking, pressing E, handing over, selling, small talk and bumping used the place
   where their walk began, up to thirty metres away (`bodyPos` in `app/app.js`; `tools/browser-test/walking-position-test.mjs`). Fights still use the old position.
 - `tools/qa/drive.mjs scroll` turns the wheel over the world (or over a given point); it used to do nothing, with the pointer at 0,0.
