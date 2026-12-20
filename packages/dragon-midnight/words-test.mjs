@@ -1,5 +1,5 @@
 // words-test.mjs: what the reader in dragon-mind.js, with no model at all, makes of 1,330 ways of asking (tools/qa/dragon-words.json).
-//   node packages/dragon-midnight/words-test.mjs [--misses]     "unseen" was never tuned on: first score 397 of 450 (2026-12-19)
+//   node packages/dragon-midnight/words-test.mjs [--misses]     "unseen": first score 397 of 450, and 429 with Gemma 4 E2B (2026-12-19); six misses seen afterwards were put right
 import { read, planOf } from './dragon-mind.js';
 import { readFileSync } from 'node:fs';
 const all = JSON.parse(readFileSync(new URL('../../tools/qa/dragon-words.json', import.meta.url))), show = process.argv.includes('--misses');
