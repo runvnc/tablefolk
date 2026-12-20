@@ -6,6 +6,14 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- Apprentice of Malice, **orders that name a place are shown on the map first** (`keeper-show.js`): the squares glow, with size and price; ✓, "yes", or some quiet seconds
+  take them, a drag, a click elsewhere or "further north", "bigger" moves them. What a kobold says is written from what is marked. With a brain that acts (Qwen 4) the model reads the place
+  against a text map (`keeper-place.js`); code checks it and sends it back once. 60 unseen orders, judged on the map by somebody who did not know whose they were: Qwen 4 52 right, 5 partly,
+  1 wrong, 2 fairly asked back; E2B with the word rules 29 right, 10 partly, 18 wrong, 3 asked back (1 of the 18 goes ahead without a yes; the others wait).
+- Apprentice of Malice, after the first blind player on Qwen 4: the joke buttons say what they did in numbers; a death is spoken of when the fight is over; caught, Hester is still Hester;
+  prisoners do not share jokes; no words are cut out of sentences any more (stressed words in asterisks were taken for stage directions); a line for the Headmaster or for Hester reaches
+  them wherever it is typed; "I have 15 in total, so 5" is an offer of 5; your own staff are in the fight's button row only once they are hurt, and the camera goes to where blows fall; pay day is
+  every 16 hours and quiet; 150 s of peace after a visit; red squares are explained.
 - Apprentice of Malice, after a fifth first-time player: **no fight without a way on** (`keeper-wayon.js`). The Inspector stood for twelve minutes with an empty
   bar, every fighter dead and the kobolds hiding. Now somebody with next to nothing left gives up, the last kobolds come out with their picks, and a
   visitor whose way is blocked climbs, digs, or goes round. A reload in the middle of a visit goes on with the visit; a hire, a death, a promise and an

@@ -35,7 +35,7 @@
  *
  *   window.tablefolkDesignate = { add(spec), addPlan(plan, opts), cancel(id), list(), get(id), setPriority(id, p),
  *     kinds(), registerKind(id, def, from), resetPackaged(), workFor(g, s, j), options(g, s, j), planWords(text),
- *     gameMap(), ghost(cells, color), openTool(), board }
+ *     gameMap(), ghost(cells, color), openTool(), board }   (a ghost's cell may have its own height: { x, z, h })
  *   event 'tablefolk-designation' { id, kind, status, done, total, by }
  * Loaded after jobs.js, agency.js and powers.js; uses app.js globals.
  */
@@ -335,7 +335,7 @@
       const kind = KINDS.get(d.kind) || { color: '#cccccc' }, h = kind.h || .06;
       for (const c of d.cells) { if (c.st === 'done' && !d.standing) continue; push(c.st === 'blocked' ? '#d04040' : kind.color, c.gate ? .06 : h, c.st === 'claimed' ? .62 : .36, c.x, c.z); }
     }
-    if (preview) for (const c of preview.cells) { const gate = preview.gate && c.x === preview.gate.x && c.z === preview.gate.z; push(gate ? '#f0d060' : preview.color, gate ? .06 : preview.h || .1, .55, c.x, c.z); }
+    if (preview) for (const c of preview.cells) { const gate = preview.gate && c.x === preview.gate.x && c.z === preview.gate.z; push(gate ? '#f0d060' : preview.color, gate ? .06 : c.h || preview.h || .1, .55, c.x, c.z); }
     for (const [k, m] of meshes) if (!groups.has(k)) { m.thinInstanceCount = 0; m.isVisible = false; }
     for (const [, gr] of groups) {
       const m = meshFor(gr.color, gr.h, gr.alpha), buf = new Float32Array(gr.at.length * 16);

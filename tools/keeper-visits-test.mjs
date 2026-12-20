@@ -9,4 +9,5 @@ const game = (spec, know = false) => { const gr = { spec }, H = [0, 1].map(i => 
 { const { H, v } = game(K.term.visits[1]); H[0].hp = 10; v.tick(); for (let i = 0; i < 40 && v.active(); i++) v.tick(); ok(!v.active() && H[0].hp === 13, 'nobody answers: it passes'); }
 { const { H, v } = game(K.term.visits[2]); H[0].hp = 10; v.tick(); v.soaked(); ok(!v.active() && H[0].hp === 10, 'a bucket ends it'); }
 { const { H, v } = game({ lord: true, name: 'sir_pleasance' }, true); v.tick(); ok(v.buckles()?.left === 3 && v.buckle() && H[0].hp === 16 && !v.buckle(), 'the buckles, one at a time'); }
+{ const { H, v } = game(K.term.visits[1]); H[0].hp = 10; v.tick(); const right = v.buttons(), k = [0, 1].find(i => { return right[i] !== undefined; }); v.answer(k); const o = v.outcome(); ok(o && /\d+ health/.test(o.text) && o.good === (H[0].hp < 10), 'what the button did is said in numbers', JSON.stringify([o, H[0].hp])); }
 ok(VISIT.waits <= 20, 'nobody waits long'); console.log(`keeper-visits: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);

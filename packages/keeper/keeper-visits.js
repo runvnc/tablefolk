@@ -53,13 +53,15 @@ export function createVisits(ctx, rand = Math.random) {
   const told = new Map();
   function turnsFor(spec) { const t = trickOf(spec), n = t.turns.map((x, i) => ({ x, i, n: told.get(x.say) || 0 })).sort((a, b) => a.n - b.n || a.i - b.i).slice(0, 2).map(q => q.x); for (const x of n) told.set(x.say, (told.get(x.say) || 0) + 1); ctx.keep?.([...told]); return { turns: n }; }
   const each = f => { for (const h of all()) f(h); };
+  // what the button did, in plain numbers, where the question stood: nobody could tell whether the jokes mattered (2026-12-20)
+  let shown = null; const show = (good, text) => { shown = { good, text, until: performance.now() + 6500 }; };
   function end(kind) {
     if (!on) return; const t = on.t, H = all(); on = null; tally[kind]++;
     const how = kind === 'right' ? ctx.right?.() : '';   // (a party that was warned of it, or one that believes anything: keeper-rival.js)
-    if (how === 'coached') { each(h => ctx.badge(h, 'not fooled!')); ctx.narrate('Not one of them looks round. Somebody has been practising with them. It will not work a second time.'); }
-    else if (kind === 'right') { each(h => { ctx.hurt(h, Math.max(1, Math.min(Math.round(ctx.hp(h).max * VISIT.hurt * (how === 'more' ? 1.5 : 1)), ctx.hp(h).hp - 1)), 'is taken in'); ctx.daze(h, VISIT.dazed); ctx.badge(h, 'dazed!'); }); ctx.sound('hit', H[0]); ctx.narrate(t.hit); }
-    else if (kind === 'soaked') { each(h => ctx.daze(h, VISIT.dazed / 2)); ctx.narrate('That is the end of that. Nobody keeps it up with wet socks.'); }
-    else { each(h => { ctx.heal(h, Math.ceil(ctx.hp(h).max * VISIT.heals)); ctx.badge(h, 'much better!'); }); const s = kind === 'late' ? 'Nobody stopped them, and it has done them a world of good.' : t.miss; ctx.narrate(s); }
+    if (how === 'coached') { each(h => ctx.badge(h, 'not fooled!')); ctx.narrate('Not one of them looks round. Somebody has been practising with them. It will not work a second time.'); show(false, 'They were not fooled: it did nothing this time.'); }
+    else if (kind === 'right') { const before = H.reduce((n, h) => n + ctx.hp(h).hp, 0); each(h => { ctx.hurt(h, Math.max(1, Math.min(Math.round(ctx.hp(h).max * VISIT.hurt * (how === 'more' ? 1.5 : 1)), ctx.hp(h).hp - 1)), 'is taken in'); ctx.daze(h, VISIT.dazed); ctx.badge(h, 'dazed!'); }); ctx.sound('hit', H[0]); ctx.narrate(t.hit); const n = Math.max(0, Math.round(before - H.reduce((n, h) => n + ctx.hp(h).hp, 0))); show(true, `It worked! ${n ? `${n} health gone, and ` : ''}${H.length > 1 ? 'they all stand' : 'they stand'} dazed: hit them now.`); }
+    else if (kind === 'soaked') { each(h => ctx.daze(h, VISIT.dazed / 2)); show(true, 'Cold water stopped it. They can be hit again.'); ctx.narrate('That is the end of that. Nobody keeps it up with wet socks.'); }
+    else { const before = H.reduce((n, h) => n + ctx.hp(h).hp, 0); each(h => { ctx.heal(h, Math.ceil(ctx.hp(h).max * VISIT.heals)); ctx.badge(h, 'much better!'); }); const s = kind === 'late' ? 'Nobody stopped them, and it has done them a world of good.' : t.miss; ctx.narrate(s); const n = Math.max(0, Math.round(H.reduce((n, h) => n + ctx.hp(h).hp, 0) - before)); show(false, `${kind === 'late' ? 'Too late' : 'That was the wrong one'}: ${n ? `they got ${n} health back` : 'it did them good'}.`); }
   }
   function tick(dt = .6) {
     const H = all(); if (!H.length) { if (group) { group = null; on = null; } return; }
@@ -74,6 +76,8 @@ export function createVisits(ctx, rand = Math.random) {
   return {
     tick, active: () => !!on, blocks: h => !!on && !!h?._threat, stats: () => ({ ...tally }), clear: (x = []) => { group = on = null; told.clear(); for (const [k, n] of x || []) told.set(k, n); }, told: () => [...told],
     line: () => on ? `${group.spec?.title || (group.spec?.lord ? 'The Inspector' : 'They')} ${on.t.what}` : '',
+    // (for a few seconds after: what came of it)
+    outcome: () => !on && shown && performance.now() < shown.until ? shown : null,
     left: () => on ? Math.ceil(on.left) : 0,
     buttons: () => on ? (on.swap ? [on.t.bad, on.t.good] : [on.t.good, on.t.bad]) : [],
     answer(i) { if (!on) return false; const right = on.swap ? i === 1 : i === 0; end(right ? 'right' : 'wrong'); return right; },

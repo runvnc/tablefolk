@@ -6,6 +6,7 @@
 //   codePlan(facts, world, rand), complete(plan, facts, world), prompt(facts, world, notes), reword(line, event, plan)
 //   honest(text, plan) -> '' or what is untrue in it,  readClaims(text, staff) -> [{ key, text }]
 //   Tests: tools/keeper-rival-test.mjs
+import { unstage } from './keeper-words.js';
 export const HESTER = { id: 'hester_crabbe', name: 'Hester Crabbe', who: 'prefect of the Upper Fifth at St Merrimoor\'s School for Heroes: dry, exact, proud of her notebook, never cruel. She hates to be surprised, and respects whoever manages it.' };
 export const ITEMS = {
   planks: 'planks: the first two traps on your way are covered and do nothing',
@@ -25,7 +26,7 @@ const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and 
 // spoken words only: a small model writes what she does in brackets, or tells of her ("She straightens her spine")
 // ('Hester straightens, brushing dust from her robe. "Last time nobody was there.' is told, then said: what is said stays, 2026-12-20)
 const saidIn = t => { const m = /^\s*["“]?\s*(?:hester(?: crabbe)?|crabbe|she)\b(?!\s*:)[^"“”]*["“]([^"“”]{4,})/i.exec(t); return m ? m[1] : t; };
-export const spoken = t => { t = clip(saidIn(String(t ?? '')).replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
+export const spoken = t => { t = clip(unstage(saidIn(String(t ?? ''))).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
 export const niceName = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 // ---- what she saw or was told. r: { visit, route, traps: [who], plankedTraps, buckets, right, wrong, fell: [], caught: [], ran, portal: { near, staff, trap }, staff: [{ id, kind, happy }], gold, told: [{ text, claims, via }], fooled: [{ key, text }], worked: [], failed: [] }
@@ -204,7 +205,7 @@ Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.ki
 
 Answer with one JSON object and nothing else:
 {"thoughts": "<your own reasoning first, at most 120 words: what beat you, what of your notes you believe and why, what they will expect of you, how to surprise them>", "learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
- "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. They need not answer>",
+ "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here; but speak of no clothes, gear, animals or helpers that are not on the list of things to bring, even as an answer to something they told you: they would look forward to it, and it would not come. They need not answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
 Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. Write only the lines for things you bring, and for "idle", "tricked" and "beaten"; each as if that had just happened. They are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}. At most two things to bring. The JSON object only, beginning with {"thoughts":` }];

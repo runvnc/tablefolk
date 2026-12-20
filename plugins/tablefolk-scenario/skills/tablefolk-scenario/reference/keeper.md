@@ -125,6 +125,12 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
 ("the purple swirly thing") or what is done there ("next to where we eat"):
 `keeper-words.js`. Tunnels and rooms start only from ground joined to the furnace.
 
+- **A place is shown before it is marked** (`keeper-show.js`): an order that names a place or a size glows on the map with its size and price, and the camera goes there. ✓, a click on
+  it or "yes" takes it; dragging it, clicking other squares, "further north", "two to the left", "bigger", "other side" move it; ✕ drops it. Left alone for 9 s it is taken, but only
+  when it keeps everything that was said; else it waits. An order without a place goes ahead at once. The kobold's words are made from the squares (`describe`).
+- **Who reads the place** (`keeper-place.js`): with `acting()` `strong` the model gets a text map (rooms, rock, gold, what is cut off, the passages and what they join, marks) and answers
+  with jobs in columns and rows, or a question; code checks that they can be built and reached, and sends them back once with the reason. Otherwise the word rules (`rulesOrder`) read it, and
+  any word they do not know makes it wait for a yes. Measure: `tools/qa/place-eval.mjs` (`--rules` or `--url=`), pictures for a judge with `place-dump.mjs`, `place-draw.py`, `place-sheets.py`.
 - **The whole line is read first** (`keeper-ask.js` `readLine`): two orders in one line (both are done), a trap ("something nasty in the
   corridor by the gate": set on the way from there to the furnace, by the workshop's stock), a nudge ("what are you waiting for?", "how is
   the library coming along?": answered from the marks), and whether the line *may* be an order. If it may and nothing was understood, the
@@ -319,8 +325,8 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 Below 45 it complains now and then (a templated line by its grievance: wages,
 food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
-leaves through the portal. **Pay day** comes every 8 game hours from the
-start: time drops to ×1 and a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
+leaves through the portal. **Pay day** comes every 16 game hours from the
+start: a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
 in its purse); "always pay" beside it pays by itself while there is gold. After the two hours the wages are late: they can still be
 paid, with a grumble, until the next pay day, which is then owed as well. Not paid by then, it is missed: happiness and loyalty fall
 and the **staff meeting** gathers at the furnace: up to five speak (the unhappiest
@@ -364,13 +370,14 @@ raid is on.
   as its end moves somebody's health, place or `visits.active()`.
 - **The furnace goes out**: in the term it is lit again for half the gold. In the examination too, and the question is asked again once there is staff (or after four minutes).
 - **Set down by the crane in a fight**, one of the staff is not hit for eight seconds.
-- **Room to breathe**: 75 s at least between the end of one fight and the next party, the two bosses included.
+- **A death**: when the fight is over the camera goes to where they fell, and somebody who worked with them says a few words.
+- **Room to breathe**: 150 s at least (120 s before a boss) between the end of one fight and the next party, the two bosses included.
 - **Who comes**: raiders of the term have names of their own; whoever is in lost property, rose as a skeleton or was let go does not come again.
-- **At the top, a button for everyone in the fight**, each in one place from the first moment to the last (grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
+- **At the top, a button for everyone in the fight**, each in one place from then on (your own once they are hurt; grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
 - **Their nonsense** (`keeper-visits.js`): twice in a fight (a party that returns does the two things it has done least often; the first at the first blows, and at half their health; the Inspector once) a party begins
   something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it
   lasts. Two buttons at the top: the right one takes 22% of their health and leaves them dazed, the wrong one, or none for 16 s, gives
-  25% back; a bucket just ends it. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
+  12% back; a bucket just ends it. What it did is said at the top in numbers, and their bars flash. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
 - **The rival who learns** (`keeper-rival.js`, `rival-core.js`; `design/apprentice-rival.md`): Hester Crabbe leads every visit of the term. Beaten,
   she slips away, until her third return: then she can be caught.
   - Code keeps the record of what she saw and was told: the way in, traps trodden on, buckets, nonsense ended well, who fell to whom or was caught, the

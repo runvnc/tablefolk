@@ -31,8 +31,10 @@ const KIND_WORDS = {
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
 // the gold a sentence offers, or null ("6 gold", "I'll give you seven", "how about 5?"): not "2 goblins", "9 squares", "24 hours"
 export function goldIn(text) {
-  const t = String(text || '').toLowerCase().replace(new RegExp(`\\b(${Object.keys(NUM).join('|')})\\b`, 'g'), m => NUM[m]);
-  const m = t.match(/\b(\d{1,3})\s*(gold|coins?|g\b|gp|pieces?|a (pay ?)?day|per (pay ?)?day|wages?)/) || t.match(/\b(?:wages?|pay|salary|offer|give you|say|about|for|at|take|best is|make it|deal)\D{0,12}?\b(\d{1,3})\b(?!\s*(goblins?|orcs?|dwar|gnolls?|spiders?|warlocks?|squares?|hours?|days?|beds?|meals?|pies?|years?))/);
+  // ("I have 15 gold in total, so 5": what is in the purse is no offer, when another sum follows)
+  const rest = String(text || '').replace(/\b(?:i|we)(?:'ve| have| has| only have| got| own)+(?: only| just| about| got)* [\w-]+ ?(?:gold|coins?|pieces)?(?: (?:in total|in all|left|altogether|to my name|in the (?:purse|treasury|furnace|box)))?[,.;:]?/i, ' '), many = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
+  const t = (many.test(rest) ? rest : String(text || '')).toLowerCase().replace(new RegExp(`\\b(${Object.keys(NUM).join('|')})\\b`, 'g'), m => NUM[m]);
+  const m = t.match(/\b(\d{1,3})\s*(gold|coins?|g\b|gp|pieces?|a (pay ?)?day|per (pay ?)?day|wages?)/) || t.match(/\b(?:wages?|pay|salary|offer|give you|say|about|for|at|take|best is|make it|deal|so|then)\D{0,12}?\b(\d{1,3})\b(?!\s*(goblins?|orcs?|dwar|gnolls?|spiders?|warlocks?|squares?|hours?|days?|beds?|meals?|pies?|years?))/);
   if (m) return +m[1];
   const only = t.trim().split(/\s+/).length <= 5 && t.match(/^\D*\b(\d{1,3})\b(?!\s*(goblins?|orcs?|dwar|gnolls?|spiders?|warlocks?|squares?|hours?|days?|beds?|meals?|pies?|years?))\D*$/); return only ? +only[1] : null;
 }
@@ -113,10 +115,11 @@ export function makeApplicant(kind, notice = {}, { rand = Math.random, told = nu
   return { kind, trait, truth, floor: low, ask, first: ask, patience: 3, wish: WISH[kind], promised: [...(notice.promises || [])], noticeWage: notice.wage ?? null, odd: notice.kinds?.length && !notice.kinds.includes(kind) ? KINDS[notice.kinds[0]].label : null, asked: {}, said: 0 };
 }
 // the interviewer says something; the applicant is changed in place
-export function haggle(a, words) {
+// (given: the sum a stronger brain read in the words; null when it read none, undefined when nobody was asked)
+export function haggle(a, words, given) {
   // no money at all, or work for nothing: an offer of 0, whatever it is wrapped in ("I have no money, but free cheese...
   // deal?" hired a goblin at its full price, 2026-12-19). What is promised with it counts first
-  const t = String(words || '').trim(), broke = BROKE.test(t), n = goldIn(t) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++; let fresh = [];
+  const t = String(words || '').trim(), broke = BROKE.test(t), n = (given === undefined ? goldIn(t) : given) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++; let fresh = [];
   if (AWAY.test(t) && n == null && !ASKING.test(t) && !HIRE.test(t)) return { act: 'away', ask: a.ask, why: ['sent away'] };
   // manners, once each: the right tone takes a coin off, the wrong one costs patience
   const tone = THREAT.test(t) ? 'threat' : FLATTER.test(t) ? 'flattery' : POLITE.test(t) ? 'polite' : null;
