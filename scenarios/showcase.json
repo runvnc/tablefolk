@@ -12,5 +12,19 @@
    "build and command",
    "talk to your minions"
   ]
+ },
+ {
+  "file": "dragon-midnight.json",
+  "title": "The Dragon Comes at Midnight",
+  "pitch": "It is six o'clock, and at midnight a dragon burns the village. Then it is six o'clock again. Only you remember. Talk the village into doing something about it.",
+  "who": [
+   "red_dragon",
+   "guard",
+   "dwarf"
+  ],
+  "tags": [
+   "a story you talk your way through",
+   "the same evening, again"
+  ]
  }
 ]

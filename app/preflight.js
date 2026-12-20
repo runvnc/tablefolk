@@ -55,7 +55,7 @@
     ['graphics-settings.js?v=20261218a'],
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
-    ['app.js?v=20261219r'],
+    ['app.js?v=20261219s'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261213a'],
@@ -115,7 +115,7 @@
     ['sections.js?v=20261121c'],
     ['registry.js?v=20261120b'],
     ['tabletop.js?v=20261127d'],
-    ['welcome.js?v=20261218a'],
+    ['welcome.js?v=20261219b'],
     ['tile-render.js?v=20261025d'],
     ['llm_js/world-integration.js?v=20261219q', 'module'],
   ];
