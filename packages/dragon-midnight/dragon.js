@@ -357,7 +357,7 @@ export default function (api) {
     // a model says "I'll fetch the sacks" and stands there: only code gives work, so a promise in small talk is not said
     if (line) { const keep = line.split(/(?<=[.!?])\s+/).filter(s => !(T.PROMISE.test(s) && !T.HARMLESS.test(s))).join(' '); if (keep !== line) { note('promise cut', line); line = keep || T.NOTHING_DONE[id] || null; } }
     if (line && flat(id, line)) { note('flat', line); line = null; }
-    if (!line) { const s = T.SHRUG[id] || ['...']; line = s[count('shrug_' + id) % s.length]; }
+    if (!line) { const s = [...(T.VOICE[id]?.[1] || []), ...(T.SHRUG[id] || ['...'])]; line = s[count('shrug_' + id) % s.length]; }
     if (!quietly) say(g, line);
     return line;
   }
