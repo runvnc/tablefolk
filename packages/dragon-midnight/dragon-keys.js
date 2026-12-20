@@ -2,4 +2,4 @@
 // with: E does, T (held) lets time pass, J opens the notebook. No page in here (Node tests: core-test.mjs).
 import { createRun as create } from '../../app/sentence-keys.js';
 export { GAP, TAP } from '../../app/sentence-keys.js';
-export const createRun = () => create({ game: /^[wasdetj]$/ });
+export const createRun = () => create({ game: /^[wasdetjq]$/ });

@@ -36,6 +36,9 @@ export const SIGHTS = [
   { id: 'grace', at: 20 * 60 + 4 }, { id: 'search', at: 21 * 60 }, { id: 'cowway', at: 21 * 60 + 50 }, { id: 'dog', at: 22 * 60 + 30 }, { id: 'frogs', at: 23 * 60 + 30 },
 ];
 export const SUPPER = 20 * 60, SUPPER_ENDS = 20 * 60 + 40;
+// the Captain may call it early (L.supperAt): then it is early, by the clock too. With no plan made, eight o'clock is supper again
+const early = (L, m, before) => L.supperAt != null && m >= L.supperAt - before && m < L.supperAt + 40;
+export const supperOn = (L, before = 0) => !L.supperOver && (early(L, L.min, before) || L.min >= SUPPER - before && L.min < SUPPER_ENDS);
 
 // ---- the three things a village can do about a dragon. Who does what in each, and the words for it.
 export const PLANS = {
@@ -259,7 +262,7 @@ function step(K, L, { carry = false, talked = true } = {}) {
   if (L.egg.where === 'farthing') return is('Stop Mr. Farthing', 'farthing');
   if (L.egg.where === 'midge' && m > 21 * 60 + 5) return L.waiting ? is('Midge has the egg. Wait with her (hold T), and he will come') : L.foundMidge ? is('Midge has the egg. Ask her for it, or wait with her', { x: 1, z: 12 }) : is('There is a lantern on the south road', { x: 1, z: 12 });
   if (L.key.hodge && !L.plan && knowsHatch(K) && !L.hodgeShut) return is('Hodge will light his forge, if you ask him', 'hodge');
-  if (m < SUPPER - 2 && !L.plan) {
+  if (m < SUPPER - 2 && !L.plan && !early(L, m, 2)) {
     const e = EVENTS.find(e => !L.done[e.id] && e.at < SUPPER && K.preds[e.id]);
     const more = !K.secrets.pike && L.belief.pike < 2 && told && EVENTS.find(x => !L.done[x.id] && x.at < SUPPER && K.preds[x.id] && !L.told.pike?.[x.id]); if (more) return is(`One guess is luck. Tell Captain Pike what happens at ${fmt(more.at)}, too`, 'pike');
     if (sure || told) {                                                                // she is seeing to it: time to find things out
@@ -303,3 +306,7 @@ export const next = (K, L, o = {}) => { const r = next0(K, L, o); return { ...r,
 const next0 = (K, L, o = {}) => { const r = step(K, L, o); return !unknown(K, r.text, L) ? r : L.tongs || L.whereKnown ? alone(K, L, o.carry, (text, at = null) => ({ text: unknown(K, text, L) ? 'What was in that crate? Open it and see' : text, at })) : { text: 'What was in that crate? Midge sees where people put things', at: 'midge' }; };
 export const goalText = K => !K.facts.saved ? 'Stop the village burning at midnight.' : K.facts.egg ? 'Get to Friday: everybody, and the egg.' : 'The houses can be saved. Now get to Friday.';
 export const inArena = p => { const c = clampA(p); return [c.x, c.z]; };
+// stars in what a model writes: a stage direction goes ("*sighs*"), a stressed word stays ("I'm a *goblin*."). The rule of keeper-words.js
+export function unstage(text) {
+  return String(text ?? '').replace(/(\*+)([^*]+)\*+/g, (m, s, w, at, all) => { const before = all.slice(0, at).trimEnd(), after = all.slice(at + m.length).trimStart(), alone = (!before || /[.!?…"”:]$/.test(before)) && (!after || /^["“A-Z—.…'’]/.test(after)), act = /^[a-z]/.test(w) && (/\s/.test(w.trim()) || /(?:s|ing)\W*$/.test(w)) || /^(?:[A-Z][a-z]+ )?(?:he|she|they|[a-z]+s) /i.test(w) && w.trim().split(/\s+/).length > 2; return alone && act ? ' ' : w; }).replace(/\*/g, '');
+}

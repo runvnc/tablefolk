@@ -37,6 +37,19 @@ skill (internals); `git log` has every commit.
   is not knowledge and nobody is named before you have heard of them; opening the crate is a moment; everything said stays readable above the chat box.
 - **A menu waits while somebody is writing** (`app/menus.js`), and a sentence begun before it opened is sent as a sentence, never taken as its answer.
 - **Speech bubbles step aside from a game's own panels** (`window.tablefolkBubbleAvoid`, a list of rectangles).
+- **The dragon game after its fifth player** (E2B, hatched on evening four in 51 minutes). What the line under the clock asks for comes before
+  whoever stands beside you, and the second thing you could do is on the screen too (Q); Mr. Farthing strolls after the crate at a distance.
+  A name at the start of a line decides who hears it, and the cow is not given speeches meant for people. The dragon answers ideas of your own
+  (breathe on it, wait a little, anything else), also when the egg lies in the forge, where his answers had been skipped. Supper called early is
+  early by the clock. Words typed over a box of choices stay in the chat. "Leave the charcoal and pump" is done; Mr. Farthing knows his own
+  condition when he hears it in other words. At the forge only people who are there are mentioned, and a story is not called singing. From the
+  third evening a crate you have opened before is one press; a hand laid on the egg again has other words. Rusk and Pike on the bellows count as
+  two. Also the midnight camera, Pike's post (two trees moved), Friday's places, the last picture.
+- **The dragon's supper takes any plan** when the brain can act (`tablefolkAgency.acting()` is `strong`): say it at table in your own words, and the
+  five answer as themselves, then fetch, dig, pour, carry, build, ring and stand where they said, at walking pace and with what there is. What
+  stands there at midnight is what he meets, and the reckoning is written from what was really done. Nobody has to write: the written plans and
+  last night's own plan are buttons. With other brains, and none, supper is as it was. `packages/dragon-midnight/dragon-plans.js` (rules,
+  tested in Node), `dragon-own.js` (the stage), `tools/qa/dragon-plans.mjs` (five plans played through), `design/dragon-any-plan.md`.
 - `tools/qa/dragon-evenings.mjs`: the change of evening many times over with a model loaded, counting meshes, memory and reloads.
 - **A sentence typed with no text box open goes to the chat box, in every world** (`app/sentence-keys.js`). A single letter is still a
   shortcut (it waits 0.35 s to see whether it is alone); W A S D never wait. `tools/qa/typed-anywhere.mjs` types at three speeds.

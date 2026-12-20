@@ -71,6 +71,8 @@ const BYTRADE = [[/\b(?:the |that |our )?(?:\w+ )?(?:(?:inn|tavern|bar|pub) ?(?:
 
 // Everything the sentence asks for -> { asks: [{ who, plan, job }], stop, topic, about, name, all, q }
 //   who: the person a clause gives the work to (null: whoever is spoken to)
+// "leave the charcoal and come and pump" asks for no charcoal ("leave the charcoal to Rusk" does)
+const LEAVE_COAL = /\b(?:leave|drop|put down|never mind|that's enough|enough|stop (?:carrying|fetching|bringing))(?: with| of)? (?:the |your |that |those |all the )?(?:sacks? of )?(?:charcoal|coals?|sacks?|fuel)\b(?! (?:to|for|with) )/;
 export function read(text, { id = null } = {}) {
   let t0 = tidy(text); if (!/\?\s*$/.test(t0)) t0 = t0.replace(/^((?:(?:captain|pike|hodge|rusk|midge|farthing|mr)\b[\s,.!]*)*)(?:when|once|after|as soon as) (?:you|it|he|that|this|the)\b[^,:.?!]{2,60}[,:]\s*(?=\S+ \S)/, '$1');   // "once you have seen it is true: ..." is when, not what
   for (const [re, n] of BYTRADE) if (n !== id) t0 = t0.replace(re, n); const t = ' ' + t0 + ' ', name = calledBy(t0), all = toAll(t), out = { asks: [], stop: false, topic: null, about: null, name, all, q: false };
@@ -104,7 +106,7 @@ export function read(text, { id = null } = {}) {
     if (unless && to === null) { if (fire) add('hatch', 'forge'); else if (R.bellows.test(c)) add('hatch', 'bellows'); else if (R.coal.test(c)) add('hatch', 'coal'); else out.topic ||= 'help'; if (out.asks.length) continue; }
     if (R.goose.test(c) && !/\bfire|egg\b/.test(c)) { out.topic ||= 'goose'; continue; }
     if (R.bellows.test(c) && !neg(R.bellows)) { add('hatch', 'bellows'); got = true; }
-    if (R.coal.test(c) && !neg(R.coal) && !(got && /\bcoals\b/.test(c) && !/\b(?:charcoals?|sacks?|fuel)\b/.test(c))) { add('hatch', 'coal'); got = true; }
+    if (R.coal.test(c) && !neg(R.coal) && !LEAVE_COAL.test(c) && !(got && /\bcoals\b/.test(c) && !/\b(?:charcoals?|sacks?|fuel)\b/.test(c))) { add('hatch', 'coal'); got = true; }
     if (!got && R.inn.test(c) && (egg || /\b(?:warm|keep|it)\b/.test(c)) && !hatch && !R.white.test(c)) { add('keep', R.sit.test(c) ? 'sit' : null); got = true; }
     if (!got && !neg(R.light) && (/\b(?:stoke|spark|wake|stir|ignite|kindle|light)\b.{0,12}\bcoals\b/.test(c) || fire && hot && !R.inn.test(c) || R.white.test(c) || hotEgg || /^(?:light|stoke|heat) (?:it|her|that)(?: up| again)?\b/.test(s))) { add('hatch', 'forge'); got = true; }
     if (R.sit.test(c) && !R.touch.test(c)) { add(out.asks.some(a => a.plan === 'keep') ? 'keep' : 'hatch', 'sit'); got = true; }
@@ -173,7 +175,7 @@ export const whereSpot = text => { const t = tidy(text), m = t.match(/\bwhere(?:
 export function volunteers(text, asked = null) {
   const t = ' ' + tidy(text) + ' '; if (asked && /^\W*(?:hodge\W+)?(?:me|i am|i will|i'll do it|i can|i do|that's me|that'll be me|mine|my hands|us|we will|we are|here|aye|yes|yeah|i'm (?:on it|here|ready))\b/.test(t) && t.trim().split(' ').length < 6) return asked;
   if (/\?\s*$/.test(t) && !/\b(?:shall i|can i|may i|should i|let me)\b/.test(t)) return null;
-  if (!/\b(?:i'm on|i am on|i'll|i will|let me|shall i|can i|may i|i can|i could|i'm going to|leave the|i take|i've got)\b/.test(t)) return null;
+  if (!/\b(?:i'm on|i am on|i'll|i will|let me|shall i|can i|may i|i can|i could|i'm going to|leave the (?:\w+ )?(?:bellows|pump|handle|air|charcoal|coals?|sacks?) to (?:me|us)|i take|i've got)\b/.test(t)) return null;
   if (R.bellows.test(t) && /\b(?:on|pump|do|take|work|man|push|handle|blow|bellows)\b/.test(t) && !/\b(?:you|rusk|pike|midge)(?:'ll| will| can| could)\b/.test(t)) return 'bellows'; if (/\b(?:get|fetch|bring|carry|on)\b.{0,20}\b(?:charcoal|coal|sacks?)\b/.test(t)) return 'coal'; return null;
 }
 const COME = { pike: ['Walk, then. I was going round anyway. (She does not say where she was going round.)', 'Lead on. If it\'s a trick I\'ve got a dog.'], hodge: ['What for? (He puts the nail down.) ...Five minutes.', 'Hm. Aye. Slower than that.'], rusk: ['With *you?* Out there? Oh, go on, then!', 'Coming! Mind the step! There isn\'t one!'], farthing: ['I should be delighted. Not too near the road.', 'After you, dear friend. I always go after.'], midge: ['Can I? *Can* I? (She is already in front of you.)', 'I know a quicker way. It\'s through a hedge.'] };
@@ -285,6 +287,13 @@ export function lastNight(G, id) {
 // ---------------------------------------------------------------- the words
 // never a help text: what a person says who has not followed, with their mind on the dragon
 export const UNCLEAR = { pike: ['(She has got her pencil out, and is not writing.) I had you as far as the beginning.', 'Eleven years on this gate and I\'ve never lost a sentence. I\'ve lost that one.', 'You\'re frightened. So am I. Once more, and I\'ll listen harder.'], hodge: ['(He stops hammering, to hear better. It doesn\'t help.) Eh?', 'You\'ve a lot of words. I\'m a smith.', 'Hm. I was looking at the fire.'], rusk: ['Yes! ...No. I said yes, but I didn\'t follow.', 'I was listening! I was listening to the *chimney*. What did you say?', 'My head\'s all goose tonight.'], midge: ['That was a grown-up sentence. It had no end.', 'I know all those words. Not next to each other, though.', 'Wait. I was counting.'], farthing: ['I followed every word, dear friend, and arrived nowhere.', 'Forgive me. I was listening to the road.'] };
+// the hand on it on a later evening: they remember the first time, and so does it
+export const TOUCHED_AGAIN = {
+  pike: ['(Her glove is off before you have finished.) Same pulse. It was slower last night. I counted.', '(Two fingers, like a doctor.) Still in there. Good. (She tells it, not you.)'],
+  hodge: ['(He has his hand out before you ask. It stops shaking on the way.) There you are, then.', '(He says nothing. He lays his hand on it, and the two of them are quiet together for a bit.)'],
+  rusk: ['Hello again! It\'s me! (He is crying already.) I washed my hands for it, this time!', 'Every evening I think I shan\'t cry! Every evening!'],
+  midge: ['It knows it\'s me. It went *bump*.', 'I said I\'d come back. I *told* it.'],
+};
 const ALREADY = { pike: ['I\'m in. I said so. It\'s on the slate.', 'You have me. Who haven\'t you got?'], hodge: ['I said I would. I\'m doing it.', 'You\'ve asked me. I\'ve said aye. Go and ask somebody else.'], rusk: ['I\'m *with* you! I\'ve been with you for ages!', 'Yes! Still yes!'], midge: ['I already *am*.', 'You asked me that. It was yes.'], farthing: ['I am quite committed, dear friend. It\'s a novel sensation.'] };
 const ON_IT = { pike: ['I\'m on it. Look at me. This is me on it.', 'Already done. Next.'], hodge: ['What does it look like I\'m doing?', 'It\'s lit. It\'s as lit as it gets without more *air*.'], rusk: ['I am! I\'m doing it! Aren\'t I doing it?', 'Up, down, up, down! See?'], midge: ['I already *am*.', 'I\'m doing it *now*.'], farthing: ['I have the sack in my hand, dear friend.'] };
 const CANNOT = { midge: { bellows: 'I weigh less than the handle. I tried. But I\'ll sit with the egg and sing to it. Get Rusk. He\'s all arms.', coal: 'The sacks are bigger than me. I checked. I\'ll sit with the egg instead. Mum can carry things.', forge: 'I\'m not allowed to light things *any more*. I\'ll mind the egg. Hodge does the fire.' }, hodge: { bellows: 'I light her and I watch her. Somebody *else* pumps. Rusk has the arms. But I\'m in.', coal: 'And who minds the fire? I\'m in, but I stay where I am. Send the Captain for charcoal.', sit: 'I\'ll be stood right over it. That\'s as near to sitting with it as I get.' }, pike: { forge: 'I\'d burn the place down. Hodge lights it. I\'ll fetch his charcoal, and I\'ll leave the bell alone.', sit: 'I\'m no good with babies. Ask Midge. I\'ll carry the charcoal.' }, rusk: { forge: 'Me? Light a *forge?* That\'s Hodge\'s. I\'ll pump, though! I\'ve got the arms!', sit: 'I\'d only cry on it. I\'ll do the bellows. It\'s only bread!' }, farthing: { bellows: 'My lungs, dear friend, are ornamental. But I can carry charcoal.', forge: 'I sell things that *don\'t* burn. I\'ll carry the charcoal.', sit: 'It has seen quite enough of me. I\'ll fetch charcoal.' } };
@@ -360,12 +369,15 @@ export function offered(items, text) {
 }
 
 // does the line speak of something `respond` has its own answer to, though it asks for no work and names no subject of `read`?
-export const matters = text => { const low = ' ' + tidy(text) + ' '; return FASTER.test(low) || CRATEQ.test(low) || /\bmarigold\b/.test(low) || /\b(?:midge|daughter)\b/.test(low) && MIDGE_AT.some(x => x[1].test(low)); };
+// what Mr. Farthing is afraid of is being handed over: any words that take that away from him
+const JUDGED = /\b(?:judged?|tried|a (?:fair )?trial|stand trial)\b.{0,40}\b(?:here|by us|cold supper|among us|this village)\b|\b(?:here|we|us|village)\b.{0,30}\b(?:judge|try) you\b|\b(?:won't|will not|not|never|nobody|no one)\b.{0,20}\b(?:hand(?:ed|ing|s)?|give|given|giving|send|sent|sending)(?: you)? (?:over|back|to)\b.{0,30}\b(?:her|duchess|them|agent|him)\b|\b(?:won't|will not|never) (?:hand|give|send) you (?:over|back|away)\b/;
+export const matters = (text, id = null) => { const low = ' ' + tidy(text) + ' '; return id === 'farthing' && JUDGED.test(low) || FASTER.test(low) || CRATEQ.test(low) || /\bmarigold\b/.test(low) || /\b(?:midge|daughter)\b/.test(low) && MIDGE_AT.some(x => x[1].test(low)); };
 const PLACE_OF = { pike: 'Pike', hodge: 'Hodge', rusk: 'Rusk', farthing: 'Farthing', midge: 'Midge' };
 // One sentence to one person. -> { line, why } or null when there is nothing here code knows (then: the menu's subjects, the model)
 export function respond(G, id, r) {
   const { L, K } = G, n = k => G.count(k + '_' + id), work = r.asks; G.saying = r.text || '';
   const low = ' ' + tidy(r.text || '') + ' ';
+  if (id === 'farthing' && K.facts.farthing && JUDGED.test(low) && !/\?\s*$/.test(r.text || '')) return { line: T.judged(G), why: 'judged' };
   // "pump faster!": they do, for as long as they can
   if (FASTER.test(low) && !/\bwhy\b/.test(low)) { const on = ['rusk', 'pike'].find(p => L.jobs[p].bellows); if (on && L.forge.lit) {
     const told = on !== id && L.plan === 'hatch' ? G.relayed?.(on, PUFF[on][0]) : null, fresh = !(L.pushedAt > L.min - 70); if (fresh) { L.pushedAt = L.min; L.pushed = L.min + 35; }

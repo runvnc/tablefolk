@@ -6,6 +6,8 @@
 //   opening(id, G) -> the line a person greets you with
 import { EVENTS, HIDES, PLANS, hands, tell, vouch, hideFor, willJoin, knowsHatch, table, assign, JOBS_OF, unknown, plain } from './dragon-core.js';
 
+// his own condition, met: by the choice, or by any words of yours that say it
+export function judged(G) { const { L } = G; if (L.farthingIn) return 'You have said so. I intend to hold you to it. It is the first thing I have looked forward to in some time.'; L.farthingIn = true; if (L.plan === 'hatch') G.enlist('farthing'); else (L.pledge ||= {}).farthing = 'hatch'; return 'Tried. *Here*. By people who have seen me eat soup. (He takes off his good gloves.) I have carried things for a living, you know. What wants carrying?'; }
 const pick = (a, n = 0) => a[Math.abs(n) % a.length];
 export const NAMES = { pike: 'Captain Pike', hodge: 'Hodge', rusk: 'Rusk', farthing: 'Mr. Farthing', midge: 'Midge', dragon: 'The dragon' };
 
@@ -62,7 +64,7 @@ export function items(id, G) {
       if (!K.facts.touch) add(5, 'why', 'Why do we remember, and nobody else?', ['why do we', 'why us', 'nobody else', 'only us'], () => { G.learn('touch'); G.learn('egg'); return 'Because we touched it. Bare hands. It\'s an egg, dear friend. I took it from a hill. Everyone who\'s laid a hand on it keeps their yesterdays.'; });
       if (K.facts.egg && !K.facts.forge) add(5.5, 'cold', 'What does it need?', ['need', 'want', 'cold', 'warm', 'hatch'], () => { G.learn('warm'); G.learn('forge'); return 'There was a letter, from the lady who was to buy it. "On no account let it near a smith\'s fire at white heat. In two hours it would *hatch*." (He thinks about what he has just said.) ...Oh.'; });
       if (!L.askedTomorrow) add(7, 'tomorrow', 'What are you afraid of?', ['afraid', 'scared', 'owe', 'duchess', 'fear'], () => { L.askedTomorrow = true; return 'Tomorrow. I owe four hundred gold to a duchess\'s agent, tomorrow. As long as he comes at midnight, it never is.'; });
-      else if (!L.farthingIn) add(2, 'help', 'Help us, and the Captain will see you are tried here. Not handed over.', ['help us', 'tried here', 'captain will', 'protect you', 'fair trial', 'join us', 'on our side'], () => { L.farthingIn = true; if (L.plan === 'hatch') G.enlist('farthing'); return 'Tried. *Here*. By people who have seen me eat soup. (He takes off his good gloves.) I have carried things for a living, you know. What wants carrying?'; });
+      else if (!L.farthingIn) add(2, 'help', 'Help us, and the Captain will see you are tried here. Not handed over.', ['help us', 'tried here', 'captain will', 'protect you', 'fair trial', 'join us', 'on our side'], () => judged(G));
     }
     if (K.facts.searching && K.facts.egg && (L.crate === 'farthing' || L.crate === 'hidden')) add(5, 'threat', 'It has to go back to him. Where is it?', ['give it back', 'return', 'where is it', 'where did you put'], () => 'It\'s ' + HIDES[hideFor(L.n)].where + '. I can\'t carry it out there. You can.' + (G.learn('where'), L.whereKnown = true, G.reveal(), ''));
     return done();
@@ -196,7 +198,9 @@ const MOVED = {
   hodge: () => 'If the Captain\'s up, I\'m up. (He looks at his hands, and picks something up with them, so that they have something to do.)',
 };
 // a no at the table says why, and what would change it
-const SUPPER_NO = (id, why, plan, L) => id === 'pike' ? (why === 'nearly' ? (plan === 'keep' ? 'Let him walk in, and no bell, because of one tray of mugs? You\'ve been right *once*. Be right twice, and I\'ll hold the gate open for him.' : 'You\'ve been right once. So\'s the dog. Be right twice, and I\'ll get up.') : why === 'lunatic' ? (plan === 'keep' ? 'His egg. And we\'re to leave the bell alone, on your word. Tell me two things before they happen. *Then* tell me about the egg.' : 'On whose word? Tell me two things before they happen, with times, and I\'ll stand up.') : refuse(id, why))
+// what she was told of that did come true: not mugs, when it was the cow
+const cameTrueOnce = L => ({ tray: 'one tray of mugs', cow: 'one cow', rope: 'one bell rope' }[['tray', 'cow', 'rope'].find(e => L?.done?.[e] && L.told?.pike?.[e])] || 'one lucky guess');
+const SUPPER_NO = (id, why, plan, L) => id === 'pike' ? (why === 'nearly' ? (plan === 'keep' ? 'Let him walk in, and no bell, because of ' + cameTrueOnce(L) + '? You\'ve been right *once*. Be right twice, and I\'ll hold the gate open for him.' : 'You\'ve been right once. So\'s the dog. Be right twice, and I\'ll get up.') : why === 'lunatic' ? (plan === 'keep' ? 'His egg. And we\'re to leave the bell alone, on your word. Tell me two things before they happen. *Then* tell me about the egg.' : 'On whose word? Tell me two things before they happen, with times, and I\'ll stand up.') : refuse(id, why))
   : id === 'hodge' ? (why === 'forge' ? 'Light it? With everybody *watching?* (His hands go under his apron.) No. If you want to talk about my forge, you talk to me. Not to the room.' : why === 'shut' ? refuse(id, why) : 'If the Captain gets up, ask me again.')
   : 'If somebody else went first... I\'ve the stock to take.';
 const SUPPER_YES = {
