@@ -2016,6 +2016,8 @@ export default function (api) {
     // the kobold told drops its old work for the order (it ran around to another room's digging, 2026-12-14)
     try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     if (r.again) { for (const d of r.made || []) d.priority = 5; tell(g, `${nameOf(r.made[0]).replace(/^\w/, c => c.toUpperCase())} is marked already, boss. ${truly(r.made[0], g)}`); return r; }
+    // (what was still being asked about is off the map now: an old proposal glowed on beside the new work, 2026-12-20)
+    { const q = pending.get(g.id); if (q) { pending.delete(g.id); if (q.line) talk.close(q.line); } }
     const t = r.text || 'the work', short = r.trap ? R.traps() ? '' : ' The workshop has none ready: it goes down as soon as one is made.' : r.cost && api.resource('gold') < r.cost ? ` You have ${Math.floor(api.resource('gold'))}: we claim a square whenever there is gold for it.` : '';
     // ("we are on it" only when somebody can be)
     const idle = r.made?.[0] && r.made.every(d => whyIdle(d)) ? whyIdle(r.made[0]) : '', sayNo = idle && !short && !/workshop|on the crane/.test(idle) ? ` Nobody can start yet: ${idle}.` : '';

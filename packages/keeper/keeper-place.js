@@ -14,7 +14,7 @@
 //   shift(plan, text, map, ref) -> { plan } | { error } | null (the words move nothing)
 //   mentionsPlace(text, map) -> bool
 import { ROOM_LABEL } from './keeper-words.js';
-import { nearIn, sideOf, sizeOf, cornerOf, kindIn, digWay, planNear } from './keeper-plan.js';
+import { unpraised, nearIn, sideOf, sizeOf, cornerOf, kindIn, digWay, planNear } from './keeper-plan.js';
 import { readLine } from './keeper-ask.js';
 import { whereIn } from './keeper-where.js';
 
@@ -249,6 +249,7 @@ export async function placeOrder({ text, map, kinds, ask, gold, me, name, past, 
 // the word rules, for a brain that does not place (Gemma 4 E2B) and when a stronger one gives no answer. -> the same as placeOrder
 const COUNT = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
 export function rulesOrder({ text, map, intents = null, kinds = null }) {
+  text = unpraised(text);
   const plans = [], notes = []; let fits = true; const t = String(text).toLowerCase();
   if (map.things?.length) map = { ...map, places: [...map.places, ...map.things.filter(q => !map.places.some(p => p.x0 <= q.x && p.x1 >= q.x && p.z0 <= q.z && p.z1 >= q.z && p.kind !== 'cavern')).map(q => ({ id: q.name.replace(/^(?:a|an|the|some) /, ''), kind: 'spot', x0: q.x, x1: q.x, z0: q.z, z1: q.z }))] };
   // "make the canteen bigger, two more columns to the left", "one row further down"
