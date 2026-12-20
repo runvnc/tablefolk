@@ -105,7 +105,7 @@
     ['speech-input.js?v=20261204b'],
     ['worldgen-own.js?v=20261218c'],
     ['online-brain.js?v=20261206a'],
-    ['menus.js?v=20261219b', 'module'],
+    ['menus.js?v=20261219d', 'module'],
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261212a'],
     ['trade.js?v=20261024c'],

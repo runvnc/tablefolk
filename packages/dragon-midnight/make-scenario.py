@@ -16,7 +16,7 @@ fill(-20, 20, -15, 15, ',')
 fill(-2, 2, 6, 15, ':')                       # the south road, five squares wide
 fill(-1, 1, -9, 5, ':'); fill(2, 8, 3, 4, ':'); fill(-2, -9, 4, 5, ':')
 # the Patient Goose: the taproom, and the back room behind it
-room(9, 18, -7, 7, '='); fill(10, 17, -3, -3, '#'); put(15, -3, '+'); put(9, 4, '+')
+room(9, 18, -7, 7, '='); fill(10, 17, -3, -3, '#'); put(15, -3, '+'); put(9, 4, '+'); put(9, 5, '=')   # (the door, and a square more beside it: players hung on the post for an hour)
 fill(9, 9, -1, 1, '=')                       # the Goose's big front window: three squares open over a low sill (he looks in here)
 # Hodge's smithy (open to the green: he looks in there)
 room(-17, -10, 0, 8, '^'); fill(-10, -10, 3, 5, '^')
@@ -49,8 +49,7 @@ scn = {
     "player": {"name": "Porter", "gold": 0, "items": [], "model": "wanderer", "at": [12, 3], "facing": "e", "hp": 20},
     "allowed": ["say"], "agents": P,
     "flags": {"dawn": False},
-    "goal": {"text": "Stop the village burning at midnight.", "win": {"if": "world.dawn"},
-             "winText": "It is Friday. Nobody in Cold Supper has ever been so pleased about a Friday."},
+    "goal": {"text": "Stop the village burning at midnight."},   # (no "win": the game has its own last page)
 }
 out = os.path.join(os.path.dirname(__file__), '../../scenarios/dragon-midnight.json')
 json.dump(scn, open(out, 'w'), indent=1, ensure_ascii=False); print('wrote', os.path.normpath(out)); print('\n'.join(scn['grid']))
