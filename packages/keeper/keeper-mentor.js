@@ -340,7 +340,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
-    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, soon: s => { visitIn = Math.min(visitIn, s); },
+    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, nextVisit: () => term?.visits?.length ? term.visits[visit < term.visits.length ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] : null, soon: s => { visitIn = Math.min(visitIn, s); },
     state: () => ({ at, done, unlocked: [...unlocked], phase, visit, cardAt, visitIn: ctx.raiding?.() ? Math.max(visitIn, 60) : visitIn }),
     load(x) {
       if (!x || !lessons.length) return; hideMsg();

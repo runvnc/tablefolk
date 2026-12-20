@@ -21,6 +21,7 @@ import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady
 import { isOrder, forbids, parseOrder, readOrder as readWords, sortPrompt, parseSort, nearIn, kindIn, planNear as planOrder, bedsIn, ANYWHERE } from './keeper-plan.js';
 import { readLine, agrees } from './keeper-ask.js';
 import { createVisits, VISIT } from './keeper-visits.js';
+import { createRival } from './keeper-rival.js';
 import { createTalk } from './keeper-talk.js';
 import { createCamera } from './keeper-camera.js';
 import { spoken, ROOM_LABEL, PLACE_LABEL, placeName, roomKindOf, readFreedom } from './keeper-words.js';
@@ -920,6 +921,7 @@ export default function (api) {
       stripButton('pay', 'pay' + (p.late ? ' late' : ''), p.late ? `💰 Wages are late: pay ${p.owed} gold` : `💰 Pay day: pay ${p.owed} gold <small>${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}</small>`, () => payWages(), gold < p.owed, gold < p.owed ? `You have ${gold} gold` : 'Pay the wages');
       stripButton('auto', 'auto', `${autoPay ? '☑' : '☐'} always pay`, () => { autoPay = !autoPay; if (autoPay && api.resource('gold') >= p.owed) payWages(); strip(); saveSoon(); }, false, 'Wages are paid by themselves on every pay day while there is gold (change it in 👹 Staff)');
     }
+    if (on && !raid.length) { const m = rival.mail(); if (m) stripButton('mail', 'late' + (m.unread ? ' fresh' : ''), `✉ ${m.unread ? 'A letter from Hester Crabbe' : m.answered ? 'Her letter (answered)' : 'Her letter: write back'}`, () => { rival.open(); strip(); }, false, 'Read it, and answer if you like'); }
     for (const x of on ? lost : []) if (performance.now() - x.at < 30000) stripButton('d:' + x.id, 'late', `☠ ${esc(called(x.id))} has fallen`, () => glide(x.x, x.z), false, 'They fell here');
     // (somebody being questioned: how much nerve is left in them, wherever they sit; without it nobody knew that words do anything)
     if (on && !raid.length) for (const [id, e] of [...prisoners, ...chamber]) { if (!e.s || e.s.broke || !(performance.now() - (talkTo.get(id) ?? -1e9) < 60000)) continue; e.s.nerve ||= Math.max(1, e.s.resist); stripButton('q:' + id, 'foe', `🗝 ${esc(called(id))}: nerve${`<span class="kB"><i style="width:${Math.max(0, Math.min(100, 100 * e.s.resist / e.s.nerve)).toFixed(0)}%"></i></span>`}`, () => look(byId(id)), false, 'Words wear it down, slowly; a device in the detention room does it faster. At nothing they talk'); }
@@ -927,6 +929,11 @@ export default function (api) {
     if (on && !raid.length) for (const x of schemes.seen()) stripButton('z:' + x.id, 'plot', `👀 ${esc(called(x.id))}: ${esc(x.doing)}`, () => { const g = byId(x.id); look(g); try { W.tablefolk.selectCharacter(g); } catch {} }, false, 'They are up to something: go there, and ask them');
     for (const [id, b] of stripB) if (!b._seen) { b.remove(); stripB.delete(id); }
   }
+
+  // ---------------------------------------------------------------- Hester Crabbe, who learns from every visit (keeper-rival.js)
+  const rival = createRival({ api, B: BAB, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, openLine, narrate, toast, badge, tell: (g, t) => tell(g, t), talk: { add: x => talk.add(x) }, piles: () => piles(), prisoners: () => prisoners, despawn, hp: hpNow,
+    freeze: (g, ms) => { frozen.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)); clip(g, 'idle'); }, daze: (g, ms) => lastBlow.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)), heal: (g, n) => { try { api.combat.heal(g, n); } catch {} },
+    portalOpen: () => reach(heart(), portal()), visitIn: () => comingRaid ? 0 : mentor.visitIn() ?? 999, phase: () => mentor.phase(), nextVisit: () => mentor.nextVisit?.(), save: () => saveSoon(), acting: () => W.tablefolkAgency?.acting?.() || 'none', brainUsable, hiring: () => !!jobs.hiring?.() });
 
   // ---------------------------------------------------------------- arrivals
   const NAMES = { goblin: ['grub', 'snik', 'mogg', 'ratbag', 'nix', 'bogwort', 'pimm', 'stubb', 'crumpet', 'wartle'], orc: ['gorza', 'thrak', 'urga', 'brunt', 'magda', 'holg'], warlock: ['morvane', 'ilsabet', 'quill', 'ashby', 'nocturna'], dwarf: ['durin', 'grimbo', 'hilde', 'stumpf'], gnoll: ['yip', 'skree', 'tik', 'rags', 'howell'], spider: ['skitter', 'webb', 'tangle', 'octavia'], skeleton: ['rattle', 'bones', 'clatter', 'marrow', 'knuckles', 'femur', 'tibia', 'spindle', 'chalky', 'patella', 'coccyx', 'ribsy', 'shinbad', 'ossian', 'scapula', 'mandible', 'dusty', 'creak', 'sternum', 'wishbone'] };
@@ -991,7 +998,7 @@ export default function (api) {
   const hpNow = g => { const h = W.tablefolkCombat?.hpOf?.(g) || { hp: hpOf(g), max: maxHpOf(g) }; return { hp: h.hp, max: Math.max(1, h.max) }; };
   const visits = createVisits({ heroes: () => heroes(), hp: hpNow, engaged: h => creatures().concat(kobolds()).some(o => !o.defeated && !held.includes(o) && dist(posOf(o), posOf(h)) < 2.2),
     hurt: (g, n, how) => { try { api.combat.hurt(g, n, null, how); } catch {} }, heal: (g, n) => { try { api.combat.heal(g, n); } catch {} }, daze: (g, ms) => lastBlow.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)),
-    say: (g, t) => api.say(g, t, true), toast: (t, k) => toast(t, k), narrate: t => narrate(t), badge: (g, t) => badge(g, t), sound: (id, g) => { try { api.sound(id, g); } catch {} }, speed: () => W.tablefolkModes?.speed || 1, paused: () => !!W.tablefolkModes?.paused, knowsLord: () => !!api.flag('keeper_lordWeak'), called });
+    say: (g, t) => api.say(g, t, true), toast: (t, k) => toast(t, k), narrate: t => narrate(t), badge: (g, t) => badge(g, t), sound: (id, g) => { try { api.sound(id, g); } catch {} }, speed: () => W.tablefolkModes?.speed || 1, paused: () => !!W.tablefolkModes?.paused, knowsLord: () => !!api.flag('keeper_lordWeak'), called, right: () => rival.right() });
   async function closeAndStrike(g, foe, walk) {
     const p = posOf(foe); if (visits.active() && dist(posOf(g), p) < 2.4) { if (g._threat || visits.blocks(foe)) { if (!g._threat && Math.random() < .25) badge(g, 'no use!'); return 900; } }   // (their nonsense, keeper-visits.js: no blow lands, either way, until it ends)
     if (dist(posOf(g), p) > 1.45) {
@@ -1022,6 +1029,7 @@ export default function (api) {
   }
   async function heroTurn0(c, ctx) {
     if (!c._keeperArmed) { c._keeperArmed = true; const w = /knight|guard/.test(c.charModel) ? 'sword' : /mage|wizard/.test(c.charModel) ? 'staff' : 'dagger'; if (w) try { api.give(c, w, 1); api.combat.wield(c, w); } catch {} }
+    if (rival.halted()) return true;   // (at their lunch)
     // creatures near: fight them; kobolds only when there is no creature near (or one is in reach: they flee)
     const by = (a, b) => dist(posOf(a), posOf(c)) - dist(posOf(b), posOf(c)), mine = o => !o.defeated && !o._threat && !held.includes(o);
     // (only what it can see: a hero and a creature on two sides of the rock went round it after each other for minutes)
@@ -1029,7 +1037,8 @@ export default function (api) {
     const prey = crs.length ? crs.concat(kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 1.5)).sort(by) : kobolds().filter(o => mine(o) && dist(posOf(o), posOf(c)) < 4 && openLine(posOf(o), posOf(c))).sort(by);
     // (no waiting here: live.js runs one turn at a time, and a hero's 0.9 s held up every creature's turn)
     if (prey.length) { await closeAndStrike(c, prey[0], (x, z) => ctx.walkTo(x, z)); return true; }
-    // else for the heart
+    // else for what their leader sent them for (keeper-rival.js), or the heart
+    const go = rival.goal(c); if (go) { if (dist(posOf(c), go) > 1.7) { if (!c.turnMove) ctx.walkTo(go.x, go.z); return true; } if (performance.now() - (lastBlow.get(c.id) || 0) < 2600 / (W.tablefolkModes?.speed || 1)) return true; lastBlow.set(c.id, performance.now()); clip(c, 'attack'); go.act(); return true; }
     const h = heart();
     if (dist(posOf(c), h) > 2.3) {   // (they stop two squares from its middle: at 1.9 they stood there and never struck)
       if (!c.turnMove) ctx.walkTo(h.x + (Math.random() - .5), h.z + 1.5); return true; }
@@ -1057,7 +1066,7 @@ export default function (api) {
   function onDefeated(e) {
     const id = e.detail?.id, g = byId(id); if (!g || !on) return;
     if (g._threat) {
-      tally.heroesDown++; if (g._threat.spec?.lord) { tally[g._threat.spec.title ? 'bossDown' : 'lordDown'] = true; g._keeperBoss = !!g._threat.spec.title; }
+      tally.heroesDown++; if (rival.fell(g)) return; if (g._threat.spec?.lord) { tally[g._threat.spec.title ? 'bossDown' : 'lordDown'] = true; g._keeperBoss = !!g._threat.spec.title; }
       const pr = roomsOf('prison')[0];
       if (pr && prisoners.size < R.cells('prison')) {
         const c = pr.cells.find(q => !W.occupantAt?.(q.x, q.z, g)) || pr.cells[0];
@@ -1365,7 +1374,8 @@ export default function (api) {
   function trapTick() {
     for (let i = traps.length - 1; i >= 0; i--) {
       const t = traps[i], h = heroes().find(c => dist(posOf(c), t) < .7); if (!h) continue;
-      try { api.combat.hurt(h, 5, null, 'is caught in a spike trap'); } catch {}
+      const how = rival.trap(h, t); if (how === 'covered') continue;
+      try { api.combat.hurt(h, how === 'double' ? 10 : 5, null, 'is caught in a spike trap'); } catch {}
       api.sound('hit', h); badge(h, 'caught in a trap!'); burst(t.x, t.z, [1, .3, .2], 80);
       try { W.tablefolk.disposeWorldObject(t.mesh); api.state.props = api.state.props.filter(x => x !== t.mesh); } catch {}
       traps.splice(i, 1);
@@ -1380,7 +1390,7 @@ export default function (api) {
     const p = posOf(g); api.sound('keeper_splash', g);
     for (const o of api.state.characters.filter(o => !o.defeated && !held.includes(o) && !captive(o) && (o === g || dist(posOf(o), p) < 1.6))) {
       const main = o === g, kind = g._threat || frozen.has(o.id); clip(o, 'hit'); frozen.delete(o.id);   // (kind: meant for a hero, or to wake them from the whistle: nobody holds it against you)
-      if (o._threat) { visits.soaked(); lastBlow.set(o.id, performance.now() + 2500); badge(o, 'gasps!'); continue; }   // (its next blow comes later)
+      if (o._threat) { const u = main ? rival.soak(o) : ''; if (u === 'dry') return; visits.soaked(); lastBlow.set(o.id, performance.now() + (u === 'long' ? 5500 : 2500)); badge(o, u === 'long' ? 'soaked through!' : 'gasps!'); continue; }   // (its next blow comes later)
       if (jobs.slapped(o)) continue;
       badge(o, main ? 'soaked!' : 'splashed'); jobs.slap(o); slapped.set(o.id, gm() + (main ? 60 : 30));
       if (R.get(o.id) && !kind) { R.adjust(o.id, main ? R.rules.slap : Math.round(R.rules.slap / 2), 'soaked with cold water'); if (main && Math.random() < .5) grumble(o, 'slap'); }
@@ -1979,7 +1989,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   api.on('tablefolk-player-chat', e => {
     const d = e.detail; if (!on || !d || d.claimed) return;
     const g = byId(d.agentId);
-    mentor.worked?.(); if (g) { talk.add({ who: g.id, text: d.text, me: true }); talkTo.set(g.id, performance.now()); } schemes.spoke(g, d.text);
+    mentor.worked?.(); if (g) { talk.add({ who: g.id, text: d.text, me: true }); talkTo.set(g.id, performance.now()); } schemes.spoke(g, d.text); rival.heard(g, d.text);
     const free = g && !isImp(g) && !jobs.is(g) && (captive(g) || R.get(g.id)) ? readFreedom(d.text) : null;
     if (free && !free.later) { d.claimed = true; letGo(g, free.gold || (wordGiven.get(g.id)?.gold ?? 0)); wordGiven.delete(g.id); return; }
     if (free && captive(g)) wordGiven.set(g.id, free);   // ("tell me, and you walk out with ten gold": kept in mind for when they do)
@@ -2082,6 +2092,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
         spec.hp = Math.round((q.hp + 4) * VISIT.health[Math.min(VISIT.health.length, +spec.grow) - 1] * Math.min(1, (n + .8) / m));
         // (from the second visit on one of them comes in by the back way, so that a guard at the gate is no answer to everything)
         if (+spec.grow > 1 && spec.count > 1 && stats().portalOpen) { spec.count--; spec.round = { round2: true, count: 1, who: [spec.who[spec.count]], hp: spec.hp, names: [(W.tablefolkThreats?.KINDS?.heroes?.names || [])[spec.count]].filter(Boolean), from: 'portal', announce: 'One of them has come round the back, by the portal, and is making for the furnace!' }; } }
+      if (+spec.grow) spec = rival.lead(spec, +spec.grow);
       // (as strong as the staff can bear: 140 health was too much for three beginners, too little is no exam)
       if (+spec.hpEach) spec.hp = Math.max(60, Math.min(+spec.hp || 1e9, creatures().filter(c => !c.defeated).length * +spec.hpEach) * VISIT.lordHealth);
       if (spec.lord && !spec.title && api.flag('keeper_lordWeak')) spec.announce = (spec.announce || '') + ' You know his secret: his armour is on back to front. Go for the buckles!';
@@ -2089,9 +2100,9 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
       const warn = +spec.warn || 0; slow('visitors are coming'); if (!warn) { W.tablefolkThreats?.now?.('heroes', spec); return; }
       const said = String(spec.warning || 'Heroes are on their way!'); comingRaid = { at: performance.now() + warn * 1000, left: warn, spec: { ...spec, warn: 0 } };
       narrate(said); api.sound('keeper_bell'); mentor.brief?.(1);
-      const at = heroDoor(); if (at && !held.length) glide(at.x, at.z);
+      const at = heroDoor(); if (at && !held.length && !(+spec.grow > 1 && !rival.out())) glide(at.x, at.z);   // (she does not say which way she comes)
     },
-    coming: () => comingRaid ? { s: Math.max(1, Math.ceil(comingRaid.left)), who: comingRaid.spec.title || (comingRaid.spec.lord ? 'The Inspector' : 'Heroes'), where: 'by the front gate, south-east' } : null,
+    coming: () => comingRaid ? { s: Math.max(1, Math.ceil(comingRaid.left)), who: comingRaid.spec.title || (comingRaid.spec.lord ? 'The Inspector' : 'Heroes'), where: (+comingRaid.spec.grow && rival.where()) || 'by the front gate, south-east' } : null,
     raiding: () => !!comingRaid || heroes().length > 0 || performance.now() - spawning < 2500, fighting: () => heroes().length > 0,
     speed: () => W.tablefolkModes?.speed || 1, still: () => !!W.tablefolkModes?.paused || !!W.tablefolkLive && !W.tablefolkLive.on, save: () => saveSoon(),
     gift: n => { const got = deposit(n).put; B()?.render?.(); return got; },
@@ -2126,7 +2137,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   let raidOn = false, raidDown = 0;
   function raidWatch() {
     const n = heroes().length; if (n) { if (!raidOn) { raidOn = true; raidDown = tally.heroesDown; slow('they are here'); } return; }
-    if (!raidOn || performance.now() - spawning < 2500) return; raidOn = false;
+    if (!raidOn || performance.now() - spawning < 2500) return; raidOn = false; rival.over();
     if (tally.heroesDown <= raidDown) return; tally.raids = (tally.raids || 0) + 1;
     if (mentor.phase() !== 'exam') { tally.visits++; const pay = 30 + 10 * Math.min(6, tally.visits), got = deposit(pay).put; narrate(`Seen off! The Academy pays ${got} gold in hat money${got < pay ? ' (the rest would not fit: build a treasury)' : ''}.`); api.sound('keeper_gold'); }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'seenOff', n: tally.visits } })); strip(); saveSoon();
@@ -2286,7 +2297,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     for (const r of [].concat(scn.flags?.keeper_rooms || [])) { const cells = []; for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) cells.push({ x, z }); makeRoom(r.kind, cells, { quiet: true }); }
     W.tablefolkModes?.setSpeed?.(1);
     document.documentElement.classList.add('keeper-game');
-    followUps.length = 0; visits.clear(); promises.clear(); schemes.clear(); resetTally(); mentor.start(scn); markTool(true); jobs.start(scn.keeper?.adverts);
+    followUps.length = 0; visits.clear(); rival.clear(); promises.clear(); schemes.clear(); resetTally(); mentor.start(scn); markTool(true); jobs.start(scn.keeper?.adverts);
     // the Headmaster's voice ready before his second line (a library voice: its sample read, and for ZONOS3-Mini its embedding)
     setTimeout(() => { try { W.tablefolkTTS?.prepare?.([mentor.voice()]); } catch {} }, 1500);
     bar();
@@ -2300,10 +2311,11 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   api.on('tablefolk-defeated', e => { try { onDefeated(e); } catch (err) { console.warn('[keeper] defeated', err); } });
   api.every(1500, () => { pauseButton(); try { if (on) goingTick(); } catch (e) { console.warn('[keeper] going', e); } });
   api.every(10000, () => { if (on) settle(); });
-  api.every(600, () => { try { trapTick(); if (on) { watchRaid(); visits.tick(.6); whistleTick(); raidWatch(); strip(); } } catch (e) { console.warn('[keeper] raid', e); } });
+  api.every(600, () => { try { trapTick(); if (on) { watchRaid(); rival.tick(); visits.tick(.6); whistleTick(); raidWatch(); strip(); } } catch (e) { console.warn('[keeper] raid', e); } });
   api.every(50, () => { if (on) try { fightBars(); drawPools(); } catch {} });
   api.every(2000, () => { if (on) impTick().catch(e => console.warn('[keeper] kobold', e)); });
   api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
+  api.every(1000, () => { try { if (on && !W.tablefolkModes?.paused) rival.slow(); } catch (e) { console.warn('[keeper] rival', e); } });
   api.every(1000, () => { try { if (on) schemes.tick(); } catch (e) { console.warn('[keeper] schemes', e); } });
   api.every(1000, () => { try { if (on && W.tablefolkLive?.on) payTick(); } catch (e) { console.warn('[keeper] pay', e); } });
   api.every(500, () => { try { if (on) comingTick(); } catch (e) { console.warn('[keeper] raid', e); } });
@@ -2313,7 +2325,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
-    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, autoPay, diary, followUps: followUps.slice(), orders: orders.map(o => ({ ...o, at: 0 })), met: [...met], prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), spent: [...spent], secretsUsed: [...secretsUsed], jobs: jobs.data() }),
+    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, autoPay, diary, followUps: followUps.slice(), orders: orders.map(o => ({ ...o, at: 0 })), met: [...met], prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), spent: [...spent], secretsUsed: [...secretsUsed], jobs: jobs.data(), rival: rival.data() }),
     restore: x => {
       if (!x?.r) return;
       const saved = (x.r.rooms || []).map(r => ({ kind: r.kind, cells: r.cells }));
@@ -2337,12 +2349,12 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
       for (const [k, v] of x.hatch || []) if (hatch.has(k)) hatch.set(k, v);
       rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; autoPay = !!x.autoPay; payTicked = 0; drawRally();
       followUps.length = 0; followUps.push(...(x.followUps || []).map(f => ({ ...f, seen: false }))); orders.length = 0; orders.push(...(x.orders || []));
-      if (x.mentor) mentor.load(x.mentor);
+      if (x.mentor) mentor.load(x.mentor); rival.load(x.rival);
       piles(); bar(); B()?.render?.();
     },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
@@ -2353,7 +2365,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     designations, powers, cards,
     threats: { heroes: heroTurn },
     dispose() {
-      on = false; schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
+      on = false; rival.dispose(); schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();

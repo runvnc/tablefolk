@@ -42,7 +42,9 @@ export function createVisits(ctx, rand = Math.random) {
   const each = f => { for (const h of all()) f(h); };
   function end(kind) {
     if (!on) return; const t = on.t, H = all(); on = null; tally[kind]++;
-    if (kind === 'right') { each(h => { ctx.hurt(h, Math.max(1, Math.min(Math.round(ctx.hp(h).max * VISIT.hurt), ctx.hp(h).hp - 1)), 'is taken in'); ctx.daze(h, VISIT.dazed); ctx.badge(h, 'dazed!'); }); ctx.sound('hit', H[0]); ctx.narrate(t.hit); }
+    const how = kind === 'right' ? ctx.right?.() : '';   // (a party that was warned of it, or one that believes anything: keeper-rival.js)
+    if (how === 'coached') { each(h => ctx.badge(h, 'not fooled!')); ctx.narrate('Not one of them looks round. Somebody has been practising with them. It will not work a second time.'); }
+    else if (kind === 'right') { each(h => { ctx.hurt(h, Math.max(1, Math.min(Math.round(ctx.hp(h).max * VISIT.hurt * (how === 'more' ? 1.5 : 1)), ctx.hp(h).hp - 1)), 'is taken in'); ctx.daze(h, VISIT.dazed); ctx.badge(h, 'dazed!'); }); ctx.sound('hit', H[0]); ctx.narrate(t.hit); }
     else if (kind === 'soaked') { each(h => ctx.daze(h, VISIT.dazed / 2)); ctx.narrate('That is the end of that. Nobody keeps it up with wet socks.'); }
     else { each(h => { ctx.heal(h, Math.ceil(ctx.hp(h).max * VISIT.heals)); ctx.badge(h, 'much better!'); }); const s = kind === 'late' ? 'Nobody stopped them, and it has done them a world of good.' : t.miss; ctx.narrate(s); }
   }
