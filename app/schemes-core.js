@@ -160,7 +160,7 @@ Answer with one JSON object and nothing else:
     }
     function finish(p, state, why = '') {
       if (p.state !== 'on') return; p.state = state; p.why = why; p.endedAt = now(); stats[state] = (stats[state] || 0) + 1;
-      if (state === 'finished' && p.end) world.say(p.who, p.end);
+      if (state === 'finished' && p.end) setTimeout(() => world.say(p.who, p.end), world.endAfter ?? 0);
       note(state, { plan: p, why }); later();
     }
     // a step failed: the character hears why, and may change its mind once

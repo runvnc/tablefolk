@@ -92,7 +92,7 @@
     ['chatter.js?v=20261121b'],
     ['autonomy-profile.js?v=20261127c'],
     ['acting-core.js?v=20261219b'],
-    ['schemes-core.js?v=20261219e'],
+    ['schemes-core.js?v=20261219f'],
     ['agency.js?v=20261219d'],
     ['modes-core.js?v=20261219a'],
     ['modes.js?v=20261219a'],

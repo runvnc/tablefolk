@@ -4,6 +4,7 @@
 // this file lends the dungeon: what there is to take, where to put it, and the verbs, each with its limits.
 //
 //   const Z = createSchemes({ api, game })   game: what keeper.js lends
+//   Z.seen() -> [{ id, doing }]  who is visibly up to something (the chip under the objective)
 //   Z.tick()  once a second;  Z.turn(g, s) -> { ms } | null  a character's step (keeper.js urgent)
 //   Z.hear(g, text) -> true  the boss speaks to somebody with a plan: answered knowing the true plan, and stopped or let go on
 //   Z.saw(kind, x)  something happened (the log every plan grows from);  Z.card(g), Z.row(g)  what others may read of it
@@ -121,7 +122,11 @@ export function createSchemes({ api, game }) {
     if (t === 'bucket' && !unlocked('slap')) return 0; return gone(t) ? 0 : 1;
   };
   function home(thing, n) { if (thing === 'gold') { deposit(n); piles(); } else if (thing === 'pie') { const r = roomsOf('hatchery')[0], h = r && hatch().get(r.id); if (h) h.food = Math.min(h.max, h.food + n); } }
-  function putDown(id, thing, x, z, at, extra = {}) { const n = extra.n || give(id, thing) || 1, l = { thing, n, x, z, at, by: id, since: performance.now(), ...extra }; l.mesh = shape(thing === 'bucket' && extra.armed ? 'trap' : thing, n); l.mesh.position.set(x, (api.state.terrainTopY ?? 0) + .02, z); l.mesh.rotation.y = Math.random() * 6; loose.push(l); return l; }
+  // (the words over its head make way: the bubble covered the goblin and half the bucket, 2026-12-19)
+  const hush = id => { const g = byId(id); for (const b of api.state.bubbles || []) if (g && b.node === g.root && !b.thought) b.ttl = Math.min(b.ttl, .25); };
+  // what it says over the step is read first, then the thing is put down in plain sight
+  const beat = st => { st.beat ||= performance.now() + (st.say ? 2600 : 600); return performance.now() < st.beat ? { ms: 700 } : null; };
+  function putDown(id, thing, x, z, at, extra = {}) { hush(id); const n = extra.n || give(id, thing) || 1, l = { thing, n, x, z, at, by: id, since: performance.now(), ...extra }; l.mesh = shape(thing === 'bucket' && extra.armed ? 'trap' : thing, n); l.mesh.position.set(x, (api.state.terrainTopY ?? 0) + .02, z); l.mesh.rotation.y = Math.random() * 6; loose.push(l); return l; }
   function away(l) { const i = loose.indexOf(l); if (i >= 0) loose.splice(i, 1); drop(l.mesh); if (l.note) try { W.tablefolk.disposeWorldObject(l.note); api.state.props = api.state.props.filter(o => o !== l.note); } catch {} }
   const nameOf = (t, n = 1) => t === 'gold' ? `${n} gold` : t === 'pie' ? (n > 1 ? `${n} pies` : 'a pie') : THINGS[t]?.name.startsWith('the ') ? THINGS[t].name : 'the ' + (THINGS[t]?.name || t);
   const placeName = id => { const p = placesNow().find(p => p.id === id); return 'the ' + (p?.name || id); };
@@ -188,7 +193,7 @@ export function createSchemes({ api, game }) {
       label: st => st.thing === '*' ? `put what you took by ${placeName(st.at)}` : `put ${nameOf(st.thing, st.n || 1)} by ${placeName(st.at)}`,
       async run(id, st) {
         if (st.thing === '*') st.thing = Object.keys(holds(id))[0]; if (!holds(id)[st.thing]) return { fail: `you do not have ${nameOf(st.thing)}` }; doing(id, `carrying ${nameOf(st.thing, holds(id)[st.thing])} to ${placeName(st.at)}`);
-        const w = await toPlace(id, st, st.at); if (w) return w; const p = posOf(byId(id)), n = holds(id)[st.thing], c = st.behind || [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ x: Math.round(p.x) + a, z: Math.round(p.z) + b })).find(c => !isRock(c.x, c.z) && !loose.some(l => key(l.x, l.z) === key(c.x, c.z))) || p;
+        const w = await toPlace(id, st, st.at) || beat(st); if (w) return w; const p = posOf(byId(id)), n = holds(id)[st.thing], c = st.behind || [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ x: Math.round(p.x) + a, z: Math.round(p.z) + b })).find(c => !isRock(c.x, c.z) && !loose.some(l => key(l.x, l.z) === key(c.x, c.z))) || p;
         clip(id, 'pickup'); putDown(id, st.thing, c.x, c.z, st.at); burst(c.x, c.z, [1, .85, .5], 40); return { done: true, ms: 1800, text: `put ${nameOf(st.thing, n)} by ${placeName(st.at)}` };
       } },
     give: { form: '{"act":"give","thing":<thing>,"to":<person>}   walk up to them and hand it over', args: { thing: 'thing', to: 'person' }, seen: true,
@@ -238,10 +243,10 @@ export function createSchemes({ api, game }) {
       } },
     trap: { form: '{"act":"trap","at":<place>}   balance the bucket (you must hold it) so that the next one who comes by is soaked', args: { at: 'place' }, seen: true, needs: (st, sim) => sim.hold.has('bucket') ? fixedTo(st, sim, st.at) : (st.thing = 'bucket', 'not held'), after: (st, sim) => { delete st.thing; sim.hold.delete('bucket'); },
       offers: (id, sc) => sc.things.some(t => t.id === 'bucket' && t.n) ? [{ act: 'trap', at: pick(sc.places).id }] : [], label: st => `balance the bucket over ${placeName(st.at)} for the next one who comes by (take the bucket first)`,
-      async run(id, st) { if (!holds(id).bucket) return { fail: 'you do not have the bucket' }; doing(id, `balancing a bucket over ${placeName(st.at)}`); const w = await toPlace(id, st, st.at); if (w) return w; clip(id, 'pickup'); putDown(id, 'bucket', st.spot.x, st.spot.z, st.at, { armed: performance.now() + 5000 }); st.done = true; return { done: true, ms: 2500, text: `balanced the boss's bucket by ${placeName(st.at)}, for the next one who comes by` }; } },
+      async run(id, st) { if (!holds(id).bucket) return { fail: 'you do not have the bucket' }; doing(id, `balancing a bucket over ${placeName(st.at)}`); const w = await toPlace(id, st, st.at) || beat(st); if (w) return w; clip(id, 'pickup'); putDown(id, 'bucket', st.spot.x, st.spot.z, st.at, { armed: performance.now() + 5000 }); st.done = true; return { done: true, ms: 2500, text: `balanced the boss's bucket by ${placeName(st.at)}, for the next one who comes by` }; } },
     spoil: { form: '{"act":"spoil","at":<place>}   make a mess there with custard; the next one steps in it', args: { at: 'place' }, seen: true, needs: (st, sim) => fixedTo(st, sim, st.at),
       offers: (id, sc) => [{ act: 'spoil', at: pick(sc.places).id }], label: st => `make a mess by ${placeName(st.at)} with custard`,
-      async run(id, st) { if (loose.filter(l => l.thing === 'mess').length > 2) return { fail: 'there is no custard left' }; doing(id, 'stirring something yellow'); const w = await toPlace(id, st, st.at); if (w) return w; clip(id, 'cast'); putDown(id, 'mess', st.spot.x, st.spot.z, st.at, { n: 1, armed: performance.now() + 6000 }); return { done: true, ms: 2200, text: `spilled custard by ${placeName(st.at)}` }; } },
+      async run(id, st) { if (loose.filter(l => l.thing === 'mess').length > 2) return { fail: 'there is no custard left' }; doing(id, 'stirring something yellow'); const w = await toPlace(id, st, st.at) || beat(st); if (w) return w; clip(id, 'cast'); putDown(id, 'mess', st.spot.x, st.spot.z, st.at, { n: 1, armed: performance.now() + 6000 }); return { done: true, ms: 2200, text: `spilled custard by ${placeName(st.at)}` }; } },
     dig: { form: '{"act":"dig","at":<place>}   dig a small secret hole in the wall there (a spoon or a kobold\'s claws needed)', args: { at: 'place' }, seen: true, needs: (st, sim) => sim.digs || sim.hold.has('spoon') ? '' : (st.thing = 'spoon', 'not held'), after: st => { delete st.thing; },
       offers: () => [], label: st => `dig a secret hole by ${placeName(st.at)}`, most: 60000,
       async run(id, st) { doing(id, 'scratching at the wall and humming loudly'); if (!captive(byId(id))) { const w = await toPlace(id, st, st.at); if (w) return w; } st.n = (st.n || 0) + 1; clip(id, 'attack'); api.sound('keeper_dig', byId(id)); if (st.n < 5) return { ms: 2200 }; const p = captive(byId(id)) ? posOf(byId(id)) : st.spot; putDown(id, 'hole', Math.round(p.x), Math.round(p.z), st.at, { n: 1 }); return { done: true, ms: 1500, text: `dug a hole by ${placeName(st.at)}` }; } },
@@ -311,7 +316,7 @@ export function createSchemes({ api, game }) {
   let talkedAt = -1e9, typedAt = -1e9;
   function quiet(id) {
     if (!acts()) return 'the brain does not act'; if (heroes().length) return 'heroes are here'; const b = busyGame(); if (b) return b;
-    if (!W.tablefolkLive?.on || W.tablefolkModes?.paused) return 'paused'; if (performance.now() - talkedAt < 12000 || performance.now() - typedAt < 5000) return 'the boss is talking';
+    if (!W.tablefolkLive?.on || W.tablefolkModes?.paused) return 'paused'; if (performance.now() - talkedAt < 45000 || performance.now() - typedAt < 5000) return 'the boss is talking';
     if (!W.tablefolk?.brainReady?.()) return 'no brain'; if (id) { const g = byId(id); if (!g || g.defeated || held.includes(g)) return 'gone'; if (promised(g)) return 'busy for the boss'; }
     return '';
   }
@@ -339,7 +344,7 @@ export function createSchemes({ api, game }) {
   let planning = null;
 
   const world = {
-    level, quiet, who, say: line, verbs, atOnce: () => 1,
+    level, quiet, who, say: line, verbs, atOnce: () => 1, endAfter: 2500,
     scene: id => { planning = id; return scene(id); },
     // a helper stays near the one who leads, and does as they do
     async help(id, p) { const g = byId(id), o = byId(p.who); if (!g || !o) return null; doing(id, `helping ${called(o)}, and not saying with what`); if (dist(posOf(g), posOf(o)) > 2.6) { const w = await toPerson(id, p.who); drawn.delete(p.who); return { ms: w?.ms || 900 }; } const st = p.steps[p.i]; if (st?.act === 'show' || st?.act === 'refuse') { try { await kit().runLine(g, `emote(${SHOWS[C.plain(st.how)] || 'sit'})`); } catch {} return { ms: 3000 }; } return { ms: 1500 }; },
@@ -397,9 +402,11 @@ export function createSchemes({ api, game }) {
     if (!acts()) { if (S.live().length) for (const p of S.live()) S.stop(p, 'another brain'); return; }
     if (heroes().length || busyGame() === 'heroes are coming') { for (const p of S.live()) S.rest(p.who); if (loose.some(l => l.thing === 'bucket') || [...hands.values()].some(h => h.bucket)) { for (const l of loose.filter(l => l.thing === 'bucket')) { away(l); narrate('The bucket turns up, just in time.'); } for (const [id, h] of hands) if (h.bucket) { delete h.bucket; carry(id); } } callOff(); return; }
     walkersTick(); S.tick(); if (++slow % 10 === 0) findLoose();
+    // (a pair of eyes over whoever has a plan on, now and then, when no words are there)
+    if (slow % 5 === 0) for (const p of S.live()) { const g = byId(p.who); if (g && p.hinted && !(api.state.bubbles || []).some(b => b.node === g.root && !b.thought)) badge(g, '👀'); }
     // a bucket over a door, custard on the floor: the next one along
     for (const l of loose) if (l.armed && performance.now() > l.armed) { const o = creatures().concat(kobolds()).find(o => o.id !== l.by && !S.of(l.by)?.helpers.includes(o.id) && !held.includes(o) && dist(posOf(o), l) < 1.3); if (!o) continue;
-      const by = called(l.by); if (l.thing === 'bucket') { l.armed = 0; away(l); splash(o); badge(o, 'SPLASH!'); mood(o.id, -3, `soaked by ${by}'s bucket`); remember(o.id, `You walked under a bucket of cold water that ${by} had balanced by ${placeName(l.at)}.`); remember(l.by, `${called(o)} walked under your bucket. It was beautiful.`); narrate(`${called(o)} walks under a bucket. It was not meant for anyone in particular.`); }
+      const by = called(l.by); if (l.thing === 'bucket') { l.armed = 0; away(l); hush(o.id); hush(l.by); splash(o); badge(o, 'SPLASH!'); mood(o.id, -3, `soaked by ${by}'s bucket`); remember(o.id, `You walked under a bucket of cold water that ${by} had balanced by ${placeName(l.at)}.`); remember(l.by, `${called(o)} walked under your bucket. It was beautiful.`); narrate(`${called(o)} walks under a bucket. It was not meant for anyone in particular.`); }
       else { l.armed = 0; badge(o, 'custard!'); clip(o.id, 'hit'); api.sound('keeper_splash', o); mood(o.id, -2, 'trod in custard'); remember(o.id, `You trod in custard that somebody had spilled by ${placeName(l.at)}.`); } break; }
   }
   async function turn(g, s) {
@@ -414,6 +421,7 @@ export function createSchemes({ api, game }) {
   (W.tablefolkSaveHooks ||= {}).keeper_schemes = { save: () => ({ owed: [...loose, ...[...hands.values()].flatMap(h => Object.keys(h).map(t => ({ thing: t, n: h[t] })))].filter(l => l.thing === 'gold').reduce((a, l) => a + l.n, 0), seen: [...seen] }), restore: x => { clear(); for (const [k, v] of x?.seen || []) seen.set(k, v); if (x?.owed) setTimeout(() => { deposit(x.owed); piles(); }, 1500); } };
   function clear() { for (const l of loose.slice()) away(l); for (const h of hands.values()) drop(h._mesh); hands.clear(); seen.clear(); walkers.clear(); drawn.clear(); lastPlan.clear(); answered.clear(); lastFree = -1e9; S.clear(); }
   return { tick, turn, hear, spoke, saw, card, settle, clear, undo, acts, core: S, replies, loose, remember, happened, scene: world.scene, quiet, walkers,
+    seen: () => acts() ? S.live().filter(p => p.hinted && byId(p.who)).map(p => ({ id: p.who, doing: byId(p.who)._job?.doing || 'up to something' })) : [],
     row: g => acts() && S.of(g.id) ? ' <small title="ask them">👀 up to something</small>' : '',
     missing: t => { const l = loose.find(l => l.thing === t), h = [...hands].find(([, h]) => h[t]); return l || h ? t : ''; },
     captiveNote: g => { const p = acts() && recent(g.id); return p ? ' ' + tellAll(p) + ' Do not admit it unless you are caught at it; hide it badly.' : ''; },
