@@ -89,8 +89,8 @@ export function createRival(G) {
   const h0Of = H => H.find(h => h.id === HESTER.id), learnHer = id => { try { api.setBrainConfig(id, { personality: mind(facts(S.history), live?.plan || null, acting() === 'strong') }); } catch {} };
   // what they carry is seen on them
   function dress(H) {
-    live.dressed = H.length; const p = live.plan; if (!p) return; const mat = (n, c) => { const m = new (B().StandardMaterial)(n, api.scene); m.diffuseColor = B().Color3.FromHexString(c); m.emissiveColor = m.diffuseColor.scale(.35); m.backFaceCulling = false; return m; };
-    if (h0Of(H)) learnHer(h0Of(H).id);
+    live.dressed = H.length; if (h0Of(H)) learnHer(HESTER.id); for (const h of H) try { api.setBrainConfig(h.id, { autonomy: 'rails' }); } catch {}   // (their turns are the keeper's: one with a free hand broke crystals off the wall in the middle of the fight)
+    const p = live.plan; if (!p) return; const mat = (n, c) => { const m = new (B().StandardMaterial)(n, api.scene); m.diffuseColor = B().Color3.FromHexString(c); m.emissiveColor = m.diffuseColor.scale(.35); m.backFaceCulling = false; return m; };
     for (const [i, h] of H.entries()) { if (h._rivalGear) continue; h._rivalGear = true;
       if (p.brings.some(b => b.item === 'umbrellas')) { const u = B().MeshBuilder.CreateCylinder('rival_umbrella', { height: .34, diameterTop: 0, diameterBottom: 1.25, tessellation: 8, cap: 0 }, api.scene); u.material = mat('rival_umb', ['#a33a4a', '#2f5a8a', '#c9a13a', '#4a7a4a'][i % 4]); u.parent = h.root; u.position.y = (h.height || 1.6) + .22; u.isPickable = false; meshes.push(u); }
       if (p.brings.some(b => b.item === 'planks') && i < 2) { const q = B().MeshBuilder.CreateBox('rival_plank', { width: .22, height: 1.5, depth: .07 }, api.scene); q.material = mat('rival_wood', '#a9743c'); q.parent = h.root; q.position.set(0, .95, -.3); q.rotation.z = .35; q.isPickable = false; meshes.push(q); } }
