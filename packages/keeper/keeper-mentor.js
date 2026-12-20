@@ -292,7 +292,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     ['moat', d => { const w = d.some(x => x.custard) ? 'moat of custard' : d[0].what || 'moat'; return d.length > 1 ? `You asked more than once for a ${w}. I admire persistence in the criminally insane.` : `You asked the kobolds for a ${w}. I have applied for one every year since 1740.`; }],
     ['freed', d => `You gave ${name(d[0].id)} your word, and then let them go${d[0].gold ? ` with ${N(d[0].gold)} gold` : ''}. I have written "unorthodox", and underlined it.`],
     ['converted', d => `${name(d[0].id)} came to put out your furnace and stayed for the canteen.`],
-    ['risen', d => `Nobody collected ${name(d[0].was)}, who now works for you as ${name(d[0].id)}. That is not in the syllabus. It will be.`],
+    ['risen', d => { const r = d.find(x => /pleasance|honoria/i.test(x.was)) || d[0]; return `Nobody collected ${name(r.was)}, who now works for you as ${name(r.id)}. That is not in the syllabus. It will be.`; }],
     ['fell', d => `${d.length > 2 ? `${Cap(N(d.length))} of your staff` : d.map(x => name(x.id)).join(' and ')} fell in your service, and ${d.length > 1 ? 'are' : 'is'} marked down as absent.`],
     ['broken', d => `You promised ${name(d[0].id)} ${d[0].label}. There was none. It is the first truly promising thing I have seen you do.`],
     ['notice', d => { const t = d.at(-1).text.trim(); return `Your advertisement, "${t.length > 70 ? t.slice(0, 67).replace(/\s+\S*$/, '') + '...' : t.replace(/[.!]+$/, '')}", has been framed and hung in the staff room, as evidence.`; }],
