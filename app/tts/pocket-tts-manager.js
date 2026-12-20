@@ -209,6 +209,7 @@
       // offered whenever it fits and is not downloaded, whatever voice is picked (2026-12-06: was skipped once a voice was chosen in Settings)
       if(!await check()) return;
       for(let i=0;i<240&&!/ready|fail|error|skipped/i.test(document.getElementById('brainStatus')?.textContent||'');i++) await new Promise(r=>setTimeout(r,500));
+      for(let i=0;i<600&&window.tablefolkHoldOffers?.();i++) await new Promise(r=>setTimeout(r,2000));   // (a package: not in the middle of a fight or a lesson)
       const id=await check(); if(!id) return;
       // once per visit (was at most twice per browser, ever); the This device tab keeps a button for it
       const k=id==='zonos-web'?'tablefolkZonosOffered':'tablefolkBreezeOffered'; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch{}

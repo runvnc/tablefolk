@@ -115,9 +115,21 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     const x = Math.round(p.x), z = Math.round(p.z); if (Math.abs(x) > bx || Math.abs(z) > bz) return null;
     return { x, z };
   }
+  // the characters drawn within px of the pointer, the nearest first (they walk, and they stand close together)
+  function charsNear(ev, px = 34) {
+    const sc = state.scene, cam = sc?.activeCamera, r = canvas()?.getBoundingClientRect(); if (!cam || !ev || !r) return [];
+    const e = sc.getEngine(), vp = cam.viewport.toGlobal(e.getRenderWidth(), e.getRenderHeight()), k = r.width / Math.max(1, e.getRenderWidth()), mx = ev.clientX - r.left, my = ev.clientY - r.top, out = [];
+    for (const g of state.characters) { if (g.defeated || g.root?.isEnabled?.() === false) continue; const q = g.root.position; let d = 1e9;
+      for (const h of [.3, .8, 1.3]) { const v = BABYLON.Vector3.Project(new BABYLON.Vector3(q.x, q.y + h, q.z), BABYLON.Matrix.Identity(), sc.getTransformMatrix(), vp); if (v.z > 0 && v.z < 1) d = Math.min(d, Math.hypot(v.x * k - mx, v.y * k - my)); }
+      if (d <= px) out.push({ g, d }); }
+    return out.sort((a, b) => a.d - b.d);
+  }
   function charAt(ev) {
+    // (in a crowd the one the player is already dealing with, when the pointer is on them too)
+    const near = charsNear(ev), mine = near.find(x => x.g === state.selected && x.d < 24); if (mine) return mine.g;
     const sc = state.scene, r = canvas()?.getBoundingClientRect(); const p = sc.pick(ev && r ? ev.clientX - r.left : sc.pointerX, ev && r ? ev.clientY - r.top : sc.pointerY, m => !!m.metadata?.ownerId);
     const id = p?.pickedMesh?.metadata?.ownerId; if (id) return state.characters.find(c => c.id === id) || null;
+    if (near[0]) return near[0].g;
     const c = cellAt(ev); if (!c) return null;
     return state.characters.filter(g => !g.defeated).map(g => ({ g, d: Math.hypot((g.logicalPos || g.root.position).x - c.x, (g.logicalPos || g.root.position).z - c.z) })).filter(x => x.d < 1.2).sort((a, b) => a.d - b.d)[0]?.g || null;
   }
@@ -252,7 +264,7 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     hud(); render();
   });
   (window.tablefolkSaveHooks ||= {}).resources = { save: () => R ? core().data() : null, restore: x => { if (!x) return; for (const [n, v] of Object.entries(x)) { if (!core().defs()[n]) core().declare(n, {}); core().set(n, v); mirror(n); } hud(); } };
-  window.tablefolkBar = { add, remove, set, list: () => [...buttons.values()], render, pick, useTool, tool: () => tool, cellAt, charAt, commandWorld };
+  window.tablefolkBar = { add, remove, set, list: () => [...buttons.values()], render, pick, useTool, tool: () => tool, cellAt, charAt, charsNear, commandWorld };
   window.tablefolkResources = { declare, get: resources.get, add: resources.add, set: resources.set, can: resources.can, list: resources.list };
   window.tablefolkPowers = { register, remove: unregister, use, begin, list: () => [...POWERS.values()], resetPackaged, costText };
 })();
