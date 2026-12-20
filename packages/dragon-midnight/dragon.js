@@ -345,13 +345,17 @@ export default function (api) {
     if (id === 'farthing') know.push(K.facts.farthing ? 'You remember every evening, and so does the porter. You stole an egg and you are ashamed.' : 'You are hiding something about the crate and you will not say what.');
     if (id === 'midge') know.push('You hide under tables and see where people put things.');
     const jobs = Object.keys(L.jobs[id] || {}).filter(j => L.jobs[id][j]).map(j => ({ haul: 'haul the siege engine', aim: 'aim the siege engine at midnight', wind: 'wind the siege engine', bolt: 'forge a bolt', count: 'count heads in the watch house', hands: 'hold the iron for Hodge', water: 'carry water and soak the houses', fill: 'fill buckets at the well', forge: 'keep the forge white hot', bellows: 'pump the bellows', coal: 'fetch charcoal', gate: 'meet the dragon with a lantern and no sword', sit: 'sit with the egg', tend: 'keep the fire in the inn', mind: 'watch the fire in the inn' }[j])).filter(Boolean); if (jobs.length) know.push('You have promised to ' + jobs.join(' and ') + '.');
-    return `${api.getBrainConfig(id)?.personality || ''} It is ${C.fmt(L.min)} on a Thursday evening in the village of Cold Supper. ${know.join(' ')} Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Never promise to do anything new, and never invent facts about the dragon.`;
+    return `${api.getBrainConfig(id)?.personality || ''} ${T.VOICE[id][0]} You talk like this: ${T.VOICE[id][1].map(s => `"${s}"`).join(' ')} It is ${C.fmt(L.min)} on a Thursday evening in the village of Cold Supper. ${know.join(' ')} Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Do not repeat those examples. Never promise to do anything new. Never give advice about the egg, the fire or the dragon, and never invent facts about them.`;
   }
+  // a model's line that is out of character, or advice it cannot know: the written ones are better
+  const flat = (id, s) => id === 'hodge' && /\b(the|a|our) (black)?smith\b/i.test(s) || /\b(egg|forge|bellows|charcoal|steady|glow|temperature|embers?|hatch\w*|incubat\w*)\b/i.test(s) && !L.key[id] || /\b(as an ai|language model|friend[.!]$|adventurer|traveler)\b/i.test(s) || T.VOICE[id][1].some(v => C2(v) === C2(s)) || s.split(/\s+/).length < 3;
+  const C2 = s => String(s).toLowerCase().replace(/[^a-z]+/g, '');
   async function freeTalk(id, text, quietly = false) {
     const g = byId(id); let line = null;
     if (brain()) line = await model(who(id) + (T.REQUEST.test(text) ? ' The porter is asking you to do something. You will NOT do it. Say no, and give your own small, funny reason.' : ''), `The porter says to you: "${String(text).slice(0, 240)}"`);
     // a model says "I'll fetch the sacks" and stands there: only code gives work, so a promise in small talk is not said
     if (line) { const keep = line.split(/(?<=[.!?])\s+/).filter(s => !(T.PROMISE.test(s) && !T.HARMLESS.test(s))).join(' '); if (keep !== line) { note('promise cut', line); line = keep || T.NOTHING_DONE[id] || null; } }
+    if (line && flat(id, line)) { note('flat', line); line = null; }
     if (!line) { const s = T.SHRUG[id] || ['...']; line = s[count('shrug_' + id) % s.length]; }
     if (!quietly) say(g, line);
     return line;
@@ -764,8 +768,8 @@ export default function (api) {
       drake.die(); ui.caption('He goes down across the green.', 3500); things.sound.roar(); await sleep(3800); say('rusk', 'WE DID IT!'); for (const id of ['pike', 'hodge', 'rusk']) { const g = byId(id); if (g) W.playRig(g, 'cheer', true); }
       await sleep(2600); say('hodge', 'It was straight! Did you see? It was *straight!*'); await sleep(3600); things.sound.cry(); ui.caption('Under the cheering, there is a small sound.', 4000); await sleep(3600); things.sound.cry(); ui.caption('One by one, they stop.', 3500); await sleep(3200); ui.caption('Midge is the first to go and see.', 3000); await sleep(2800);
       K.killed++; K.awake.midge = true; learn('kill');
-    } else if (v.end === 'cold') { learn('warm_hint'); ui.caption('He curls round it, and closes his eyes. He burns nothing. He waits for it to move.', 6000); await lieDown(t); await sleep(6500); }
-    else if (v.end === 'asleep') { ui.caption('He lies down round it, on the green, with his chin on the ground. He burns nothing. Everyone comes out to look.', 6000); await lieDown(t); await sleep(6500); if (!live(t)) return; ui.caption('It is very quiet. Then, somewhere, the first stroke of midnight.', 4500); things.sound.bell(.4); await sleep(4200); }
+    } else if (v.end === 'cold') { learn('warm_hint'); await lieDown(t); if (!live(t)) return; ui.caption('He lies down with his nose beside it, and closes his eyes. He burns nothing. He waits for it to move.', 6000); await sleep(6500); }
+    else if (v.end === 'asleep') { await lieDown(t); if (!live(t)) return; ui.caption('He lies down with his nose beside it, and his chin on the ground. He burns nothing. Everyone comes out to look.', 6000); await sleep(6500); if (!live(t)) return; ui.caption('It is very quiet. Then, somewhere, the first stroke of midnight.', 4500); things.sound.bell(.4); await sleep(4200); }
     else if (v.end === 'stood') { ui.caption('There is nothing left here that will burn. He lies down on the green, and puts his chin on the ground, and closes his eyes.', 6000); await lieDown(t); await sleep(6500); if (!live(t)) return; say('rusk', 'We did it! ...Did we do it?'); await sleep(3400); voice('WHERE?'); await sleep(3600); }
     else if (v.end === 'burned') { drake.face(playerPos()); drake.breathe(); await sleep(1400); }
     else { ui.caption('In his mouth, very small, it begins to cry.', 4500); things.sound.cry(); await sleep(4500); }

@@ -204,8 +204,19 @@ const SUPPER_YES = {
 
 // What each says when somebody talks nonsense at them and there is no model to answer it
 export const SHRUG = {
-  pike: ['Say that again, shorter.', 'Is that a thing I can check?'], hodge: ['Hm.', 'If you say so.'], rusk: ['Is that so! Goose?', 'You should tell that to the Captain. She keeps a log.'],
-  farthing: ['Quite. Quite.', 'How very vivid.'], midge: ["That's not an answer to anything.", 'I\'m writing that down.'],
+  pike: ['Say that again, shorter.', 'Is that a thing I can check?', 'I\'ve had eleven years of evenings. None of them started like that.', 'Put it in the log. There\'s room. There\'s always room.', 'Hm. The dog agrees with you. I\'m still thinking about it.'],
+  hodge: ['Hm.', 'If you say so.', 'I make nails. Ask me about nails.', 'Is that a question, or are you just standing there?', 'My father used to say things like that. Nobody knew what he meant either.'],
+  rusk: ['Is that so! Goose?', 'You should tell that to the Captain. She keeps a log.', 'I had a lodger who talked like that. He left without his boots!', 'Well I never! I haven\'t, though. I never have.', 'Say it again at supper, they\'ll love it!'],
+  farthing: ['Quite. Quite.', 'How very vivid.', 'You must tell me that again, when I am not listening so hard to the road.', 'In my trade one learns to nod. (He nods.)'],
+  midge: ["That's not an answer to anything.", 'I\'m writing that down.', 'Do you say that to *everyone?*', 'The dog thinks so too.', 'I know a better one than that. It\'s got a toad in it.'],
+};
+// for a model's small talk: what each of them knows of the village, and how they sound (three lines they might have said)
+export const VOICE = {
+  pike: ['You are the only watch there is. Your daughter Midge is nine and hides under tables. Your dog is Corporal. You keep a log in which nothing ever happens.', ['Eleven years on this gate. One theft. It was a pie, and I know who.', 'I don\'t do worried. I do lists.', 'The dog outranks you.']],
+  hodge: ['YOU are the blacksmith, and the forge is YOUR forge: never speak of a smith as somebody else. You have not lit it since spring and will not say why. You make nails and hinges. You grumble.', ['Nails. Hinges. That\'s a life, that is.', 'It\'s a door. It shuts. What more do you want from a door?', 'I had a good day once. It rained.']],
+  rusk: ['You keep the inn, the Patient Goose. There is goose for supper. Your grandfather left a plate out for "Marigold", whom you suppose to be a cow. You are cheerful and you chatter.', ['It\'s a young goose! It was a young goose when I bought it!', 'We had a bishop in once. He had seconds!', 'Sit, sit! That chair\'s only a bit broken!']],
+  farthing: ['You are a travelling merchant, over-polite and nervous, in very clean gloves. You arrived this week and leave tomorrow.', ['One deals in trifles. Buttons. The occasional duchess.', 'What a charming draught.', 'I sleep beautifully. I simply don\'t do it at night.']],
+  midge: ['You are nine. Captain Pike is your mother. You see everything and count things. You like the dog.', ['I\'ve been under this table since four. You learn a lot about shoes.', 'Mr. Farthing has eleven buttons and one of them is different.', 'I\'m not small. I\'m far away.']],
 };
 // the reactions when something said beforehand comes true
 export const TRUE_LINES = {
