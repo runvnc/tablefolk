@@ -21,7 +21,7 @@ import { createKeeper, KINDS, ROOM_KINDS, stanceOf, vote, heroParty, musterReady
 import { isOrder, forbids, parseOrder, readOrder as readWords, sortPrompt, parseSort, nearIn, kindIn, planNear as planOrder, bedsIn, ANYWHERE } from './keeper-plan.js';
 import { readLine, agrees } from './keeper-ask.js';
 import { createVisits, VISIT } from './keeper-visits.js';
-import { readChange, readHands } from './keeper-change.js';
+import { readChange, readHands, selfFix } from './keeper-change.js';
 import { createRival } from './keeper-rival.js';
 import { createTalk } from './keeper-talk.js';
 import { createCamera } from './keeper-camera.js';
@@ -2172,6 +2172,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   const USE = { lair: 'Beds, boss. Every one of the staff wants one, and nobody new comes while there is none free.', hatchery: 'Food, boss. No canteen, no staff.', treasury: 'It holds gold, boss: 40 a square. What does not fit is lost.', training: 'They hit dummies in it, for a coin a go, and grow stronger.', library: 'The staff study in it, boss, the wizardly ones, and find out new powers for you. Also it is quiet.', workshop: 'Traps are made in it, boss. No workshop, no traps.', prison: 'Beaten heroes wait in it, boss, until somebody collects them. Nobody collects them.', torture: 'Prisoners are asked questions in it, boss, by a feather.' };
   function facts(g, words) {
     { const m = /\bwhat(?:'?s| is| are| does| do|s)\b.*\b(?:do|for|good for|use|point)\b/i.test(words) && !/\b(?:everyone|everybody|you|they)\b/i.test(words) && kindIn(words); if (m && USE[m] && !wordsOf(words).sure) { tell(g, USE[m]); return true; } }
+    if (/\b(?:under attack|being (?:attacked|raided)|(?:any|are there|is there|are the)\b.*\b(?:heroes|visitors|intruders|adventurers)|(?:when|how long)\b.*\b(?:heroes|visitors|next (?:raid|visit|attack))|(?:anyone|anybody|somebody|someone) (?:coming|at the (?:gate|door)))\b/i.test(words)) { const n = heroes().length, s = mentor.phase() !== 'exam' ? mentor.visitIn?.() : 0; tell(g, n ? `Yes, boss: ${n} of them, in the dungeon now.` : s > 0 ? `No, boss. Nobody is in the dungeon. The next visitors come in about ${s > 90 ? `${Math.round(s / 60)} minutes` : `${Math.round(s / 10) * 10} seconds`}.` : 'No, boss. Nobody is in the dungeon but us.'); return true; }
     if (ROLL.test(words)) { const H = kobolds().filter(k => !k.defeated), by = new Map(); for (const k of H) { const d = held.includes(k) ? null : board()?.claimOf(k.id)?.d, w = held.includes(k) ? 'on your crane' : d ? `at ${nameOf(d)}` : 'without work'; by.set(w, (by.get(w) || []).concat(k === g ? 'I' : title(k))); } tell(g, `${[...by].map(([w, n]) => `${listing(n.sort((a, b) => (a === 'I') - (b === 'I')))} ${n.length > 1 ? 'are' : n[0] === 'I' ? 'am' : 'is'} ${w}`).join('; ')}. ${marks().length ? Cap(marks().slice(0, 3).map(d => `${nameOf(d)} ${d.cells.filter(c => c.st === 'done').length} of ${d.cells.length}`).join(', ')) + '.' : 'Nothing is marked.'}`); return true; }
     if (/\b(?:what|which|how many|any)\b[^.!]*\btraps?\b[^.!]*\b(?:have|got|there|left|ready|set)\b|\bhow many traps\b/i.test(words) && !/\b(?:put|set (?:a|one|some|two)|build|make|lay)\b/i.test(words)) { const m = marks().filter(d => d.kind === 'trap').reduce((n, d) => n + d.cells.filter(c => c.st !== 'done').length, 0); tell(g, `${traps.length ? `${traps.length} set` : 'None set'}, boss, ${R.traps() ? `${R.traps()} ready in the workshop` : 'none ready'}${m ? `, ${m} marked` : ''}.${roomsOf('workshop').length ? '' : ' Traps are made in a workshop, and we have none yet.'}`); return true; }
     if (/\b(?:faster|speed (?:it )?up|quicker|hurry(?: up)?|more quickly)\b/i.test(words) && !wordsOf(words).sure) { const d = marks().at(-1), free = d ? hands().filter(k => !board()?.claimOf(k.id)) : [], put = free.filter(k => marks().some(m => !whyIdle(m) && setTo(m, k))); tell(g, !d ? 'Faster at what, boss? Nothing is marked.' : `${put.length ? `${Cap(listing(put.map(k => k === g ? 'I' : title(k))))} will help with ${nameOf(board().claimOf(put[0].id)?.d || d)}. ` : `All of us who fit are at it, boss: ${nameOf(d)} ${d.cells.filter(c => c.st === 'done').length} of ${d.cells.length}. `}${mentor.unlocked('slap') ? 'A bucket of cold water makes one of us twice as fast for an hour. We would rather you did not.' : ''}`.trim()); return true; }
@@ -2247,7 +2248,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     if (jobs.is(g)) { d.claimed = true; jobs.hear(g, d.text).catch(err => console.warn('[keeper] interview', err)); return; }
     // ("Yip, go and..." to a Yip who has left: somebody says so)
     { const n = String(d.text).match(/^\W*(?:(?:hey|oi|hello|ok) )?([a-z]+)\s*,/i)?.[1]?.toLowerCase(); if (g && n && met.has(n) && !api.state.characters.some(c => c.id.split('_')[0] === n) && n !== g.id) { d.claimed = true; tell(g, `${n.replace(/^\w/, c => c.toUpperCase())} is not here any more, boss.`); return; } }
-    const words = between(g && isImp(g) ? withoutName(g, d.text) : d.text);
+    const words = between(selfFix(g && isImp(g) ? withoutName(g, d.text) : d.text));
     if (g && isImp(g) && !g.defeated) {
       const recent = orders.at(-1), regret = /^\W*(?:(?:hang on|wait|no|oh|actually|sorry),? )*(?:never ?mind|forget (?:it|that|about it)|scratch that|cancel)\b/i.test(words) && recent && performance.now() - recent.at < 60000;
       // ("and the workshop too", said after something was called off)
@@ -2278,6 +2279,8 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     // promised whatever it liked ("Go get the gold near the sign": "Got it!", and nothing; 2026-12-19)
     const w = lineOf(words); w.work ||= w.maybe;
     if (!w.work && !followOn && !isOrder(words) && brainReads()) return;   // (a strong brain talks for itself)
+    // ("a bit more to the left", "and bigger", with nothing it could belong to: a joke there looked like a yes)
+    if (!w.work && !isOrder(words) && words.trim().split(/\s+/).length < 9 && !/\?/.test(words) && /\b(?:(?:bit|little|lot|much|one|two) (?:more|further|less)|further|closer|bigger|smaller|wider|longer|(?:to|on) the (?:left|right)|(?:the|that) (?:other )?one|same (?:again|there)|instead)\b/i.test(words)) { d.claimed = true; const o = orders.at(-1); tell(g, o ? `Do you mean ${o.text}, boss? Say it with the name: "the ${o.kind === 'dig' ? 'gold' : ROOM[o.kind]?.label || 'one'}, ...". Nothing is changed.` : 'Which one, boss? Nothing is changed. Say the room and the place.'); return; }
     d.claimed = true;
     (w.work || followOn || isOrder(words) || ANYWHERE.test(words.toLowerCase()) ? orderFrom(g, words) : chatWith(g, words)).catch(err => console.warn('[keeper] order', err));
   }

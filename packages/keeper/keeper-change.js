@@ -53,6 +53,14 @@ export function readHands(text, { places = [], struck = false } = {}) {
     const s = q.match(new RegExp(`^(${NAMES}) on (?:it|that|this)$`)); if (s) { out.push({ who: s[1], on: { what: 'last' }, only }); continue; } return null; }
   return out.length > 1 || out[0]?.only ? out : null;
 }
+// "Dig a library... wait no a canteen... put it north of the gate", "a canteen extension, a dormitory annex I mean, by the gate":
+// somebody who corrects themselves in one breath. What counts is the second thing
+export function selfFix(text) {
+  const s = String(text || ''); let m = s.match(/^(.+?)[\s.,…-]+(?:(?:wait|no|sorry|hm+|um+|er+|actually|rather|or rather|i mean|scratch that|make that)[\s.,…!-]+)+(.+)$/i);
+  if (m && !/^(?:no|not|wait)\b/i.test(m[1].trim())) { const a = kindIn(m[1]), b = kindIn(m[2].replace(/\b(?:near|next to|by|beside|of|under|below|above|behind) .*$/i, ' ')); if (a && b && a !== b) return `${/\b(?:build|make|put|dig|want)\b/i.test(m[2].split(/[.,…]/)[0]) ? '' : 'build '}${m[2].replace(/[.…]{2,}\s*(?:hm+ |um+ |and )?(?:put|make|have) (?:it|that) /i, ' ').replace(/[.…]{2,}/g, ' ')}`; }
+  m = s.match(/^(.*?)([^,.;]+?),? i mean(?:t)?\b[,.]?(.*)$/i); if (m && m[1]) { const a = kindIn(m[1]), b = kindIn(m[2]); if (a && b && a !== b) return `build ${m[2].trim().replace(/ (?:annex|extension|thing|room)$/i, '')}${m[3]}`; }
+  return s;
+}
 export function readChange(text, { places = [], last = null, struck = false } = {}) {
   let t = TYPOS.reduce((t, [re, to]) => t.replace(re, to), norm(text)); if (!t) return null;
   { const v = t.replace(/[.!?]+$/, '').replace(/^(?:\W|ok|okay|right|well|then|now|so|and|please|ugh|fine|no|yes|oi|hey)+\b\s*/, '').trim(), u = v.replace(FILL, '').trim(), h = handsIn(v, places), a = struck && againIn(v, places); if (h) return { off: [], down: [], rest: '', hands: h }; { const M = struck && v.match(/^(.*?)[,.;!]* ?\b(?:but|just|only|and) not (?:the |that |with )?(.+?)(?:,.*)?$/), y = M && againIn(M[1].replace(/[\s,.]+$/, ''), places), no = M && targetOf(M[2], places); if (y && no && no.what !== 'last') return { off: [], down: [], rest: '', again: { what: 'all' }, except: no }; }
