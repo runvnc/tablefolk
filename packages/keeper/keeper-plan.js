@@ -44,20 +44,35 @@ function roomKind(t) {
   return (hits.find(h => !anchored(h)) || hits[0])?.k || null;
 }
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const NS = { top: 'n', upper: 'n', north: 'n', northern: 'n', bottom: 's', lower: 's', south: 's', southern: 's' }, EW = { left: 'w', west: 'w', western: 'w', right: 'e', east: 'e', eastern: 'e' };
+// "the top left corner", "north-east corner", "the corner, bottom right", "the middle of" -> { x: 'e' | 'w' | null, z: 'n' | 's' | null } | { mid } | null
+export function cornerOf(text) {
+  const t = norm(text).replace(/[-\/]/g, ' ').replace(/\b(north|south)(east|west)\b/g, '$1 $2'); let m;
+  if (/\bcorner\b/.test(t)) {
+    const v = Object.keys(NS).join('|'), h = Object.keys(EW).join('|');
+    if ((m = t.match(new RegExp(`\\b(${v})(?: hand)? (?:and )?(${h})(?: hand)?(?: side)?(?: \\w+)? corner\\b`)))) return { x: EW[m[2]], z: NS[m[1]] };
+    if ((m = t.match(new RegExp(`\\b(${h})(?: hand)? (?:and )?(${v})(?: hand)?(?: side)?(?: \\w+)? corner\\b`)))) return { x: EW[m[1]], z: NS[m[2]] };
+    if ((m = t.match(new RegExp(`\\bcorner\\b[^.!?]{0,12}?\\b(${v})(?: hand)? (?:and )?(${h})\\b`)))) return { x: EW[m[2]], z: NS[m[1]] };
+    if ((m = t.match(new RegExp(`\\b(${v}|${h})(?: hand)?(?: side)?(?: \\w+)? corner\\b`)))) return { x: EW[m[1]] || null, z: NS[m[1]] || null };
+    return { x: null, z: null };
+  }
+  return /\b(?:middle|centre|center) of\b|\b(?:in|at) the (?:very |exact |dead )?(?:middle|centre|center)\b/.test(t) ? { mid: true } : null;
+}
 export const bedsIn = n => Math.floor((n || 0) / 4.5);   // (what keeper.js finds room for, about)
-function sizeOf(t) {
+export function sizeOf(t) {
   const b = t.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:\w+ )?(?:beds?|bunks?)\b/), nb = b && (COUNT[b[1]] || +b[1]);
   if (nb > 2) { const s = Math.ceil(nb * 4.5), w = Math.min(9, Math.ceil(Math.sqrt(s))); return { w, h: Math.min(9, Math.ceil(s / w)), beds: nb }; }
   const m = t.match(/\b(\d{1,2})\s*(?:x|by|×|\*)\s*(\d{1,2})\b/); if (m) return +m[1] > 9 || +m[2] > 9 ? { w: 9, h: 9, error: `${+m[1]} by ${+m[2]} is too big, 9 by 9 is the most we can do` } : { w: Math.max(1, +m[1]), h: Math.max(1, +m[2]) };
   const n = t.match(/\b(\d{1,2}|nine|twelve|sixteen|twenty[- ]?five)\s+(squares|tiles)\b/);
   if (n) { const v = { nine: 9, twelve: 12, sixteen: 16, 'twenty five': 25, 'twenty-five': 25, twentyfive: 25 }[n[1]] || +n[1]; const s = Math.max(1, Math.round(Math.sqrt(v))); return { w: s, h: Math.max(1, Math.round(v / s)) }; }
+  { const num = '(\\d{1,2}|two|three|four|five|six|seven|eight|nine)(?: (?:squares?|tiles?))?', a = t.match(new RegExp(`\\b${num} (?:wide|across|broad)\\b`)), b = t.match(new RegExp(`\\b${num} (?:long|deep|high|tall|down)\\b`)), v = m => m && Math.min(9, COUNT[m[1]] || +m[1]); if (a && b) return { w: v(a), h: v(b) }; }
   if (/\b(huge|massive|enormous)\b/.test(t)) return { w: 5, h: 5 };
   if (/\b(big|large|bigger|larger|wide)\b/.test(t)) return { w: 4, h: 4 };
   if (/\b(small|little|tiny)\b/.test(t)) return { w: 2, h: 2 };
   return null;
 }
 // ("dig up the gold to the east": that "up" is no side)
-function sideOf(t) { const r = t.match(/\b(?:right )?(below|under|underneath|beneath|above|left of|right of)\b(?= )/); if (r) return { above: 'n', 'left of': 'w', 'right of': 'e' }[r[1]] || 's'; const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
+export function sideOf(t) { const r = t.match(/\b(?:right )?(below|under|underneath|beneath|above|left of|right of)\b(?= )/); if (r) return { above: 'n', 'left of': 'w', 'right of': 'e' }[r[1]] || 's'; const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
 // the place the words name (its id, its kind, or "the heart"), the longest match
 function placeIn(t, places, not = null) {
   let best = null;
@@ -140,9 +155,11 @@ function settle(all) {
 export const nearIn = (text, places) => { const m = settle(mentions(norm(text), places)).find(m => m.place || m.room && places.some(p => p.kind === m.room)); return m ? m.place || places.find(p => p.kind === m.room).id : null; };
 export const kindIn = text => settle(mentions(norm(text), [])).find(m => m.room)?.room || null;
 // the slips of a quick hand, and "more room by the stove": a space to dig
-const TYPOS = [[/\b(?:portl|protal|portla|potal|porta)\b/g, 'portal'], [/\b(?:tunel|tunnle|tunnell|tunl|tunne)\b/g, 'tunnel'], [/\b(?:furnce|furnance|furnase|furnac|funace)\b/g, 'furnace'], [/\bhart\b/g, 'heart'], [/\b(?:cavren|cavrn|caven|cavarn)\b/g, 'cavern'], [/\b(?:treasurey|tresury|treasary|tresure room)\b/g, 'treasury'], [/\b(?:libary|libray|librery)\b/g, 'library'], [/\b(?:dormatory|dormitry|dormitary|dormetory)\b/g, 'dormitory'], [/\b(?:cantean|canteeen|cantene|cateen)\b/g, 'canteen'], [/\b(?:biuld|buld|bulid|buidl)\b/g, 'build'],
+export const TYPOS = [[/\b(?:portl|protal|portla|potal|porta)\b/g, 'portal'], [/\b(?:tunel|tunnle|tunnell|tunl|tunne)\b/g, 'tunnel'], [/\b(?:furnce|furnance|furnase|furnac|funace)\b/g, 'furnace'], [/\bhart\b/g, 'heart'], [/\b(?:cavren|cavrn|caven|cavarn)\b/g, 'cavern'], [/\b(?:treasurey|tresury|treasary|tresure room)\b/g, 'treasury'], [/\b(?:libary|libray|librery)\b/g, 'library'], [/\b(?:dormatory|dormitry|dormitary|dormetory)\b/g, 'dormitory'], [/\b(?:cantean|canteeen|cantene|cateen)\b/g, 'canteen'], [/\b(?:biuld|buld|bulid|buidl)\b/g, 'build'],
   [/\b(?:make|clear|open(?: up)?|give (?:me|us)|want|need)(?: (?:me|us|up))? (?:some |a bit |a |a lot )?(?:more|bigger|extra|free|larger)(?: (?:free|open))? (?:room|space|area)\b(?! for)/g, 'dig a space'], [/\b(?:the )?(rocks?|walls?|stone)\b(.{0,40}?)\bneeds? (?:clearing|digging(?: out)?|to go|removing|clearing out)\b/g, 'dig out the $1 $2'], [/\bloosen(?: up)?\b/g, 'dig out']];
-export function readOrder(text, { places = [] } = {}) {
+const EVERY = /\b(?:all(?: of)? (?:the |that |our |this )?(?:gold\w*|veins?|seams?|shinies|ore)|every(?: last| single)? (?:(?:bit|scrap|piece|vein|seam|nugget) of )?(?:gold|veins?|seams?|nugget)|(?:gold )?veins? that (?:are|is) left|(?:both|the rest of the|the remaining|the other) (?:gold |golden )?(?:veins|seams|gold)|all (?:gold |golden )?veins)\b/;
+export function readOrder(text, opt = {}) { const r = readOrder1(text, opt); if (r.intent?.act === 'gold' && !r.intent.error && EVERY.test(norm(text))) r.intent = { ...r.intent, all: true }; return r; }
+function readOrder1(text, { places = [] } = {}) {
   text = TYPOS.reduce((t, [re, to]) => t.replace(re, to), norm(text));
   if (/^\W*(?:your|his|her|their|that|this) [\w' -]{2,30} (?:is|are|looks?|was|were) (?!needed|wanted)[\w' -]+[.!]?$/.test(text) && !/\b(?:needs?|too small|full)\b/.test(text)) return { work: false, intent: null, sure: false, why: '' };   // ("your pickaxe is shiny")
   const none = { work: false, intent: null, sure: false, why: '' }, f = forbids(text);
@@ -195,7 +212,7 @@ export function readOrder(text, { places = [] } = {}) {
   const out = (intent, sure, why = '', extra = {}) => ({ work: true, intent, sure, why, known: { kind: K1 || null, near, side }, ...extra });
   const talky = (tells || question) && !asks;
   if (talky && !/\b(?:needs?|wants?|should|must|could do with)\b/.test(t)) return { ...none, work: false };
-  const mk = kind => ({ act: 'room', kind, ...(size || { w: 3, h: 3 }), near, side: near ? side : null });
+  const corner = cornerOf(t), mk = kind => corner ? { act: 'room', kind, ...(size || { w: 3, h: 3 }), near, side: null, corner } : { act: 'room', kind, ...(size || { w: 3, h: 3 }), near, side: near ? side : null };
   // a way to somewhere: no room is named, and the place is the end of it
   const target = first.map(m => m.room && !m.place && anchors.includes(m) ? { ...m, place: places.find(p => p.kind === m.room)?.id } : m).filter(m => m.place && !m.purpose), toM = (() => {
     const re = new RegExp(`\\b(?:to|into|towards?|through to|as far as|reach|reaches|until|till|at|with|and|through|out to|over to|up to|onto|for|open(?: up)?|unblock|unseal|free(?: up)?|uncover|find|meets?|hit|hits|touch(?:es)?|from|get|between|join|link|connect|connects|near|by|beside|in|access|expose|see|behind|where|leads?|beyond|out|off|round)\\s+${DET}$`);
@@ -329,9 +346,15 @@ export function planNear(intent, map) {
   const r = plan(intent, map); if (intent?.act !== 'room' || intent.error || !r.error) return r;
   const { w = 3, h = 3 } = intent, label = roomWord(intent.kind), smaller = [[4, 4], [4, 3], [3, 3]].filter(([a, b]) => a * b < w * h);
   const at = intent.near && placeName(intent.near, map.places.find(p => p.id === intent.near)?.kind), where = at ? `${intent.side ? sideName(intent.side) + ' of' : 'by'} the ${at}` : 'there', size = intent.beds ? `${intent.beds} beds` : `a ${w}×${h} ${label}`;
+  if (intent.corner) for (const t of [...smaller.map(([a, b]) => ({ w: a, h: b })), { corner: null, side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, corner: null, side: null }))]) { const i = { ...intent, ...t, near: intent.near || map.places.find(p => p.kind === 'cavern')?.id || null }, q = plan(i, map); if (!q.error) return { ...q, text: q.text + (i.corner ? '' : beside(q.room.cells, map)), instead: r.error, intent: i }; }
   const tries = [...smaller.map(([a, b]) => ({ w: a, h: b })), ...(intent.side ? [{ side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, side: null }))] : []), ...(intent.near ? [{ near: null, side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, near: null, side: null }))] : [])];
   for (const t of tries) { const i = { ...intent, ...t }, q = plan(i, map); if (!q.error) return { ...q, text: q.text + (i.near ? '' : beside(q.room.cells, map)), instead: `there is no room for ${size} ${where}`, intent: i }; }
   return r;
+}
+// "in the top left corner of the big cave": the corner of the place named (else of the cave), or its middle
+function cornerSpot(intent, map) {
+  const c = intent.corner; if (!c) return null; const a = intent.near && anchor(map, intent.near), p = a?.p || map.places.find(q => q.kind === 'cavern') || map.places.find(q => q.kind === 'heart'); if (!p) return null;
+  return { p, x: c.mid || !c.x ? (p.x0 + p.x1) / 2 : c.x === 'e' ? p.x0 : p.x1, z: c.mid || !c.z ? (p.z0 + p.z1) / 2 : c.z === 'n' ? p.z0 : p.z1, any: !c.mid && !c.x && !c.z, name: c.mid ? 'middle' : `${c.z ? sideName(c.z) : ''}${c.x && c.z ? '-' : ''}${c.x ? sideName(c.x) : ''} corner`.trim() };
 }
 export function plan(intent, map) {
   if (!intent) return { dig: [], room: null, error: 'no order' };
@@ -345,8 +368,15 @@ export function plan(intent, map) {
     const groups = [], seen = new Set();
     for (const v of veins) { if (seen.has(K(v.x, v.z))) continue; const g = [], st = [v]; seen.add(K(v.x, v.z)); while (st.length) { const c = st.pop(); g.push(c); for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = K(c.x + ex, c.z + ez); if (!seen.has(k) && map.isVein(c.x + ex, c.z + ez)) { seen.add(k); st.push({ x: c.x + ex, z: c.z + ez }); } } } groups.push(g); }
     const at = a || { x: 0, z: 0 };
-    const cand = groups.filter(g => g.some(c => onSide(at, intent.side, c.x, c.z))).map(g => ({ g, d: Math.min(...g.map(c => Math.hypot(c.x - at.x, c.z - at.z))) })).sort((p, q) => p.d - q.d);
+    const not = new Set((intent.avoid || []).map(c => K(c.x, c.z)));   // ("no, the other one")
+    const cand = groups.filter(g => !g.some(c => not.has(K(c.x, c.z)))).filter(g => g.some(c => onSide(at, intent.side, c.x, c.z))).map(g => ({ g, d: Math.min(...g.map(c => Math.hypot(c.x - at.x, c.z - at.z))) })).sort((p, q) => p.d - q.d);
     if (!cand.length) return { dig: [], room: null, error: intent.side ? `no gold to the ${sideName(intent.side)} of the ${near}` : 'no gold left to dig' };
+    // "all the gold": every vein that can be got at, one tunnel after another
+    if (intent.all && cand.length > 1) {
+      const dug = new Map(); let n = 0, v = 0; const later = { ...map, isRock: (x, z) => map.isRock(x, z) && !dug.has(K(x, z)), isFloor: (x, z) => map.isFloor(x, z) || dug.has(K(x, z)), isOpen: map.isOpen ? (x, z) => map.isOpen(x, z) || dug.has(K(x, z)) : undefined };
+      for (const { g } of cand.slice(0, 8)) { const p = tunnel(later, g, B); if (!p) continue; v++; n += g.length; for (const c of [...p, ...g]) dug.set(K(c.x, c.z), c); if (dug.size > 70) break; }
+      if (v) return { dig: [...dug.values()], room: null, text: `dig out ${n} squares of gold in ${v} vein${v > 1 ? 's' : ''}${dug.size > n ? ` (with tunnels of ${dug.size - n})` : ''}` };
+    }
     const g = cand[0].g, path = tunnel(map, g, B);
     if (!path) return { dig: [], room: null, error: 'the gold cannot be reached' };
     const dig = [...new Map([...path, ...g].map(c => [K(c.x, c.z), c])).values()];
@@ -374,12 +404,18 @@ export function plan(intent, map) {
   }
   // a rectangle w x h: on open floor if one fits near the anchor, else dug out of the rock beside the dungeon
   const w = intent.w || 3, h = intent.h || 3, at = a || anchor(map, 'heart') || { x: 0, z: 0 };
-  const rects = [];
+  const rects = [], spot = intent.act === 'room' ? cornerSpot(intent, map) : null, off = new Set((intent.avoid || []).map(c => K(c.x, c.z)));
   for (let x = B.x0; x <= B.x1 - w + 1; x++) for (let z = B.z0; z <= B.z1 - h + 1; z++) {
     const cells = []; let floor = 0, rock = 0, bad = false;
     for (let i = 0; i < w && !bad; i++) for (let j = 0; j < h; j++) { const cx = x + i, cz = z + j; if (!inB(cx, cz) || map.isEdge(cx, cz) || map.reserved?.(cx, cz, intent.kind)) { bad = true; break; } if (map.isFloor(cx, cz)) floor++; else if (map.isRock(cx, cz)) rock++; else { bad = true; break; } cells.push({ x: cx, z: cz }); }
     if (bad) continue;
     const c = { x: x + (w - 1) / 2, z: z + (h - 1) / 2 };
+    if (off.size && cells.some(q => off.has(K(q.x, q.z)))) continue;
+    if (spot) {   // (inside the place, its own corner on that corner; "a corner": any of the four)
+      const p = spot.p, fits = cells.every(q => q.x >= p.x0 && q.x <= p.x1 && q.z >= p.z0 && q.z <= p.z1), xs = [x, x + w - 1], zs = [z, z + h - 1]; if (!fits) continue;
+      const gap = spot.any ? Math.min(...[p.x0, p.x1].flatMap(X => [p.z0, p.z1].map(Z => Math.min(...xs.map(q => Math.abs(q - X))) + Math.min(...zs.map(q => Math.abs(q - Z)))))) : spot.name === 'middle' ? Math.max(Math.abs(c.x - spot.x), Math.abs(c.z - spot.z)) : (intent.corner.x ? Math.min(...xs.map(q => Math.abs(q - spot.x))) : 0) + (intent.corner.z ? Math.min(...zs.map(q => Math.abs(q - spot.z))) : 0);
+      if (gap > 1.5) continue; rects.push({ cells, floor, rock, score: gap * 3 + rock, c }); continue;
+    }
     if (a && intent.side && !onSide(at, intent.side, c.x, c.z)) continue;
     // touching the dungeon (a rock rectangle must border open floor to be dug)
     const touches = cells.some(q => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ex, ez]) => dugFrom(map, q.x + ex, q.z + ez) && !cells.some(r => r.x === q.x + ex && r.z === q.z + ez)));
@@ -392,10 +428,13 @@ export function plan(intent, map) {
     if (!r) return { dig: [], room: null, error: `no solid rock ${w}×${h} there to dig` };
     return { dig: r.cells, room: null, text: `dig out a ${w}×${h} space${intent.side ? ` ${sideName(intent.side)} of the ${near}` : ''}` };
   }
+  // (as far as can be from a place: inside the one named)
+  const away = intent.far && anchor(map, intent.far); if (away && a) { const f = rects.filter(q => q.cells.every(c => c.x >= a.p.x0 && c.x <= a.p.x1 && c.z >= a.p.z0 && c.z <= a.p.z1)); if (f.length) { for (const q of f) q.score = -Math.hypot(q.c.x - away.x, q.c.z - away.z); rects.length = 0; rects.push(...f); } }
   const r = rects.sort((p, q) => p.score - q.score)[0];
   // "in the cavern" means there or right beside it, not solid rock on the far side of the dungeon
   const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
+  if (!r && spot) { const p = spot.p, taken = map.places.find(q => q !== p && q.x0 != null && ROOM_LABEL[q.kind] && (!intent.corner.x || (intent.corner.x === 'e' ? q.x0 <= p.x0 + 1 : q.x1 >= p.x1 - 1)) && (!intent.corner.z || (intent.corner.z === 'n' ? q.z0 <= p.z0 + 1 : q.z1 >= p.z1 - 1))); return { dig: [], room: null, error: taken && !spot.any && spot.name !== 'middle' ? `the ${spot.name} of the ${placeName(p.id, p.kind)} is taken: the ${placeName(taken.id, taken.kind)} stands there` : `a ${w}×${h} ${roomWord(intent.kind)} does not fit in ${spot.any ? 'any corner' : `the ${spot.name}`} of the ${placeName(p.id, p.kind)}` }; }
   if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} square${dig.length > 1 ? 's' : ''} to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${spot ? ` in ${spot.any ? 'a corner' : `the ${spot.name}`} of the ${placeName(spot.p.id, spot.p.kind)}` : away ? ` in the ${near}, far from the ${placeName(away.p.id, away.p.kind)}` : a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} square${dig.length > 1 ? 's' : ''} to dig first)` : ''}` };
 }

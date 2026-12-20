@@ -91,14 +91,14 @@ export function createMentor(ctx) {
       const css = document.createElement('style'); css.id = 'kMentorCss';
       css.textContent = `#kMentor{position:fixed;left:0;right:0;margin:0 auto;top:58px;z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(640px,calc(100vw - 24px))}
 #kMentor .kObj{pointer-events:auto;cursor:pointer;background:linear-gradient(#2a1d14,#1a120c);border:1px solid #8a6a3a;color:#f3dca8;border-radius:10px;padding:5px 12px;font:600 13px/1.3 Georgia,serif;box-shadow:0 2px 10px #0008;max-width:100%}
-#kMentor .kObj:empty{display:none}#kMentor .kNews{pointer-events:auto;cursor:pointer;width:auto;max-width:min(460px,90vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(32,21,14,.9);border:1px solid #8a6a3a;color:#e8cf9a;border-radius:9px;padding:3px 10px;font:12.5px Georgia,serif}#kMentor .kNews[hidden],html.keeper-raid #kMentor .kNews{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
+#kMentor .kObj:empty{display:none}#kMentor .kNews{pointer-events:auto;cursor:pointer;width:auto;max-width:min(460px,90vw);overflow:hidden;white-space:normal;text-align:center;background:rgba(32,21,14,.9);border:1px solid #8a6a3a;color:#e8cf9a;border-radius:9px;padding:3px 10px;font:12.5px Georgia,serif}#kMentor .kNews[hidden],html.keeper-raid #kMentor .kNews{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
 #kMentor .kMsg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(600px,calc(100vw - 720px));min-width:340px;pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:linear-gradient(160deg,rgba(40,26,16,.96),rgba(20,13,9,.96));border:1px solid #9a7a44;border-radius:12px;padding:10px 12px;color:#f1e2c0;box-shadow:0 6px 24px #000a}
 #kMentor .kMsg[hidden],#kMentor .kMsg.tuck{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
 #kMentor .kBody{flex:1;min-width:0}#kMentor .kWho{font:700 12px Georgia,serif;color:#e8b860;letter-spacing:.06em;text-transform:uppercase}
 #kMentor .kText{max-height:38vh;overflow:auto;font:14.5px/1.38 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
 #kMentor .kWas{font-size:13px;line-height:1.35;opacity:.72;max-height:72px;overflow:auto;border-bottom:1px solid #6a5030;margin-bottom:5px;padding-bottom:4px}#kMentor,#kMentor *{user-select:none;-webkit-user-select:none}#kMentor input{user-select:text;-webkit-user-select:text}#kMentor .kAct{display:flex;gap:6px;align-items:center}#kMentor .kAct button{flex:0 0 auto;width:auto;background:#3a2818;color:#f3dca8;border:1px solid #8a6a3a;border-radius:7px;padding:3px 9px;cursor:pointer;font:600 12px system-ui}
 #kMentor .kAct input{flex:1 1 auto;width:auto;min-width:0;background:#120c08;color:#f3dca8;border:1px solid #6a5030;border-radius:7px;padding:4px 8px;font:13px system-ui}
-@media (max-width:1100px){#kMentor .kMsg{bottom:auto;top:96px;width:calc(100vw - 24px);min-width:0}}@media (max-width:760px){#kMentor{top:50px}#kMentor .kText{font-size:13.5px}}`;
+@media (max-height:800px){#kMentor .kText{font-size:13px;line-height:1.3;max-height:26vh}#kMentor .kMsg{padding:7px 9px}#kMentor .kSeal{flex-basis:30px;height:30px;font-size:16px}}@media (max-width:1100px){#kMentor .kMsg{bottom:auto;top:96px;width:calc(100vw - 24px);min-width:0}}@media (max-width:760px){#kMentor{top:50px}#kMentor .kText{font-size:13.5px}}`;
       document.head.appendChild(css);
     }
   }
@@ -119,7 +119,7 @@ export function createMentor(ctx) {
   function hush() { news = null; const b = root?.querySelector('.kNews'); if (b) b.hidden = true; }
   function say(text, { show = null, quiet = false, q = null, lesson = false, now = false, brief = '', hint = false, again = false } = {}) {
     mount(); if (lesson && !hint || now || q) { shut = false; hush(); }
-    if ((hint || shut || document.documentElement.classList.contains('k-hiring')) && !now && !q && !ctx.raiding?.()) { news = { text, show, lesson }; const b = root.querySelector('.kNews'); b.hidden = false; b.querySelector('span').textContent = text.replace(/\s+/g, ' ').slice(0, 60) + (text.length > 60 ? '…' : ''); if (!again) { history.push({ at: Date.now(), text }); try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {} } return; }
+    if ((hint || shut || document.documentElement.classList.contains('k-hiring')) && !now && !q && !ctx.raiding?.()) { news = { text, show, lesson }; const b = root.querySelector('.kNews'); b.hidden = false; b.querySelector('span').textContent = text.replace(/\s+/g, ' ').slice(0, 150) + (text.length > 150 ? '…' : ''); if (!again) { history.push({ at: Date.now(), text }); try { W.tablefolkDirector?.log?.('Headmaster: ' + text); } catch {} } return; }
     if (ctx.raiding?.() && !now && !q) { held = { text: (held?.lesson && !lesson ? held.text + ' ' : '') + text, show: show || held?.show, quiet, lesson: lesson || held?.lesson }; return; }
     root.querySelector('.kMsg').classList.toggle('now', !!(now || q));
     const m = root.querySelector('.kMsg'); m.hidden = false;
@@ -194,6 +194,7 @@ export function createMentor(ctx) {
   function visits() {
     const now = performance.now(), dt = Math.min(2, (now - clockAt) / 1000) * (ctx.speed?.() || 1); clockAt = now;
     if (phase === 'exam' || !term?.visits?.length || ctx.still?.() || ctx.raiding?.() || cur()?.start?.raid && !done) return;
+    if (visitIn < 75 && performance.now() - raidAt < 3000) visitIn = 75;
     if ((visitIn -= dt) > 0) return;
     if ((ctx.stats().creatures || 0) < 2) { visitIn = 45; if (!heldBack && term.empty) { heldBack = true; say(term.empty); } return; }
     heldBack = false; const v = term.visits[Math.min(visit, term.visits.length - 1) === visit ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] || term.visits[0]; visit++; visitIn = +term.every || 240;
@@ -210,7 +211,7 @@ export function createMentor(ctx) {
     fold(); visits(); purse(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
-    if (!l._shown) { if (performance.now() >= waitUntil) present(l); return; }
+    if (!l._shown) { if (ctx.raiding?.()) raidAt = performance.now(); if (performance.now() >= waitUntil && (!l.start?.raid || (performance.now() - raidAt) * (ctx.speed?.() || 1) > 75000)) present(l); return; }   // (time to mend and pay after a party before the next: the bosses came 25 s after one)
     const st = ctx.stats();
     objective();
     // a raid is on (or at the door): no lesson, no praise, until some seconds after the last hero is down
@@ -262,14 +263,15 @@ export function createMentor(ctx) {
     [/\b(creature|goblin|servant|recruit|portal)/, 'Creatures come through the portal once it opens into your dungeon, and only for a bed and a meal: a dormitory and a canteen.'],
     [/\b(slap|hand|pick up|crane|claw|bucket|water|soak)\b/, 'The Crane lifts your creatures and drops them where you please. A bucket of cold water makes them work faster and like you less.'],
   ];
+  const MENDS = /\b(?:mend|heal|repair|restor|fix|refuel|feed|revive|rekindl|strengthen|replenish|recover)\w*\b[^.!?]*\bfurnace\b|\bfurnace\b[^.!?]*\b(?:mend|heal|repair|restor|fix|refuel|revive|rekindl|strengthen|replenish|recover)\w*\b/i;
   const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
   async function ask(q) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
 const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task stays above the answer: asking wiped it, 2026-12-19)
     root.querySelector('.kText').innerHTML = (brief ? `<div class="kWas">${esc(brief)}</div>` : '') + `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false; dodge();
-    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
-    const l = cur(), known = t ? null : plain(q);
-    say(t || known || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true, brief });
+    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; nothing mends the furnace (no gold, no digging, no spell): it is only kept from harm by beating the heroes before they reach it; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
+    const l = cur(), wrong = t && t.split(/(?<=[.!?])\s+/).some(x => MENDS.test(x) && !/\b(?:not|never|nothing|no|cannot|can't|won't|don't)\b/i.test(x)), known = wrong ? 'Nothing mends the furnace, apprentice: not gold, not digging, not kind words. What it has lost it has lost. Stop the next heroes before they reach it: guards by the gate, healthy staff, a bucket in your hand.' : t ? null : plain(q);
+    say(known || t || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true, brief });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));
     return t;
   }
@@ -279,7 +281,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   const name = id => ctx.called?.(id) || String(id || 'Somebody').replace(/_/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase());
   const REMARKS = {
     room: e => [`A ${ROOM_LABEL[e.kind] || e.kind}. Nothing has collapsed yet. I have marked you down for optimism.`, `Another ${ROOM_LABEL[e.kind] || e.kind}. In my day we had one room, and it bit.`],
-    arrived: e => [`${name(e.id)}. I know the family. Count the spoons.`, `${name(e.id)} has signed the contract. Nobody ever reads page nine.`],
+    arrived: e => [`${name(e.id)}. I know the family. Count the spoons.`, `${name(e.id)} has signed the contract. Nobody ever reads page nine.`, `${name(e.id)} had references. I have met the references.`, `${name(e.id)}: punctual, polite, and wanted in three counties. We have done worse.`],
     left: e => [`${name(e.id)} has left us. Do not look so wounded; look in the till.`, `${name(e.id)} resigned. I have kept the hat.`],
     paid: () => ['You paid them. Generosity is a phase. I had it once, for an afternoon.', 'Wages, on time. The other apprentices will think you are up to something.'],
     missed: () => ['No wages. A bold experiment. I have moved my chair further from the door.'],
@@ -288,12 +290,12 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     died: e => [`${name(e.id)} has given up the ghost, and the ghost has given up on St Merrimoor's. Find it a corridor.`],
     freed: e => [`You let ${name(e.id)} walk out. On purpose. I shall have to look up whether that is allowed.`, `${name(e.id)} went home with their boots on. It will start rumours about us.`],
     seenOff: e => e.n ? ['They ran. They always leave a hat. The Academy has a room for the hats.', 'Seen off, and before supper. Do not smile; it frightens the kobolds.', 'St Merrimoor\'s has written to complain of the stairs. There are no stairs. I worry about them.'] : null,
-  }, used = new Set();
+  }, used = new Set(), shape = t => t.replace(/\b[A-Z]\w+( [A-Z]\w+)*/, '*');   // (the same joke about another name is the same joke)
   async function event(e) {
     if (done && phase === 'exam') return;
-    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(t)); if (!lines?.length) return;
+    const lines = REMARKS[e.what]?.(e)?.filter(t => !used.has(shape(t))); if (!lines?.length) return;
     if (performance.now() - lastRemark < 50000 || open || ctx.raiding?.()) return;
-    lastRemark = performance.now(); const t = lines[0]; used.add(t); say(t, { quiet: true });
+    lastRemark = performance.now(); const t = lines[0]; used.add(shape(t)); say(t, { quiet: true });
   }
   // ---- the report card: two or three things that happened in this game, the oddest first, each in a written line
   const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
@@ -340,7 +342,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),
-    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, soon: s => { visitIn = Math.min(visitIn, s); },
+    fall, prizeCard, facts, startTerm, raidOn: () => !!ctx.raiding?.(), phase: () => phase, examOver: () => phase !== 'exam' || done, visitIn: () => visitIn, nextVisit: () => term?.visits?.length ? term.visits[visit < term.visits.length ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] : null, soon: s => { visitIn = Math.min(visitIn, s); },
     state: () => ({ at, done, unlocked: [...unlocked], phase, visit, cardAt, visitIn: ctx.raiding?.() ? Math.max(visitIn, 60) : visitIn }),
     load(x) {
       if (!x || !lessons.length) return; hideMsg();

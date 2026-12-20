@@ -74,6 +74,7 @@ export function spoken(text, name = '', max = 220) {
   const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
   if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
   t = t.replace(/^["“]|["”]$/g, '').trim().replace(/^[A-Z][a-z]+[!.:,] ["“](?=[A-Z])/, '');   // ('Yapping! "The old job was too boring!')
+  t = t.replace(/^(?:[A-Z][a-z]+, )?(?:a|an|the) [a-z, ]{3,40}(?:kobold|goblin|digger)[^.!?:"]{0,30}:\s*["“]?/, '').replace(/[^.!?]*\b(?:comic dark fantasy|language model|the prompt|as an ai)\b[^.!?]*[.!?]*\s*/gi, '').trim();   // (its own instructions, read out)
   const n = String(name).replace(/\d+$/, '').replace(/_/g, ' ').trim().replace(/[^a-z ]/gi, '');
   const tells = n && new RegExp(`^(?:the )?(?:${n}|${n.split(' ').pop()}|skeleton|goblin|kobold|he|she) (?:[a-z]+ly )?(?!is\\b|was\\b|has\\b|needs\\b|wants\\b|says no\\b)[a-z]+s\\b(?![^.!?]*\\b(?:i|me|my|you|your|boss)\\b)[^.!?]*[.!?]+\\s*`, 'i');
   if (tells) for (let i = 0; i < 2 && tells.test(t) && t.replace(tells, '').length > 8; i++) t = t.replace(tells, '');
