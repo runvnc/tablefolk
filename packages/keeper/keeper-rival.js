@@ -49,7 +49,7 @@ export function createRival(G) {
   // (asked at the moment itself; nothing waits longer than its three seconds, and what is not true of the plan and of the visit is not said)
   async function now(what, event, how = '', ms = 0) {
     const l = live, plan = l.plan || { brings: [], route: l.r.route }; try { W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: HESTER.id, kind: 'rivalsay' } }));
-      const call = W.tablefolkLLM.chat.completions.create({ messages: moment(facts([...S.history.slice(-1), l.r]), l.plan, what, how, strong()), max_tokens: 60, temperature: .8, agentId: HESTER.id, kind: 'rivalsay', thinking: false, priority: ms ? 3 : 1 }), o = ms ? await Promise.race([call, new Promise(r => setTimeout(r, ms))]) : await call;
+      const call = W.tablefolkLLM.chat.completions.create({ messages: moment(facts([...S.history.slice(-1), event === 'answer' ? { ...l.r, told: l.r.told.slice(0, -1) } : l.r]), l.plan, what, how, strong()), max_tokens: 60, temperature: .8, agentId: HESTER.id, kind: 'rivalsay', thinking: false, priority: ms ? 3 : 1 }), o = ms ? await Promise.race([call, new Promise(r => setTimeout(r, ms))]) : await call;
       const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' '), why = !t ? 'nothing' : honest(t, plan, event) || clash(t, l.r, l.dry, event); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
   }
   function voice() {
