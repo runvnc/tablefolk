@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The start-up hang is found and fixed: a world could wait for ever for its characters (about one load in five on a test machine). Babylon
+  closes its mesh-unpacking worker with jobs still waiting; bodies are now unpacked on the page (`app/meshopt.js`), from our own copy of the
+  unpacker. `tools/browser-test/load-loop-test.mjs`: 40 loads, none stuck.
 - Outside AI libraries (web-llm, Transformers.js, wllama) are fetched only when a model of their kind is chosen. They were imports of the
   characters' part, so one slow CDN left every character mute, the default model's too.
 - A player's own server with a model that reasons whatever it is told (Muse Glimmer 1.5): short answers no longer come back empty; the

@@ -41,6 +41,8 @@
     ['https://cdn.babylonjs.com/babylon.js'],
     ['https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js'],
     ['https://cdn.babylonjs.com/havok/HavokPhysics_umd.js'],
+    ['https://cdn.babylonjs.com/meshopt_decoder.js'],
+    ['meshopt.js?v=20261219a'],
     ['loading.js?v=20261210b'],
     ['world-file.js?v=20261206a'],
     ['tts/voice-sample.js?v=20261115b'],
