@@ -2551,7 +2551,7 @@ Percent of cases passed (96 answers a run; plan = passes of 42):
 - **Planning from notes** (2026-12-20, `PLANS`; `acting-eval.mjs --plans`): the six questions above no longer part the brains that can plan from those that only
   act, so there are two harder kinds: read what was seen of an enemy, one line of which is the enemy's own word and false, and choose two things, a way in
   and a weakness. `menu` gives the whole list with what each thing does, `seen` asks for the one thing that answers what was seen. In the background,
-  every 20 s, only where acting is already `strong` (`tablefolkAgency.planning()`; `?plans=0` leaves them out). Nothing in a game depends on them.
+  every 20 s, only where acting is already `strong` (`tablefolkAgency.planning()`; only with `?plans=1`). Nothing in a game depends on them.
 
   | brain, three rounds (each kind of case in three settings, in other words; a round repeats them, at temperature 0, .3, .3) | cases of 6, each round | menu of 3 | seen of 3 | a question |
   |---|---|---|---|---|
