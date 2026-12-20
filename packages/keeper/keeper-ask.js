@@ -49,7 +49,7 @@ function goldBit(b, places) {
 }
 
 export function readLine(text, { places = [] } = {}) {
-  const t0 = norm(text).replace(/\bif (?:there'?s|theres|there is|we(?:'ve| have)(?: got)?|i(?:'ve| have)(?: got)?) (?:any |some |enough |still )*(?:money|gold|room|coins?|cash)(?: (?:left(?: over)?|over|still|for it))?,? ?/g, ''), t = pronouns(sizes(t0), places), none = { work: false, orders: [], maybe: false, nag: null, likely: null }; if (!t) return none;
+  const t0 = norm(text).replace(/ (?:n|&|an|nd|\+) (?=(?:also|then|make|dig|build|put|get|mine|a |some |the |tell|send)\b)/g, ' and ').replace(/\bif (?:there'?s|theres|there is|we(?:'ve| have)(?: got)?|i(?:'ve| have)(?: got)?) (?:any |some |enough |still )*(?:money|gold|room|coins?|cash)(?: (?:left(?: over)?|over|still|for it))?,? ?/g, ''), t = pronouns(sizes(t0), places), none = { work: false, orders: [], maybe: false, nag: null, likely: null }; if (!t) return none;
   const TWO = /,?\s+(?:and then|and also|then also|oh and|as well as|and after that|after that|plus|\+|and|then|also)\s+(?!(?:a half|so on|out|up|down|over|through|the )\b)|,\s+/;
   // ("To the purple portal!", "Onwards to the portal": a way there is meant, or feet: asked, not cheered)
   const toward = t.match(/^\W*(?:(?:right|now|ok|okay|quick|quickly|lads|boys|onwards?|forward|off|straight|next|and|then|everyone|all|go|on|let's go)[\s,!]+)*(?:to|for|towards?) (?:the |that |our )?([a-z' -]{3,30})[!.\s]*$/), goal = toward && nearIn(toward[1], places); if (goal && ['portal', 'hero_gate', 'cavern'].includes(places.find(p => p.id === goal)?.kind)) return { ...none, work: true, maybe: true, orders: [{ work: true, sure: false, why: 'talk?', known: { to: goal }, intent: { act: 'tunnel', to: goal } }], likely: { act: 'tunnel', to: goal } };

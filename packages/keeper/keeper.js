@@ -1012,12 +1012,12 @@ export default function (api) {
     say: (g, t) => api.say(g, t, true), toast: (t, k) => toast(t, k), narrate: t => narrate(t), badge: (g, t) => badge(g, t), sound: (id, g) => { try { api.sound(id, g); } catch {} }, speed: () => W.tablefolkModes?.speed || 1, paused: () => !!W.tablefolkModes?.paused, knowsLord: () => !!api.flag('keeper_lordWeak'), called, right: () => rival.right() });
   // nobody on the staff dies before the player can do something about it: a blow that may be the last waits ten seconds, with
   // their name flashing at the top (three were gone ten seconds after the first blow, 2026-12-20). Once in a fight, and again after healing
-  const brink = new Map(); const BRINK = { hp: 5, ms: 10000 };
+  const brinkSaid = new Map(), brink = new Map(); const BRINK = { hp: 5, ms: 10000 };
   const onBrink = g => { const b = brink.get(g.id); return b && !b.over && performance.now() < b.until ? Math.ceil((b.until - performance.now()) / 1000) : 0; };
   function spare(hero, g) {
     if (!R.get(g.id)) return false; const hp = hpOf(g), near = heroes().filter(h => dist(posOf(h), posOf(g)) < 2.2).length, gr = hero._threat?.group, now = performance.now(); let b = brink.get(g.id);
     if (hp > BRINK.hp * Math.max(1, Math.min(3, near))) { if (b && hp > b.hp + 2) brink.delete(g.id); return false; }
-    if (!b || b.gr !== gr) { b = { gr, hp, until: now + BRINK.ms }; brink.set(g.id, b); badge(g, '✚ help!'); toast(`${called(g)} is nearly done for! Heal them, or lift them out.`, 'warn'); try { api.sound('keeper_bell', g); } catch {} try { api.say(g, pick(['Boss! A little help?', 'I can see my nan, boss. She is waving me over.', 'Boss? This is the bit where you do something!', 'Is it meant to look like that? Boss?']), true); } catch {} }
+    if (!b || b.gr !== gr) { b = { gr, hp, until: now + BRINK.ms }; brink.set(g.id, b); badge(g, '✚ help!'); const told = brinkSaid.get(g.id) === gr; brinkSaid.set(g.id, gr); if (!told) toast(`${called(g)} is nearly done for! Heal them, or lift them out.`, 'warn'); try { api.sound('keeper_bell', g); } catch {} if (!told) try { api.say(g, pick(['Boss! A little help?', 'I can see my nan, boss. She is waving me over.', 'Boss? This is the bit where you do something!', 'Is it meant to look like that? Boss?']), true); } catch {} }
     if (W.tablefolkModes?.paused) b.until += 300; return now < b.until;
   }
   async function closeAndStrike(g, foe, walk) {
@@ -1914,6 +1914,9 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   const lastMiss = new Map();   // kobold id -> the likeliest work of the last line it did not understand
   // two things in one line: each is done, or said why not
   function doMany(g, text, list) {
+    // ("... and make the treasury bigger": the one that stands, not another)
+    const grow = list.filter(o => o.intent.act === 'room' && [...String(text).toLowerCase().matchAll(/\b(?:make|enlarge|extend|expand) (?:the |my |our )?([a-z ]{3,22}?)(?: (?:a (?:bit|little) )?(?:bigger|larger|wider)|(?= and|[,.]|$))/g)].some(m => kindIn(m[1]) === o.intent.kind) && (roomsOf(o.intent.kind).length || matching({ what: 'room', kind: o.intent.kind }).length) && /\b(?:bigger|larger|wider|enlarge|extend|expand)\b/i.test(text));
+    if (grow.length) { list = list.filter(o => !grow.includes(o)); const said = list.length ? doMany(g, text, list) : null; for (const o of grow) resize(g, text, { kind: o.intent.kind, w: 0, h: 0, up: true }); return said || { text: '', made: [], many: 0 }; }
     const done = [], not = []; for (const o of list) { const p = planned(o.intent), r = p.error ? p : carryOut(p.instead ? p.intent : o.intent, text, 'code', g.id); (r.error ? not : done).push(r); }
     try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     const cost = done.reduce((n, r) => n + (r.again ? 0 : r.cost || 0), 0), recs = done.map(r => r.rec).filter(Boolean);
@@ -2579,7 +2582,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     W.tablefolkCellTop = Object.assign((x, z) => isRock(x, z) ? wallH : 0, { get max() { return wallH; } });
     on = true;
     const scn = W.tablefolkScenario?.active?.scn || {};
-    { const n = document.getElementById('chatName'); if (n && (!n.value || n.value === 'Traveller')) n.value = 'boss'; } brink.clear();   // (Thrak called the player "Traveller")
+    { const n = document.getElementById('chatName'); if (n && (!n.value || n.value === 'Traveller')) n.value = 'boss'; } brink.clear(); brinkSaid.clear();   // (Thrak called the player "Traveller")
     comingRaid = null; fallenNames.clear(); spent.clear(); orders.length = 0; pending.clear(); said.clear(); talkTo.clear(); wordGiven.clear(); going.clear(); talk.clear(); roomDraw.clear(); R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; traps.length = 0; prisoners.clear(); chamber.clear(); secretsUsed.clear(); tortureLog.length = 0; hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
     autoPay = false; payTicked = 0; raidOn = false;
     startHour = null; lastPaydayHour = null; lastSeenHour = null; lastArrival = -1e9;   // (set at the first quarter hour: the clock is not yet the scenario's here)
