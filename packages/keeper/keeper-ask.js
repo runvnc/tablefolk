@@ -13,7 +13,7 @@ const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight:
 export const same = (a, b) => !!a && !!b && a.act === b.act && (a.kind || '') === (b.kind || '') && (a.act === 'room' || (a.near || a.to || '') === (b.near || b.to || ''));
 
 // "three squares each way" is a size, no way to anywhere
-const sizes = t => t.replace(/\bbed-room/g, 'bedroom').replace(/\b(\d|one|two|three|four|five|six|seven|eight|nine) (?:squares?|tiles?|paces?|steps?)?\s*(?:on |in )?(?:each|every|both|either|a|all)\s*(?:ways?|sides?|directions?)\b/g, (_, n) => `${N[n] || n} by ${N[n] || n}`);
+const sizes = t => t.replace(/\bbed-room/g, 'bedroom').replace(/\b(?:(?:a|one|tiny|quick|small|little|just|silly) )*questions?(?: for [^:,.?!]{2,30})?\s*[:,]\s*/g, '').replace(/\b(\d|one|two|three|four|five|six|seven|eight|nine) (?:squares?|tiles?|paces?|steps?)?\s*(?:on |in )?(?:each|every|both|either|a|all)\s*(?:ways?|sides?|directions?)\b/g, (_, n) => `${N[n] || n} by ${N[n] || n}`);
 // "That purple thing is walled in. Can you knock through to it from the furnace?": it is the purple thing
 function pronouns(t, places) {
   const m = t.match(/\b(to|through|into|towards?|reach|for|at|open)( to)? (it|there|that|them)\b(?! (?:is|was|way|place|big|\w+ing)\b)/); if (!m) return t;
@@ -61,6 +61,10 @@ export function readLine(text, { places = [] } = {}) {
   // (two sentences of which one is a landmark or chatter: the whole line read surely wins over an unsure part)
   if (orders.length > 1 && whole.sure && orders.some(x => !x.sure) && usable(whole)) { const sure = orders.filter(x => x.sure); orders = sure.length > 1 ? sure : [whole, ...orders.filter(x => !same(x.intent, whole.intent))]; }
   if (!orders.some(o => o.sure) && sentences.every(x => REMARK.test(x))) orders = [];   // (questions and remarks, nothing sure: talk)
+  // ("the glowy gold just right of the furnace. Both bits. Off you go": sent on their way, it is an order)
+  if (orders.length === 1 && !orders[0].sure && usable(orders[0]) && orders[0].why === 'talk?' && /\b(?:off you (?:go|pop|trot)|get (?:to it|on with it|cracking|digging|going)|hop to it|chop chop|go on then|at once|right away|there'?s a good)\b/.test(t)) orders = [{ ...orders[0], sure: true, why: '' }];
+  // ("hollow out a little room for the prisoners": a hole was understood, and a room was meant: offered as the room)
+  if (orders.length === 1 && !orders[0].sure && orders[0].intent?.act === 'dig' && kindIn(t)) orders = [{ ...orders[0], intent: { act: 'room', kind: kindIn(t), w: 3, h: 3, near: null, side: null } }];
   const work = orders.length > 0, nag = !orders.some(o => o.sure && usable(o)) && NAG.test(t) ? { kind: kindIn(t) } : null;
   // the likeliest thing meant, by its nouns alone (offered, never done unasked)
   const asking = sentences.filter(s => !REMARK.test(s)), cue = CUES.test(t) || asking.some(s => /^\W*(?:the|that|those|all|some|both|more|a|an|one|another)\b/.test(s) && WORKISH.test(s)), body = asking.join(' ');
@@ -69,7 +73,7 @@ export function readLine(text, { places = [] } = {}) {
   if (!likely && maybe) {
     const src = body || t, near = nearIn(src, places), side = (src.match(/\b(north|south|east|west|left|right|above|below|under)\b/) || [])[1], kind = kindIn(src), at = places.find(p => p.id === near);
     const S = { north: 'n', above: 'n', south: 's', below: 's', under: 's', east: 'e', right: 'e', west: 'w', left: 'w' };
-    if (kind && !(at && at.kind === kind)) likely = { act: 'room', kind, w: 3, h: 3, near: at && at.kind !== kind ? near : null, side: null };
+    if (kind) likely = { act: 'room', kind, w: 3, h: 3, near: at && at.kind !== kind ? near : null, side: null };
     else if (/\b(?:gold(?:en)?|shin(?:y|ies)|glitter\w*|sparkl\w*|glint\w*|gleam\w*|glow(?:y|ing|s)?|nuggets?|veins?|ore|coins?|treasures?|riches|yellow|money|cash|loot)\b/.test(src)) likely = { act: 'gold', near: near || 'heart', side: side ? S[side] : null };
     else if (at && ['portal', 'cavern', 'hero_gate'].includes(at.kind)) likely = { act: 'tunnel', to: near };
   }

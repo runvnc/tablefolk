@@ -1612,10 +1612,10 @@ export default function (api) {
     const D = W.tablefolkDesignate; if (!D) return;
     for (let i = followUps.length - 1; i >= 0; i--) {
       const f = followUps[i], d = D.list().find(x => x.id === f.dig), left = f.room.cells.filter(c => isRock(c.x, c.z));
-      if (d && d.status === 'open' && left.length) continue;
-      if (d?.status === 'cancelled' && left.length) { followUps.splice(i, 1); continue; }   // the digging was called off: no room on the part that was dug
+      if (d) f.seen = true; if (d && d.status === 'open' && left.length) continue;
+      if ((d?.status === 'cancelled' || !d && f.seen) && left.length) { followUps.splice(i, 1); continue; }   // the digging was called off: no room on the part that was dug
       // (the mark was lost with a reload, or given up in a fight: the rest of the rock is marked again, not the room forgotten)
-      if (left.length && (f.again = (f.again || 0) + 1) <= 5) { try { f.dig = D.add({ kind: 'dig', cells: left, priority: 4, by: 'player', text: `dig out the ${ROOM[f.room.kind].label}` }).id; const o = orders.find(o => o.kind === f.room.kind && o.cells.length === f.room.cells.length && o.cells.every((c, j) => c.x === f.room.cells[j].x && c.z === f.room.cells[j].z)); if (o) o.ids.push(f.dig); continue; } catch (e) { console.warn('[keeper] digging again', e); } }
+      if (left.length && (f.again = (f.again || 0) + 1) <= 5) { try { f.seen = false; f.dig = D.add({ kind: 'dig', cells: left, priority: 4, by: 'player', text: `dig out the ${ROOM[f.room.kind].label}` }).id; const o = orders.find(o => o.kind === f.room.kind && o.cells.length === f.room.cells.length && o.cells.every((c, j) => c.x === f.room.cells[j].x && c.z === f.room.cells[j].z)); if (o) o.ids.push(f.dig); continue; } catch (e) { console.warn('[keeper] digging again', e); } }
       followUps.splice(i, 1);
       const cells = f.room.cells.filter(c => !isRock(c.x, c.z) && !roomOf(c.x, c.z));
       let ok = false; if (cells.length) try { ok = !!D.add({ kind: f.room.kind, cells, priority: 4, by: 'player', text: f.text }); } catch (e) { console.warn('[keeper] follow-up', e); }
@@ -1790,7 +1790,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     return null;
   }
   const said1 = t => t.replace(/ \(\d+ squares?\)$/, '');
-  function offer(g, text, likely, lead = 'I have not marked anything yet, boss: I was not sure what you meant.') {
+  function offer(g, text, likely, lead = 'I am not sure what you meant, boss, and nothing new is marked.') {
     const p = likely && planned(likely), not = p?.error && /^the Headmaster/.test(p.error) ? `Not yet, boss: ${p.error}.` : p?.needs ? `Can't yet, boss: ${p.error}.` : '', i = p && !p.error ? likely : p?.needs && !planned({ act: 'room', kind: p.needs, w: 3, h: 3 }).error ? { act: 'room', kind: p.needs, w: 3, h: 3, near: null, side: null } : lessonWork();
     if (!i) { tell(g, not || (p?.error ? `Can't, boss: ${p.error}.` : `${lead} ${OWN_UP}`)); return { error: 'not understood', asked: true }; }
     return propose(g, text, i, 'code', '', not || lead);
@@ -1814,7 +1814,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     const done = [], not = []; for (const o of list) { const p = planned(o.intent), r = p.error ? p : carryOut(p.instead ? p.intent : o.intent, text, 'code', g.id); (r.error ? not : done).push(r); }
     try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     const cost = done.reduce((n, r) => n + (r.again ? 0 : r.cost || 0), 0), recs = done.map(r => r.rec).filter(Boolean);
-    tell(g, (done.length ? `${done.length > 1 ? `${['', '', 'Two', 'Three', 'Four'][done.length]} things, boss, all marked` : 'Marked, boss'}: ${done.map(r => r.text).join('; and ')}.${cost ? ` ${cost} gold in all, paid as we claim it.` : ''}` : '') + not.map(r => ` ${done.length ? 'But ' : "Can't, boss: "}${r.error}.`).join(''), recs.length ? [{ label: '↩ Take it back', run: () => { const t = recs.map(takeBack).reduce((n, q) => n + (q?.gold || 0), 0); tell(g, `Undone, boss, all of it${t ? `, and ${t} gold is back` : ''}.`); } }] : null);
+    tell(g, ((done.length ? `${done.length > 1 ? `${['', '', 'Two', 'Three', 'Four'][done.length]} things, boss, all marked` : 'Marked, boss'}: ${done.map(r => r.text).join('; and ')}.${cost ? ` ${cost} gold in all, paid as we claim it.` : ''}` : '') + not.map((r, i) => ` ${done.length || i ? 'But ' : "Can't, boss: "}${r.error}.`).join('')).trim(), recs.length ? [{ label: '↩ Take it back', run: () => { const t = recs.map(takeBack).reduce((n, q) => n + (q?.gold || 0), 0); tell(g, `Undone, boss, all of it${t ? `, and ${t} gold is back` : ''}.`); } }] : null);
     return { ...(done[0] || not[0]), made: done.flatMap(r => r.made || []), many: done.length };
   }
   async function orderFrom(g, text) {
@@ -1864,6 +1864,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   }
   // it is done, and only then said: the marks are made first, the words come from them
   function doOrder(g, text, intent, by) {
+    // ("dig that shiny stuff out", the furnace not named, while the question is about the gold in the east: that gold)
+    if (intent.act === 'gold' && !intent.side && intent.near === 'heart' && mentor.lesson?.()?.id === 'gold' && !/furnace|stove|heart|north|south|west|left/i.test(text)) intent = lessonWork() || intent;
     const near = planned(intent); if (near.instead) return propose(g, text, near.intent, by, near.instead);   // (not what was asked for: said first, and nothing is marked before a yes)
     const r = carryOut(intent, text, by, g.id);
     if (r.needs) return offer(g, text, intent);
@@ -1881,7 +1883,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     const r = planned(intent); instead ||= r.instead || ''; if (r.instead) intent = r.intent; if (r.error) { tell(g, /^the Headmaster/.test(r.error) ? `Not yet, boss: ${r.error}.` : `Can't, boss: ${r.error}.`); return r; }
     if (intent.act === 'room' && already(intent.kind, r.room.cells)) { tell(g, 'That is marked already, boss. We are on it.'); return r; }
     const p = { intent, text, by, at: gm(), known: { kind: intent.kind, near: intent.near || intent.to } };
-    p.line = tell(g, instead ? `I'll say it now, boss: ${instead}. What fits is ${r.text}${intent.kind === 'lair' ? `, about ${bedsIn(r.room.cells.length)} beds` : ''}${r.cost ? `, for ${r.cost} gold` : ''}. Shall we?` : `${lead ? lead + ' Do you want' : 'You want'} ${/^dig/.test(r.text) ? 'us to ' : /^(a|an) /.test(r.text) ? '' : 'a '}${r.text}${r.cost ? `, for ${r.cost} gold` : ''}? Shall we?`, [{ label: 'Yes, do it', run: () => { pending.delete(g.id); doOrder(g, text, intent, by); } }, { label: 'No', run: () => { pending.delete(g.id); tell(g, pick(NEVER_MIND)); } }]);
+    p.line = tell(g, instead ? `I'll say it now, boss: ${instead}. What fits is ${r.text}${intent.kind === 'lair' ? `, about ${bedsIn(r.room.cells.length)} beds` : ''}${r.cost ? `, for ${r.cost} gold` : ''}. Shall we?` : lead ? `${lead} Shall we ${/^dig/.test(r.text) ? '' : r.trap ? 'set ' : 'build '}${r.text}${r.cost ? `, for ${r.cost} gold` : ''}?` : `You want ${/^dig/.test(r.text) ? 'us to ' : /^(a|an) /.test(r.text) ? '' : 'a '}${r.text}${r.cost ? `, for ${r.cost} gold` : ''}? Shall we?`, [{ label: 'Yes, do it', run: () => { pending.delete(g.id); doOrder(g, text, intent, by); } }, { label: 'No', run: () => { pending.delete(g.id); tell(g, pick(NEVER_MIND)); } }]);
     pending.set(g.id, p); return { ...r, asked: true, intent, by };
   }
   const NEVER_MIND = ['Never happened, boss. Say it another way?', 'Right, boss: we leave it. What did you want?'];
@@ -1941,14 +1943,13 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (brainUsable()) {
       const st = stats(), cfg = api.getBrainConfig(g.id) || {};
       const sys = `You are ${title(g)}, a kobold: a small scaly digger who serves an apprentice villain, your boss, in their dungeon. ${String(cfg.personality || '').slice(0, 160)} Comic dark fantasy. Answer in one or two short sentences, spoken aloud: friendly, yapping, funny, and about what the boss said. You are only talking now: never say that you will do, dig, build, fetch or bring anything.
-If the boss is asking for work (to dig, build, make or fetch something), answer with the one word WORK instead.
 The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k => ROOM[k].label).join(', ') || 'no rooms yet'}; ${st.creatures} creatures on the staff. You are ${g._job?.doing || 'waiting for orders'}.`;
       try {
         W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: 'talk' } }));
         const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, ...past.slice(-6), { role: 'user', content: `The boss says: "${String(text).slice(0, 300).replace(/"/g, "'")}"` }], max_tokens: 70, temperature: .8, agentId: g.id, thinking: false, priority: 3 });
         const out = await Promise.race([call, new Promise(q => setTimeout(() => q(null), 12000))]);
         const t = String(out?.choices?.[0]?.message?.content || '').replace(/\([^)]*\)|\*[^*]*\*/g, ' ').replace(/^\s*[\w ]{1,20}:\s*/, '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim();
-        if (/^\W*work\b\W*$/i.test(t) || /\bWORK\b/.test(t)) return offer(g, text, lineOf(text).likely); else if (t && !PROMISES.test(t) && !agrees(t, text)) { line = spoken(t, g.id, 260); by = 'model'; } else if (t) { console.info('[keeper] a promise with nothing behind it, not said:', t); line = /\?\s*$/.test(text) || !ASKING.test(text) ? null : OWN_UP; }
+        if (/^\W*work\b\W*$/i.test(t)) line = null; else if (t && !PROMISES.test(t) && !agrees(t, text)) { line = spoken(t, g.id, 260); by = 'model'; } else if (t) { console.info('[keeper] a promise with nothing behind it, not said:', t); line = /\?\s*$/.test(text) || !ASKING.test(text) ? null : OWN_UP; }
       } catch (e) { console.warn('[keeper] talk', e); }
     } else if (ASKING.test(text)) line = OWN_UP;
     line ||= pick(CHATTER);
@@ -2229,7 +2230,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
 #tfPickBar .kp .bar{display:inline-block;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}#tfPickBar .kp .bar span{display:block;height:100%}
 html.keeper-game #powerBar{left:12px;transform:none;bottom:12px;flex-wrap:nowrap;max-width:calc(100vw - 420px);overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
 html.keeper-game #powerBar button{flex:0 0 auto;min-width:48px;padding:3px 4px;font-size:10.5px}
-html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:138px}html.keeper-game .scn-meta{display:none}html.keeper-game #chatAnswer{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
+html.keeper-game #powerBar button[data-bar="orders"]{display:none}html.keeper-game #hud{top:104px}html.keeper-game #narration{top:138px}html.keeper-game .scn-meta{display:none}html.keeper-game #chatAnswer,html.keeper-game #chatDock .live-status{display:none}html.keeper-game #kTalk:has(+ *){order:0}html.k-hiring #kTalk{max-height:84px}
 html.keeper-game #chatDock .chat-send-row:not(.dev-only){display:flex;flex-wrap:wrap}html.keeper-game #chatDock #chatInput{order:-2;flex:1 1 60%;min-width:0;font-size:14px}html.keeper-game #chatDock #chatSend{order:-1;flex:0 0 62px}html.keeper-game #powerBar button .ic{font-size:17px}
 #kStrip{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;pointer-events:none}#kStrip:empty{display:none}#kStrip button{pointer-events:auto;width:auto;flex:0 0 auto;min-width:0;white-space:nowrap;min-height:0;padding:4px 10px;border-radius:9px;border:1px solid #8a6a3a;background:rgba(32,21,14,.94);color:#f3dca8;font:600 12.5px system-ui;cursor:pointer;box-shadow:0 2px 8px #0008}#kStrip button:disabled{cursor:default;opacity:.62}
 #kStrip .plot{max-width:min(420px,80vw);overflow:hidden;text-overflow:ellipsis;background:#3b2450;border-color:#b48ae0;color:#f0e2ff}#kStrip .pay{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px}#kStrip .trick{background:#8a5a12;border-color:#ffd38a;color:#fff3d6;font-size:14px;padding:7px 14px}#kStrip .late{background:#7a2c12;border-color:#ff9a6a}#kStrip .foe{border-color:#c0503a}#kStrip .ice{background:#1d5a78;border-color:#9fe0ff;color:#eaf8ff}
@@ -2324,7 +2325,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
       for (const r of saved) makeRoom(r.kind, r.cells, { quiet: true });
       for (const [k, v] of x.hatch || []) if (hatch.has(k)) hatch.set(k, v);
       rally = x.rally; startHour = x.startHour ?? startHour; lastPaydayHour = x.lastPaydayHour ?? lastPaydayHour; autoPay = !!x.autoPay; payTicked = 0; drawRally();
-      followUps.length = 0; followUps.push(...(x.followUps || [])); orders.length = 0; orders.push(...(x.orders || []));
+      followUps.length = 0; followUps.push(...(x.followUps || []).map(f => ({ ...f, seen: false }))); orders.length = 0; orders.push(...(x.orders || []));
       if (x.mentor) mentor.load(x.mentor);
       piles(); bar(); B()?.render?.();
     },
