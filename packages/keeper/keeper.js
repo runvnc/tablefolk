@@ -1272,12 +1272,18 @@ export default function (api) {
     converted: ['...You know what? Your canteen has better soup than Merrimoor. I\'m yours, boss.'],
     own: ['What did I do?! I paid for that chicken!', 'This is a violation of my contract!', 'I\'ll work harder, I swear, just stop the wheel!'],
   };
+  // (nobody on a shelf has heard a lute)
+  const LINES_SHELF = {
+    stubborn: ['You call that a question? We have a fourth-former who asks better ones, and she is a goat.', 'I have been glared at by a headmistress. You will have to try harder than words.'],
+    shaken: ['That was... rather good, actually. I need a moment. Could you turn the umbrella round? It is looking at me.', 'Nobody at school talks to me like that. Nobody at school talks to me.'],
+    wavering: ['If I did know something, and I am not saying that I do... who else would hear of it?', 'It is very damp on this shelf, and you are being very reasonable. It is hardly fair.'],
+  };
   const REFUSAL = /\b(i can'?t (help|assist|do|continue|write|role)|i cannot (help|assist|continue|do)|i won'?t (help|continue)|as an ai|language model|i'?m (sorry|not able),? but|not comfortable)\b/i;
   async function captiveLine(g, e, r, words) {
     const s = e.s, mood = s.hero ? r.mood : 'own', shelf = e.device === 'shelf', desk = roomsOf('torture').length > 0;
     const need = desk ? 'the detention room is over there, you know: that crane of yours could drop me in it' : 'you have not even got a detention room to question me in';
     const first = shelf && !e.told; if (shelf) e.told = true;
-    let fallback = first ? pick([`From a shelf? Between an umbrella and one glove? I am ${title(g)} of St Merrimoor's, and ${need}. Standards, villain!`, `Ha! You will get nothing out of ${title(g)} on a shelf. And ${need}!`]) : pick(LINES_T[mood] || LINES_T.defiant);
+    let fallback = first ? pick([`From a shelf? Between an umbrella and one glove? I am ${title(g)} of St Merrimoor's, and ${need}. Standards, villain!`, `Ha! You will get nothing out of ${title(g)} on a shelf. And ${need}!`]) : pick(shelf && LINES_SHELF[mood] || LINES_T[mood] || LINES_T.defiant);
     if (r.broke && e.secret) fallback = `All right! All right! ${e.secret.fact.replace(/^\w/, c => c.toUpperCase())}. Now please, no more ${shelf ? 'of that voice' : e.device === 'bard' ? 'lute' : e.device === 'wheel' ? 'spinning' : 'feathers'}.`;
     if (!brainUsable()) return { text: fallback, by: 'code' };
     const who = s.hero ? `${title(g)}, a ${s.kind === 'adventurer' ? 'young adventurer' : s.kind} from St Merrimoor's School for Heroes, captured by an apprentice villain` : `${g.id}, a ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} who works for an apprentice villain and has been put in detention as a punishment`;
@@ -1300,7 +1306,7 @@ export default function (api) {
   }
   async function turn(g, words = '') {
     const e = questioned(g); if (!e) return null;
-    const r = session(e.s, { device: e.device, words, scale: words ? .55 : 1 });
+    const r = session(e.s, { device: e.device, words, scale: words ? .75 : 1 });
     if (!e.s.hero) {
       R.adjust(g.id, -6, 'kept in detention');
       for (const o of creatures()) if (o.id !== g.id) { slapped.set(o.id, gm() + 60); }

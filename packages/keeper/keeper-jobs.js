@@ -160,7 +160,7 @@ export function createJobs(ctx) {
     if (e.target !== i) console.info('[keeper] over the interview box:', e.target?.id || e.target?.className || e.target?.tagName);
     setTimeout(() => { const j = card?.querySelector('input'); if (j && document.activeElement !== j) j.focus(); }, 0); }
   function keys(e) { if (!card || !onCard || e.ctrlKey || e.metaKey || e.altKey) return; const a = document.activeElement; if (card.contains(a) && a.tagName === 'INPUT' || a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-    const i = card.querySelector('input'); if (!i) return; if (e.key.length === 1 && !(e.key === ' ' && a?.tagName === 'BUTTON')) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); e.stopImmediatePropagation(); } else if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); e.stopImmediatePropagation(); send(); } }
+    const i = card.querySelector('input'); if (!i) return; if (e.key.length === 1 && !(e.key === ' ' && a?.tagName === 'BUTTON')) { i.focus(); i.value += e.key; i.setSelectionRange(i.value.length, i.value.length); e.preventDefault(); e.stopImmediatePropagation(); } else if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); e.stopImmediatePropagation(); send(); } }
   let holding = false;
   function hold() { onCard = false; if (holding) return; holding = true; addEventListener('pointerdown', held1, true); addEventListener('keydown', keys, true); }
   function letGo() { if (!holding) return; holding = false; removeEventListener('pointerdown', held1, true); removeEventListener('keydown', keys, true); }
