@@ -1699,8 +1699,8 @@ export default function (api) {
     const n = d.cells.length, done = d.cells.filter(c => c.st === 'done').length, who = at(d).filter(o => o !== g), me = at(d).includes(g), so = `${done} of ${n} done`, why = whyIdle(d);
     if (me || who.length) return `${[...(me ? ['I'] : []), ...who.map(o => title(o))].join(' and ')} ${me && !who.length ? 'am' : me || who.length > 1 ? 'are' : 'is'} at it, ${so}.`;
     if (why) return `Nobody is at it, because ${why}. ${so.replace(/^\w/, c => c.toUpperCase())}.`;
-    const far = board()?.claimOf(g?.id)?.d; if (g && hands().includes(g) && setTo(d, g)) return `Nobody was at it${far ? `: I was at ${nameOf(far)}` : ''}. I am going now, ${so}.`;
-    return `Nobody is at it just now, ${so}.`;
+    const idle = hands().filter(k => !board()?.claimOf(k.id)), k = (idle.includes(g) ? [g] : []).concat(idle.filter(o => o !== g)).find(o => setTo(d, o)); if (k) return `Nobody was at it. ${k === g ? 'I am' : `${title(k)} is`} going now, ${so}.`;
+    const far = board()?.claimOf(g?.id)?.d; return `Nobody is at it just now${far ? `: I am at ${nameOf(far)}` : ''}, ${so}.`;
   }
   const pace = new Map(), stalls = [];   // mark id -> { done, hits, near, t, n }
   function watchMarks() {
