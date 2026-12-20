@@ -53,7 +53,7 @@ const R = {
   hottest: /\b(?:what|which|how|where)\b.{0,50}\b(?:hot|hottest|hotter|heat|fire|warm)\b.{0,40}|\bhot enough\b/,
   helpme: /\bhelp (?:me|us|out|the village)\b|\bneed (?:you|your help|a hand|help)\b|\b(?:lend|give) (?:me|us) (?:a|your) (?:hand|back|arm)\b|\bjoin (?:us|me|in)\b|\bcome (?:with|along|and help)\b|\bmuck in\b|\bare you (?:with|in)\b|\bon (?:our|my) side\b|\ball hands\b|\bwill you help\b|\bcan you help\b/,
   stole: /\b(?:stole|stolen|steal|thief|thieving|robbed|took (?:it|the egg) from)\b/,
-  early: /\b(?:ask|call|gather|pack|herd|get|bring|round up|summon|fetch|tell|ring|have|start|begin|need)\b.{0,40}\b(?:everyone|everybody|every1|evry1|evry?one|them all|all of them|the (?:whole )?village|(?:every|all) souls?|folks?|people|lot|supper|dinner)\b.{0,50}\b(?:now|ahead of time|before time|sooner|early|earlier|together|at once|immediately|quickly|right away|rn|already|asap|supper|dinner|meal|eat)\b|\b(?:early|earlier) (?:supper|dinner|meal)\b|\b(?:supper|dinner) (?:now|early|at once|right away|this minute)\b/,
+  early: /\b(?:ask|call|gather|pack|herd|get|bring|round up|summon|fetch|tell|ring|have|start|begin|need)\b.{0,40}\b(?:everyone|everybody|every1|evry1|evry?one|them all|all of them|the (?:whole )?village|(?:every|all) souls?|folks?|people|lot|supper|dinner)\b.{0,50}\b(?:now|ahead of time|before time|sooner|early|earlier|together|at once|immediately|quickly|right away|rn|already|asap|supper|dinner|meal|eat)\b|\b(?:early|earlier) (?:supper|dinner|meal)\b|\b(?:ring|sound|bang)\b.{0,16}\b(?:meal|dinner|supper|food) ?(?:bell|gong|triangle)?\b|\b(?:get|gather|bring|call|want|need)\b.{0,12}\b(?:everyboy|every ?body|every ?one|whole (?:village|squad|town|lot)|all of (?:them|you))\b.{0,14}\b(?:to|at|in|into) (?:the |rusk's )?(?:inn|goose|tavern|table|rusk's)\b|\b(?:supper|dinner) (?:now|early|at once|right away|this minute)\b/,
   thanks: /^\s*(?:thank(?:s| you)|cheers|much obliged|bless you|well done|good (?:man|girl|work|job)|you're (?:kind|brave|wonderful))\b/,
   greet: /^\s*(?:good (?:evening|day|night)|hello|hi|hey|evening|greetings|how (?:are|do) you|nice to)\b/,
 };
@@ -132,7 +132,7 @@ export function read(text, { id = null } = {}) {
   if (out.asks.some(a => a.plan === 'hatch' && (a.job || a.who))) out.asks = out.asks.filter(a => !(a.plan === 'hatch' && !a.job && !a.who));
   if (out.stop) out.asks = out.asks.filter(a => a.plan !== 'fight');
   // subjects: only where no work was asked, or where they come first whatever else was said
-  const s = t; const topic = !out.asks.length && (name || id) === 'pike' && R.early.test(s) ? 'early' : R.stole.test(s) && (name || id) === 'farthing' ? 'stole' :
+  const s = t; const topic = !out.asks.length && R.early.test(s) && ((name || id) === 'pike' || /\b(?:supper|dinner|meal|eat|stew|food)\b/.test(s)) ? 'early' : R.stole.test(s) && (name || id) === 'farthing' ? 'stole' :
     R.touch.test(s) && !/\b(?:(?:don't|do not|never) (?:\w+ )?(?:touch|feel|put)|did|when|last|yesterday|recall|(?:since|after|once) you (?:laid|put|touched|felt|held)|what if i|your hands? (?:shak|trembl))\b/.test(s) && !(/\b(?:glove|mitt|feel)\b/.test(s) ? false : R.hands.test(s.replace(/\b(?:your|bare) hands?\b/g, ''))) ? 'touch'
     : R.whynot.test(s) && !(id === 'midge' && !first && out.asks.length) ? 'whynot' : R.remember.test(s) ? 'remember' : R.believe.test(s) ? 'believe' : R.lend.test(s) && !((name || id) === 'hodge' && /\b(?:let me|need me to|want me to|i'll|i can|i could)\b/.test(s) && /\b(?:so you|for you|for ya|so your?)\b/.test(s)) ? 'lend'
     : /\b(?:have you seen|seen)\b/.test(s) && other ? 'whereis' : (R.hands.test(s) && ((name || id) === 'hodge' || other === 'hodge' || !id) && !(id === 'rusk' && R.company.test(s)) || (name || id) === 'hodge' && !first && !out.asks.length && /\b(?:let me|want me to|permit me|allow me|i'll|i can|i could|why don't i|i've got|happy to)\b.{0,24}\b(?:help|assist|brace|hold|handle|anchor|lend|grab|carry|do the)\b/.test(s)) && (!out.asks.length || (name || id) === 'hodge' && !out.asks.some(a => a.job === 'forge') && /\b(?:i|me|i'll|i've)\b/.test(s)) ? (other && first && (name || id) !== 'hodge' ? 'about' : 'hands') : R.company.test(s) && ((name || id) === 'rusk' || !out.asks.some(a => a.job === 'sit')) ? 'company' : R.whoare.test(s) ? 'whoare'
@@ -308,6 +308,7 @@ export function respond(G, id, r) {
   if (r.topic === 'remember') return id === 'farthing' && !K.facts.farthing ? null : { line: lastNight(G, id), why: 'remember' };
   if (r.topic === 'believe' && T.BELIEVES[id]) return { line: T.BELIEVES[id][Math.min(2, L.belief[id])], why: 'believe' };
   if (r.topic === 'early') {
+    if (id !== 'pike') return { line: { hodge: 'Captain\'s got the triangle. They come for her. They wouldn\'t for me.', rusk: 'Supper\'s at eight, the goose won\'t be *told!* If the Captain rang, though, they\'d come.', midge: 'Mum can make them. She\'s got a triangle. She hits it.', farthing: 'I have never made anybody come to anything. Ask the Captain.' }[id], why: 'early' };
     if (L.belief.pike < 2 && !K.awake.pike) return { line: pick(['Supper\'s at eight. It has been at eight since before there was an eight. Give me a reason.', 'I don\'t ring for a porter. Tell me something before it happens, and I\'ll ring for you.'], n('early')), why: 'early' };
     if (L.spoke || L.min >= 19 * 60 + 40) return { line: 'They\'re as called as they\'ll ever be. Stand up and talk.', why: 'early' };
     if (!L.plan) { G.early(); return { line: 'Supper. *Now.* (She looks at the sun, which has not finished.) They won\'t like it. Good.', why: 'early' }; }
@@ -333,7 +334,7 @@ export function relayLine(G, from, to, a, ok) {
 }
 
 // ---------------------------------------------------------------- a model sorts what code could not place
-const KINDS = { hatch: 'hatch the egg, wake the baby, put the egg in the smith\'s fire', forge: 'light the smith\'s forge, make the fire very hot', bellows: 'pump the bellows, blow air on the fire', coal: 'fetch charcoal or anything to burn', sit: 'sit with the egg, sing to it, look after it', keep: 'keep the egg warm by the inn fire, give it back to the dragon', water: 'carry water, wet the roofs', fight: 'fight or shoot the dragon', touch: 'put a hand on the egg', hands: 'kind words or help for his shaking hands', company: 'promise to stay next to him so he is not alone', remember: 'about what happened last night', whynot: 'ask why not, or what would change their mind', help: 'ask for help without saying with what', stop: 'do not fight, stop the weapon', none: 'anything else: chat, a joke, a question, a remark' };
+const KINDS = { hatch: 'hatch the egg, wake the baby, put the egg in the smith\'s fire', forge: 'light the smith\'s forge, make the fire very hot', bellows: 'pump the bellows, blow air on the fire', coal: 'fetch charcoal or anything to burn', sit: 'sit with the egg, sing to it, look after it', keep: 'keep the egg warm by the inn fire, give it back to the dragon', water: 'carry water, wet the roofs', fight: 'fight or shoot the dragon', touch: 'put a hand on the egg', hands: 'kind words or help for his shaking hands', company: 'promise to stay next to him so he is not alone', remember: 'about what happened last night', whynot: 'ask why not, or what would change their mind', help: 'ask for help without saying with what', stop: 'do not fight, stop the weapon', early: 'call or gather everybody to supper now, before eight', none: 'anything else: chat, a joke, a question, a remark' };
 export function sortPrompt(text, id, { plan = null, lit = false } = {}) {
   return [{ role: 'system', content: 'You sort what a porter says to a villager. Answer with one JSON object only.' }, { role: 'user', content: `The villager is ${T.NAMES[id]}. ${plan ? `Tonight's plan: ${PLANS[plan].name}.` : 'There is no plan yet.'} The forge is ${lit ? 'burning' : 'cold'}.
 "want" is one of:
@@ -356,6 +357,7 @@ export function parseSort(answer, text) {
   const r = { asks: [], stop: k === 'stop', topic: null, about: null, name: null, all: false, q: false, by: 'model' }, b = String(text).toLowerCase().replace(FILLER, '');
   if (['hatch', 'keep', 'water', 'fight'].includes(k)) { if (TELL.test(b) && !ASK.test(b)) return null; r.asks.push({ who, plan: k, job: null }); }
   else if (['forge', 'bellows', 'coal', 'sit'].includes(k)) { if (TELL.test(b) && !ASK.test(b)) return null; r.asks.push({ who, plan: 'hatch', job: k }); }
+  else if (k === 'early' && PEOPLE.includes(o.who) && o.who !== 'pike') return null;
   else if (k !== 'stop') r.topic = k;
   return r;
 }
