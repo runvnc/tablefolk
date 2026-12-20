@@ -4,7 +4,7 @@
 //
 //   items(id, G)  -> [{ id, label, keywords, run() -> line }]   G: { L, K, player: { egg, crate }, aloneWith(id), learn(fact), ... }
 //   opening(id, G) -> the line a person greets you with
-import { EVENTS, HIDES, PLANS, hands, tell, vouch, hideFor, willJoin, knowsHatch, table, assign, JOBS_OF } from './dragon-core.js';
+import { EVENTS, HIDES, PLANS, hands, tell, vouch, hideFor, willJoin, knowsHatch, table, assign, JOBS_OF, unknown } from './dragon-core.js';
 
 const pick = (a, n = 0) => a[Math.abs(n) % a.length];
 export const NAMES = { pike: 'Captain Pike', hodge: 'Hodge', rusk: 'Rusk', farthing: 'Mr. Farthing', midge: 'Midge', dragon: 'The dragon' };
@@ -38,7 +38,7 @@ export const SHOWN = 5;
 export function items(id, G) {
   const { L, K } = G, list = [], b = L.belief[id] ?? 3, awake = K.awake[id];
   const add = (rank, iid, label, keywords, run) => list.push({ rank, id: iid, label, keywords, run });
-  const done = () => list.sort((x, y) => x.rank - y.rank).map(({ rank, ...i }) => i);
+  const done = () => list.filter(i => i.rank >= 20 || !unknown(K, i.label, L)).sort((x, y) => x.rank - y.rank).map(({ rank, ...i }) => i);   // (a choice does not tell you what nobody has)
 
   // ---- somebody on the plan, asked for another job of it: found by typed words only (rank 20: never on the menu)
   if (L.plan && L.crew[id]) for (const job of JOBS_OF[L.plan]) add(20, 'task_' + job, TASK[job], TASK_WORDS[job], () => { const r = assign(L, id, job); if (r.yes && r.why !== 'already') G.assigned?.(id, job); return taskLine(id, job, r); });
@@ -85,7 +85,7 @@ export function items(id, G) {
       return { pike: 'Say "Marrow". I asked the garrison there for a transfer. They wrote back. I haven\'t opened it. Nobody living knows that.', hodge: 'Say you know about the nails. They\'re Farthing\'s. I rough them up with a file. I haven\'t made one since spring.', rusk: 'The plate I put out. For the cat. (He looks at the door.) There\'s no cat. Say that, and I\'ll know.' }[id];
     });
     // ---- the plan, once there is one: one question for everybody, and the answer is theirs
-    if (L.plan && !L.crew[id]) add(1.5, 'join', JOIN[L.plan][id], ['help', 'join', 'come', 'need you', 'haul', 'rope', 'auntie', 'pull', 'bolt', 'bucket', 'water', 'forge', 'bellows', 'charcoal', 'coal', 'fire', 'plan'], () => {
+    if (L.plan && !L.crew[id]) add(1.5, 'join', unknown(K, JOIN[L.plan][id], L) ? 'We have a plan for tonight. Help us with it.' : JOIN[L.plan][id], ['help', 'join', 'come', 'need you', 'haul', 'rope', 'auntie', 'pull', 'bolt', 'bucket', 'water', 'forge', 'bellows', 'charcoal', 'coal', 'fire', 'plan'], () => {
       const r = willJoin(L, id, L.plan, { keep: K }); if (r.yes) { G.enlist(id); return YES[L.plan][id]; } return refuse(id, r.why);
     });
   }
@@ -126,7 +126,7 @@ export function items(id, G) {
       return done();
     }
     if (L.crate !== 'player' && L.crate !== 'open' && !L.whereKnown) add(1, 'where', 'Where did Mr. Farthing put my crate?', ['where', 'crate', 'chest', 'farthing', 'cheese', 'hid'], () => { const h = HIDES[hideFor(L.n)]; if (L.crate === 'player') return 'You\'re holding it. Is that a trick?'; G.learn('where'); L.whereKnown = true; G.reveal(); return `${h.where[0].toUpperCase() + h.where.slice(1)}, ${h.hint}. He put his *coat* round it. Who puts a coat round cheese?`; });
-    if (L.plan && !L.crew.midge) add(1.5, 'join', JOIN[L.plan].midge, ['help', 'job', 'join', 'come', 'hold', 'iron', 'fill', 'bucket', 'sit', 'egg'], () => { G.enlist('midge'); return YES[L.plan].midge; });
+    if (L.plan && !L.crew.midge) add(1.5, 'join', unknown(K, JOIN[L.plan].midge, L) ? 'We have a plan for tonight. Help us with it.' : JOIN[L.plan].midge, ['help', 'job', 'join', 'come', 'hold', 'iron', 'fill', 'bucket', 'sit', 'egg'], () => { G.enlist('midge'); return YES[L.plan].midge; });
     else if (!L.plan && !L.jobs.midge.count) add(3, 'count', 'At midnight, I need somebody in the watch house to count heads.', ['count', 'heads', 'watch house', 'job', 'safe'], () => { G.assign('midge', 'count'); return 'Out loud or in writing? ...Both. I\'ll do both. Nobody leaves until it adds up.'; });
     if (!K.facts.hands) add(2, 'hodge', "What's the matter with Hodge?", ['hodge', 'matter', 'smith', 'wrong'], () => { G.learn('hands'); return 'His hands shake. That\'s not a secret, that\'s just something he\'s embarrassed about. Don\'t say it in front of people.'; });
     if (K.awake.midge && !L.askedCry) add(1, 'cry', K.facts.kill ? 'What did you hear, when he died?' : 'What is humming?', ['hear', 'cry', 'cried', 'died', 'killed', 'humming'], () => { L.askedCry = true; G.learn('egg'); G.learn('touch'); return (K.facts.kill ? 'You killed him and it *cried*. ' : '') + 'It\'s in your crate. It\'s an egg. I put my hand on it to make it stop, and now I\'ve got a yesterday.'; });
@@ -203,12 +203,34 @@ const SUPPER_YES = {
   hatch: { pike: 'No bell and no swords. I must be mad. Rusk, put that down. We\'re going to the smithy.', rusk: 'Bellows! I can do bellows. I\'ve got the arms. It\'s only bread!', hodge: '(He stands up. His hands are shaking and he lets everyone see.) White till midnight. Right.', midge: '(Under the table.) I\'ll talk to it. I\'m good at that.' },
 };
 
+// What you can stand up and say at supper. Nothing in it that has not been found out; typed words can still find them all (all)
+export const speeches = (K, all = false) => [['hatch', all || knowsHatch(K), 'We hatch the egg, in Hodge\'s forge.', ['hatch', 'forge', 'furnace', 'smithy', 'white hot', 'wake it', 'wake the baby']], ['keep', all || !!K.facts.egg && !K.facts.forge, 'We keep the egg warm by this fire, and give it to him.', ['keep it warm', 'by the fire', 'by this fire', 'this fire', 'give it back', 'give it to him', 'give him', 'egg back', 'hand it over', 'return it', 'wants his egg', 'let him have']], ['fight', true, K.facts.slate ? 'We fight him. Auntie on the green, and a bolt.' : 'We fight him, with whatever there is.', ['fight', 'kill', 'shoot', 'auntie', 'weapon', 'bolt', 'attack', 'siege']], ['water', true, 'We soak every house, so nothing burns.', ['water', 'soak', 'bucket', 'buckets', 'wet', 'drench', 'roofs']]]
+  .filter(x => x[1] && (all || !unknown(K, x[2]))).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
+
+// What each says of the crate (nobody has looked in it, and no model may say what is there: QA 2026-12-19, "stale crackers"),
+// and of the name in the grace (one story about it, whoever is asked)
+export const CRATE = {
+  pike: ['It\'s got CHEESE on it. I\'ve never known a man go white over cheese.', 'It isn\'t my crate and it isn\'t yours. It\'s nailed shut. Hodge has tongs, if somebody were to ask him.'],
+  hodge: ['Nailed shut. My nails, and all. Tongs would have it open.', 'I don\'t look in boxes. (He looks at the box.) Is it meant to be warm?'],
+  rusk: ['Cheese! It says so! ...It isn\'t one of *my* cheeses. Mine don\'t hum.', 'I\'ve not looked! I put my ear on it once. I shan\'t do that again.'],
+  midge: ['It says CHEESE. Cheese doesn\'t get *goosebumps*. It\'s nailed shut, or I\'d have looked.', 'He puts his coat round it. And he walks up and down and looks at it. You need tongs. Hodge has got tongs.'],
+  farthing: ['It is a very *private* cheese.', 'Dear friend, what is in any of us? (He has put himself between you and it.) Cheese, for the most part.', 'It keeps best if it is not asked about. So do I.'] };
+export const MARIGOLD = {
+  pike: 'That\'s out of Rusk\'s family grace. Some cow of his grandfather\'s. Ask him.', hodge: 'Rusk\'s grandfather\'s cow. Before my time.',
+  rusk: 'Marigold? She was a cow, I think! She\'s in the family grace. "One for the table and one for the door, and one for Marigold, up on the moor."',
+  midge: 'She\'s in Rusk\'s rhyme. He says she\'s a cow. Nobody puts out supper for a *cow*.', farthing: 'It is in our host\'s grace, I believe. A cow. One assumes a cow.' };
+// a cold forge, and people standing about in it
+export const COLD = [['rusk', 'I\'ve been pumping for an hour! It\'s the best-aired cold forge in the county!'], ['midge', 'What if we all blow on it at once? ...I\'m only asking.'], ['pike', 'Charcoal. Bellows. Four grown people. (She looks at Hodge. Hodge looks at a nail.)'], ['hodge', 'Stop *looking* at me.'],
+  ['rusk', 'We could sing it warm! ...No. No, we couldn\'t.'], ['midge', 'He wants to. He keeps picking the flint up and putting it down.'], ['pike', 'I\'ve stood in quieter rooms. They were empty.'], ['hodge', 'It isn\'t the charcoal. (Nobody had said it was the charcoal.)']];
+// after it is all over, to whoever still talks to them
+export const FRIDAY = { pike: ['It\'s Friday. I\'ve looked at it from both sides.', 'I\'ll write that down. Under "Friday".'], hodge: ['They shake. (He looks at them.) Let them. I\'ve a forge to light.', 'Aye. It\'s a good morning. Don\'t tell anybody I said.'], rusk: ['There\'s *breakfast!* There has never been breakfast before!', 'Sit, sit! It\'s a whole new goose!'], midge: ['I\'ve got it a list of names. It sneezed at "Steve".', 'You\'re *not* late. I checked.'], farthing: ['The duchess\'s man comes at noon. I find I am almost looking forward to it.', 'Tomorrow. And it simply *arrived*.'] };
+
 // What each says when somebody talks nonsense at them and there is no model to answer it
 export const SHRUG = {
   pike: ['Say that again, shorter.', 'Is that a thing I can check?', 'I\'ve had eleven years of evenings. None of them started like that.', 'Put it in the log. There\'s room. There\'s always room.', 'Hm. The dog agrees with you. I\'m still thinking about it.'],
   hodge: ['Hm.', 'If you say so.', 'I make nails. Ask me about nails.', 'Is that a question, or are you just standing there?', 'My father used to say things like that. Nobody knew what he meant either.'],
   rusk: ['Is that so! Goose?', 'You should tell that to the Captain. She keeps a log.', 'I had a lodger who talked like that. He left without his boots!', 'Well I never! I haven\'t, though. I never have.', 'Say it again at supper, they\'ll love it!'],
-  farthing: ['Quite. Quite.', 'How very vivid.', 'You must tell me that again, when I am not listening so hard to the road.', 'In my trade one learns to nod. (He nods.)'],
+  farthing: ['Quite. Quite.', 'How very vivid.', 'You must tell me that again, when I am not listening so hard to the road.', 'In my trade one learns to nod. (He nods.)', 'Forgive me, I was counting the windows.', 'I had an aunt who said so. She was asked to leave Antwold.', 'You have a trustworthy face. I should have it seen to.'],
   midge: ["That's not an answer to anything.", 'I\'m writing that down.', 'Do you say that to *everyone?*', 'The dog thinks so too.', 'I know a better one than that. It\'s got a toad in it.'],
 };
 // for a model's small talk: what each of them knows of the village, and how they sound (three lines they might have said)
@@ -242,7 +264,7 @@ export const FACTS = {
   searching: 'He is not raiding. He looks in at the windows. He is looking for something.', goal: 'At midnight a dragon comes and the village burns. Then it is six o\'clock again.',
   farthingOdd: 'Mr. Farthing went white when I asked about yesterday.', farthing: 'Mr. Farthing remembers too.', crateOdd: 'Whatever was in my crate, it was not cheese.', egg: 'There is an egg in the crate. I carried it here on my back.',
   grace: 'Rusk\'s family grace: "One for the table and one for the door, and one for Marigold, up on the moor." He thinks she was a cow.',
-  touch: 'Whoever has laid a bare hand on the egg remembers.', name: 'The dragon has a name: Marigold. He comes if you say it nicely.', warm: 'The egg is cold. A good fire would keep it.', forge: 'A kitchen fire only keeps an egg. It takes a smith\'s fire, white hot for two hours, to hatch one.', hodgeKey: 'Hodge will light the forge, if somebody is kind about his hands, alone.', bell: 'Captain Pike rings the bell when she sees him, unless she has been asked not to. The egg is afraid of it.', kill: 'Killing him does not end it.', coldGift: 'I gave it back cold. It did not end.',
+  touch: 'Whoever has laid a bare hand on the egg remembers.', name: 'The dragon has a name: Marigold. He comes if you say it nicely.', warm: 'The egg is cold. A good fire would keep it.', forge: 'A kitchen fire only keeps an egg. It takes a smith\'s fire, white hot for two hours, to hatch one.', hodgeKey: 'Hodge will light the forge, if somebody is kind about his hands, alone.', bell: 'Captain Pike rings the bell when she sees him, unless she has been asked not to. The egg is afraid of it.', kill: 'Killing him does not end it.', saved: 'We saved the houses, and it was six o\'clock again all the same. It was never about the houses.', coldGift: 'I gave it back cold. It did not end.',
   hands: 'Hodge\'s hands shake. Say so only when nobody else can hear, and offer him somebody else\'s.', supper: 'Somebody used to leave a cold supper out, for the door.', osbert: 'Sir Osbert slew the Worm three times. It was the same evening.', where: 'Midge sees where Farthing puts the crate.',
   secret_pike: 'Pike: "Marrow wrote back." (Works every time.)', secret_hodge: 'Hodge: "The nails are Farthing\'s." (Works every time.)', secret_rusk: 'Rusk: "There\'s no cat." (Works every time.)', slate: 'The thing under the washing is Auntie, a siege engine: ropes, a bolt, and Pike to aim.', pikeLeaves: 'Pike leaves her post at midnight if she does not know where Midge is.', straight: 'Hodge\'s bolts fly straight only when somebody holds the iron.',
 };

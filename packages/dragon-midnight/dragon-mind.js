@@ -72,7 +72,8 @@ const BYTRADE = [[/\b(?:the |that |our )?(?:\w+ )?(?:(?:inn|tavern|bar|pub) ?(?:
 // Everything the sentence asks for -> { asks: [{ who, plan, job }], stop, topic, about, name, all, q }
 //   who: the person a clause gives the work to (null: whoever is spoken to)
 export function read(text, { id = null } = {}) {
-  let t0 = tidy(text); for (const [re, n] of BYTRADE) if (n !== id) t0 = t0.replace(re, n); const t = ' ' + t0 + ' ', name = calledBy(t0), all = toAll(t), out = { asks: [], stop: false, topic: null, about: null, name, all, q: false };
+  let t0 = tidy(text); if (!/\?\s*$/.test(t0)) t0 = t0.replace(/^((?:(?:captain|pike|hodge|rusk|midge|farthing|mr)\b[\s,.!]*)*)(?:when|once|after|as soon as) (?:you|it|he|that|this|the)\b[^,:.?!]{2,60}[,:]\s*(?=\S+ \S)/, '$1');   // "once you have seen it is true: ..." is when, not what
+  for (const [re, n] of BYTRADE) if (n !== id) t0 = t0.replace(re, n); const t = ' ' + t0 + ' ', name = calledBy(t0), all = toAll(t), out = { asks: [], stop: false, topic: null, about: null, name, all, q: false };
   let who = name && name !== id ? name : null; const whole = t.trim();
   const sentences = whole.split(/(?<=[.!;?])\s+/), CLAUSE = /[.!;?]+(?=\s|$)|,|\bthen\b|\bwhile\b|\band\b(?=\s+(?:hodge|rusk|midge|pike|the captain|captain|mr|farthing|you|i'll|i will|we|let|get|light|pump|fetch|keep|make|bring|carry|heat))|\bso (?:that )?(?=we|i|it|he)/, parts = [], fresh = new Set(); for (const one of sentences) { const cl = one.split(CLAUSE).map(s => s.trim()).filter(Boolean); if (cl.length && parts.length) fresh.add(parts.length); parts.push(...cl); }
   const bare = whole.replace(name ? new RegExp(`^(?:${FILLER.source.slice(1)})?${NAME[name]}\\b[\\s,:!.-]*`) : /^$/, '').replace(FILLER, '');
@@ -157,13 +158,15 @@ const others = L => ['pike', 'hodge', 'rusk'].filter(p => L.crew[p]).length;
 // would they, asked to their face? As at supper, once the Captain (or two others) are already doing it
 export const willing = (G, id, plan) => { const { L, K } = G; if (L.pledge?.[id] === plan) return { yes: true, why: 'yes' }; const led = L.crew.pike || others(L) > 1 || id === 'rusk' && L.belief.pike >= 2; return willJoin(L, id, plan, { supper: !!led, keep: K }); };
 
+export const EGGSAID = /\b(?:eggs?|hatch\w*|hatchling)\b/i;
 // Asked for a plan, or for a job of one. -> what they say; everything it says they do, it has just given them
 export function ask(G, id, { plan, job = null }) {
   const { L, K } = G, n = G.count('ask_' + id + '_' + (job || plan)); (L.asked ||= {})[id] = plan || job; if (plan === 'warm') plan = L.plan === 'hatch' || K.facts.forge ? 'hatch' : 'keep';
   if (!plan) plan = Object.keys(JOBS_OF).find(p => p === L.plan && JOBS_OF[p].includes(job)) || (job === 'hands' ? (L.plan === 'hatch' ? 'hatch' : 'fight') : null);
   if (job === 'count') { if (id !== 'midge') return pick(['Midge is the one who counts. She counts everything.', 'Ask Midge. She\'s been waiting all her life for somebody to ask.'], n); G.assign('midge', 'count'); return 'Out loud or in writing? ...Both. I\'ll do both. Nobody leaves until it adds up.'; }
   if (job === 'hands' && plan === 'hatch') { if (id !== 'midge') return 'Midge has the steadiest hands in the village. Ask her.'; job = 'sit'; }
-  if (plan === 'hatch') G.learn('forge'); if (plan === 'hatch' || plan === 'keep') G.learn('egg');
+  // you said "egg" yourself, or you already knew: a plan that code read out of other words tells you nothing (QA 2026-12-19)
+  if (plan === 'hatch' || plan === 'keep') { if (EGGSAID.test(G.saying || '')) G.learn('egg'); if (plan === 'hatch' && K.facts.egg) G.learn('forge'); }
   if (!plan) return pick(UNCLEAR[id], n);
   // somebody who cannot do that one: says so, and offers the one they can
   const able = !job || CAN[job]?.includes(id), w = willing(G, id, plan);
@@ -216,7 +219,7 @@ export function whyNot(G, id) {
 }
 
 // ---------------------------------------------------------------- the evening before, as it really was (K.last, kept at midnight)
-export const keepLast = (L, v) => ({ n: L.n, end: v.end, plan: L.plan, crew: Object.keys(L.crew || {}), egg: L.egg.where, warm: +(L.given?.warm ?? L.egg.warm).toFixed(2), forge: !!L.given?.forge, bell: !!L.bellRang, coal: (L.forge.lostCoal || 0) > 12, air: (L.forge.lostAir || 0) > 12, ran: !!L.ruskHid, sang: !!L.sung, hands: !!L.asks?.hands, asked: L.asked || {}, touched: Object.keys(L.touched || {}), burned: L.burned.length, buckets: L.plan === 'water' });
+export const keepLast = (L, v) => ({ n: L.n, end: v.end, plan: L.plan, crew: Object.keys(L.crew || {}), egg: L.egg.where, warm: +(L.given?.warm ?? L.egg.warm).toFixed(2), forge: !!L.given?.forge, bell: !!L.bellRang, coal: (L.forge.lostCoal || 0) > 12, air: (L.forge.lostAir || 0) > 12 && (L.forge.aired || 0) < (L.forge.lostAir || 0), ran: !!L.ruskHid, sang: !!L.sung, hands: !!L.asks?.hands, asked: L.asked || {}, touched: Object.keys(L.touched || {}), burned: L.burned.length, buckets: L.plan === 'water' });
 export function lastNight(G, id) {
   const { K } = G, l = K.last, n = G.count('last_' + id); if (!K.awake[id]) return pick(NOT_AWAKE[id], n); if (!l || l.n !== K.n - 1) return T.REMEMBERS[id];
   const pct = Math.round(l.warm * 100), was = (l.touched || []).includes(id), kind = l.forge && pct >= 60 ? 'near' : l.forge ? 'forge' : l.end === 'asleep' ? 'keep' : l.end === 'cold' ? 'cold' : l.end === 'killed' ? 'killed' : l.end === 'stood' ? 'stood' : 'burned';
@@ -286,10 +289,38 @@ const GOOSE = ['Would he? He\'d *eat* it! (He laughs, and then he doesn\'t.) It 
 // the same thing asked twice is answered twice, and not in the same breath
 export const TOLD = { pike: ['I\'ve said.', 'Same answer.', 'Ask me something new.'], hodge: ['Told you.', 'It\'s not changed.', 'Third time of asking.'], rusk: ['Like I said!', 'I\'ll say it again, I don\'t mind!', 'Still the same, I\'m afraid!'], farthing: ['As I say.', 'I can only repeat myself, dear friend.', 'Once more, then.'], midge: ['I *said*.', 'You asked me that already.', 'It\'s the same as before.'] };
 
+const FASTER = /\b(?:pump|blow|bellows|rusk|puff|air|go|work|push)\w*\b.{0,24}\b(?:faster|harder|quicker|more quickly|speed up)\b|\b(?:faster|harder|quicker)\b.{0,16}\b(?:bellows|pump|rusk|air|captain|pike)\w*\b|^\W*(?:faster|harder)\W*$/;
+const PUFF = { rusk: ['Faster! Right! (He goes the colour of ham.) I can do this until... I can do this for a *bit!*', 'This *is* faster! There isn\'t any more of me! Come and take the other side!'], pike: ['Faster. (She takes her cloak off.) Say when.', 'That\'s as fast as a captain goes. Take the other side.'] };
+const SHOUTS = { hodge: who => `${who}! *Faster!* It wants to be white, not sorry for itself!`, midge: who => `${who}! You have to go *faster!* ...It worked. I\'ve got the voice.`, pike: who => `You heard the porter, ${who}. Double time.`, rusk: who => `Faster, ${who}!`, farthing: who => `A little more briskly, ${who}, if one might.` };
+const CRATEQ = /\b(?:crate|box|cheese|parcel)\b.*(?:\?|\binside\b)|\b(?:what|whats|what's)\b.{0,30}\b(?:crate|box|parcel|carrying)\b/;
+const MIDGE_AT = [['count', /\bwatch ?house\b|\bcount\w*\b/, 'In the watch house'], ['fill', /\b(?:at|by) the well\b|\bbuckets?\b/, 'At the well'], ['sit', /\b(?:forge|smithy|hodge|hodge's|bellows|egg)\b/, 'At the forge'], ['mind', /\b(?:goose|inn|hearth|under the table|fire)\b/, 'In the Goose'], ['me', /\b(?:with|beside|by|next to) me\b/, 'With you']];
+// the same words as a choice that stands there, or nearly: that is the choice, whatever else they could mean
+const plainOf = s => tidy(String(s).replace(/\([^)]*\)/g, ' ')).replace(/'/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(), NO = /\b(?:not|no|never|dont|wont|cant|isnt|nobody|without)\b/g;
+export function offered(items, text) {
+  const t = plainOf(text), CALLS = /^(?:hodge|rusk|midge|pike|captain|farthing|mr|please|hey|oh|so|and|well|but)$/, core = s => s.split(' ').filter(w => !CALLS.test(w)), b = core(t), bare = b.join(' '); let best = null;
+  for (const i of items) { if (i.id === 'bye' || /^task_/.test(i.id)) continue; const l = plainOf(i.label); if (!l) continue; if (l === t || bare && core(l).join(' ') === bare) return i;
+    const a = l.split(' '), A = new Set(a), hit = a.filter(w => b.includes(w) || t.split(' ').includes(w)).length / a.length, back = b.filter(w => A.has(w)).length / (b.length || 1), whole = a.length > 2 && ` ${t} `.includes(` ${l} `);
+    if ((l.match(NO) || []).length !== (t.match(NO) || []).length && !whole) continue;
+    const s = whole && b.length - a.length <= 6 ? 1 + a.length / 100 : a.length > 2 && hit >= .75 && back >= .75 ? hit * back : 0; if (s && s > (best?.s || 0)) best = { i, s }; }
+  return best?.i || null;
+}
+
 const PLACE_OF = { pike: 'Pike', hodge: 'Hodge', rusk: 'Rusk', farthing: 'Farthing', midge: 'Midge' };
 // One sentence to one person. -> { line, why } or null when there is nothing here code knows (then: the menu's subjects, the model)
 export function respond(G, id, r) {
-  const { L, K } = G, n = k => G.count(k + '_' + id), work = r.asks;
+  const { L, K } = G, n = k => G.count(k + '_' + id), work = r.asks; G.saying = r.text || '';
+  const low = ' ' + tidy(r.text || '') + ' ';
+  // "pump faster!": they do, for as long as they can
+  if (FASTER.test(low) && !/\bwhy\b/.test(low)) { const on = ['rusk', 'pike'].find(p => L.jobs[p].bellows); if (on && L.forge.lit) {
+    const told = on !== id && L.plan === 'hatch' ? G.relayed?.(on, PUFF[on][0]) : null, fresh = !(L.pushedAt > L.min - 70); if (fresh) { L.pushedAt = L.min; L.pushed = L.min + 35; }
+    return { line: on === id ? PUFF[on][fresh ? 0 : 1] : fresh ? SHOUTS[id]?.(T.NAMES[on]) || 'Faster, he says!' : 'They\'re going as hard as they can. It wants a second pair of arms. You\'ve got two.', why: 'faster' + (told ? ' told' : '') }; } }
+  // where Midge will be, in whatever words: a place is an answer
+  if (id === 'pike' && L.belief.pike >= 1 && !L.pikeKnows && /\bmidge\b|\byour daughter\b|\bshe(?:'ll| will| is|'s)\b/.test(low) && /\b(?:midge|daughter)\b/.test(low) && !/\b(?:where|ask|tell|said|says|saw)\b/.test(low)) { const at = MIDGE_AT.find(x => x[1].test(low)); if (at) {
+    L.pikeKnows = true; L.pikeLooks = 0; const job = at[0] === 'sit' && L.plan === 'fight' ? 'hands' : at[0], J = L.jobs.midge; if (!Object.values(J).some(Boolean) && (job === 'count' || L.plan && JOBS_OF[L.plan].includes(job))) { if (L.plan) G.enlist('midge'); G.assign('midge', job); } (L.midgeAt ||= {}).job = job;
+    const line = `"${at[2]}." (She says it over, as if she were putting it in a pocket.) That's a *place*. All right. That would keep her there.`; return { line: work.length ? line + ' ' + respondWork(G, id, work) : line, why: 'midge' }; } }
+  if (id === 'farthing' && /\beggs?\b/.test(low) && /\b(?:where|how|who|why|from|get it|whose)\b/.test(low) && !work.length) { G.learn('crateOdd'); r = { ...r, topic: 'stole' }; }
+  else if (CRATEQ.test(low) && !work.some(a => a.job) && !L.eggTouched && L.egg.where === 'crate') { if (id === 'farthing') G.learn('crateOdd'); return { line: pick(T.CRATE[id], n('crate')), why: 'crate' }; }
+  if (/\bmarigold\b/.test(low) && !work.length && T.MARIGOLD[id] && !(id === 'rusk' && K.facts.grace && K.facts.supper && !K.facts.name)) { if (id === 'rusk') G.learn('grace'); return { line: K.facts.name ? { rusk: 'I keep saying *she*. Grandfather said *he*. It makes you think. I try not to.' }[id] || T.MARIGOLD[id] : T.MARIGOLD[id], why: 'marigold' }; }
   if (r.topic === 'whynot') return { line: whyNot(G, id), why: 'whynot' };
   if (r.topic === 'goose' && id === 'rusk') return L.key.rusk || L.crew.rusk ? null : { line: pick(GOOSE, n('goose')), why: 'goose' };
   if (r.topic === 'company' && id === 'rusk' && !L.key.rusk) { L.key.rusk = true; L.ruskHid = false; const then = work.find(a => !a.who); if (then) { const line = ask(G, id, then); return { line: 'With *you?* All night? Oh, well, then! ' + line, why: 'company' }; } return { line: 'Will you? All of it? (He takes his apron off. He puts it on again.) It\'s not cowardice, it\'s *stock-taking*. But with two of us it would just be... standing. I can stand.', why: 'company' }; }
@@ -302,10 +333,13 @@ export function respond(G, id, r) {
   if (r.topic === 'touch' && id !== 'dragon') return G.player.egg ? (L.touched?.[id] ? { line: { pike: 'I have. I can still feel it.', hodge: '(He puts his hand on it again. The hand stops.) ...Aye.', rusk: 'Again? Can I? (He can.)', midge: 'I *have*. It knows me now.', farthing: 'Once was enough.' }[id], why: 'touched' } : id === 'farthing' ? { line: 'I have touched it once already, dear friend. With my bare hand. (He puts his gloves back on.) That is rather the trouble.', why: 'touch' } : { line: G.touch(id), why: 'touch' }) : work.length ? null : { line: { pike: 'Touch what? You\'re not holding anything.', hodge: 'Touch what? Bring it here, then.', rusk: 'Touch what? Is it hot?', midge: 'I would! You have to *bring* it.', farthing: 'I\'d rather not. And you haven\'t got it.' }[id], why: 'no egg' };
   // two people in one sentence: the one spoken to passes it on
   if (work.length) {
+    return { line: respondWork(G, id, work), why: 'work' };
+  }
+  function respondWork(G, id, work) {
     const mine = work.filter(a => !a.who || a.who === id), theirs = work.filter(a => a.who && a.who !== id), lines = [];
     let first = mine.find(a => a.job) || mine[0]; if (first) lines.push(ask(G, id, first)); for (const a of mine.filter(a => a !== first && a.job && L.crew[id] && CAN[a.job]?.includes(id) && L.plan === a.plan)) ask(G, id, a);
     for (const a of theirs) { const done = G.relay(id, a.who, a); if (done) lines.push(done); }
-    return { line: lines.join(' '), why: 'work' };
+    return lines.join(' ');
   }
   if (r.stop && (L.plan === 'fight' || /fight|shoot|weapon|bell/.test(r.text || ''))) { if (L.plan === 'fight') { G.unplan(); return { line: { pike: 'Not fighting, then. (She wipes the slate with her sleeve.) What instead? He\'ll be here at midnight either way.', hodge: '(He puts the hammer down at once.) Good. What are we making, then?', rusk: 'Oh, thank goodness. What do we do instead?', midge: 'Good. I didn\'t like it. What\'s the new one?', farthing: 'I do so agree.' }[id], why: 'stop' }; } return { line: { pike: 'I\'m not fighting anybody. I\'ve got one sword and a dog. What do you want *instead?*', hodge: 'I never said I would.', rusk: 'Fight! Me!', midge: 'I only bite.', farthing: 'Perish the thought.' }[id], why: 'stop' }; }
   if (r.topic === 'remember') return id === 'farthing' && !K.facts.farthing ? null : { line: lastNight(G, id), why: 'remember' };
