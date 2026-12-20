@@ -571,7 +571,7 @@ export default function (api) {
     const n2 = L.n > 1, hands2 = L.bucket || L.sack || carry, h = nearHouse(p);
     if (supperTime() && !L.spoke && L.min >= C.SUPPER - 2 && taproom(p)) add('Stand up and speak to everyone', p, 9, openSupper, 3);   // (before whoever sits beside you; the book with pages left and the hearth, with the egg in your arms, come before it)
     if (L.bucket) { if (h) add(L.fire?.[h] > 0 ? `Throw it on the fire` : `Throw it on ${C.BUILDINGS[h].name}${(L.wet[h] || 0) >= C.SOAKED ? ' (soaked already)' : ''}`, p, 9, () => { L.bucket = false; if (!L.plan && !(L.fire?.[h] > 0) && !L.thrown) { L.thrown = true; C.setPlan(L, 'water'); L.slate = true; K.lastPlan = 'water'; note('plan', 'water alone'); } wetHouse(h, C.THROW.you, playerPos()); }, 7); }
-    else if (n2 && !hands2) add('Fill a bucket', { x: -6, z: 7 }, 3.5, () => { L.bucket = true; things.sound.dip(playerPos()); if (!L.saidBucket) { L.saidBucket = true; ui.toast('Throw it on a house: the Goose, the smithy or the watch house. Wet straw does not burn.'); } }, L.plan === 'water' ? 2 : 0);
+    else if (n2 && !hands2) add('Fill a bucket', { x: -6, z: 7 }, 3.5, () => { L.bucket = true; things.sound.dip(playerPos()); if (!L.saidBucket) { L.saidBucket = true; ui.toast('Throw it on a house: the Goose, the smithy or the watch house. Wet straw does not burn.'); } }, L.plan === 'water' ? (dist(p, { x: -6, z: 7 }) < 2.4 ? 3.4 : 2) : 0);
     if (L.cow && byId('bishop') && at('bishop', L.cow, 3)) add('Move Bishop along', posOf(byId('bishop')), 2.6, () => { L.cow = null; things.sound.moo(); ui.caption('You lean on the cow. After some thought, the cow moves.', 3500); }, 4);
     if (L.stuck) add(`Put your shoulder to the wheel${L.stuck < 3 ? ' again' : ''}`, a, 3.2, () => { L.stuck--; things.creak(true); if (!L.stuck) { ui.caption('She comes out of the rut all at once.', 3000); say('rusk', 'She\'s up! She\'s rolling!'); } }, 5);
     if (L.egg.where === 'farthing' && byId('farthing') && !byId('farthing')._gone) add('Stop Mr. Farthing', posOf(byId('farthing')), 3.2, () => { L.egg.where = 'player'; L.thief = 'caught'; stop(byId('farthing')); say('farthing', '...I wasn\'t going to sell it. I was going to keep *walking* with it. (He gives it to you, with both hands.)'); ui.toast('You are carrying the egg.'); }, 6);
@@ -636,7 +636,7 @@ export default function (api) {
     if (box) return;
     if (k === 'tab') { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the engine's adventurer sheet (health, gold, attack) is another kind of game
     if (!/^[a-z]$/.test(k) || WALK.test(k)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;   // and so are its other letters (camera, window view, attack, map)
-    if (k === 'e') { if (pumping) act(); else later(act, hand.alone(now) ? 150 : 400); }
+    if (k === 'e') { const said = lastNear?.label; if (pumping) act(); else later(() => act(said), hand.alone(now) ? 150 : 400); }
     else if (k === 't') { if (warp > 1) { toggleWait(false); hand.clear(); } else holdT(true); }
     else if (k === 'j') later(() => ui.notebook(K, L, T.FACTS, C), 260);
     else if (k === 'v') later(() => W.tablefolk.setCameraView(api.state.firstPerson ? 'follow' : 'first'), 420);
@@ -652,8 +652,9 @@ export default function (api) {
   let toldT = -1e9; const onDown = e => { const k = (e.key || '').toLowerCase(); if (!e.repeat) downAt[k] = performance.now(); };
   W.tablefolkOwnLetters = true;   // (app/sentence-keys.js leaves the letters to onKey)
   W.addEventListener('keydown', onDown, true); W.addEventListener('keydown', onKey, true); W.addEventListener('keyup', onUp, true);
-  function act() { const a = actions()[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (Hold T: time passes.)'); }
-  ui.onPrompt = act;
+  // said: what stood on the screen when the key went down. Somebody who walks by in the moment after does not take its place
+  function act(said) { const l = actions(), a = typeof said === 'string' && l.find(x => x.label === said) || l[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (Hold T: time passes.)'); }
+  ui.onPrompt = () => act();
 
   // ---------------------------------------------------------------- midnight
   // The camera at midnight: behind you, looking at him. Dragging it yourself wins for six seconds.
