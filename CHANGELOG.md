@@ -6,6 +6,13 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice: **the rival who learns** (`packages/keeper/keeper-rival.js`, `rival-core.js`, `design/apprentice-rival.md`). Hester Crabbe, a prefect
+  with a notebook, leads every visit of the term, gets away when she is beaten, and comes back with a plan made from what she saw: umbrellas for
+  your buckets, planks for your traps, the back door that nobody guarded. A letter comes before her (it may lie), kobolds gossip (they do not), and you can
+  write back. What you let her see, or tell her, need not be true; she finds out in front of everybody. With a brain that acts
+  (`tablefolkAgency.acting()` strong) the model plans; with Gemma E2B code picks the counters.
+- `tools/cloud-gpu/play-box.sh`: `tunnel` fails when its port is another box's, or when it did not come up; `mine` asks whose the port is.
+
 - Apprentice of Malice, after a third first-time player:
   - **A kobold never sounds like a yes unless there is a mark** (`keeper-ask.js`). A line that may be an order and was not understood gets
     that for an answer, and the likeliest work as one click. "What are you waiting for?" and "how is the library coming along?" are

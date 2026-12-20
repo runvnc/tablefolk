@@ -3,7 +3,7 @@
 // tablefolkAgency.acting() is 'strong', else by code, with the model only wording her lines), checked, and carried out here:
 // the way in, planks, umbrellas, a packed lunch, a nurse, the target, the weakness. Every thing that happens has its line, and
 // the line is said when it happened. Nothing waits for the model: calls are of the kind 'rival', called off when the player types.
-//   createRival(game) -> { lead(spec, visit), begun(), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
+//   createRival(game) -> { lead(spec, visit), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
 //     heard(hero, text), mail(), open(), where(), out(), data(), load(x), clear(), dispose(), state }
 import { HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
 const W = window, RETURNS = 3;   // (beaten on her third return, she can be caught)
@@ -43,7 +43,7 @@ export function createRival(G) {
   }
   function voice() {
     if (!queue.length || performance.now() < sayAt) return; const q = queue.shift(), g = her() || live?.heroes?.()[0]; if (!g) { queue.length = 0; return; }
-    sayAt = performance.now() + 3200; try { api.say(g, q.text, true); } catch {} talk.add({ who: HESTER.id, text: q.text }); S.said.push({ visit: S.led, ...q, untrue: live?.plan ? honest(q.text, live.plan) : '' }); while (S.said.length > 40) S.said.shift();
+    sayAt = performance.now() + 3200; try { api.say(g, q.text, true); } catch {} talk.add({ who: HESTER.id, text: q.text }); S.said.push({ visit: S.led, ...q, untrue: live?.plan ? honest(q.text, live.plan, q.event) : '' }); while (S.said.length > 40) S.said.shift();
   }
   function tricked(key, text) {
     if (!live || live.done.has('trick:' + key)) return; live.done.add('trick:' + key); live.r.fooled.push({ key, text }); S.stats.tricked++; cut('tricked', text);
@@ -64,7 +64,7 @@ export function createRival(G) {
     }
     if (!p) return;
     // (what she rested on, against what is there)
-    if (p.route === 'portal' && rests('portal') && pc && now - live.arrived < 20000 && creatures().filter(o => !o.defeated && dist(posOf(o), pc) < 4.5).length >= 2 && now - live.arrived < 4000) tricked('portal', 'the portal was supposed to be unguarded.');
+    if (p.route !== 'gate' && rests('portal') && pc && now - live.arrived < (p.route === 'both' ? 14000 : 4000) && H.some(h => dist(posOf(h), pc) < 2.5) && creatures().filter(o => !o.defeated && dist(posOf(o), pc) < 4.5).length >= 2) tricked('portal', 'the portal was supposed to be unguarded.');
     const hurtNow = H.reduce((a, x) => a + hp(x).hp, 0) / Math.max(1, live.whole);
     const lunch = p.brings.find(b => b.item === 'lunch');
     if (lunch && !live.used.has('lunch')) { const o = creatures().find(o => o.id === lunch.for && !o.defeated), h = o && H.find(h => dist(posOf(h), posOf(o)) < 4 && openLine(posOf(h), posOf(o)));
@@ -85,7 +85,7 @@ export function createRival(G) {
   function trap(h, t) {
     if (!live) return ''; const r = live.r, p = live.plan, pp = placeNamed('portal'), back = pp && dist(t, { x: (pp.x0 + pp.x1) / 2, z: (pp.z0 + pp.z1) / 2 }) < 6;
     if (t.planked === S.led) return 'covered';
-    if (p?.brings.some(b => b.item === 'planks') && live.planks > 0) { live.planks--; live.used.add('planks'); t.planked = S.led; r.planked++; if (!r.worked.includes('planks')) r.worked.push('planks'); const q = B().MeshBuilder.CreateBox('rival_plank_down', { width: .95, height: .07, depth: .5 }, api.scene); const m = new (B().StandardMaterial)('rival_wood2', api.scene); m.diffuseColor = B().Color3.FromHexString('#a9743c'); m.emissiveColor = m.diffuseColor.scale(.35); q.material = m; q.position.set(t.x, .3, t.z); q.isPickable = false; meshes.push(q); badge(h, 'plank!'); speak('planks'); return 'covered'; }
+    if (p?.brings.some(b => b.item === 'planks') && live.planks > 0) { live.planks--; live.used.add('planks'); t.planked = S.led; r.planked++; if (!r.worked.includes('planks')) r.worked.push('planks'); if (back && p.route !== 'gate' && rests('portal')) tricked('portal', 'there was a trap by the portal that nobody was supposed to be guarding.'); const q = B().MeshBuilder.CreateBox('rival_plank_down', { width: .95, height: .07, depth: .5 }, api.scene); const m = new (B().StandardMaterial)('rival_wood2', api.scene); m.diffuseColor = B().Color3.FromHexString('#a9743c'); m.emissiveColor = m.diffuseColor.scale(.35); q.material = m; q.position.set(t.x, .3, t.z); q.isPickable = false; meshes.push(q); badge(h, 'plank!'); speak('planks'); return 'covered'; }
     r.traps.push(h.id); if (back) r.portal.trap = true;
     if (p && p.route !== 'gate' && back && rests('portal')) tricked('portal', 'there was a trap by the portal that nobody was supposed to be guarding.'); else if (p && rests('traps')) tricked('traps', 'there were supposed to be no traps left.');
     return p?.weakness === 'traps' ? 'double' : '';
@@ -112,7 +112,7 @@ export function createRival(G) {
     if (S.led > RETURNS) { S.caught = true; cut('caught', 'visit ' + S.led); setTimeout(() => toast('📓 You have caught Hester Crabbe, notebook and all.', 'success'), 2500); return false; }
     speakNow(h, 'beaten'); setTimeout(() => { try { despawn(h); } catch {} narrate('Hester Crabbe is not where she fell. There is a gap under the gate, and one sensible shoe.'); }, 2600); return true;
   }
-  function speakNow(h, event) { const own = live.plan?.lines?.[event], text = own || pick(LINES[event]); live.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: own ? live.plan.linesBy || 'model' : 'code', untrue: live.plan ? honest(text, live.plan) : '' }); }
+  function speakNow(h, event) { const own = live.plan?.lines?.[event], text = own || pick(LINES[event]); live.done.add('say:' + event); queue.length = 0; sayAt = performance.now() + 3000; const d = h.defeated; try { h.defeated = false; api.say(h, text, true); } catch {} h.defeated = d; talk.add({ who: HESTER.id, text }); S.said.push({ visit: S.led, event, text, by: own ? live.plan.linesBy || 'model' : 'code', untrue: live.plan ? honest(text, live.plan, event) : '' }); }
   function over() {
     if (!live) return; const r = live.r, p = live.plan, h = api.state.characters.find(g => g.id === HESTER.id && !g.defeated && g._threat); if (h && !live.done.has('say:beaten')) speakNow(h, 'beaten'); for (const id of live.hers || []) if (id !== HESTER.id && (prisoners().has(id))) r.caught.push(id);
     if (p) for (const b of p.brings) if (!r.worked.includes(b.item) && !r.failed.includes(b.item)) r.failed.push(b.item);
@@ -136,15 +136,16 @@ export function createRival(G) {
       let p = null;
       if (strong() && tries < 4) {
         tries++; S.stats.asked++; const party = partyOf(nextSpec() || {}), T = W.TablefolkSchemes;
-        let got = check(T.parse(await ask(prompt(F, w, { round: S.led + 1, party }), 5000, true, .8)), F, w); if (!mine()) return;
-        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const again = check(T.parse(await ask(prompt(F, w, { round: S.led + 1, party, again: got.errors.join('; ') }), 5000, true, .6)), F, w); if (!mine()) return; if (again.errors.length < got.errors.length) got = again; S.stats.dropped += got.errors.length; }
+        const raw = await ask(prompt(F, w, { round: S.led + 1, party }), 5000, true, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing: its thinking took all the room');
+        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const again = check(T.parse(await ask(prompt(F, w, { round: S.led + 1, party, again: got.errors.join('; ') }), 1600, false, .6)), F, w);   // (without thinking: it has had its time)
+           if (!mine()) return; if (again.errors.length < got.errors.length) got = again; S.stats.dropped += got.errors.length; }
         S.stats.untrue += got.plan.untrue.length; p = complete(got.plan, F, w); if (p.lines.arrive && honestMention(p)) delete p.lines.arrive;
       }
       p ||= complete(codePlan(F, w), F, w);
       S.plan = p; plan0 = true; tries = 0; cut('plan', { ...p }); if (!S.letter || S.letter.old) S.letter = { text: p.letter, lie: p.lie, read: false, reply: S.letter?.reply || '', at: performance.now(), shown: !!S.letter }; save();
       if (p.by === 'code' && brainUsable()) { p.linesBy = 'model'; const L = { arrive: arriveLine(p) }; for (const b of p.brings) L[b.item] = pick(LINES[b.item]); for (const k of ['tricked', 'beaten', ...(p.brings.some(b => b.item === 'lunch') ? ['lunch_no'] : [])]) L[k] = pick(LINES[k]);
         for (const [k, t] of Object.entries(L)) { while (mine() && !quiet() && S.plan === p && visitIn() > 14) await new Promise(r => setTimeout(r, 1500)); if (!mine() || S.plan !== p || visitIn() <= 14) return; let q = ''; try { q = spoken((await ask(reword(t, k, p), 70, false, .8)).replace(/\n+/g, ' ')); } catch { continue; }
-          if (q.length > 8 && !honest(q, p) && !(k === 'arrive' && honestMention({ ...p, lines: { arrive: q } }, true))) { if (mine() && S.plan === p) p.lines[k] = q; } else S.stats.untrue++; } }
+          if (q.length > 8 && !honest(q, p, k) && !(k === 'arrive' && honestMention({ ...p, lines: { arrive: q } }, true))) { if (mine() && S.plan === p) p.lines[k] = q; } else S.stats.untrue++; } }
     } catch (e) { if (mine()) { retryAt = performance.now() + 7000; cut('called off', String(e?.message || e).slice(0, 80)); } } finally { if (mine()) busy = false; }
   }
   // (the first line must say what she has brought: all of it for a reworded one)

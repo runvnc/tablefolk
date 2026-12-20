@@ -15,7 +15,7 @@ Beaten, she always slips away, until her third return: then she can be caught, a
    target, a letter, what she hopes for, and one weakness. Code checks every part against the game. A bad part is asked for once more with the
    reason, then dropped or replaced by the code's choice.
 3. *The player hears of it*. A letter (it may lie, and the plan says so), a kobold's gossip (always true: one thing she
-   brings, or the weakness), and a prisoner of her party who can be asked.
+   brings, or the weakness). (Her captured friends are not asked: they cannot know a plan made after they were caught.)
 4. *The player answers*. A written reply is something she was *told*; it can change the plan once.
 5. *The visit*. Code does what the plan says. She says what she prepared, and reacts when a part works or fails.
 
@@ -26,7 +26,7 @@ Beaten, she always slips away, until her third return: then she can be caught, a
 | way in | gate, portal, both | where the party appears |
 | brings (2) | planks | the first two traps on their way are covered |
 | | umbrellas | the first three buckets do nothing |
-| | crib sheet | last visit's right answer to their nonsense fails once |
+| | coaching | the first right answer to their nonsense does not fool them |
 | | packed lunch, for one of the staff | an unhappy one sits out and eats; a happy one refuses |
 | | nurse | once, at half health, the party gets some back |
 | target | furnace, treasury, prisoners | what they go for: they strike it, carry gold off, or let friends out |

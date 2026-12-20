@@ -335,6 +335,19 @@ raid is on.
   something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it
   lasts. Two buttons at the top: the right one takes 22% of their health and leaves them dazed, the wrong one, or none for 16 s, gives
   25% back; a bucket just ends it. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
+- **The rival who learns** (`keeper-rival.js`, `rival-core.js`; `design/apprentice-rival.md`): Hester Crabbe leads every visit of the term. Beaten,
+  she slips away, until her third return: then she can be caught.
+  - Code keeps the record of what she saw and was told: the way in, traps trodden on, buckets, nonsense ended well, who fell or was caught, the
+    staff she met and how they looked, who stood by the portal, the gold in sight, words said or written to her.
+  - Between visits she makes a plan from it out of what the game can do: way in (gate, portal, both); two of planks (the first two traps
+    are covered), umbrellas (three buckets run off), coaching (the first right answer fails), a packed lunch for one of the staff (one under 55 happy sits
+    down to it, any other refuses) and a nurse; a target (furnace, treasury, prisoners); and one weakness, which is real.
+  - You hear of it: the ✉ button holds her letter, which may lie. Two kobolds bring gossip, at 72 and at 42 seconds before; gossip is always true.
+  - You can fool her. Leave the portal empty while she looks, hide the gold, or write back something untrue (over 75 s before the visit she
+    plans again with it). When she finds out, the whole party stands dazed, she says so, and her next plan knows who lied.
+  - Where `tablefolkAgency.acting()` is `strong` the model makes the plan and writes her lines, in the background; code checks every part, asks again
+    once, and replaces what cannot be done. Otherwise code picks the counters, and the model only rewords the lines. A line that names
+    a thing or a way that is not in the plan is not said. Her calls are of the kind `rival`, and stop when you type.
 - **The Inspector's secret** is a button, "Go for the buckles!": three times, a fifth of his health each.
 - **Heroes** go for the creatures within 6.5 squares (kobolds only when no creature is near, or one is in reach),
   else for the furnace, striking it for 2 (a blow every 1.5 s). They retreat when half are down.
@@ -379,7 +392,7 @@ Possession is not built.
 - `tablefolkKeeper.schemes`: `core.make(id)` (a plan now), `core.live()`, `core.plans`, `core.log`, `core.stats`, `undo(plan)`, `happened(g)`,
   `quiet()` (why none is made now); event `tablefolk-scheme` `{ id, what: 'begun' | 'finished' | 'stopped' | 'failed', want }`.
 - Tests: `tools/promise-test.mjs` (words to tasks), `tools/schemes-test.mjs` (plans of their own), `tools/keeper-ask-test.mjs` (whole lines; with `tools/browser-test/keeper-lines4.json` a set to
-  count), `tools/keeper-visits-test.mjs` (the parties' nonsense), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
+  count), `tools/keeper-visits-test.mjs` (the parties' nonsense), `tools/keeper-rival-test.mjs` (the rival's notes, plans and honest lines), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
   watched), `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
   `tools/keeper-torture-test.mjs`, `tools/keeper-words-test.mjs` (orders in a player's own words; with
   `tools/browser-test/keeper-heldout.json`, the set that was never tuned on) (Node); `tools/browser-test/keeper-lessons-test.mjs`

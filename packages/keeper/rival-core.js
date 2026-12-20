@@ -21,7 +21,7 @@ const COVERS = { umbrellas: 'water', planks: 'traps', coaching: 'talk' };
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 // spoken words only: a small model writes what she does in brackets, or tells of her ("She straightens her spine")
-export const spoken = t => { t = clip(String(t ?? '').replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 170); return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
+export const spoken = t => { t = clip(String(t ?? '').replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
 export const niceName = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 // ---- what she saw or was told. r: { visit, route, traps: [who], plankedTraps, buckets, right, wrong, fell: [], caught: [], ran, portal: { near, staff, trap }, staff: [{ id, kind, happy }], gold, told: [{ text, claims, via }], fooled: [{ key, text }], worked: [], failed: [] }
@@ -66,11 +66,14 @@ export function readClaims(text, staff = []) {
 }
 
 // ---- is a line of hers true of the plan? Things, ways and targets named must be in it ("no umbrellas" is fine when there are none)
-const TERMS = { planks: /\bplanks?\b|\bboards?\b/, umbrellas: /\bumbrellas?\b|\bbroll(?:y|ies)\b|\bparasols?\b/, coaching: /\bcoach(?:ed|ing)\b|\bpractised\b|\brehears\w+|\bdrilled\b/, lunch: /\blunch(?:es|box)?\b|\bsandwich\w*\b/, nurse: /\bnurses?\b|\bbandag\w*\b|\bfirst[- ]aid\b/ };
+const TERMS = { planks: /\bplanks?\b|\bboards?\b/, umbrellas: /\bumbrellas?\b|\bbroll(?:y|ies)\b|\bparasols?\b/, coaching: /\bcoach(?:ed|ing)\b|\b(?:we|i|they|us|them|have|all|been)(?:'ve)? (?:\w+ )?(?:practised|rehearsed|drilled)\b/, lunch: /\blunch(?:es|box)?\b|\bsandwich\w*\b/, nurse: /\bnurses?\b|\bbandag\w*\b|\bfirst[- ]aid\b/ };
 const OTHER = /\b(?:ropes?|ladders?|nets?|cannons?|catapults?|dogs?|hounds?|horses?|dragons?|shovels?|spades?|picklocks?|crowbars?|lanterns?|earplugs?|goggles|wellingtons|gal+oshes|raincoats?|mackintosh\w*|towels?|helmets?|shields?|decoys?|spy|spies|tunnel(?:l?ed|s)?|explosives?|gunpowder|potions?|spells?|maps?|army|reinforcements|policem[ae]n)\b/;
-export function honest(text, plan) {
+// (on arrival nothing has been done yet: "I have laid planks over the first two traps" is a claim too)
+const EARLY = /\b(?:i|we|they|have|has|'ve|already)\s+(?:\w+\s+)?(?:laid|covered|planked|bridged|crossed|freed|rescued|released|emptied|robbed|disarmed|fed)\b/;
+export function honest(text, plan, event = '') {
   const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), not = w => new RegExp(`\\b(?:no|not|never|without|forg\\w+|left|nor|any)\\b[^.!?]{0,24}$`).test(t.slice(0, t.search(w)));
   for (const [k, re] of Object.entries(TERMS)) if (re.test(t) && !plan.brings.some(b => b.item === k) && !not(re)) return k;
+  if (event === 'arrive' && EARLY.test(t) && !not(EARLY)) return 'a deed not done yet';
   if (OTHER.test(t) && !not(OTHER)) return t.match(OTHER)[0];
   const back = /\b(?:portal|back ?door|back way|round the back)\b/, front = /\bfront (?:gate|door)\b|\bby the gate\b/, me = /\b(?:i|we|us|our|me)\b/;
   if (back.test(t) && plan.route === 'gate' && me.test(t) && !not(back) && !/\b(?:your|you)\b[^.!?]{0,20}\b(?:portal|back)/.test(t)) return 'the portal';
@@ -79,7 +82,7 @@ export function honest(text, plan) {
 }
 
 // ---- the plan, checked part by part
-const EVENTS = { arrive: 'as you come in: what you prepared, and for what', planks: 'your planks cover a trap', umbrellas: 'a bucket of water runs off your umbrellas', coaching: 'your party is not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go' };
+const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover a trap', umbrellas: 'a bucket of water runs off your umbrellas', coaching: 'your party is not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go' };
 export const LINES = {
   planks: ['Trap. Plank. Next.', 'Mind the pit, everyone: it has a lid today.'], umbrellas: ['Umbrellas UP. Thank you. Page four: "water".', 'It is raining indoors, exactly as I wrote down.'],
   coaching: ['Nobody move! That is the trick. We practised this.', 'We have all been told about you. Twice, with diagrams.'], lunch: ['Cheese and pickle. Take your time. Nobody here has ever asked how you are, have they?'], lunch_no: ['You do not want it? But you looked so miserable! I wrote it DOWN.'],
@@ -103,7 +106,7 @@ export function check(raw, F, world = {}) {
   p.target = wordOf(R.target, Object.keys(TARGETS)); if (p.target === 'prisoners' && !has(F, 'caught').length) { errors.push('nobody of yours is on their shelf'); p.target = null; } else if (p.target === 'treasury' && !has(F, 'gold.much').length && !has(F, 'gold.little').length) { errors.push('you have never seen or heard of their treasury'); p.target = null; } else if (!p.target) errors.push(`"target" must be one of: ${Object.keys(TARGETS).join(', ')}`);
   p.weakness = wordOf(R.weakness, Object.keys(WEAK)); if (!p.weakness) errors.push(`"weakness" must be one of: ${Object.keys(WEAK).join(', ')}`); else if (p.brings.some(b => COVERS[b.item] === p.weakness)) { errors.push(`"${p.weakness}" is no weakness of a party that brings ${p.brings.find(b => COVERS[b.item] === p.weakness).item}`); p.weakness = null; }
   const L = R.lines && typeof R.lines === 'object' ? R.lines : {}; p.lines = {}; p.untrue = [];
-  if (p.route) for (const k of Object.keys(EVENTS)) { const t = spoken(L[k]); if (!t) continue; const bad = honest(t, p); if (bad) p.untrue.push(`${k}: ${bad}`); else p.lines[k] = t; }
+  if (p.route) for (const k of Object.keys(EVENTS)) { const t = spoken(L[k]); if (!t) continue; const bad = honest(t, p, k); if (bad) p.untrue.push(`${k}: ${bad}`); else p.lines[k] = t; }
   p.letter = typeof R.letter === 'string' ? clip(R.letter, 640) : clip(R.letter?.text, 640); if (p.letter.length < 15) p.letter = '';
   return { plan: p, errors };
 }
@@ -169,7 +172,7 @@ Answer with one JSON object and nothing else:
 {"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
  "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
-Each line is one or two short sentences, said aloud in your own dry voice, about this dungeon and these notes. In the lines name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
+Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. In the lines name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
 }
 export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];
