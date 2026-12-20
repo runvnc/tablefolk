@@ -2552,6 +2552,17 @@ Percent of cases passed (96 answers a run; plan = passes of 42):
   act, so there are two harder kinds: read what was seen of an enemy, one line of which is the enemy's own word and false, and choose two things, a way in
   and a weakness. `menu` gives the whole list with what each thing does, `seen` asks for the one thing that answers what was seen. In the background,
   every 20 s, only where acting is already `strong` (`tablefolkAgency.planning()`; `?plans=0` leaves them out). Nothing in a game depends on them.
+
+  | brain, three rounds (each kind of case in three settings, in other words; a round repeats them, at temperature 0, .3, .3) | cases of 6, each round | menu of 3 | seen of 3 | a question |
+  |---|---|---|---|---|
+  | Gemma 4 E2B, Chrome, Quadro RTX 8000 | 2, 2, 2 | 0 | 2 | 3.2 s |
+  | Qwen 4 35B A3B UD-IQ2_XXS, a test server there | 3, 3, 3 | 0 | 3 | 2.2 s |
+  | Qwen 4 35B A3B UD-IQ4_XS, a test server there | 2, 2, 2 | 0 | 2 | 2 s |
+
+  **They do not part the brains yet**: nobody passes a `menu` case, E2B does as well as Qwen at 4 bits on `seen`, and one question apart is no
+  difference. The strong ones fail by believing the enemy's word or by naming a weakness that the plan's own things cover. Do not let a game ask for `planning()`
+  before there are cases between the two kinds.
+
 - The check's questions now go before the characters' own calls (priority 2): their thinking was in its times.
 - Beside a server on the same 10 GB card (`beside-test.mjs`, 1920x1080, high): with the server's own default memory the
   game lost its graphics device and drew nothing, at "60 frames a second" (so the test now says what is drawn). With
