@@ -63,11 +63,12 @@ export function createSchemes({ api, game }) {
     if (kind === 'captured') remember(x.id, 'You came to put out the furnace, were beaten, and were handed in as lost property: you sit on a damp shelf between an umbrella and one glove.', 'player');
     if (kind === 'questioned') remember(x.id, `The boss questioned you ${x.device === 'shelf' ? 'on your shelf' : `with ${x.label}`}: "${C.clip(x.words, 90)}"`, 'player');
   }
+  const answered = new Map();   // id -> the happenings it has already made a plan of
   function happened(g) {
     const out = (seen.get('*') || []).slice(-3).concat(seen.get(g.id) || []), c = R.get(g.id);
     for (const w of c?.why || []) for (const [re, f, p] of MOOD) { const m = String(w.why).match(re); if (m) { out.push({ text: f(m), by: p ? 'player' : 'world', at: w.at }); break; } }
     const last = new Map(); for (const e of out.sort((a, b) => a.at - b.at)) { const was = last.get(e.text); last.delete(e.text); last.set(e.text, { ...e, n: (was?.n || 0) + 1 }); }
-    return [...last.values()].map(e => ({ ...e, text: e.n > 1 ? e.text.replace(/\.?$/, ` (${e.n} times).`) : e.text })).slice(-7);
+    const old = answered.get(g.id) || []; return [...last.values()].filter(e => !old.some(([t, at]) => t === e.text && at >= e.at)).map(e => ({ ...e, text: e.n > 1 ? e.text.replace(/\.?$/, ` (${e.n} times).`) : e.text })).slice(-7);
   }
 
   // ---------------------------------------------------------------- places
@@ -78,7 +79,7 @@ export function createSchemes({ api, game }) {
   function spot(g, id, taken = null) {
     const p = placesNow().find(p => p.id === id); if (!p) return null;
     const ok = c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g) && !(taken && loose.some(l => key(l.x, l.z) === key(c.x, c.z)));
-    let cs = p.cells?.slice() || []; if (!cs.length) for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) cs.push({ x: Math.round(p.c.x) + x, z: Math.round(p.c.z) + z });
+    let cs = p.cells?.slice() || []; if (!cs.length) for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) if (Math.hypot(x, z) >= (id === 'furnace' ? 2.6 : 1)) cs.push({ x: Math.round(p.c.x) + x, z: Math.round(p.c.z) + z });
     const from = p.c || posOf(g); cs = cs.filter(ok).sort((a, b) => dist(a, from) - dist(b, from) + (Math.random() - .5) * 1.5);
     return cs.slice(0, 8).find(c => reach(g, c.x, c.z)) || null;
   }
@@ -88,7 +89,8 @@ export function createSchemes({ api, game }) {
   const hands = new Map();   // id -> { thing: n }
   const loose = [];          // { thing, n, x, z, at, by, since, mesh, text }
   const mats = new Map(), fx = new Set();
-  function mat(hex) { if (mats.has(hex)) return mats.get(hex); const m = new (B().StandardMaterial)('scheme_' + hex, api.scene); m.diffuseColor = B().Color3.FromHexString(hex); m.emissiveColor = m.diffuseColor.scale(.22); m.specularColor = new (B().Color3)(.2, .2, .2); mats.set(hex, m); return m; }
+  function mat(hex) { if (mats.has(hex)) return mats.get(hex); const m = new (B().StandardMaterial)('scheme_' + hex, api.scene); m.diffuseColor = B().Color3.FromHexString(hex); m.diffuseColor.scaleInPlace(.55); m.emissiveColor = m.diffuseColor.scale(.3); m.specularColor = B().Color3.Black();   // (the furnace's lamps burned a grey bucket white)
+    mats.set(hex, m); return m; }
   function shape(thing, n = 1) {
     const M = B().MeshBuilder, S = api.scene, root = new (B().TransformNode)('scheme_' + thing, S), col = THINGS[thing]?.color || '#c9b56a';
     const add = (m, hex = col) => { m.material = mat(hex); m.parent = root; m.isPickable = false; return m; };
@@ -96,6 +98,7 @@ export function createSchemes({ api, game }) {
     if (thing === 'pie') for (let i = 0; i < Math.min(4, n); i++) { cyl(.5, .13, .07 + i * .2, (i % 2) * .05, 0, '#a8672a', .58); cyl(.5, .06, .16 + i * .2, (i % 2) * .05, 0, '#e2b066'); }
     else if (thing === 'gold') { const s = add(M.CreateSphere('s', { diameter: .5, segments: 8 }, S), '#8a6234'); s.scaling.y = .8; s.position.y = .2; cyl(.18, .12, .44, 0, 0, '#8a6234'); for (let i = 0; i < Math.min(8, n); i++) cyl(.13, .04, .03, .34 * Math.cos(i * 1.9), .34 * Math.sin(i * 1.9)); }
     else if (thing === 'bucket') { cyl(.34, .4, .2, 0, 0, col, .5); cyl(.44, .02, .38, 0, 0, '#3c7fb0'); const t = add(M.CreateTorus('s', { diameter: .46, thickness: .03, tessellation: 16 }, S), '#5a6670'); t.position.y = .44; t.rotation.z = 1.2; }
+    else if (thing === 'trap') { cyl(.09, 2, 1, .3, 0, '#7a5a34'); cyl(.5, .05, .03, .3, 0, '#7a5a34'); const b = cyl(.34, .4, 2.15, .12, 0, THINGS.bucket.color, .5); b.rotation.z = .35; const w = cyl(.44, .03, 2.31, .06, 0, '#3c7fb0'); w.rotation.z = .35; }   // (balanced on a pole)
     else if (thing === 'blanket') { const m = cyl(.3, .7, .16); m.rotation.z = Math.PI / 2; const b = cyl(.31, .1, .16, .12, 0, '#e8d8b0'); b.rotation.z = Math.PI / 2; }
     else if (thing === 'book' || thing === 'wagebook') { const m = add(M.CreateBox('s', { width: .42, height: .12, depth: .54 }, S)); m.position.y = .07; const p = add(M.CreateBox('s', { width: .4, height: .08, depth: .5 }, S), '#efe6cc'); p.position.set(.025, .07, 0); }
     else if (thing === 'lute') { const s = add(M.CreateSphere('s', { diameter: .5, segments: 10 }, S)); s.scaling.y = .4; s.position.y = .12; const k = add(M.CreateBox('s', { width: .08, height: .06, depth: .6 }, S), '#5a3a1c'); k.position.set(0, .16, .45); }
@@ -118,7 +121,7 @@ export function createSchemes({ api, game }) {
     if (t === 'bucket' && !unlocked('slap')) return 0; return gone(t) ? 0 : 1;
   };
   function home(thing, n) { if (thing === 'gold') { deposit(n); piles(); } else if (thing === 'pie') { const r = roomsOf('hatchery')[0], h = r && hatch().get(r.id); if (h) h.food = Math.min(h.max, h.food + n); } }
-  function putDown(id, thing, x, z, at, extra = {}) { const n = extra.n || give(id, thing) || 1, l = { thing, n, x, z, at, by: id, since: performance.now(), ...extra }; l.mesh = shape(thing, n); l.mesh.position.set(x, (api.state.terrainTopY ?? 0) + .02, z); l.mesh.rotation.y = Math.random() * 6; loose.push(l); return l; }
+  function putDown(id, thing, x, z, at, extra = {}) { const n = extra.n || give(id, thing) || 1, l = { thing, n, x, z, at, by: id, since: performance.now(), ...extra }; l.mesh = shape(thing === 'bucket' && extra.armed ? 'trap' : thing, n); l.mesh.position.set(x, (api.state.terrainTopY ?? 0) + .02, z); l.mesh.rotation.y = Math.random() * 6; loose.push(l); return l; }
   function away(l) { const i = loose.indexOf(l); if (i >= 0) loose.splice(i, 1); drop(l.mesh); if (l.note) try { W.tablefolk.disposeWorldObject(l.note); api.state.props = api.state.props.filter(o => o !== l.note); } catch {} }
   const nameOf = (t, n = 1) => t === 'gold' ? `${n} gold` : t === 'pie' ? (n > 1 ? `${n} pies` : 'a pie') : THINGS[t]?.name.startsWith('the ') ? THINGS[t].name : 'the ' + (THINGS[t]?.name || t);
   const placeName = id => { const p = placesNow().find(p => p.id === id); return 'the ' + (p?.name || id); };
@@ -166,6 +169,7 @@ export function createSchemes({ api, game }) {
 
   // ---------------------------------------------------------------- the verbs
   const verbs = {
+    go: { args: { to: 'place?', at: 'place?' }, seen: false, needs: (st, sim) => fixedTo(st, sim, st.to || st.at), offers: () => [], label: st => st.to || st.at ? `go to ${placeName(st.to || st.at)}` : 'walk about', async run(id, st) { const at = st.to || st.at; if (!at) return { done: true, ms: 300 }; doing(id, `on the way to ${placeName(at)}`); return (await toPlace(id, st, at)) || { done: true, ms: 800, text: `went to ${placeName(at)}` }; } },   // (not listed: some models write it anyway)
     take: { form: '{"act":"take","thing":<thing>,"n":<how many, for pies or gold>}   go where it is and take it, hoping nobody looks', args: { thing: 'thing', n: 'number?' }, seen: false,
       needs: (st, sim) => { const t = sim.things.get(st.thing); return sim.hold.has(st.thing) ? 'you have it already' : !t || !t.n ? `there is no ${st.thing} to take` : fixedTo(st, sim, t.home); },
       after: (st, sim) => { sim.hold.add(st.thing); const t = sim.things.get(st.thing); st.n = Math.min(st.n || (st.thing === 'gold' ? 5 : 1), t.n); t.n = 0; },
@@ -324,8 +328,10 @@ export function createSchemes({ api, game }) {
     const ppl = creatures().concat(captives(), kobolds().slice(0, 2)).filter(o => o !== g).slice(0, 9).map(o => ({ id: o.id, name: called(o), at: whereIs(o)?.name || '', note: captive(o) ? 'a prisoner from St Merrimoor\'s' : isImp(o) ? 'kobold, digs' : KINDS[R.get(o.id)?.kind]?.label || '' }));
     const notes = []; if (c) { notes.push(`Your happiness is ${Math.round(c.happy)} of 100. You get ${wageOf(id)} gold a pay day.`); const top = creatures().filter(o => o !== g).sort((a, b) => wageOf(b.id) - wageOf(a.id))[0]; if (top && wageOf(top.id) > wageOf(id)) notes.push(`${called(top)} gets ${wageOf(top.id)}.`); if (beds() < creatures().length) notes.push(`There are ${beds()} beds for ${creatures().length} of you.`); }
     for (const l of loose) if (l.by !== id && l.thing !== 'hole') notes.push(l.thing === 'note' ? `A note hangs by ${placeName(l.at)}: "${l.text}"` : `${cap(l.thing === 'mess' ? 'custard is spilled' : nameOf(l.thing, l.n) + (l.n > 1 ? ' lie' : ' lies'))} by ${placeName(l.at)}; nobody knows why.`);
-    const places = placesNow().filter(p => !jail || p.id === cell), things = jail ? [{ id: 'spoon', name: 'spoon', at: 'up your sleeve', n: gone('spoon') ? 0 : 1, home: cell }] : Object.keys(THINGS).filter(t => stock(t) > 0).map(t => ({ id: t, name: THINGS[t].name, names: THINGS[t].names, at: homeOf(t), n: stock(t), home: homeOf(t) }));
-    const sc = { me: id, you: self(g), setting: `${jail ? 'The apprentice villain is called "the boss" here.' : `You ${imp ? 'dig for' : 'work for'} an apprentice villain, "the boss", who hears and sees everything from above.`} Comic dark fantasy in a boarding school for villains, PG-13: mischief, pride and pies; nobody is hurt.`, happened: happened(g), notes, lately: S.plans.slice(-4).map(p => `${called(p.who)} wanted ${p.want}`), at: at?.id, holds: Object.keys(holds(id)), people: ppl.concat({ id: 'boss', name: 'the boss', names: ['boss', 'apprentice'], at: 'above', note: 'your boss' }), places: places.map(p => ({ id: p.id, name: p.name, names: p.names })), things };
+    // (the last plans' tricks are left out of the next: six of ten plans ended with the bucket, 2026-12-19)
+    const acts4 = S.plans.slice(-4).flatMap(p => p.steps.map(s => s.act)), things3 = S.plans.slice(-3).flatMap(p => p.steps.map(s => s.act === 'trap' ? 'bucket' : s.thing)).filter(Boolean), omit = Object.keys(verbs).filter(k => k === 'trap' ? acts4.includes(k) : ['spoil', 'duel', 'free', 'dig', 'refuse'].includes(k) ? acts4.slice(-9).includes(k) : acts4.filter(a => a === k).length > 2 && !['take', 'put', 'give', 'say'].includes(k)), stale = t => things3.filter(x => x === t).length >= (t === 'bucket' || !['pie', 'gold'].includes(t) ? 1 : 2);
+    const places = placesNow().filter(p => !jail || p.id === cell), things = jail ? [{ id: 'spoon', name: 'spoon', at: 'up your sleeve', n: gone('spoon') ? 0 : 1, home: cell }] : Object.keys(THINGS).filter(t => stock(t) > 0 && !stale(t)).sort(() => Math.random() - .5).map(t => ({ id: t, name: THINGS[t].name, names: THINGS[t].names, at: homeOf(t), n: stock(t), home: homeOf(t) }));
+    const sc = { me: id, omit, you: self(g), setting: `${jail ? 'The apprentice villain is called "the boss" here.' : `You ${imp ? 'dig for' : 'work for'} an apprentice villain, "the boss": a young person you only ever hear as a voice from above, with a crane and a bucket.`} Comic dark fantasy in a boarding school for villains, PG-13: mischief, pride and pies; nobody is hurt.`, happened: happened(g), notes, lately: S.plans.slice(-4).map(p => `${called(p.who)} wanted ${p.want}`), at: at?.id, holds: Object.keys(holds(id)), people: ppl.concat({ id: 'boss', name: 'the boss', names: ['boss', 'apprentice'], at: 'above', note: 'your boss' }), places: places.map(p => ({ id: p.id, name: p.name, names: p.names })), things };
     return sc;
   }
   // (the check's own picture: who is locked in, who digs with bare claws)
@@ -338,10 +344,12 @@ export function createSchemes({ api, game }) {
     // a helper stays near the one who leads, and does as they do
     async help(id, p) { const g = byId(id), o = byId(p.who); if (!g || !o) return null; doing(id, `helping ${called(o)}, and not saying with what`); if (dist(posOf(g), posOf(o)) > 2.6) { const w = await toPerson(id, p.who); drawn.delete(p.who); return { ms: w?.ms || 900 }; } const st = p.steps[p.i]; if (st?.act === 'show' || st?.act === 'refuse') { try { await kit().runLine(g, `emote(${SHOWS[C.plain(st.how)] || 'sit'})`); } catch {} return { ms: 3000 }; } return { ms: 1500 }; },
     event(what, p, e) {
-      if (what === 'plan') { lastPlan.set(p.who, p); console.info('[schemes] plan', called(p.who), JSON.stringify({ want: p.want, because: p.because, steps: p.steps })); }
+      if (what === 'plan') { lastPlan.set(p.who, p); const l = answered.get(p.who) || []; l.push([p.because.replace(/ \(\d+ times\)\.$/, '.'), gm()]); answered.set(p.who, l.slice(-12)); console.info('[schemes] plan', called(p.who), JSON.stringify({ want: p.want, because: p.because, steps: p.steps })); }
       if (what === 'step' && !p.hinted && (verbs[e.step.act].seen || e.step.act === 'take')) { p.hinted = true; narrate(`👀 ${called(p.who)} is up to something.`); W.dispatchEvent(new CustomEvent('tablefolk-scheme', { detail: { id: p.who, what: 'begun', want: p.want } })); }
       if (what === 'finished' || what === 'stopped' || what === 'failed') {
         remember(p.who, what === 'finished' ? `You set out ${p.want}, and did it: ${p.did.join('; ')}.` : what === 'stopped' ? `You set out ${p.want}, and the boss stopped you.` : `You set out ${p.want}, and it came to nothing: ${p.why}.`, what === 'stopped' ? 'player' : 'world');
+        // (what is still in its hands ends up in a heap where it stands, for all to see, until a kobold finds it)
+        if (what === 'finished') for (const t of Object.keys(holds(p.who))) { const g = byId(p.who), q = g && posOf(g); if (q) putDown(p.who, t, Math.round(q.x), Math.round(q.z), whereIs(g)?.id || 'furnace'); }
         if (what === 'finished') mood(p.who, 5, 'had their way for once'); diary('scheme', { id: p.who, want: p.want, how: what, did: p.did.slice(-2) }); W.dispatchEvent(new CustomEvent('tablefolk-scheme', { detail: { id: p.who, what, want: p.want } })); soon();
       }
     },
@@ -404,7 +412,7 @@ export function createSchemes({ api, game }) {
     return out.join(' ');
   }
   (W.tablefolkSaveHooks ||= {}).keeper_schemes = { save: () => ({ owed: [...loose, ...[...hands.values()].flatMap(h => Object.keys(h).map(t => ({ thing: t, n: h[t] })))].filter(l => l.thing === 'gold').reduce((a, l) => a + l.n, 0), seen: [...seen] }), restore: x => { clear(); for (const [k, v] of x?.seen || []) seen.set(k, v); if (x?.owed) setTimeout(() => { deposit(x.owed); piles(); }, 1500); } };
-  function clear() { for (const l of loose.slice()) away(l); for (const h of hands.values()) drop(h._mesh); hands.clear(); seen.clear(); walkers.clear(); drawn.clear(); lastPlan.clear(); lastFree = -1e9; S.clear(); }
+  function clear() { for (const l of loose.slice()) away(l); for (const h of hands.values()) drop(h._mesh); hands.clear(); seen.clear(); walkers.clear(); drawn.clear(); lastPlan.clear(); answered.clear(); lastFree = -1e9; S.clear(); }
   return { tick, turn, hear, spoke, saw, card, settle, clear, undo, acts, core: S, replies, loose, remember, happened, scene: world.scene, quiet, walkers,
     row: g => acts() && S.of(g.id) ? ' <small title="ask them">👀 up to something</small>' : '',
     missing: t => { const l = loose.find(l => l.thing === t), h = [...hands].find(([, h]) => h[t]); return l || h ? t : ''; },

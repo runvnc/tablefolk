@@ -10,7 +10,7 @@
  *     world.quiet() -> '' or why this is no moment to plan
  *     world.who() -> [{ id, weight }]             who may have a plan of their own now
  *     world.scene(id) -> { you, setting, happened: [{ text, by: 'player' | 'world' }], notes: [..], lately: [..],
- *                          at, holds: [..], people: [{ id, name, at, note }], places: [{ id, name, at }], things: [{ id, name, at, n }] }
+ *                          omit: [acts done too often lately], at, holds: [..], people: [{ id, name, at, note }], places: [{ id, name, at }], things: [{ id, name, at, n }] }
  *     world.verbs = { <act>: { form, args: { to: 'place', thing: 'thing', who: 'person', text: 'text', n: 'number' },
  *                       needs(step, sim) -> why not | '', after(step, sim), offers(id, scene) -> [step],
  *                       label(step) -> words, run(id, step, plan) -> { ms } | { done, ms, answer } | { fail: why } } }
@@ -48,7 +48,7 @@ ${sc.setting}
 What happened to you, oldest first:
 ${sc.happened.map((h, i) => `${i + 1}. ${h.text}`).join('\n')}
 ${sc.notes?.length ? 'You also know:\n' + sc.notes.map(n => '- ' + n).join('\n') + '\n' : ''}Here now: ${people(sc)}.`;
-  const TASTE = `Make a plan of your own for the next few minutes: something you want, and what you do about it. Pick one thing that happened and answer it the way only you would: get even, make up for it, show off, help a friend, cheat a little, protect what is yours. No bigger than what was done to you. It should be funny to find out.`;
+  const TASTE = `Make a plan of your own for the next few minutes: something you want, and what you do about it. Pick one thing that happened (the last ones are the freshest) and answer it the way only you would: get even, make up for it, show off, help a friend, cheat a little, protect what is yours. No bigger than what was done to you. It should be funny to find out.`;
   function prompt(sc, verbs) {
     return [{ role: 'system', content: `${head(sc)}
 Places: ${sc.places.map(p => p.name).join(', ')}.
@@ -57,12 +57,12 @@ Things you could lay hands on: ${sc.things.map(t => `${t.name} (${t.at}${t.n > 1
 ${TASTE}
 
 The only steps there are:
-${Object.values(verbs).map(v => v.form).join('\n')}
+${Object.entries(verbs).filter(([k, v]) => v.form && !sc.omit?.includes(k)).map(([, v]) => v.form).join('\n')}
 A step may have "say": a few words you mutter or call out as you do it. After a step that someone answers (${Object.entries(verbs).filter(([, v]) => v.answers).map(([k]) => k).join(', ')}), a step may have "if": "yes" or "if": "no".
 
 Rules: 2 to 5 steps, in the order you do them. You can only put, give or use what you took in an earlier step. Use the names above exactly. Nothing happens that is not a step.${sc.lately?.length ? ` Others have lately done this, so do something else: ${sc.lately.join('; ')}.` : ''}
 Answer with one JSON object and nothing else:
-{"because": <number of what happened>, "want": "to <what you are after, in your own words>", "steps": [<steps>], "end": "<what you say when it has worked>"}
+{"because": <number of what happened>, "want": "to <what you are after, a dozen words at most>", "steps": [<steps>], "end": "<what you say when it has worked>"}
 Example, from a village inn: {"because": 2, "want": "to teach the cook what cold soup feels like", "steps": [{"act":"take","thing":"ladle"},{"act":"put","thing":"ladle","at":"well","say":"Let it think about what it has done."},{"act":"say","to":"Odo","text":"If anyone asks, ladles migrate."}], "end": "Soup will be late today."}` },
     { role: 'user', content: 'Your plan, as JSON:' }];
   }
@@ -104,7 +104,7 @@ Answer with one JSON object and nothing else:
       if (!why) why = v.needs?.(st, sim) || '';
       if (!why && st.act === sim.done.at(-1)?.act && JSON.stringify({ ...st, say: 0 }) === JSON.stringify({ ...sim.done.at(-1), say: 0 })) { fixed.push('the same step twice'); continue; }
       // (what it uses was never taken: code takes it first, if it is there to take)
-      if (why === 'not held' ) { const t = st.thing && sim.things.get(st.thing); if (t && t.n !== 0 && steps.length < most && verbs.take) { const tk = { act: 'take', thing: st.thing }; steps.push(tk); sim.done.push(tk); verbs.take.after?.(tk, sim); fixed.push(`takes the ${t.name} first`); why = v.needs?.(st, sim) || ''; } else why = `you do not have the ${st.thing || raw.thing || 'thing'}`; }
+      if (why === 'not held' ) { const t = st.thing && sim.things.get(st.thing); if (t && t.n !== 0 && steps.length < most && verbs.take) { const tk = { act: 'take', thing: st.thing }; steps.push(tk); sim.done.push(tk); verbs.take.after?.(tk, sim); fixed.push(`takes ${t.name} first`); why = v.needs?.(st, sim) || ''; } else why = `you do not have the ${st.thing || raw.thing || 'thing'}`; }
       if (why) { bad.push({ i, act, why }); continue; }
       v.after?.(st, sim); if (v.answers) sim.answered = true; sim.done.push(st); steps.push(st);
     }
@@ -132,7 +132,7 @@ Answer with one JSON object and nothing else:
       try {
         const sc = world.scene(id); if (!sc || !sc.happened.length) return null;
         stats.asked++; const strong = level === 'strong';
-        const offers = strong ? null : Object.entries(verbs).flatMap(([, v]) => v.offers?.(id, sc) || []).map(s => ({ step: s, label: verbs[s.act].label(s, sc) }));
+        const offers = strong ? null : Object.entries(verbs).filter(([k]) => !sc.omit?.includes(k)).flatMap(([, v]) => v.offers?.(id, sc) || []).map(s => ({ step: s, label: verbs[s.act].label(s, sc) }));
         const msgs = strong ? prompt(sc, verbs) : promptMiddle(sc, offers);
         let raw = await call(msgs, 340); if (raw == null) { later(25000); return null; }
         const steps = o => strong ? o?.steps : (Array.isArray(o?.steps) ? o.steps : []).map(x => { const k = offers[(typeof x === 'object' ? +x.n : +x) - 1]; return k ? { ...k.step, ...(x.say ? { say: x.say } : {}) } : { act: `number ${x?.n ?? x}` }; });
