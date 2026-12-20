@@ -123,7 +123,7 @@ export function createRival(G) {
   function over() {
     if (!live) return; const r = live.r, p = live.plan, h = api.state.characters.find(g => g.id === HESTER.id && !g.defeated && g._threat); if (h && !live.done.has('say:beaten')) speakNow(h, 'beaten'); for (const id of live.hers || []) if (id !== HESTER.id && (prisoners().has(id))) r.caught.push(id);
     if (p) for (const b of p.brings) if (!r.worked.includes(b.item) && !r.failed.includes(b.item)) r.failed.push(b.item);
-    S.history.push(r); while (S.history.length > 4) S.history.shift(); cut('record', r); live = null; queue = []; gone(); S.plan = null; S.letter = null; S.gossip = 0; plan0 = false; tries = 0; retryAt = performance.now() + 4000; save();
+    S.history.push(r); while (S.history.length > 4) S.history.shift(); cut('record', r); live = null; queue = []; gone(); S.plan = null; S.letter = null; S.gossip = 0; S.rethought = false; plan0 = false; tries = 0; retryAt = performance.now() + 4000; save();
   }
   // what is said to them in the fight, she hears
   function heard(h, text) { if (!live || !h?._threat) return; live.r.told.push({ text: clip(text, 200), via: 'aloud', claims: readClaims(text, creatures().map(c => ({ id: c.id }))) }); }
@@ -167,6 +167,8 @@ export function createRival(G) {
   function slow() {
     makeWay();
     if (S.caught || !enabled() || live || !S.history.length || heroes().length || G.phase() === 'exam') return; const left = visitIn(), now = performance.now();
+    // (a brain measured as strong only now: she thinks for herself after all, if there is time and nothing of the plan is known yet)
+    if (S.plan?.by === 'code' && !S.plan.late && !busy && strong() && left > 75 && !S.gossip && !S.rethought) { S.rethought = true; S.plan = null; if (!S.letter?.read) S.letter = null; tries = 0; retryAt = now; }
     if (!S.plan && !busy && now > retryAt && (quiet() || left < 20)) { if (left < 12 || tries >= 4 && strong()) { S.plan = complete(codePlan(facts(S.history), world()), facts(S.history), world()); S.stats.late++; cut('plan', 'late: the code\'s choice'); S.letter ||= { text: S.plan.letter, lie: S.plan.lie, read: false, reply: '', at: now }; } else think(); }
     if (S.letter?.text && !S.letter.told && !S.letter.shown) { S.letter.told = true; toast('✉ There is a letter from Hester Crabbe.', 'info'); api.sound('keeper_pin'); }
     if (S.plan && !S.revise && (S.gossip === 0 && left < 72 || S.gossip === 1 && left < 42)) { const all = gossip(S.plan), g = S.gossip === 0 ? all[Math.floor(Math.random() * (all.length - 1))] : all.at(-1), k = kobolds().find(o => !o.defeated); S.gossip++; if (k && g) { tell(k, g.text); cut('gossip', g.text); } }
