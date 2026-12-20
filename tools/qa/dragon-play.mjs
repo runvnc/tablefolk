@@ -34,7 +34,8 @@ async function to(where, near = 1.2, secs = 22) {
   }
   await keys([]); say('could not reach', JSON.stringify(where)); await shot('lost'); return false;
 }
-const press = async k => { await page.keyboard.press(k); await sleep(300); };
+// T is held to let time pass, and tapped to stop it
+const press = async k => { if (k === 't' && !(await D(() => /Stop/.test(document.querySelector('#dmKeys')?.innerText || '')))) await page.keyboard.press('t', { delay: 700 }); else await page.keyboard.press(k); await sleep(300); };
 async function pick(re) { for (let i = 0; i < 12; i++) { const s = await st(), k = s.menu.findIndex(t => re.test(t)); if (k >= 0) { say('  pick:', s.menu[k]); await press(String(k + 1)); await sleep(1300); return true; } await sleep(200); } say('  no choice', String(re), 'among', JSON.stringify((await st()).menu)); return false; }
 const leave = async () => { if ((await st()).menu.length) await press('Escape'); await sleep(200); };
 async function talk(id, ...res) { await leave(); for (let i = 0; i < 16; i++) { await to(id, i ? 1.4 : 1.8); const s = await st(); if (!new RegExp('Talk to .*' + id, 'i').test(s.prompt)) { await sleep(300); continue; } await press('e'); if ((await st()).menu.length) break; } const s = await st(); say(`talk ${id} [${s.menu.length - 1} choices]`); let ok = true; for (const r of res) ok = await pick(r) && ok; await leave(); return ok; }

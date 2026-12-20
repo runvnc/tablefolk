@@ -149,13 +149,17 @@ async function openAgain(){
   const c=document.createElement('div'); c.id='tfGfxAgain'; c.setAttribute('role','status');
   c.style.cssText='position:fixed;inset:0;z-index:99998;display:grid;place-items:center;background:rgba(15,12,10,.94);color:#ede6d9;font:17px/1.5 system-ui,sans-serif;text-align:center;padding:24px';
   c.innerHTML='<div><b>The browser\'s graphics stopped for a moment.</b><br>The world opens again by itself, where it was last saved.</div>'; document.body.appendChild(c);
-  try{ state.engine?.stopRenderLoop(); }catch{}   // the games keep their time by the frames
+  // Babylon would build every texture and pipeline again in this page, which is about to go (7 s of a busy page)
+  if(state.engine) state.engine._restoreEngineAfterContextLost=()=>{};
+  try{ state.engine?.stopRenderLoop(); }catch{}   // the games keep most of their time by the frames
+  // and what still runs by timers behind this curtain (a scene, a line, the end of an evening) is not kept: the player did not see it
+  try{ const set=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ if(this!==localStorage) return set.call(this,k,v); }; Storage.prototype.removeItem=function(){}; }catch{}
   const nap=ms=>new Promise(r=>setTimeout(r,ms)), t0=performance.now(); let calm=0;
-  while(calm<2 && performance.now()-t0<9000){
-    await nap(600);
+  while(calm<2 && performance.now()-t0<7000){
+    await nap(500);
     const d=await Promise.race([(async()=>{ const a=await navigator.gpu.requestAdapter(); return a?await a.requestDevice():null; })().catch(()=>null), nap(2500)]);
     const ok=!!d && await Promise.race([d.lost.then(()=>false), d.queue.onSubmittedWorkDone().then(()=>nap(300)).then(()=>true,()=>false)]);
-    try{ d?.destroy(); }catch{} calm=ok?calm+1:0;
+    try{ d?.destroy(); }catch{} calm=ok?calm+1:0; console.warn('[WebGPU] the card', ok?'answers':d?'loses the device again':'gives no device', 'after', Math.round(performance.now()-t0), 'ms');
   }
   location.reload();
 }

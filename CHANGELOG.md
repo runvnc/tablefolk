@@ -4,6 +4,19 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-20
+
+- **A sentence typed with no text box open goes to the chat box, in every world** (`app/sentence-keys.js`). A single letter is still a
+  shortcut (it waits 0.35 s to see whether it is alone); W A S D never wait. `tools/qa/typed-anywhere.mjs` types at three speeds.
+- **Walking straight at an anvil, a lamp post or a table's end goes round it** (`moveAvatar`), instead of stopping dead.
+- **A lost graphics card**: the page waits until the card answers, says what is happening and holds the game still, then opens the world
+  again in WebGPU; a second loss right after it is forgiven too (it used to mean Retro 3D). `tools/qa/gpu-loss.mjs` kills the browser's
+  graphics process and measures the picture afterwards. "The world stayed black" in two play-tests was the tester's camera, not the game:
+  a reload took away what copies the picture (`tools/qa/lib.mjs`, `drive.mjs`), mended.
+- The Dragon Comes at Midnight, after a third first-time player: no goal or choice names what nobody has been told (checked in code over
+  every line); a typed choice is that choice; T is held to let time pass; one truth about the fire's colour, the crate and Marigold; the
+  night the village is saved says that it was never the houses; captions keep off the bubbles; nobody stands in you or in the bellows.
+
 ## 2026-12-19
 
 - The Dragon Comes at Midnight is on /app, beside Apprentice of Malice: a first-time player finished it (70 minutes, Gemma 4 E2B) without wanting to quit.
