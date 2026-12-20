@@ -1030,7 +1030,7 @@ export default function (api) {
   const brinkSaid = new Map(), brink = new Map(); const BRINK = { hp: 5, ms: 10000 };
   const onBrink = g => { const b = brink.get(g.id); return b && !b.over && performance.now() < b.until ? Math.ceil((b.until - performance.now()) / 1000) : 0; };
   function spare(hero, g) {
-    if (!R.get(g.id)) return false; const hp = hpOf(g), near = heroes().filter(h => dist(posOf(h), posOf(g)) < 2.2).length, gr = hero._threat?.group, now = performance.now(); let b = brink.get(g.id);
+    if (!R.get(g.id)) return false; const hp = hpOf(g), near = heroes().filter(h => dist(posOf(h), posOf(g)) < 2.2).length, gr = tally.visits, now = performance.now(); let b = brink.get(g.id);
     if (hp > BRINK.hp * Math.max(1, Math.min(3, near))) { if (b && hp > b.hp + 2) brink.delete(g.id); return false; }
     if (!b || b.gr !== gr) { b = { gr, hp, until: now + BRINK.ms }; brink.set(g.id, b); badge(g, '✚ help!'); const told = brinkSaid.get(g.id) === gr; brinkSaid.set(g.id, gr); if (!told) toast(`${called(g)} is nearly done for! Heal them, or lift them out.`, 'warn'); try { api.sound('keeper_bell', g); } catch {} if (!told) try { api.say(g, pick(['Boss! A little help?', 'I can see my nan, boss. She is waving me over.', 'Boss? This is the bit where you do something!', 'Is it meant to look like that? Boss?']), true); } catch {} }
     if (W.tablefolkModes?.paused) b.until += 300; return now < b.until;
@@ -2270,7 +2270,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   function heard(e) {
     const d = e.detail; if (!on || !d || d.claimed) return;
     const g = byId(d.agentId);
-    mentor.worked?.(); if (g) { talk.add({ who: g.id, text: d.text, me: true }); talkTo.set(g.id, performance.now()); } schemes.spoke(g, d.text); rival.heard(g, d.text);
+    mentor.worked?.(); if (g) { talk.add({ who: g.id, text: d.text, me: true }); talkTo.set(g.id, performance.now()); } schemes.spoke(g, d.text); if (rival.heard(g, d.text)) { d.claimed = true; return; }
     const free = g && !isImp(g) && !jobs.is(g) && (captive(g) || R.get(g.id)) ? readFreedom(d.text) : null;
     if (free && !free.later) { d.claimed = true; letGo(g, free.gold || (wordGiven.get(g.id)?.gold ?? 0)); wordGiven.delete(g.id); return; }
     if (free && captive(g)) wordGiven.set(g.id, free);   // ("tell me, and you walk out with ten gold": kept in mind for when they do)

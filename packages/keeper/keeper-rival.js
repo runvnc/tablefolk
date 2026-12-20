@@ -47,10 +47,10 @@ export function createRival(G) {
     const p = live.plan, own = fits(event), t = own || (event === 'arrive' ? (p ? arriveLine(p) : 'Crabbe, Upper Fifth. Do not mind me. I am only here to take notes.') : pick(LINES[event])); queue.push({ event, text: t, by: own ? p.linesBy || 'model' : 'code' });
   }
   // (asked at the moment itself; nothing waits longer than its three seconds, and what is not true of the plan and of the visit is not said)
-  async function now(what, event) {
-    const l = live; try { W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: HESTER.id, kind: 'rivalsay' } }));
-      const o = await W.tablefolkLLM.chat.completions.create({ messages: moment(facts([...S.history.slice(-1), l.r]), l.plan, what), max_tokens: 60, temperature: .8, agentId: HESTER.id, kind: 'rivalsay', thinking: false, priority: 1 });
-      const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' '), why = !t ? 'nothing' : honest(t, l.plan, event) || clash(t, l.r, l.dry); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
+  async function now(what, event, how = '', ms = 0) {
+    const l = live, plan = l.plan || { brings: [], route: l.r.route }; try { W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: HESTER.id, kind: 'rivalsay' } }));
+      const call = W.tablefolkLLM.chat.completions.create({ messages: moment(facts([...S.history.slice(-1), l.r]), l.plan, what, how, strong()), max_tokens: 60, temperature: .8, agentId: HESTER.id, kind: 'rivalsay', thinking: false, priority: ms ? 3 : 1 }), o = ms ? await Promise.race([call, new Promise(r => setTimeout(r, ms))]) : await call;
+      const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' '), why = !t ? 'nothing' : honest(t, plan, event) || clash(t, l.r, l.dry); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
   }
   function voice() {
     if (!queue.length || performance.now() < Math.max(sayAt, queue[0].wait || 0)) return; const q = queue.shift(), g = her(); if (!g) { queue.length = 0; return; }   // (nobody says her lines for her)
@@ -63,7 +63,7 @@ export function createRival(G) {
   const rests = key => live?.plan?.rests?.some(r => r.key === key);
   function tick() {
     voice(); const H = heroes(); if (!live || !H.length) return; const r = live.r, p = live.plan, h0 = her(), now = performance.now(); live.heroes = heroes;
-    if (!live.arrived) { live.arrived = now; live.whole = 0; dress(H); } if (now - live.arrived > 1200) speak('arrive');
+    if (!live.arrived) { live.arrived = now; live.whole = 0; dress(H); } if (now - live.arrived > 3800) speak('arrive');   // (after the banner that says she is back, which is drawn over it)
     if (p && live.dressed < H.length) dress(H);
     const pp = placeNamed('portal'), pc = pp && { x: (pp.x0 + pp.x1) / 2, z: (pp.z0 + pp.z1) / 2 };
     for (const h of H) live.whole = Math.max(live.whole, H.reduce((a, x) => a + hp(x).max, 0));
@@ -135,7 +135,10 @@ export function createRival(G) {
     S.history.push(r); while (S.history.length > 4) S.history.shift(); cut('record', r); live = null; queue = []; gone(); S.plan = null; S.letter = null; S.gossip = 0; S.rethought = false; plan0 = false; tries = 0; retryAt = performance.now() + 4000; save();
   }
   // what is said to them in the fight, she hears
-  function heard(h, text) { if (!live || !h?._threat) return; live.r.told.push({ text: clip(text, 200), via: 'aloud', claims: readClaims(text, creatures().map(c => ({ id: c.id }))) }); }
+  function heard(h, text) { if (!live || !h?._threat) return; live.r.told.push({ text: clip(text, 200), via: 'aloud', claims: readClaims(text, creatures().map(c => ({ id: c.id }))) }); if (h.id !== HESTER.id || h.defeated || !brainUsable()) return false; answer(h, text); return true; }
+  // spoken to in the fight: she answers at once, out of her own notes, and not in her turn among two dozen
+  function answer(h, text) { const l = live; badge(h, '…'); now(`The apprentice says to you, in the middle of the fight: "${clip(text, 200).replace(/"/g, "'")}"`, 'answer', 'Answer them: ', 5000).then(t => { if (live !== l || h.defeated) return; speakLine(h, t || 'I shall write that down. I shall not answer it.', t ? 'model, then and there' : 'code'); }); }
+  const speakLine = (h, text, by) => { try { api.say(h, text, true); } catch {} talk.add({ who: HESTER.id, text }); sayAt = performance.now() + 3200; S.said.push({ visit: S.led, event: 'answer', text, by, untrue: live?.plan ? honest(text, live.plan, 'answer') : '' }); while (S.said.length > 40) S.said.shift(); };
 
   // ---------------------------------------------------------------- between visits: the plan, in the background
   const typing = e => { if (!e.target?.matches?.('input,textarea')) return; typedAt = performance.now(); if (busy) { try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} } };
@@ -192,7 +195,7 @@ export function createRival(G) {
     if (S.letter.reply) { const q = document.createElement('p'); q.style.fontStyle = 'italic'; q.textContent = `You wrote back: "${S.letter.reply}"`; card.append(q); }
     const row = document.createElement('div'); row.className = 'row'; const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.onclick = closeCard;
     if (!S.letter.reply) { const i = document.createElement('input'); i.maxLength = 200; i.placeholder = 'Write back, if you like. Anything. It need not be true.'; const s = document.createElement('button'); s.type = 'button'; s.textContent = 'Send'; s.onclick = () => reply(i.value); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') reply(i.value); if (e.key === 'Escape') closeCard(); }); row.append(i, s); setTimeout(() => i.focus(), 30); }
-    row.append(x); card.append(row); const n = document.createElement('small'); n.textContent = S.letter.reply ? 'She has your answer.' : 'She believes what she has seen with her own eyes, and some of what she is told.'; card.append(n); document.body.append(card);
+    row.append(x); card.append(row); const n = document.createElement('small'); n.textContent = S.letter.reply ? 'She has your answer.' : 'You need not answer. She believes what she has seen with her own eyes, and some of what she is told.'; card.append(n); document.body.append(card);
   }
   function reply(text) {
     text = clip(text, 200); if (text.length < 2 || !S.letter || S.letter.reply) return; const r = S.history.at(-1); if (!r) return closeCard();
