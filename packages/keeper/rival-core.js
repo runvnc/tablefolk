@@ -80,7 +80,7 @@ export function honest(text, plan, event = '') {
   for (const [k, re] of Object.entries(TERMS)) if (re.test(t) && !plan.brings.some(b => b.item === k) && !not(re)) return k;
   if (AGAINST[event]?.test(t)) return 'the opposite of what it is for';
   if (event === 'arrive' && EARLY.test(t) && !not(EARLY)) return 'a deed not done yet';
-  if (OTHER.test(t) && !not(OTHER)) return t.match(OTHER)[0];
+  if (OTHER.test(t) && !not(OTHER) && (event !== 'answer' || new RegExp(`\\b(?:i|we)(?:'ve| have)? (?:brought|bring|carry|got|packed)\\b[^.!?]{0,40}${t.match(OTHER)[0]}`).test(t))) return t.match(OTHER)[0];
   const back = /\b(?:portal|back ?door|back way|round the back)\b/, front = /\bfront (?:gate|door)\b|\bby the gate\b/, me = /\b(?:i|we|us|our|me)\b/;
   if (back.test(t) && plan.route === 'gate' && me.test(t) && !not(back) && !/\b(?:your|you)\b[^.!?]{0,20}\b(?:portal|back)/.test(t)) return 'the portal';
   if (front.test(t) && plan.route === 'portal' && me.test(t) && !not(front) && !/\b(?:your|you|expect\w*|watch\w*|guard\w*|instead)\b/.test(t)) return 'the gate';
@@ -92,7 +92,7 @@ export function honest(text, plan, event = '') {
 const PAST = /\b(?:was|were|got|am|are|been|stayed|kept|off|again|and|still|quite|perfectly|all)\b/;
 export function clash(text, r, dry = 0, event = '') {
   const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), wet = r.buckets - (r.worked.includes('umbrellas') ? 3 - dry : 0) > 0;
-  if (/\b(?:unharmed|unhurt|unscathed|untouched|undefeated|unbeaten)\b|\bnot a scratch\b/.test(t)) return 'unharmed';
+  if (/\b(?:unharmed|unhurt|unscathed|undefeated|unbeaten)\b|\b(?:we|i|us|party|society)\b[^.!?]{0,20}\buntouched\b|\bnot a scratch\b/.test(t)) return 'unharmed';
   if (wet && (/\b(?:bone )?dry\b/.test(t) && PAST.test(t) && !/\bnot\b[^.!?]{0,12}\bdry\b/.test(t) || /\b(?:no|not (?:a|one)) (?:drop|water|buckets?)\b/.test(t))) return 'dry';
   { const m = t.match(/\b(two|three|four|five|six|seven|\d+)\b(?: \w+)?(?: of)? buckets?\b/), n = m && (+m[1] || { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[m[1]]); if (n > r.buckets) return 'so many buckets'; }
   if ((r.fooled || []).some(f => f.key === 'staff') && /\b(?:was|is|were|are) (?:\w+ )?(?:unhappy|miserable)\b/.test(t) && !/\b(?:not|never|supposed|thought|believed|told|wrote|said|if|whether)\b[^.!?]{0,40}\b(?:unhappy|miserable)\b/.test(t)) return 'unhappy';

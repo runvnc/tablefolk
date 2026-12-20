@@ -36,4 +36,5 @@ for (const k of ['beaten', 'tricked', 'nurse']) for (const t of C.LINES[k]) for 
 ok(C.clash('Three buckets and not one thread of wet.', { ...R1, buckets: 1 }, 2) && !C.clash('Two buckets. Noted.', R1, 1), 'no more buckets than were thrown');
 ok(C.clash('Gorza again. We retreat.', { ...R1, staff: [{ id: 'gorza' }] }, 1, 'beaten') && !C.clash('Gorza again. We retreat.', { ...R1, staff: [{ id: 'gorza' }], struck: { gorza: ['a'] } }, 1, 'beaten'), 'names whoever it was');
 { const r = { ...R1, fooled: [{ key: 'staff', text: 'Gorza was supposed to be unhappy, and would not touch the sandwich.' }] }; ok(C.clash('So Gorza was unhappy after all.', r, 1) && !C.clash('I was told that Gorza was miserable. I wrote it down.', r, 1) && /Gorza was unhappy. It was not so/.test(C.truth(r.fooled[0])), 'what was so'); }
+ok(!C.honest('Three dragons is ambitious, even for you.', P, 'answer') && C.honest('I have brought three dragons.', P, 'answer') && !C.clash('The lunch sits untouched.', R0, 1) && C.clash('We stand untouched.', R0, 1), 'talk of dragons is not a claim to have one');
 console.log(`keeper-rival: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);
