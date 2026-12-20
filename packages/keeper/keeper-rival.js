@@ -39,7 +39,7 @@ export function createRival(G) {
   const partyOf = s => { const t = [s.say, s.warning, s.announce].join(' '); return /hockey/i.test(t) ? 'the hockey team' : /drama/i.test(t) ? 'the Drama Society' : /parent/i.test(t) ? 'the Parents\' Association' : /old boys/i.test(t) ? 'the Old Boys\' choir' : /nature/i.test(t) ? 'the Nature Club' : ''; };
   const record = (spec, route, plan) => ({ r: { visit: S.led, route, party: partyOf(spec), traps: [], planked: 0, buckets: 0, right: 0, fell: [], caught: [], portal: { near: false, staff: 0, trap: false }, staff: [], gold: null, freed: [], stole: 0, told: [], fooled: [], worked: [], failed: [] }, plan, used: new Set(), done: new Set(), dry: 3, planks: 2, hers: spec.names, t: performance.now(), arrived: 0, came: 0, stole: 0, whole: 0 });
   // (a line of hers that says how it went, and is wrong, is not said: the written one is)
-  const fits = (event, l = live) => { const t = l.plan?.lines?.[event], why = t && event !== 'arrive' && clash(t, l.r, l.dry); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; };
+  const fits = (event, l = live) => { const t = l.plan?.lines?.[event], why = t && event !== 'arrive' && clash(t, l.r, l.dry, event); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; };
   // her lines, one after the other: the plan's own, or the written one
   function speak(event) {
     if (!live || live.done.has('say:' + event)) return; if (event !== 'arrive') speak('arrive'); live.done.add('say:' + event);
@@ -50,7 +50,7 @@ export function createRival(G) {
   async function now(what, event, how = '', ms = 0) {
     const l = live, plan = l.plan || { brings: [], route: l.r.route }; try { W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: HESTER.id, kind: 'rivalsay' } }));
       const call = W.tablefolkLLM.chat.completions.create({ messages: moment(facts([...S.history.slice(-1), l.r]), l.plan, what, how, strong()), max_tokens: 60, temperature: .8, agentId: HESTER.id, kind: 'rivalsay', thinking: false, priority: ms ? 3 : 1 }), o = ms ? await Promise.race([call, new Promise(r => setTimeout(r, ms))]) : await call;
-      const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' '), why = !t ? 'nothing' : honest(t, plan, event) || clash(t, l.r, l.dry); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
+      const t = spoken(o?.choices?.[0]?.message?.content).replace(/\n+/g, ' '), why = !t ? 'nothing' : honest(t, plan, event) || clash(t, l.r, l.dry, event); if (why) { cut('not said', `${event}: ${t} (${why})`); S.stats.untrue++; return ''; } return t; } catch { return ''; }
   }
   function voice() {
     if (!queue.length || performance.now() < Math.max(sayAt, queue[0].wait || 0)) return; const q = queue.shift(), g = her(); if (!g) { queue.length = 0; return; }   // (nobody says her lines for her)
@@ -157,8 +157,9 @@ export function createRival(G) {
       let p = null;
       if (strong() && tries < 4) {
         tries++; S.stats.asked++; const party = partyOf(nextSpec() || {}), T = W.TablefolkSchemes;
-        const raw = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread() }), 5000, true, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing: its thinking took all the room');
-        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const raw2 = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread(), again: got.errors.join('; ') }), 2000, false, .6), again = check(T.parse(raw2), F, w); if (!T.parse(raw2)) cut('raw', raw2.slice(0, 90) + ' … ' + raw2.slice(-90)), again.errors = [...got.errors, 'again']; else if (!T.parse(raw)) got = { plan: {}, errors: Array(99) };   // (without thinking: it has had its time)
+        // (she thinks in the answer itself, in a field of at most 120 words: with the brain's own thinking on she took 27 to 85 s, and all the others waited)
+        const raw = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread() }), 2000, false, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing');
+        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const raw2 = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread(), again: got.errors.join('; ') }), 2000, false, .6), again = check(T.parse(raw2), F, w); if (!T.parse(raw2)) cut('raw', raw2.slice(0, 90) + ' … ' + raw2.slice(-90)), again.errors = [...got.errors, 'again']; else if (!T.parse(raw)) got = { plan: {}, errors: Array(99) };
            if (!mine()) return; if (again.errors.length < got.errors.length) got = again; S.stats.dropped += got.errors.length; }
         if (got.plan.untrue && (got.plan.brings.length || got.plan.letter)) { S.stats.untrue += got.plan.untrue.length; p = complete(got.plan, F, w); if (p.lines.arrive && honestMention(p)) delete p.lines.arrive; }   // (no whole answer twice: the code's own plan)
       }

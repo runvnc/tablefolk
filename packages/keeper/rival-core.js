@@ -90,10 +90,12 @@ export function honest(text, plan, event = '') {
 // her lines are written before the visit: one that says how it went is held against what did happen (r: the visit's record, dry: buckets the
 // umbrellas still keep off). '' = nothing in it is wrong
 const PAST = /\b(?:was|were|got|am|are|been|stayed|kept|off|again|and|still|quite|perfectly|all)\b/;
-export function clash(text, r, dry = 0) {
+export function clash(text, r, dry = 0, event = '') {
   const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), wet = r.buckets - (r.worked.includes('umbrellas') ? 3 - dry : 0) > 0;
   if (/\b(?:unharmed|unhurt|unscathed|untouched|undefeated|unbeaten)\b|\bnot a scratch\b/.test(t)) return 'unharmed';
   if (wet && (/\b(?:bone )?dry\b/.test(t) && PAST.test(t) && !/\bnot\b[^.!?]{0,12}\bdry\b/.test(t) || /\b(?:no|not (?:a|one)) (?:drop|water|buckets?)\b/.test(t))) return 'dry';
+  { const m = t.match(/\b(two|three|four|five|six|seven|\d+)\b(?: \w+)?(?: of)? buckets?\b/), n = m && (+m[1] || { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[m[1]]); if (n > r.buckets) return 'so many buckets'; }
+  if (event === 'beaten') for (const s of r.staff || []) if (!r.struck?.[s.id] && new RegExp(`\\b${s.id.split('_')[0]}\\b`).test(t)) return `${s.id}, who struck nobody down`;
   if (!wet && /\b(?:soaked|drenched|dripping|sodden|wet)\b/.test(t) && !/\b(?:not|never|nobody)\b/.test(t)) return 'wet';
   if (!r.traps.length && !r.planked && /\b(?:trod|stepped|fell|walked|caught)\b[^.!?]{0,20}\b(?:trap|pit|spikes?|hole)/.test(t) && !/\b(?:no|not|never|nobody)\b/.test(t)) return 'a trap';
   if (r.traps.length && /\b(?:no|not one|not a single)\b[^.!?]{0,20}\b(?:trap|pit|spikes?)\b|\b(?:nobody|no one|none of us)\b[^.!?]{0,30}\btraps?\b/.test(t)) return 'no trap';
@@ -114,7 +116,7 @@ const wordOf = (s, list) => { const w = String(s ?? '').toLowerCase().replace(/[
 export function check(raw, F, world = {}) {
   const errors = [], p = { brings: [], by: 'model' }, R = raw && typeof raw === 'object' ? raw : {}, staff = world.staff || [];
   p.because = [].concat(R.because ?? []).map(Number).filter(n => F.some(f => f.n === n)); if (!p.because.length) errors.push('"because" must give the numbers of the notes that the plan rests on');
-  p.learnt = clip(R.learnt, 200); p.hopes = clip(R.hopes, 200);
+  p.thoughts = clip(R.thoughts, 900); p.learnt = clip(R.learnt, 200); p.hopes = clip(R.hopes, 200);
   p.route = wordOf(R.route, Object.keys(ROUTES)); if (!p.route) errors.push(`"route" must be one of: ${Object.keys(ROUTES).join(', ')}`); else if (p.route !== 'gate' && world.portal === false) { errors.push('there is no way in by the portal now'); p.route = null; }
   const asked = [].concat(R.brings ?? R.bring ?? []);
   for (const b of asked) {
@@ -194,12 +196,12 @@ ${Object.entries(WEAK).map(([k, t]) => `  "${k}": ${t}`).join('\n')}
   (not one that a thing you bring protects you from)
 Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.kind}`).join(', ') || 'nobody'}.
 
-Think it over briefly (a few hundred words at most), then answer with one JSON object and nothing else:
-{"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
+Answer with one JSON object and nothing else:
+{"thoughts": "<your own reasoning first, at most 120 words: what beat you, what of your notes you believe and why, what they will expect of you, how to surprise them>", "learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
  "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. They need not answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
 Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. Write only the lines for things you bring, and for "idle", "tricked" and "beaten"; each as if that had just happened. They are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
-  { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
+  { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}. At most two things to bring. The JSON object only, beginning with {"thoughts":` }];
 }
 // what she knows, for talk with her face to face: her notebook, and the plan as it is
 export const mind = (F, p, full) => `${HESTER.name}, ${HESTER.who} You are in the dungeon of an apprentice villain, and it is the apprentice who speaks to you. ${full ? `Your notebook: ${F.slice(-14).map(f => `[${f.how}] ${f.text}`).join(' ')} ` : ''}${p ? `Today you came by ${ROUTES[p.route]}, to ${TARGETS[p.target]}. You brought ${list(p.brings.map(b => b.item === 'lunch' ? `a packed lunch for ${niceName(b.for)}` : ARRIVE[b.item])) || 'your notebook'}, and nothing else. ` : ''}You make up your own mind about what you are told.`;

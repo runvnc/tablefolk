@@ -36,8 +36,8 @@ Beaten, she always slips away, until her third return: then she can be caught, a
 *told*. A plan names the lines it rests on. On the day code compares them with what is there. If she came by the portal because it was never
 guarded, and treads on a trap there, she finds out aloud, and "that was a trick" goes into the next record, as does who told her. Her next plan knows it.
 
-**Who thinks.** `tablefolkAgency.acting()` decides, as measured. *Strong*: the model writes the plan and her lines, with thinking on, in the
-background. *Anything less*: hand-written counters chosen by code from the same record, and the model only words the lines. *No model*: the written lines.
+**Who thinks.** `tablefolkAgency.acting()` decides, as measured. *Strong*: the model writes the plan and her lines, in the background, with her
+reasoning in the answer itself (at most 120 words; the model's own thinking took 27 to 85 s and held up the others). *Anything less*: hand-written counters chosen by code from the same record, and the model only words the lines. *No model*: the written lines.
 
 **Never in the way.** One call at a time, kind `rival`, lowest priority, called off when the player starts typing or speaks, and tried again later. At 12 s
 before the visit whatever is ready is used; without a plan, the code's choice. Nothing waits.
