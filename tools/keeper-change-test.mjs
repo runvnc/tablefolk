@@ -26,4 +26,7 @@ ok(ch('move the canteen next to the furnace')?.move?.kind === 'hatchery', 'move 
 { const c = ch('actually forget the tunnel, heroes will just use it to nick my gold'); ok(c?.off[0]?.what === 'dig' && !c.only && !c.rest, 'a reason is no order'); }
 { const h = readHands('just snag on it, the others can finish the library', { places, struck: true }); ok(h?.length === 2 && h[0].who === 'snag' && h[0].only, 'who is on what'); }
 ok(!ch('perfect dont touch it now'), 'do not touch it');
+ok(ch('go help with the library')?.hands?.on.kind === 'library' && ch('and use all four of you')?.hands?.who === 'all', 'go and help'); ok(ch('sorry i meant canteen not treasury, a gym')?.fix?.kind === 'training', 'X not Y, and a kind');
+ok(ch('and then the one after that, the one on the west of the furnace', Gold)?.more?.side === 'w', 'the one after that'); ok(ch('never mind the traps')?.off[0]?.what === 'trap', 'never mind the traps'); ok(ch('not that one, east of the portal', { act: 'gold', near: 'portal', side: 's' })?.fix?.side === 'e', 'not that one, that one');
+ok(readLine('build a treasury on the east side', { places }).orders[0]?.intent.side === 'e', 'a side of the cave'); ok(readLine('why is nobody mining the gold', { places }).nag && !readLine('do kobolds even like gold', { places }).work, 'a complaint and a question');
 console.log(`keeper-change: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);

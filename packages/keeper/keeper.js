@@ -1539,7 +1539,7 @@ export default function (api) {
     while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = key(nx, nz); if (ours.has(k) || isRock(nx, nz) || nx < x0 || nx > x1 || nz < z0 || nz > z1) continue; ours.add(k); q.push([nx, nz]); } }
     return {
       bounds: { x0, x1, z0, z1 },
-      places: places().filter(p => p.x0 != null).map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 })).concat(boardPlace(), markedPlaces()),
+      places: places().filter(p => p.x0 != null).map(p => ({ id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 })).concat(boardPlace(), markedPlaces(), midway ? [midway] : []),
       isRock, isVein: (x, z) => veins.has(key(x, z)), isEdge: (x, z) => edge.has(key(x, z)) || x <= x0 || x >= x1 || z <= z0 || z >= z1,
       // (a square to dig from must be one a kobold can stand on: not the heart's crystals or a torch stand)
       isOpen: (x, z) => ours.has(key(x, z)) && !!W.cellPassable?.(x, z),
@@ -2079,12 +2079,12 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   // "put Mook on the gold"
   function handOver(g, h) {
     const m = matching(h.on)[0], n = h.who, byName = kobolds().find(k => !k.defeated && k.id.replace(/\d+$/, '') === n), him = /^(?:him|her|them|it|that one|this one)$/.test(n) ? byId(spokenOf) : null, team = n === 'all' ? hands() : [byName || him || (n === 'you' ? g : null) || (/^(?:some|one|two|the|you)/.test(n) ? hands().find(k => k !== g && !at(m || {cells: []}).includes(k)) : null)].filter(Boolean);
-    if (!m) return false;
+    if (!m) { if (h.on.what === 'room' && roomsOf(h.on.kind).length) { tell(g, `The ${ROOM[h.on.kind].label} is finished, boss. ${marks().length ? `What is left: ${listing(marks().slice(0, 3).map(nameOf))}.` : 'Nothing else is marked.'}`); return true; } const n = struckOff.length; if (n && again(g, h.on, true) && struckOff.length < n) return matching(h.on).length ? handOver(g, h) : false; return false; }
     if (!team.length) { tell(g, `${byName === undefined && !/^(?:him|her|them|it)/.test(n) ? `There is no ${title(n)} here, boss` : 'Who, boss? Say a name'}: ${listing(hands().map(k => title(k)))}.`); return true; }
     const off = team.filter(k => !hands().includes(k)), ok = team.filter(k => hands().includes(k) && (at(m).includes(k) || setTo(m, k))), why = whyIdle(m);
     tell(g, ok.length ? `${listing(ok.map(k => k === g ? 'I' : title(k)))} ${ok.length > 1 || ok[0] === g ? 'go' : 'goes'} to ${nameOf(m)} now, boss.` : off.length ? `${Cap(title(off[0]))} cannot, boss: ${held.includes(off[0]) ? 'you have them on the crane' : 'they are not fit for it'}.` : `There is no room for another at ${nameOf(m)}, boss${why ? `: ${why}` : `: ${listing(at(m).map(k => title(k)))} ${at(m).length > 1 ? 'are' : 'is'} at it`}.`); return true;
   }
-  let spokenOf = null, refundSaid = null;   // the kobold named last ("put him on the gold") · what came back for what was struck off
+  let spokenOf = null, refundSaid = null, struckAt = -1e9;   // the kobold named last ("put him on the gold") · what came back for what was struck off
   // -> true when the words changed something, or were answered
   function change(g, text, c) {
     if (c.hands) return handOver(g, c.hands); if (c.again) return again(g, c.again, false, c.except); if (c.resize) return resize(g, text, c.resize); if (c.move) return moveRoom(g, text, c.move);
@@ -2109,7 +2109,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     }
     // (an order in the same breath: read before anything goes, done after)
     const named = c.first?.kind || c.off.find(t => t.kind)?.kind, its = t => named ? t.replace(/\b(next to|beside|by|near|behind|opposite|(?:north|south|east|west|left|right) of) (?:it|that|them)\b/g, `$1 the ${ROOM[named].label}`) : t;
-    const order = its([c.firstOrder, c.rest].filter(Boolean).join('. ')), L = order ? lineOf(order) : null, sure = (L?.orders || []).filter(o => o.sure && o.intent && !o.intent.error);
+    const toHand = c.rest && (c.off.length || c.down.length) ? changeIn(c.rest, g)?.hands : null, order = toHand ? '' : its([c.firstOrder, c.rest].filter(Boolean).join('. ')), L = order ? lineOf(order) : null, sure = (L?.orders || []).filter(o => o.sure && o.intent && !o.intent.error);
     if (!sure.length && /\b(?:that|the same|its) (?:spot|place)\b/i.test(order) && (L?.orders || []).length === 1 && L.orders[0].intent?.act === 'room' && !L.orders[0].intent.error) sure.push(L.orders[0]);
     let gold = 0, names = []; const miss = [], spot = /\b(?:that|the same|its) (?:spot|place)\b|\bthere\b|\binstead\b/i.test(text) && c.off.find(t => t.what === 'room'), was = spot ? followUps.find(f => f.room.kind === spot.kind)?.room.cells || matching(spot)[0]?.cells.map(x => ({ x: x.x, z: x.z })) : null;
     const goldOnly = c.off.some(t => t.what === 'all') && (c.only?.what === 'gold' || sure.length === 1 && sure[0].intent.act === 'gold' && !sure[0].intent.side && (!sure[0].intent.near || sure[0].intent.near === 'heart')) ? matching({ what: 'gold' }) : [];
@@ -2119,11 +2119,10 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
       const hit = matching(t); if (hit.length) { const r = strike(hit); gold += r.gold; names.push(...r.names); } else if (!t.soft) miss.push(t.what === 'room' ? ROOM[t.kind]?.label || t.kind : t.what === 'all' ? 'anything' : t.what === 'trap' ? 'trap' : t.what === 'gold' ? 'gold' : 'digging'), c.off.length === 1 && !order && t.what === 'room' && roomsOf(t.kind).length && (t.down = true);
     }
     for (const t of c.down) { if (t.what === 'last') { const r = old && takeBack(old); if (r) { names.push(old.text); gold += r.gold; } else miss.push('that'); } else { const hit = matching(t); if (hit.length) { const r = strike(hit); gold += r.gold; names.push(...r.names); } else if (t.what === 'room' && roomsOf(t.kind).length) { takeDown(g, t.kind); return true; } else miss.push(t.what === 'trap' ? 'trap' : ROOM[t.kind]?.label || 'that'); } }
-    if (/\b(?:pause|hold|wait|for (?:now|a (?:sec|second|bit|moment|while|minute))|later)\b/i.test(text) && names.length) lead.push('Say "carry on", and they go back on it.');
     if (c.off.some(t => t.down)) { takeDown(g, c.off.find(t => t.down).kind); return true; }
     if (c.only) { const keep = matching(c.only), r = strike(marks().filter(d => d.by === 'player' && !keep.includes(d))); gold += r.gold; names.push(...r.names); if (!keep.length && !sure.length && c.only.what === 'gold') sure.push({ intent: { act: 'gold', near: c.only.near || 'heart', side: c.only.side || null } }); if (keep.length && !sure.some(o => o.intent.act !== 'gold')) { sure.length = 0; keep.forEach(d => { d.priority = 5; }); out.push(`Only ${nameOf(keep[0])} now. ${truly(keep[0], g)}`); } }
-    if (c.first) { const m = matching(c.first); if (m.length) { for (const d of marks()) if (d.by === 'player') d.priority = m.includes(d) ? 5 : Math.min(3, d.priority || 3); for (let i = sure.length - 1; i >= 0; i--) if (c.first.what === 'gold' ? sure[i].intent.act === 'gold' : sure[i].intent.kind === c.first.kind) sure.splice(i, 1); for (const h of hands()) if (board()?.claimOf(h.id) && !m.includes(board().claimOf(h.id).d)) { board().release(h.id); const s = K()?.S(h); if (s) s.dz = null; } out.push(`${Cap(nameOf(m[0]))} first, then the rest. ${truly(m[0], g)}`); } }
-    names = [...new Set(names)]; const lead = []; if (names.length) lead.push(`${Cap(listing(names))}: off the list, boss${gold ? `, and ${gold} gold is back` : ''}.`);
+    if (c.first) { if (!matching(c.first).length && struckOff.length) again(g, c.first, true); const m = matching(c.first); if (m.length) { for (const d of marks()) if (d.by === 'player') d.priority = m.includes(d) ? 5 : Math.min(3, d.priority || 3); for (let i = sure.length - 1; i >= 0; i--) if (c.first.what === 'gold' ? sure[i].intent.act === 'gold' : sure[i].intent.kind === c.first.kind) sure.splice(i, 1); for (const h of hands()) if (board()?.claimOf(h.id) && !m.includes(board().claimOf(h.id).d)) { board().release(h.id); const s = K()?.S(h); if (s) s.dz = null; } out.push(`${Cap(nameOf(m[0]))} first, then the rest. ${truly(m[0], g)}`); } }
+    names = [...new Set(names)]; const lead = [], hold = names.length && /\b(?:pause|hold|wait|for (?:now|a (?:sec|second|bit|moment|while|minute))|later)\b/i.test(text); if (names.length) lead.push(`${Cap(listing(names))}: off the list, boss${gold ? `, and ${gold} gold is back` : ''}.${hold ? ' Say "carry on", and we go back to it.' : ''}`); if (names.length) struckAt = performance.now();
     const nope = [...new Set(miss)], dug = (nope[0] === 'digging' || nope[0] === 'that') && orders.slice().reverse().find(o => o.kind === 'dig' && performance.now() - o.at < 600000 && !o.cells.some(c => isRock(c.x, c.z))); if (dug) lead.push('It is dug already, boss, and rock does not grow back.'); else if (nope.length) lead.push(nope[0] === 'that' || nope[0] === 'anything' ? 'There is nothing of that marked, boss.' : `There is no ${listing(nope)} marked, boss.`);
     const recs = [];
     // ("instead of the library, a workshop in that spot")
@@ -2133,6 +2132,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (c.first && !out.length && !order) out.push('Nothing like that is marked, boss. What shall it be, and where?');
     try { if (recs.length) { board()?.release(g.id); const s = K()?.S(g); if (s) s.dz = null; } } catch {}
     if (lead.length || out.length) tell(g, [...lead, ...out].join(' '), recs.length ? [{ label: '↩ Take it back', run: () => { recs.forEach(takeBack); tell(g, 'Undone, boss: the new marks are gone.'); } }] : null);
+    if (toHand && handOver(g, toHand)) return true;
     if (!sure.length && !recs.length && L?.maybe && !c.only && !lead.length && !out.length) orderFrom(g, order).catch(e => console.warn('[keeper] order', e));
     else if (!lead.length && !out.length) return false;
     return true;
@@ -2168,7 +2168,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   }
   function moveTick() { for (let i = moves.length - 1; i >= 0; i--) { const m = moves[i]; if (!R.rooms().some(r => r.id === m.old)) { moves.splice(i, 1); continue; } if (!m.cells.every(c => roomOf(c.x, c.z)?.kind === m.kind)) continue; moves.splice(i, 1); const gold = unmake(m.old); if (gold) deposit(gold); const g = hands()[0]; if (g) tell(g, `The new ${ROOM[m.kind].label} is up, boss, so the old one is down${gold ? `, and ${gold} gold is back` : ''}.`); } }
   // "what is everybody on now?", "how much gold have I got?": answered by code, or it is made up
-  const ROLL = /\b(?:what(?:'?s| is| are|s)?|who(?:'?s| is|s)?) (?:is |are )?(?:everyone|everybody|every ?one|you all|you lot|all of you|they|the (?:kobolds|lads|others|rest)|on (?:what|it|the)|doing what)\b(?:.*\b(?:doing|on|up to|at|working)\b)?|\bwho(?:'?s| is|s) (?:on|doing|at|digging|building|working)\b/i, PURSE = /\bhow (?:much|many) (?:more )?(?:gold|money|coins?|cash)\b(?!.*\b(?:cost|for (?:a|the))\b)|\b(?:what'?s|what is) (?:in )?(?:the|my|our) (?:purse|balance|treasury balance)\b|\bgold (?:do|will|have) (?:i|we)\b/i;
+  const ROLL = /\bwhat(?:'?s| is| are|s)? (?:you|snag|tibb|mook|fidget|grot|scrap|wick)(?: \w+){0,2} (?:doing|up to|working on|at)\b|\bwhat are you (?:\w+ )?(?:doing|up to|working on)\b|\b(?:what(?:'?s| is| are|s)?|who(?:'?s| is|s)?) (?:is |are )?(?:everyone|everybody|every ?one|you all|you lot|all of you|they|the (?:kobolds|lads|others|rest)|on (?:what|it|the)|doing what)\b(?:.*\b(?:doing|on|up to|at|working)\b)?|\bwho(?:'?s| is|s) (?:on|doing|at|digging|building|working)\b/i, PURSE = /\bhow (?:much|many) (?:more )?(?:gold|money|coins?|cash)\b(?!.*\b(?:cost|for (?:a|the))\b)|\b(?:what'?s|what is) (?:in )?(?:the|my|our) (?:purse|balance|treasury balance)\b|\bgold (?:do|will|have) (?:i|we)\b/i;
   const USE = { lair: 'Beds, boss. Every one of the staff wants one, and nobody new comes while there is none free.', hatchery: 'Food, boss. No canteen, no staff.', treasury: 'It holds gold, boss: 40 a square. What does not fit is lost.', training: 'They hit dummies in it, for a coin a go, and grow stronger.', library: 'The staff study in it, boss, the wizardly ones, and find out new powers for you. Also it is quiet.', workshop: 'Traps are made in it, boss. No workshop, no traps.', prison: 'Beaten heroes wait in it, boss, until somebody collects them. Nobody collects them.', torture: 'Prisoners are asked questions in it, boss, by a feather.' };
   function facts(g, words) {
     { const m = /\bwhat(?:'?s| is| are| does| do|s)\b.*\b(?:do|for|good for|use|point)\b/i.test(words) && !/\b(?:everyone|everybody|you|they)\b/i.test(words) && kindIn(words); if (m && USE[m] && !wordsOf(words).sure) { tell(g, USE[m]); return true; } }
@@ -2227,6 +2227,13 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   // a fault in here must not pass the words on as talk: a kobold's own turn then agreed to every order and did none (a whole test
   // run, 2026-12-20). It says that it did not get them, and the fault is in the console
   api.on('tablefolk-player-chat', e => { try { heard(e); } catch (err) { console.error('[keeper] what was said', err); const d = e.detail, g = d && byId(d.agentId); if (d && g && isImp(g) && !d.claimed) { d.claimed = true; tell(g, 'I did not get that, boss, and nothing new is marked. Say it another way?'); } } });
+  // "between the canteen and the treasury": a place of its own, halfway, as long as these words last
+  let midway = null;
+  function between(text) {
+    const m = String(text).match(/\b(?:in |right |somewhere |halfway )*between (?:the |my |our )?([a-z ]{3,24}?) and (?:the |my |our )?([a-z ]{3,24}?)(?=$|[,.!?;]| (?:and|then|please|for|with|so)\b)/i), P = m && planMap().places, a = m && nearIn(m[1], P), b = m && nearIn(m[2], P), p = a && P.find(q => q.id === a), q = b && P.find(x => x.id === b); if (!p || !q || a === b) return text;
+    const x = Math.round((p.x0 + p.x1 + q.x0 + q.x1) / 4), z = Math.round((p.z0 + p.z1 + q.z0 + q.z1) / 4), name = r => ROOM[r.kind]?.label || String(r.id).replace(/_/g, ' ');
+    midway = { id: `spot between the ${name(p)} and the ${name(q)}`, kind: 'spot', x0: x, x1: x, z0: z, z1: z }; return String(text).replace(m[0], `by the ${midway.id}`);
+  }
   function heard(e) {
     const d = e.detail; if (!on || !d || d.claimed) return;
     const g = byId(d.agentId);
@@ -2240,10 +2247,12 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     if (jobs.is(g)) { d.claimed = true; jobs.hear(g, d.text).catch(err => console.warn('[keeper] interview', err)); return; }
     // ("Yip, go and..." to a Yip who has left: somebody says so)
     { const n = String(d.text).match(/^\W*(?:(?:hey|oi|hello|ok) )?([a-z]+)\s*,/i)?.[1]?.toLowerCase(); if (g && n && met.has(n) && !api.state.characters.some(c => c.id.split('_')[0] === n) && n !== g.id) { d.claimed = true; tell(g, `${n.replace(/^\w/, c => c.toUpperCase())} is not here any more, boss.`); return; } }
-    const words = g && isImp(g) ? withoutName(g, d.text) : d.text;
+    const words = between(g && isImp(g) ? withoutName(g, d.text) : d.text);
     if (g && isImp(g) && !g.defeated) {
       const recent = orders.at(-1), regret = /^\W*(?:(?:hang on|wait|no|oh|actually|sorry),? )*(?:never ?mind|forget (?:it|that|about it)|scratch that|cancel)\b/i.test(words) && recent && performance.now() - recent.at < 60000;
-      const meantFix = changeIn(words, g)?.fix; if (!(meantFix && !meantFix.other) && UNDO.test(words) || regret || /^\W*(never ?mind|cancel)\b/i.test(words) && pending.has(g.id)) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
+      // ("and the workshop too", said after something was called off)
+      { const m = words.match(/^\W*(?:and |also |oh and )*(?:the |that |my )?([a-z ]{3,24}?) (?:too|as well|also)\W*$/i); if (m && performance.now() - struckAt < 120000 && !wordsOf(words).sure && kindIn(m[1])) { struckAt = performance.now(); if (change(g, `cancel the ${m[1]}`, changeIn(`cancel the ${m[1]}`, g))) { d.claimed = true; return; } } }
+      const early = changeIn(words, g), meantFix = early?.fix, others = early?.off?.some(t => t.what !== 'last') || early?.down?.some(t => t.what !== 'last'); if (!(meantFix && !meantFix.other) && !others && UNDO.test(words) || regret || /^\W*(never ?mind|cancel)\b/i.test(words) && pending.has(g.id)) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
       const nm = words.toLowerCase().match(/\b(tibb|snag|mook|fidget|grot|scrap|wick)\b/); if (nm && !/^\W*(?:hey |oi |oh )?(?:tibb|snag|mook|fidget|grot|scrap|wick)\b/i.test(words)) { const k = kobolds().find(k => !k.defeated && k.id.startsWith(nm[1])); if (k) spokenOf = k.id; }
       const many = readHands(words, { places: planMap().places, struck: struckOff.length > 0 });
       if (many && handsMany(g, many)) { d.claimed = true; return; }
