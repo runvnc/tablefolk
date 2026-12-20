@@ -12,6 +12,9 @@ skill (internals); `git log` has every commit.
   that names work marks it at once; E2B writes Hester's letters and takes up what you wrote; a prisoner let go with a question answers it first; deaths are spoken of before the report card; raiders
   never carry the name of somebody who is a skeleton on your staff; fights: first names on the buttons (two rows at most), a furnace to see through, a steeper view, the Headmaster's box away;
   the last word of an interview stays on its card; the Headmaster answers small talk as himself.
+  A next order no longer loses the one still shown (marked first if it fitted), and praise ("nice work on the vault") is not taken for a place.
+- Every world, WebGPU: a character drawn in the moment it was made could stay invisible for good, with its light and speech bubble there (Babylon reports a new skeleton only after a moment, and the
+  shader built before that read its bones from a texture nobody fills). Bones are set to uniforms as the skeleton is made (`app/app.js`): 2 bodies of 12 invisible before, none of 12 after.
 - Apprentice of Malice, **orders that name a place are shown on the map first** (`keeper-show.js`): the squares glow, with size and price; ✓, "yes", or some quiet seconds
   take them, a drag, a click elsewhere or "further north", "bigger" moves them. What a kobold says is written from what is marked. With a brain that acts (Qwen 4) the model reads the place
   against a text map (`keeper-place.js`); code checks it and sends it back once. 60 unseen orders, judged on the map by somebody who did not know whose they were: Qwen 4 52 right, 5 partly,

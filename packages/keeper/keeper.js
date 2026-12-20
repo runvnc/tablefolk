@@ -1892,6 +1892,12 @@ export default function (api) {
     if (pending.get(g.id) === p) pending.delete(g.id); if (shown?.p === p) shown = null; show?.close(); talk.close(p.line);
     return putAll(g, p.text, p.plans, { by: p.by, ref: p.ref, quiet: how === 'time' });
   }
+  // something is still shown, and this is the next order: what fitted as it was said is marked first (it would have been in a few seconds),
+  // the rest goes off the map at once. It glowed on beside the new work, 2026-12-20
+  function nextOne(g, p, o) {
+    if (p.plans && p.fits && o && !(o.act === 'room' && o.kind === p.known?.kind)) return accept(g, p, 'time');
+    if (pending.get(g.id) === p) pending.delete(g.id); if (shown?.p === p) { shown = null; show?.close(); } talk.close(p.line);
+  }
   // marked, and then said from what was marked
   function putAll(g, text, plans, { by = 'code', ref = null, say = '', not = [] } = {}) {
     const map = placeMap(), off = plans.filter(p => p.cancel), done = [], no = not.slice(); let back = 0; const names = [];
@@ -1969,7 +1975,7 @@ export default function (api) {
       }
       // (no answer from the model: timed out, no JSON. Code reads it below)
     }
-    if (open) pending.delete(g.id);
+    if (open) nextOne(g, open, line.orders.find(o => o.sure && o.intent)?.intent);
     { const sure = line.orders.filter(o => o.sure && o.intent); if (sure.length > 1) return doMany(g, text, sure); if (sure[0]?.intent.act === 'trap') return doOrder(g, text, sure[0].intent, 'code'); }
     { const w = wordsOf(text).intent; if (w?.act === 'cannot') { tell(g, w.say); note('moat', { what: w.what, custard: /custard/i.test(text), who: g.id }); return { error: w.say }; } }
     const here = mentor.unlocked('dig') ? hereOrder(g, text) : null;
@@ -2017,7 +2023,7 @@ export default function (api) {
     try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     if (r.again) { for (const d of r.made || []) d.priority = 5; tell(g, `${nameOf(r.made[0]).replace(/^\w/, c => c.toUpperCase())} is marked already, boss. ${truly(r.made[0], g)}`); return r; }
     // (what was still being asked about is off the map now: an old proposal glowed on beside the new work, 2026-12-20)
-    { const q = pending.get(g.id); if (q) { pending.delete(g.id); if (q.line) talk.close(q.line); } }
+    { const q = pending.get(g.id); if (q) { pending.delete(g.id); if (shown?.p === q) { shown = null; show?.close(); } if (q.line) talk.close(q.line); } }
     const t = r.text || 'the work', short = r.trap ? R.traps() ? '' : ' The workshop has none ready: it goes down as soon as one is made.' : r.cost && api.resource('gold') < r.cost ? ` You have ${Math.floor(api.resource('gold'))}: we claim a square whenever there is gold for it.` : '';
     // ("we are on it" only when somebody can be)
     const idle = r.made?.[0] && r.made.every(d => whyIdle(d)) ? whyIdle(r.made[0]) : '', sayNo = idle && !short && !/workshop|on the crane/.test(idle) ? ` Nobody can start yet: ${idle}.` : '';
@@ -2075,7 +2081,7 @@ p.plans = [{ ...r, intent }]; p.fits = false; p.ref = intent.near || null; stand
     if (p.run) { const q = p.about && /\?/.test(text) && kindIn(text); if (q) { tell(g, `${q === p.about ? `Yes, boss: that is the ${ROOM[q].label}${q === 'prison' ? ', where the prisoners sit' : ''}.` : `No, boss: that is the ${ROOM[p.about].label}.`} Shall we still take it down?`); p.at = gm(); return true; }
       if (!yes && /\b(?:no|keep (?:it|them|that)|leave (?:it|them|that)|don'?t|stop|wait)\b/.test(t) && t.split(' ').length < 12) { pending.delete(g.id); talk.close(p.line); tell(g, p.about ? `The ${ROOM[p.about].label} stays, boss. Nothing was touched.` : pick(NEVER_MIND)); return true; } if (yes) { pending.delete(g.id); talk.close(p.line); p.run(); return true; } if (no && t.split(' ').length < 5) { pending.delete(g.id); talk.close(p.line); tell(g, pick(NEVER_MIND)); return true; } pending.delete(g.id); talk.close(p.line); return false; }
     if (p.intent && !p.plans && yes && t.split(' ').length < 7 && !(full && w.intent.act === 'room' && w.intent.kind !== p.intent.kind)) { pending.delete(g.id); talk.close(p.line); doOrder(g, p.text, p.intent, p.by); return true; }
-    if (full) { pending.delete(g.id); talk.close(p.line); return false; }   // (a whole new order)
+    if (full) { nextOne(g, p, w.intent); return false; }   // (a whole new order)
     if (no && t.split(' ').length < 4) { pending.delete(g.id); talk.close(p.line); tell(g, pick(NEVER_MIND)); return true; }
     // ("all the gold you can find near the furnace" is work of its own, not where the treasury goes)
     if (p.intent?.act !== 'gold' && /\bgold\b/.test(t) && /\b(?:all|any|more|find|get|fetch|seams?|veins?)\b/.test(t) && !/\b(?:treasur\w*|keep|store|put|for (?:the|my|our))\b/.test(t)) { pending.delete(g.id); talk.close(p.line); doOrder(g, text, w.intent?.act === 'gold' ? w.intent : { act: 'gold', near: nearIn(text, planMap().places) || 'heart', side: null }, 'code'); return true; }
