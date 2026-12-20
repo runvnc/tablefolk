@@ -2,7 +2,7 @@
 // (the belly swells, the embers brighten, a puff of smoke), looks about, blinks, chews what gold it is fed, and shows how
 // it is: whole, it grins and rumbles; hurt, the eyes narrow, the fire sinks to a sullen red, it coughs soot and wheezes.
 // Drawn in code (no model file). makeFurnace({ B, scene, x, z, top }) -> { parts, tick(t, hp) -> { breath, ph, heat },
-// feed(), hurt(), dispose() }; breathSound(ctx, out, t, { strength, hp }) plays one breath and returns its length.
+// feed(), hurt(), ghost(on): seen through, while somebody fights behind it, dispose() }; breathSound(ctx, out, t, { strength, hp }) plays one breath and returns its length.
 export function makeFurnace({ B, scene: S, x, z, top }) {
   const V = B.Vector3, C3 = B.Color3, MB = B.MeshBuilder, parts = [], own = [];
   const node = new B.TransformNode('keeper_furnace', S); node.position.set(x, top + .42, z);
@@ -83,7 +83,7 @@ export function makeFurnace({ B, scene: S, x, z, top }) {
     if (smoke) { const puff = ph > .62 && ph < .85; smoke.emitter.set(x + .18, top + 1.95, z - .75); smoke.emitRate = puff ? 22 + 40 * (1 - hp) : chew > .3 ? 40 : 2; const g = .12 + .4 * hp; smoke.color1 = new B.Color4(g, g, g + .04, .42); smoke.color2 = new B.Color4(g * .8, g * .8, g * .85, .3); smoke.colorDead = new B.Color4(.05, .05, .06, 0); }
     return { breath, ph, heat };
   }
-  return { parts, tick, feed: () => { fed = last; }, hurt: () => { hit = last; }, dispose() { for (const o of [smoke, ...parts, ...own, node]) try { o?.dispose(); } catch {} } };
+  return { parts, tick, feed: () => { fed = last; }, hurt: () => { hit = last; }, ghost(on) { for (const p of parts) if (p.visibility != null) p.visibility = on ? .3 : 1; }, dispose() { for (const o of [smoke, ...parts, ...own, node]) try { o?.dispose(); } catch {} } };
 }
 // one breath: the recorded roar (sfx/breath.mp3), and as the furnace is hurt more and more of the struggling one
 // (sfx/wheeze.mp3); the breath in is a creak made here

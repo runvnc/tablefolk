@@ -256,7 +256,7 @@
     }
     let item = st ? (gd.gives && !mm.opts.crop ? gd.gives : st.item) : FOOD_OF[o.type] || w.gives;
     if (st) {
-      if (st.left <= 0) return fail(g, `${g.id} cannot: the ${nice(o.type)} is spent${st.regrow ? ' (it grows back in time)' : ' (it is empty until someone fills it)'}`, false);
+      if (st.left <= 0) return fail(g, `${g.id} cannot: the ${nice(o.type)} ${/[^su]s$/.test(nice(o.type)) ? 'are' : 'is'} spent${st.regrow ? ' (it grows back in time)' : ' (it is empty until someone fills it)'}`, false);
       mm.opts.stock = st.left - 1; st.left--;
       looksSpent(o, st);
       try { saveWorldState(); } catch {}

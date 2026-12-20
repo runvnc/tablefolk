@@ -46,14 +46,14 @@ export function createMentor(ctx) {
   const inUse = () => { const m = root?.querySelector('.kMsg'), i = root?.querySelector('input'); return !!m && !m.hidden && (m.matches(':hover') || m.contains(document.activeElement) || !!i?.value.trim()); };
   let placed = '';
   // a box that went by itself while the player was on the way to it: a click on where its line for writing was opens it again, and what
-  // they type next, with no other box clicked, is still for him (three questions went to a kobold instead, 2026-12-20)
+  // they type next is for him. Only a click that was already on its way: what is typed elsewhere stays where it was typed
   let line = null, left = null, byHand = false;
   function watch() {
     const i = root?.querySelector('input'), r = i?.getBoundingClientRect(); if (r?.width && r.height) { line = { r, text: root.querySelector('.kText').textContent, open }; left = null; byHand = false; return; }
     if (line && !byHand) left = { ...line, at: performance.now() }; line = null;
   }
   function came(e) {
-    const r = left?.r, soon = left && performance.now() - left.at < 25000; if (left && !soon) left = null; if (!r || !soon) return;
+    const r = left?.r, soon = left && performance.now() - left.at < 4000; if (left && !soon) left = null; if (!r || !soon) return;
     if (e.target?.closest?.('input,textarea,button,select') || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) { left = null; return; } e.stopImmediatePropagation(); e.preventDefault(); const o = left; left = null;
     say(o.open?.text || o.text, { show: o.open?.show, lesson: o.open?.lesson, brief: o.open?.brief || '', quiet: true, now: true }); for (const ms of [0, 60]) setTimeout(() => root?.querySelector('input')?.focus(), ms);
   }
@@ -118,7 +118,7 @@ export function createMentor(ctx) {
     if (!root) return;
     const l = cur(), el = root.querySelector('.kObj');
     const raid = ctx.coming?.(); el.classList.toggle('war', !!raid || !!ctx.fighting?.());
-    if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · they come ${esc(raid.where || 'by the front gate')}`; return; }
+    if (raid) { el.innerHTML = `⚔ <b>${esc(raid.who || 'Heroes')} in ${raid.s} s</b> · ${/^nobody/.test(raid.where || '') ? `${esc(raid.where)} they come` : `they come ${esc(raid.where || 'by the front gate')}`}`; return; }
     if (ctx.fighting?.()) { const t = ctx.fightLine?.(); el.innerHTML = t ? `⚔ <b>${esc(t)}</b>` : `⚔ <b>Visitors!</b> · press a hero to soak them, one of yours to heal them`; return; }
     const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, next = phase !== 'exam' && term && !l?.start?.raid && !ctx.fighting?.() ? ` <span class="pr">visitors in ${mmss(Math.max(0, visitIn / (ctx.speed?.() || 1)))}</span>` : '';
     if (!l || done) { el.innerHTML = phase === 'free' ? `🏆 <b>${esc(fillStats(term?.free || 'The dungeon is yours. Visits seen off: {visits}', ctx.stats()))}</b>${next}` : done ? `🎓 <b>Examination passed.</b> The dungeon is yours to run.` : ''; return; }
@@ -281,7 +281,9 @@ export function createMentor(ctx) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
 const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task stays above the answer: asking wiped it, 2026-12-19)
     root.querySelector('.kText').innerHTML = (brief ? `<div class="kWas">${esc(brief)}</div>` : '') + `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false; dodge();
-    const t = await speak(`${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; nothing mends the furnace (no gold, no digging, no spell): it is only kept from harm by beating the heroes before they reach it; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").`, 160);
+    // (remarks, jokes and gossip go without the dungeon's books: with the rules before it the small model read them out, in an office's words, 2026-12-20)
+    const game = /\b(?:how|where|when|what (?:do|should|can|is|are|does)|why (?:can'?t|won'?t|is|are|does|do)|which|can i|do i|should i|help|stuck|next|button|gold|wages?|pay|room|build|dig|trap|heal|water|crane|hire|staff|furnace|lesson|task|question)\b/i.test(q) && !/\b(?:you(?:r|rself)? (?:school|wife|love|engaged|married|old|young|childhood|name)|propose|honoria|marry|sorry|thank)\b/i.test(q);
+    const t = await speak(game ? `${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; nothing mends the furnace (no gold, no digging, no spell): it is only kept from harm by beating the heroes before they reach it; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").` : `The apprentice, in your dungeon, says to you: "${q}"\nWhat they speak of may be true: take it up, by its name. Answer in one or two short sentences, at most 35 words, with a dry joke that fits these very words. No advice, no tasks, no buttons, and none of the words an office uses. This is how you talk: "Nothing has collapsed yet. I have marked you down for optimism." "We were engaged once, for a fortnight. The fortnight has asked not to be named."`, game ? 160 : 80);
     const l = cur(), wrong = t && t.split(/(?<=[.!?])\s+/).some(x => MENDS.test(x) && !/\b(?:not|never|nothing|no|cannot|can't|won't|don't)\b/i.test(x)), known = wrong ? 'Nothing mends the furnace, apprentice: not gold, not digging, not kind words. What it has lost it has lost. Stop the next heroes before they reach it: guards by the gate, healthy staff, a bucket in your hand.' : t ? null : plain(q);
     say(known || t || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true, brief });
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: t ? 'model' : 'code' } }));
@@ -351,7 +353,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     all = !lessons.length; done = false; unlocked = new Set(k.unlocked || []); history = []; used.clear(); cardAt = 0; lastRemark = performance.now();
     if (lessons.length) begin(0); else { at = -1; objective(); ctx.unlock?.(null); }
   }
-  return { voice, worked, left: () => !!left && performance.now() - left.at < 20000,
+  return { voice, worked, 
     start, tick, event, ask, say, brief, reportCard, objective,
     unlocked: id => all || unlocked.has(id), unlockedList: () => all ? null : [...unlocked],
     lesson: () => cur(), index: () => at, done: () => done, history: () => history.slice(),

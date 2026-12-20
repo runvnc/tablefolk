@@ -185,6 +185,8 @@ export function createPromises({ api, game }) {
   // ---------------------------------------------------------------- the player speaks
   function hear(g, text) {
     if (!g || g.defeated || g._threat || !(R.get(g.id) || isImp(g))) return false;
+    // ("hide in the canteen and ambush them": lying in wait is keeping watch there, not staying out of the fight, 2026-12-20)
+    { const m = String(text).match(/\b(?:hide|wait|lurk|crouch|sneak|lie (?:low|in wait)) (?:in|at|by|behind|near|inside) (.{3,30}?),? (?:and|then|to)(?: then)? (?:ambush|jump|surprise|pounce|attack|get|hit|catch|grab|scare|bite|trip)\b/i) || String(text).match(/\bambush (?:them|him|her|the heroes|anyone|anybody|whoever comes|the visitors) (?:in|at|by|from|near) (.{3,30}?)(?=$|[,.!])/i); if (m) text = `Guard ${m[1]}`; }
     const ctx = ctxFor(g), imp = isImp(g), low = String(text).toLowerCase(); let r = readTask(text, ctx);
     // "the Inspector is coming, hit the buckles, go get him, and tell the goblins": a battle order, in whatever words, with nothing to dig in it
     if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot') && BATTLE.test(low) && FOE.test(low) && !PICKS.test(low) && !/\?\s*$/.test(low)) r = { do: 'task', tasks: [{ act: 'attack', when: heroes().length ? null : 'heroes' }] };

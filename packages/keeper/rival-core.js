@@ -179,8 +179,21 @@ export function codePlan(F, world = {}, rand = Math.random) {
   p.hopes = { furnace: 'to put the furnace out while you are busy', treasury: 'to carry your gold off', prisoners: 'to have her friends back' }[p.target];
   const round = Math.max(1, ...F.map(f => f.visit)), head = last('water') ? 'Buckets' : last('traps') ? 'Floors, and What Is Under Them' : last('talk') ? 'Things We Ought Not to Have Believed' : 'Being Hit';
   const open1 = ['thank you for having us. I have written you up, and it came to six pages.', `the first notebook is full, and I have had to buy another. Its first chapter is called "${head}".`, `the school has asked me to stop, and I have asked the school to wait. The chapter called "${head}" wants an ending.`][Math.min(2, round - 1)];
-  p.letter = `Dear apprentice, ${open1} ${p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : liar ? 'I shall not say which way we are coming. You would only tidy up.' : 'We shall of course come by the front gate again, as decent people do.'} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
+  p.letter = `Dear apprentice, ${open1} ${liar ? 'I shall not say which way we are coming. You would only tidy up.' : [p.route === 'gate' ? 'We shall call again, by the front gate, as decent people do.' : 'We shall of course come by the front gate again, as decent people do.', 'We shall call again. Please do not go to any trouble; you did last time.', 'You may expect us. I am told that is the polite thing to write.'][Math.min(2, round - 1)]} ${liar ? 'That trick of yours has its own chapter.' : 'Is there anything that I ought to know?'} Yours, H. Crabbe (Prefect)`;
   return p;
+}
+
+// the letter from a brain that does not plan (Gemma 4 E2B): what was decided is decided, but what she makes of the apprentice's own words is
+// hers, freely. told: what they wrote or said last. (The written letters never took up a word of it: "it's a form letter", 2026-12-20)
+export function letterPrompt(F, { told = '', mine = '' } = {}) {
+  const seen = F.filter(f => f.how !== 'told').slice(-4).map(f => f.text).join(' ');
+  return [{ role: 'system', content: 'You are Hester Crabbe, Upper Fifth, prefect of St Merrimoor\'s School for Heroes, writing to an apprentice villain whose dungeon your party visits. You are about fifteen, exact, dry, polite and very funny without meaning to be; you keep a notebook. A comic school story for all ages. You write short letters, in your own words, with no stage directions.' },
+    { role: 'user', content: `${seen ? `From your notebook: ${seen}\n` : ''}${mine ? `Your last letter to them: "${clip(mine, 240)}"\n` : ''}${told ? `They wrote to you: "${told}"\n\nWrite your answer, two or three short sentences, at most 45 words. Take up the very things they wrote about, by name, and say what you make of them: believe it, doubt it, be offended, be tempted, ask one sharp question, as you please.` : `\nWrite them a letter before your next visit, two or three short sentences, at most 45 words: one thing from your notebook that is still on your mind, and a question.`} Do not say when or which way you are coming, nor what you will wear or bring. Begin with the first sentence: no "Dear", no date, no signature.` }];
+}
+export function letterText(raw, plan) {
+  let t = unstage(String(raw ?? '')).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/^\s*dear [^,\n]{0,40},\s*/i, '').replace(/\s*(?:yours|sincerely|regards|respectfully|signed|h\. crabbe|hester crabbe|hester)\b[^.!?]*$/i, '').replace(/\s+/g, ' ').replace(/^["“\s]+|["”\s]+$/g, '').trim();
+  t = t.match(/[^.!?]+[.!?]+["”’']?/g)?.slice(0, 4).join('').trim() || ''; if (t.length < 25 || t.length > 420 || /\b(?:as an ai|language model)\b/i.test(t) || honest(t, plan, 'answer')) return '';
+  return `Dear apprentice, ${t.replace(/^(?!I\b|I'|St )[A-Z](?=[a-z])/, c => c.toLowerCase())} Yours, H. Crabbe (Prefect)`;
 }
 
 // ---- the prompts. The strong one plans; the small one only puts a written line into words of its own
