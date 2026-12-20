@@ -96,6 +96,10 @@ const fire = detail => { try { window.dispatchEvent(new CustomEvent('tablefolk-m
 // A menu can open, or a box lose the keys, in the middle of a sentence: for a moment after a key in the chat box (and while
 // a draft stands in it) letters, numbers, space and Enter are the sentence's, not choices (QA 2026-12-19: Enter gave a crate away).
 let typedAt = -1e9, digit = null;
+// letters typed over the menu with no box open ("We" of "We soak every house": both are keys of a game): the space after them is
+// no choice (QA 2026-12-20: it chose the line that was lit, and the village went to fight a dragon)
+let bare = '', bareAt = -1e9;
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key?.length !== 1 || e.key === ' ') return; const on = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''), t = e.timeStamp; bare = !on && /\p{L}/u.test(e.key) ? (t - bareAt < 700 ? bare : '') + e.key : ''; bareAt = t; }, true);
 addEventListener('keydown', e => { if (document.activeElement?.id === 'chatInput' && (e.key.length === 1 || e.key === 'Backspace')) typedAt = performance.now(); }, true);
 function sentence(e) {
   const c = $('chatInput'); if (!c || c.offsetParent === null || e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -108,6 +112,11 @@ function sentence(e) {
   if (typeof box.active?.take === 'function' && /^[1-9]$/.test(e.key) && !e.repeat && !c.value.trim() && performance.now() - typedAt > 1200 && +e.key <= box.active.items.length) {
     const menu = box.active, key = e.key; e.preventDefault(); e.stopImmediatePropagation();
     digit = { key, menu, t: setTimeout(() => { digit = null; if (box.active === menu) box.choose(+key - 1, 'key'); }, 380) }; return true;
+  }
+  if (e.key === ' ' && bare && e.timeStamp - bareAt < 700) {
+    if (bare.length < 2) { e.preventDefault(); return true; }   // ("a dragon", or a step and then a space: no choice; whoever counts letters sees it too)
+    e.stopImmediatePropagation();
+    c.value = bare; c.focus(); c.setSelectionRange?.(bare.length, bare.length); bare = ''; typedAt = performance.now(); return true;   // (the space lands after it)
   }
   const draft = !!c.value.trim(); if (!draft && performance.now() - typedAt > 1200) return false;
   if (e.key.length === 1) { c.focus(); typedAt = performance.now(); e.stopImmediatePropagation(); return true; }   // (the character lands in the box)

@@ -626,8 +626,7 @@ export default function (api) {
     // a letter while somebody waits for an answer begins a sentence: it goes to the chat box, not to the game's shortcuts
     if (typing()) return; const box = W.tablefolkMenu?.active, now = performance.now(); if (box !== boxSeen) { boxSeen = box; boxAt = now; }
     if (e.key.length === 1 && !e.repeat && c?.offsetParent) {
-      let text = hand.down(e.key, now, { talking: !!box || waiting > 0 });
-      if (text == null && box && k === ' ' && hand.text.trim()) { if (hand.text.trim().length > 1) text = hand.text.slice(0, -1); else { e.preventDefault(); e.stopImmediatePropagation(); return; } }   // "We soak every house": W and E are keys, and the space after them chose the line that was lit
+      const text = hand.down(e.key, now, { talking: !!box || waiting > 0 });
       if (text != null) { e.stopImmediatePropagation(); later(null); holdT(false); KEYS.clear(); c.value = text; c.focus(); c.setSelectionRange?.(text.length, text.length); keyedAt = now; hand.clear(); note('a sentence'); return; }   // (and this letter lands after it)
     }
     if (box && /^[a-z]$/.test(k)) {   // W A S D and E are no sentence yet: a box that opens under a walking hand does not write them down. Held, they walk away from a talk
