@@ -5,6 +5,7 @@
 // hour(facts), panel(), card(g), data(), load(x), clear(), state() }
 import { KINDS } from './keeper-core.js';
 import * as H from './keeper-hire.js';
+import { unstage } from './keeper-words.js';
 
 export function createJobs(ctx) {
   const { api, R, gm, portal, byId, spawnBody, hire, attract, brainUsable, esc, tally } = ctx, W = window, B = () => W.tablefolkBar, BAB = () => W.BABYLON;
@@ -44,7 +45,7 @@ export function createJobs(ctx) {
 <textarea id="kNotice" rows="2" maxlength="240" placeholder="WANTED: who, for how much gold, and what you promise them">${esc(draft ?? (own ? notice?.text : ''))}</textarea>
 <div class="kp"><small id="kNoticeSays"></small></div>
 <div class="ktabs"><small>ready made:</small>${H.READY.map((r, i) => `<button type="button" data-pick="r${i}">${r.label}</button>`).join('')}<span style="flex:1"></span><button type="button" class="go" data-pick="pin">Pin it up</button></div></div>`, on);
-    const t = document.getElementById('kNotice'); if (t) { for (const ev of ['input', 'change']) t.addEventListener(ev, look); t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); on.pin(); } }); t.focus(); }
+    const t = document.getElementById('kNotice'); if (t) { setTimeout(() => t.select?.(), 0); for (const ev of ['input', 'change']) t.addEventListener(ev, look); t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); on.pin(); } }); t.focus(); }
     look(); return el;
   }
 
@@ -101,7 +102,7 @@ export function createJobs(ctx) {
       const says = app === a && card?.querySelector('.kSays'); if (says) says.textContent = '…';
       const out = await ask([{ role: 'system', content: `You are ${cap(a.id)}, ${an(KINDS[a.kind].label)} at a job interview with an apprentice villain, at the Academy of Malice, a comic boarding school for villains (PG-13). Your boast: "${H.TRAITS[a.trait].boast}". The notice you answered: "${notice.text}". Speak only your own words, one or two short funny sentences, no stage directions. Always write sums of gold in digits.` },
         ...a.log.slice(-4), { role: 'user', content: `${words ? `The apprentice says: "${words}"\n` : ''}[${H.briefFor(a, r)}]` }], 70, a.id);
-      const t = out.replace(/\*[^*]*\*|\([^)]*\)|\[[^\]]*\]/g, '').replace(/^\s*[\w ]{1,24}:\s*/, '').replace(/\s+/g, ' ').replace(/^["“\s]+|["”\s]+$/g, '');
+      const t = unstage(out).replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/^\s*[\w ]{1,24}:\s*/, '').replace(/\s+/g, ' ').replace(/^["“\s]+|["”\s]+$/g, '');
       const ok = H.lineOk(t, a, r); tally[ok ? 'interviewModel' : 'interviewCode']++; if (ok) text = t;
     }
     text ||= H.lineFor(a, r);
@@ -113,9 +114,15 @@ export function createJobs(ctx) {
     if (app === a) showCard();
     return text;
   }
+  // two sums in one line, or a sum that may be no offer: a brain that acts reads which is offered ("I have 15 gold in total, so 5" was 15)
+  async function offerRead(words) {
+    const n = (String(words).match(/\b(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\b/gi) || []).length; if (!n || !ctx.strong?.() || String(words).split(/\s+/).length < 5) return undefined;
+    const out = await ask([{ role: 'system', content: 'You read one line from a job interview. Answer with one JSON object only.' }, { role: 'user', content: `The employer says: "${String(words).slice(0, 240).replace(/"/g, "'")}"\nWhat wage in gold a pay day does the employer offer with this line? Sums they own, ask about, refuse, or speak of for something else are no offer. {"offer": <a number, or null when no wage is offered>}` }], 24, app?.id, 0);
+    const m = out.match(/"offer"\s*:\s*(null|\d{1,3})/); return m ? m[1] === 'null' ? null : +m[1] : undefined;
+  }
   async function hear(g, words) {
     if (!app || app.over || app.id !== g.id || !String(words || '').trim()) return false;
-    const a = app, r = H.haggle(a, words); tally.interviews++; a.note = r.why.join(', '); a.until = Math.max(a.until, gm() + 90);
+    const a = app, sum = await offerRead(words); if (app !== a || a.over) return false; const r = H.haggle(a, words, sum); tally.interviews++; a.note = r.why.join(', '); a.until = Math.max(a.until, gm() + 90);
     if (r.act === 'hired') { settle(g, a, r); await speak(g, a, r, words); return true; }
     if (r.act === 'walk' || r.act === 'away') { gone(g, r.act === 'walk' ? `${cap(g.id)} walks out of the interview.` : `${cap(g.id)} is sent away.`); await speak(g, a, r, words); return true; }
     showCard(); await speak(g, a, r, words); return true;

@@ -11,7 +11,7 @@ is('wage in words', rd('Dwarf wanted to build traps, seven gold a day, paid on t
 is('barred', rd('Fighters wanted. No goblins.'), [['orc'], null, []]);
 is('no fighting is not a fighter', rd('Quiet job for a spider, no fighting'), [['spider'], null, ['safe']]);
 is('no slapping', rd('Accountant wanted. No slapping.')[2], ['kind']);
-for (const [t, w] of [['how about 5?', 5], ["I'll give you six gold", 6], ['7', 7], ['ok 8 then', 8], ['you get 3 meals a day', null], ['we have 9 beds', null], ['my best is 4', 4], ['what can you do?', null]]) is('gold in: ' + t, H.goldIn(t), w);
+for (const [t, w] of [['how about 5?', 5], ["I'll give you six gold", 6], ['7', 7], ['ok 8 then', 8], ['I have 15 gold in total, so 5', 5], ['you get 3 meals a day', null], ['we have 9 beds', null], ['my best is 4', 4], ['what can you do?', null]]) is('gold in: ' + t, H.goldIn(t), w);
 is('model reading', H.checkReading('Sure: {"kinds":["orc warrior","dragon"]}'), ['orc']); is('bad reading', H.checkReading('no idea'), []);
 // who comes
 const none = () => 0;

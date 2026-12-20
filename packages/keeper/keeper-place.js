@@ -38,7 +38,7 @@ export function drawMap(map, { me = null, ghost = null } = {}) {
   const at = (x, z) => map.places.find(p => ['heart', 'portal', 'hero_gate'].includes(p.kind) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1), out = [];
   out.push('     ' + Array.from({ length: n }, (_, c) => c >= 10 ? Math.floor(c / 10) : ' ').join('')); out.push('     ' + Array.from({ length: n }, (_, c) => c % 10).join(''));
   for (let z = z0; z <= z1; z++) { let r = ''; for (let x = x1; x >= x0; x--) { const k = K(x, z), rock = map.isRock(x, z), room = !rock && map.roomKind?.(x, z), f = !rock && !room && at(x, z);
-    r += me && me.x === x && me.z === z ? '@' : G.has(k) ? '?' : rock ? map.isEdge(x, z) ? 'X' : marked.get(k) || (map.isVein(x, z) ? '$' : '#') : room ? CH[room] || 'r' : marked.get(k) || (f ? { heart: 'H', portal: 'P', hero_gate: 'G' }[f.kind] : map.isOpen(x, z) ? '.' : ','); } out.push(String(z - z0).padStart(3) + '  ' + r); }
+    r += me && me.x === x && me.z === z ? '@' : G.has(k) ? '?' : rock ? map.isEdge(x, z) ? 'X' : marked.get(k) || (map.isVein(x, z) ? '$' : '#') : room ? CH[room] || 'r' : marked.get(k) || (f ? { heart: 'H', portal: 'P', hero_gate: 'G' }[f.kind] : map.isSealed?.(x, z) ? ',' : map.isFloor(x, z) ? '.' : 'o'); } out.push(String(z - z0).padStart(3) + '  ' + r); }
   return { text: out.join('\n'), toCell: (c, r) => ({ x: x1 - Math.round(c), z: z0 + Math.round(r) }), toCR: (x, z) => [x1 - Math.round(x), Math.round(z) - z0] };
 }
 const span = (M, b) => { const [c0, r0] = M.toCR(b.x1, b.z0), [c1, r1] = M.toCR(b.x0, b.z1); return `columns ${c0}-${c1}, rows ${r0}-${r1}`; };
@@ -54,7 +54,7 @@ export function placePrompt({ map, text, kinds, gold = 0, me = null, name = 'a k
   return [{ role: 'system', content: 'You read a boss\'s orders to the kobolds of a dungeon against a map, and say exactly where the work goes. You answer with one JSON object only.' }, { role: 'user', content: `The dungeon. Columns are numbered above, rows at the left. North is up (smaller rows), south is down, west is left (smaller columns), east is right.
 ${M.text}
 
-# rock   $ rock with gold in it   X bedrock, never to be dug   * marked to be dug   . open floor of our dungeon, free   , open floor not joined to ours yet   H furnace   P portal   G front gate${Object.entries(CH).map(([k, c]) => `   ${c} ${ROOM_LABEL[k]}`).join('')}   (small letter: marked, not built yet)${me ? '   @ the kobold spoken to' : ''}${ghost ? '   ? shown to the boss now, not agreed yet' : ''}
+# rock   $ rock with gold in it   X bedrock, never to be dug   * marked to be dug   . open floor of our dungeon, free   , open floor not joined to ours yet   o something stands there (a torch, mushrooms): no room on it   H furnace   P portal   G front gate${Object.entries(CH).map(([k, c]) => `   ${c} ${ROOM_LABEL[k]}`).join('')}   (small letter: marked, not built yet)${me ? '   @ the kobold spoken to' : ''}${ghost ? '   ? shown to the boss now, not agreed yet' : ''}
 Where things are:
 ${facts(map, M).join('\n')}
 ${me ? `- you are ${name}, the kobold spoken to (@): column ${M.toCR(me.x, me.z)[0]}, row ${M.toCR(me.x, me.z)[1]}${me.facing ? `, facing ${me.facing}` : ''}\n` : ''}Rooms that can be built now: ${kinds.map(k => `${k.label} (${k.cost} gold a square)`).join(', ') || 'none'}. Gold: ${gold}.${dig ? '' : ' Digging is not allowed yet.'}

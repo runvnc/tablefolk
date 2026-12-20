@@ -208,8 +208,16 @@ export function createRival(G) {
     // (she thinks again, once; the letter that came stays the letter)
     seq++; try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} busy = false; S.plan = null; S.letter.shown = true; retryAt = performance.now() + 1500; typedAt = -1e9; tries = 0; save();
   }
+  // a line meant for her that was typed somewhere else ("Hester, come alone by the portal"): it goes up the hill all the same
+  function write(text) {
+    if (S.caught || !enabled() || live) return false; if (S.letter && !S.letter.reply) { reply(text); return true; } const r = S.history.at(-1); if (!r) return false;
+    text = clip(text, 200); r.told.push({ text, via: 'letter', claims: readClaims(text, creatures().map(c => ({ id: c.id }))) }); cut('reply', text); api.sound('keeper_pin'); narrate('Your note to Hester Crabbe goes up the hill with a bat.'); save(); return true;
+  }
   clear();
-  return { lead, over, tick, slow, trap, soak, right, goal, halted, fell, heard, mail, open, out: () => S.caught || !enabled(), clear, reply, state: () => S, live: () => live, think, facts: () => facts(S.history),
+  // caught, she is still herself: what she knows, and after she has changed sides too
+  const hers = id => id === HESTER.id && S.caught, mindNow = () => mind(facts(S.history), null, acting() === 'strong') + (S.letter?.text ? ` The last letter you wrote to them: "${S.letter.text}"${S.letter.reply ? ` They answered: "${S.letter.reply}"` : ''}` : '');
+  function joined(id) { try { api.setBrainConfig(id, { personality: `${mindNow()} They caught you, and you have changed sides: you work in their dungeon now, for wages, with the same notebook and the same dry voice. You know the school from the inside, and you still ask better questions than anybody here.` }); } catch {} }
+  return { hers, mindNow, joined, write, lead, over, tick, slow, trap, soak, right, goal, halted, fell, heard, mail, open, out: () => S.caught || !enabled(), clear, reply, state: () => S, live: () => live, think, facts: () => facts(S.history),
     where: () => S.led >= 1 && !S.caught ? 'nobody has seen which way' : '',
     // (the visit she is on is saved with her: after a reload in the middle of it she goes on from there)
     data: () => ({ ...S, log: S.log.slice(-20), live: live && { r: live.r, planned: !!live.plan, dry: live.dry, planks: live.planks, stole: live.stole, hers: live.hers, done: [...live.done], used: [...live.used] } }),

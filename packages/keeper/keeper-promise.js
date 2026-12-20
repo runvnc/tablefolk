@@ -13,7 +13,7 @@
 // Saved with the world (tablefolkSaveHooks.keeper_promises). The label under a creature (pointed at, or selected with a
 // promise) says who it is, what it does and what it has promised, with a ✕ to call it off.
 import { readTask, readPromise, modelPrompt, parseModel, mayAsk, describe, refuses, mention, placeLabel } from './promise-core.js';
-import { PLACE_WORDS as NAMES, placeName } from './keeper-words.js';
+import { PLACE_WORDS as NAMES, placeName, unstage } from './keeper-words.js';
 
 const SAY = {   // {do}: "guard the heart when heroes come"
   cheerful: ["Heh, right you are, boss! I'll {do}.", "I'll {do}, boss! Easy.", "Me? Ooh, yes! I'll {do}."],
@@ -128,7 +128,7 @@ export function createPromises({ api, game }) {
         W.dispatchEvent(new CustomEvent('tablefolk-model-call', { detail: { agentId: g.id, kind: 'promise' } }));
         const ask = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 50, temperature: .7, agentId: g.id, thinking: false, priority: 3 });
         const out = await Promise.race([ask, new Promise(r => setTimeout(() => r(null), 9000))]);
-        let t = String(out?.choices?.[0]?.message?.content || '').replace(/\([^)]*\)|\*[^*]*\*/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+        let t = unstage(out?.choices?.[0]?.message?.content).replace(/\([^)]*\)/g, ' ').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
         t = t.replace(/^(\w+\s*:|say\(|")+/i, '').replace(/["')]+\s*$/, '').replace(/^["“]|["”]$/g, '').trim().slice(0, 220);
         // the line must say what was decided: no "yes" to a refusal, no "no" to a task, no other promise
         const p = t && readPromise(t, ctx), list = tasks || (about ? [about] : []), low = ' ' + t.toLowerCase().replace(/[^a-z0-9']+/g, ' ') + ' ';

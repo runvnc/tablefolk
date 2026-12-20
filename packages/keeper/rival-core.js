@@ -6,6 +6,7 @@
 //   codePlan(facts, world, rand), complete(plan, facts, world), prompt(facts, world, notes), reword(line, event, plan)
 //   honest(text, plan) -> '' or what is untrue in it,  readClaims(text, staff) -> [{ key, text }]
 //   Tests: tools/keeper-rival-test.mjs
+import { unstage } from './keeper-words.js';
 export const HESTER = { id: 'hester_crabbe', name: 'Hester Crabbe', who: 'prefect of the Upper Fifth at St Merrimoor\'s School for Heroes: dry, exact, proud of her notebook, never cruel. She hates to be surprised, and respects whoever manages it.' };
 export const ITEMS = {
   planks: 'planks: the first two traps on your way are covered and do nothing',
@@ -25,7 +26,7 @@ const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and 
 // spoken words only: a small model writes what she does in brackets, or tells of her ("She straightens her spine")
 // ('Hester straightens, brushing dust from her robe. "Last time nobody was there.' is told, then said: what is said stays, 2026-12-20)
 const saidIn = t => { const m = /^\s*["“]?\s*(?:hester(?: crabbe)?|crabbe|she)\b(?!\s*:)[^"“”]*["“]([^"“”]{4,})/i.exec(t); return m ? m[1] : t; };
-export const spoken = t => { t = clip(saidIn(String(t ?? '')).replace(/\([^)]*\)|\*[^*]*\*|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
+export const spoken = t => { t = clip(unstage(saidIn(String(t ?? ''))).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/^\s*(?:hester crabbe|hester|crabbe)\s*:\s*/i, '').replace(/^[\s"“]+|[\s"”]+$/g, ''), 220); if ((t.match(/["“”]/g) || []).length % 2) t = /["”]/.test(t) ? '"' + t : t + '"'; return t.length < 4 || /^(?:she|her|hester)\b/i.test(t) || /\bas an ai\b/i.test(t) ? '' : t; };
 export const niceName = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 // ---- what she saw or was told. r: { visit, route, traps: [who], plankedTraps, buckets, right, wrong, fell: [], caught: [], ran, portal: { near, staff, trap }, staff: [{ id, kind, happy }], gold, told: [{ text, claims, via }], fooled: [{ key, text }], worked: [], failed: [] }

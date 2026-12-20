@@ -67,10 +67,20 @@ export function readFreedom(text) {
   return { gold: gold || 0, later: LATER.test(q) };
 }
 
+// "*sighs* Fine." -> "Fine.", but "I'm a *goblin*." keeps its word: stars mark a word that is stressed as often as something done, and
+// cutting both left holes in what people said ("I'm a . 3 gold", "because I was to the bit", 2026-12-20)
+// a computer's name in what is said -> a person's ("sir_pleasance1" -> "Sir Pleasance")
+export const niceNames = t => String(t ?? '').replace(/\b([A-Za-z]+(?:_[A-Za-z]+)+)(\d*)\b|\b([A-Z][a-z]{2,}|[a-z]{3,})(\d{1,2})(?=['’]?s?\b)/g, (m, a, n, b) => a ? a.split('_').map(w => /^(?:the|of)$/.test(w) ? w : w.replace(/^\w/, c => c.toUpperCase())).join(' ') : b.replace(/^\w/, c => c.toUpperCase()));
+// a line that is our own list of things to do, read out ("Guard the furnace follow Snik"): nobody says that
+export const isOrders = t => /^\W*(?:guard|follow|patrol|fetch|train|rest|fight|wait|eat|attack|work|study)\b[^.,;!?]*\b(?:guard|follow|patrol|fetch|train|rest|fight|wait|eat|attack|work|study)\b[^.,;!?]*\W*$/i.test(String(t || '')) && !/\b(?:i|we|me|my|you|your|and|or|to|will|then)\b/i.test(t);
+export function unstage(text) {
+  return String(text ?? '').replace(/(\*+)([^*]+)\*+/g, (m, s, w, at, all) => { const before = all.slice(0, at).trimEnd(), after = all.slice(at + m.length).trimStart(), alone = (!before || /[.!?…"”:]$/.test(before)) && (!after || /^["“A-Z—.…'’]/.test(after)), act = /^[a-z]/.test(w) && (/\s/.test(w.trim()) || /(?:s|ing)\W*$/.test(w)) || /^(?:[A-Z][a-z]+ )?(?:he|she|they|[a-z]+s) /i.test(w) && w.trim().split(/\s+/).length > 2; return alone && act ? ' ' : w; }).replace(/\*/g, '');
+}
+
 // what a model wrote for somebody to say -> the spoken words only: no narration around the quotes or in front ("Rattle
 // rattles his jaw. 'I am fine.'"), and whole sentences
 export function spoken(text, name = '', max = 220) {
-  let t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) return '';
+  let t = niceNames(text).replace(/\s+/g, ' ').trim(); if (!t || isOrders(t)) return '';
   const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
   if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
   t = t.replace(/^["“]|["”]$/g, '').trim().replace(/^[A-Z][a-z]+[!.:,] ["“](?=[A-Z])/, '');   // ('Yapping! "The old job was too boring!')
