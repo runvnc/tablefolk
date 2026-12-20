@@ -305,6 +305,8 @@ export function offered(items, text) {
   return best?.i || null;
 }
 
+// does the line speak of something `respond` has its own answer to, though it asks for no work and names no subject of `read`?
+export const matters = text => { const low = ' ' + tidy(text) + ' '; return FASTER.test(low) || CRATEQ.test(low) || /\bmarigold\b/.test(low) || /\b(?:midge|daughter)\b/.test(low) && MIDGE_AT.some(x => x[1].test(low)); };
 const PLACE_OF = { pike: 'Pike', hodge: 'Hodge', rusk: 'Rusk', farthing: 'Farthing', midge: 'Midge' };
 // One sentence to one person. -> { line, why } or null when there is nothing here code knows (then: the menu's subjects, the model)
 export function respond(G, id, r) {

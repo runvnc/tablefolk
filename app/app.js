@@ -6832,7 +6832,8 @@ function updateBubbles(dt){
     const p=project(b.node,1.0), up=stack.get(b.node)||0;
     // the history card lists these lines too, in their place
     // in the card, or its speaker hidden (indoors under a building shell, in the fog of war): not shown
-    const inCard=HIST.who?.root===b.node && !b.thought, gone=b.node?.isEnabled && !b.node.isEnabled(); b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
+    const inCard=HIST.who?.root===b.node && !b.thought, gone=(b.node?.isEnabled && !b.node.isEnabled()) || state.firstPerson && (b.node===state.playerAvatar?.root || p.z>1);   // (at eye level: your own words come out of the camera, and a place behind you lands mirrored in front)
+    b.div.style.visibility=inCard||gone?'hidden':''; if(inCard||gone) continue;
     // (a speaker in view or just out of it: the whole bubble stays on the page, or is off it altogether)
     const hw=b.div.offsetWidth/2+6, vw=window.innerWidth, bx=p.x>=-hw&&p.x<=vw+hw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
     const bh=b.div.offsetHeight, y0=p.y-42-up, min=(low.get(b.node)??topPad)+bh, by=p.y>=0&&p.y<=window.innerHeight&&y0<min ? (low.set(b.node,min+6),min) : y0;

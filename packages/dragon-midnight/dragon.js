@@ -167,9 +167,13 @@ export default function (api) {
   // ---------------------------------------------------------------- the clock
   const busy = () => !!W.tablefolkMenu?.active || ui.reading || waiting > 0;
   let aim = null, last = performance.now(), slateN = 0, pumpedAt = -1e9, pumping = null;
+  let drawn = -1, drawnAt = 0;
   function tick() {
     const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t;
+    if (started) ui.settle();
     if (!started || ended) { ui.beat(null); return; }
+    // no picture, no story: while nothing is drawn (the graphics card gone, a tab behind another) the clock stands
+    if (W.TABLEFOLK_FRAMES !== drawn) { drawn = W.TABLEFOLK_FRAMES; drawnAt = t; } else if (W.tablefolkGraphicsLost || t - drawnAt > 1500) return;
     if (W.tablefolkLive?.userPaused) return;
     if (W.tablefolkMenu?.active !== boxSeen) { boxSeen = W.tablefolkMenu?.active; boxAt = t; }
     const still = writing(), talking = busy() || still; if (talking && warp > 1) toggleWait(false); holdTarget();
@@ -191,7 +195,7 @@ export default function (api) {
       if (L.egg.where === 'forge' && was < C.WHITE && L.forge.heat >= C.WHITE && !L.saidWhite) { L.saidWhite = true; say('hodge', "White. Look at that. That's *white*."); learn('forge'); } }
     if (L.egg.where !== 'given') { const was = L.egg.warm; L.egg.warm = Math.max(0, Math.min(1, was + C.warmRate(L.egg.where, L.forge.heat, was) * dm)); if (L.egg.where === 'forge') for (const [k, line] of [[.35, 'It has stopped shivering.'], [.6, 'Something in the coals turns over.'], [.97, 'A hairline crack, with light in it. It is ready. Now he only has to ask.']]) if (was < k && L.egg.warm >= k) { ui.caption(line, 4500); things.sound.heart(); } }
     if (L.phase === 'midnight' && api.state.firstPerson && !looking && !drake.onWords && performance.now() - eyeMine > 5000 && drake.pos.x > -17 && byId('dragon') && !byId('dragon')._gone) eye(byId('dragon'), 0, 900);   // nobody looks anywhere else while he walks about
-    sky(); people(); squeeze(dt); crateWork(dt); nearby(); ui.settle(); names(); mark(); dark(); things.update(L, { player: me(), farthing: byId('farthing'), midge: byId('midge'), pike: byId('pike'), loads, folk: byId, dragon: drake });
+    sky(); people(); squeeze(dt); crateWork(dt); nearby(); names(); mark(); dark(); things.update(L, { player: me(), farthing: byId('farthing'), midge: byId('midge'), pike: byId('pike'), loads, folk: byId, dragon: drake });
     const nx = L.phase === 'evening' && L.n > 1 ? C.next(K, L, { carry: L.egg.where === 'player' }) : { text: '' }; aim = nx.at; ui.clock(L, K, C, warp, talking || holding, draft() && L.phase === 'evening' ? 'The evening waits while you write. (Enter says it, Esc drops it)' : nx.text); if ((slateN = (slateN + 1) % 5) === 0) ui.slate(L, C, K); if (slateN === 1 && L.phase === 'evening') keepEvening();
   }
   // The bellows have a beat: E as the ring closes. In time, the fire takes more air than one pair of arms can give it, and Rusk is
@@ -517,7 +521,7 @@ export default function (api) {
       const key = list.find(i => i.id === 'secret'); if (key && strict([key], text)) return doIt(key);
       const held = id === 'midge' && L.egg.where === 'midge' ? strict(list, text) : null; if (held) return doIt(held);
       const weak = /^(greet|thanks|help|whoare|company|hands)$/.test(r.topic || '') && !r.asks.length;
-      if (r.asks.length || r.stop || r.topic && !weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why, r.asks.map(x => [x.who || id, x.plan, x.job].join('/')).join(' ')); return answer(a.line); } }
+      if (r.asks.length || r.stop || r.topic && !weak || M.matters(text)) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why, r.asks.map(x => [x.who || id, x.plan, x.job].join('/')).join(' ')); return answer(a.line); } }
       const subject = strict(list.filter(i => !OWN.test(i.id) && i.id !== 'secret'), text); if (subject && !(subject.id === 'give' && r.q)) return doIt(subject);
       if (weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why); return answer(a.line); } }
       // "Evening, Hodge! Bit nippy without your coals, isn't it?" asks for nothing: no sorting it into a job

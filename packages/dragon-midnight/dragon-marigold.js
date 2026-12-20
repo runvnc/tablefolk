@@ -109,7 +109,7 @@ export function createMarigold(api, { things, sound }) {
     die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
     leave(up) { patience = 4; up?.(); walk(0, 15, .3, 1.3).then(() => hide()); },
     // between his ears: where the small one rides home
-    headTop() { const h = bone('Head'), p = pos(); if (!h) return { x: p.x, y: 3, z: p.z, yaw }; const q = h.getAbsolutePosition(); return { x: q.x + Math.sin(yaw) * .35, y: q.y + .28, z: q.z + Math.cos(yaw) * .35, yaw }; }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
+    headTop() { const h = bone('Head'), p = pos(); if (!h) return { x: p.x, y: 3, z: p.z, yaw }; const a = bone('Ear1.L'), b = bone('Ear1.R'), q = a && b ? a.getAbsolutePosition().add(b.getAbsolutePosition()).scale(.5) : h.getAbsolutePosition(); return { x: q.x, y: q.y + (a && b ? .02 : .28), z: q.z, yaw }; }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
     dispose() { token++; api.scene.onAfterAnimationsObservable.remove(tailObs); if (obs) api.scene.onBeforeRenderObservable.remove(obs); hiddenGlow(); },
   };
   const hiddenGlow = () => { try { glow?.dispose(); } catch {} glow = null; };
