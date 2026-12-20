@@ -94,7 +94,7 @@
     ['autonomy-profile.js?v=20261127c'],
     ['acting-core.js?v=20261220b'],
     ['schemes-core.js?v=20261219g'],
-    ['agency.js?v=20261220b'],
+    ['agency.js?v=20261220c'],
     ['modes-core.js?v=20261219c'],
     ['modes.js?v=20261219a'],
     ['plan-core.js?v=20261127f'],

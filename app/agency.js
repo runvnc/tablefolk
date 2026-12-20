@@ -359,7 +359,7 @@
   }, 3000);
 
   // ---- can it plan? (acting-core.js PLANS) After the check and in the background: one question at a time, only while nobody
-  // else wants the brain and the player is not typing; an answer that was called off is asked again later. ?plans=0: never
+  // else wants the brain and the player is not typing; an answer that was called off is asked again later. Only with ?plans=1: it does not tell the brains apart (2026-12-20), and nothing uses it
   const PLANS_V = 1, plansKey = () => probeKey().replace('tablefolkProbe:v' + PROBE_V, 'tablefolkPlans:v' + PLANS_V); let planBusy = false, typed = 0;
   document.addEventListener('input', () => { typed = performance.now(); if (planBusy) { try { window.tablefolkModelCalls?.cancel?.('plans'); } catch {} } }, true);
   const plansSoFar = () => { try { return JSON.parse(localStorage.getItem(plansKey()) || 'null') || { faults: {}, ms: [], tries: 0 }; } catch { return { faults: {}, ms: [], tries: 0 }; } };
@@ -376,7 +376,7 @@
     return true;
   }
   const planning = () => { const P = window.TablefolkActing, r = plansSoFar(); return !P || P.PLANS.some(q => r.faults[q.id] == null) ? null : { ...P.planResult(r.faults), faults: r.faults, ms: [...r.ms].sort((a, b) => a - b)[r.ms.length >> 1] }; };
-  setInterval(() => { if (qs.get('plans') !== '0' && qs.get('probe') !== '0' && !qs.has('art') && window.tablefolk?.brainReady?.() && window.tablefolkLLM) planStep().catch(() => {}); }, 20000);
+  if (qs.get('plans') === '1') setInterval(() => { if (qs.get('probe') !== '0' && !qs.has('art') && window.tablefolk?.brainReady?.() && window.tablefolkLLM) planStep().catch(() => {}); }, 20000);
 
   // ---------------------------------------------------------------- what the model is told (above rails)
   const HOW = 'How this world works: the day has a clock. People work, eat, sleep at night and gather in the evening. Goods are made from materials (grain, flour, ore, firewood) that run out and grow back; stores and chests hold them; gold buys what you lack. Raiders come now and then. Everyone remembers what you do to them, and news travels.';
