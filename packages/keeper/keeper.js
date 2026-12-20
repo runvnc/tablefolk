@@ -1720,6 +1720,14 @@ export default function (api) {
   // between two squares a kobold has no square of its own for a moment: who was at what in the last few seconds
   const lastOn = new Map(), onNow = g => board()?.claimOf(g.id)?.d || (o => o && performance.now() - o.t < 4000 && o.d.status === 'open' && !whyIdle(o.d) ? o.d : null)(lastOn.get(g.id));
   const still = new Map(), pace = new Map(), stalls = [];   // mark id -> { done, hits, near, t, n }
+  // two on their way past each other, each to the square beside the other: they change places (a far vein lay idle while the one who stood at it
+  // was sent across the dungeon, and somebody else came all the way; 2026-12-20)
+  function swapTick(b) {
+    const H = hands().map(g => ({ g, h: b.claimOf(g.id) })).filter(q => q.h && !q.h.d.who && q.h.d.kind === 'dig');
+    for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const A = H[i], B = H[j], a = posOf(A.g), z = posOf(B.g);
+      if (dist(a, A.h.cell) + dist(z, B.h.cell) - dist(a, B.h.cell) - dist(z, A.h.cell) < 8) continue; b.release(A.g.id); b.release(B.g.id);
+      for (const [g, to] of [[A.g, B.h], [B.g, A.h]]) { const s = K()?.S(g); if (s) { s.dz = null; s.sub = {}; } b.claim(g.id, { eligible: q => q === to.d, ready: (q, c) => c === to.cell, pos: posOf(g) }); } return; }
+  }
   function watchMarks() {
     const b = board(); if (!b || W.tablefolkModes?.paused) { for (const p of pace.values()) p.t = performance.now(); return; }
     const now = performance.now(), open = marks(); for (const id of [...pace.keys()]) if (!open.some(d => d.id === id)) pace.delete(id);
@@ -1741,7 +1749,7 @@ export default function (api) {
       if (!g && d.kind === 'dig') { const o = sides(want.x, want.z).map(c => W.occupantAt?.(c.x, c.z, null)).find(o => o && !o._threat && !captive(o) && !held.includes(o)), h = heart(), c = o && api.freeCell(Math.round(h.x), Math.round(h.z) + 2, 2); if (c) { if (q.n < 1) K()?.goTo?.(o, K().S(o), c.x, c.z, 'out of the way')?.catch?.(() => {}); else { teleport(o, c.x, c.z); badge(o, 'steps aside'); } } }
       console.info('[keeper] a mark stood still, handed out again:', d.kind, d.id, g?.id || 'nobody free'); q.t = now; q.near = 99; q.n++;
     }
-    moveTick(); if (shown && pending.get(shown.who) !== shown.p) { shown = null; W.tablefolkDesignate?.ghost?.(null); }
+    swapTick(b); moveTick(); if (shown && pending.get(shown.who) !== shown.p) { shown = null; W.tablefolkDesignate?.ghost?.(null); }
   }
   let shown = null;   // the squares a kobold asks about, drawn while it waits for the answer
   const ORDER_OK = ['Right away, boss: {t}.', 'Yes, boss. {T}: marked, and we are on it.', 'Marked: {t}. Picks out, lads!', 'As you say, boss: {t}.'];
@@ -2039,6 +2047,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (p.intent && yes && t.split(' ').length < 7 && !(full && w.intent.act === 'room' && w.intent.kind !== p.intent.kind)) { pending.delete(g.id); talk.close(p.line); doOrder(g, p.text, p.intent, p.by); return true; }
     if (full) { pending.delete(g.id); talk.close(p.line); return false; }   // (a whole new order)
     if (no && t.split(' ').length < 4) { pending.delete(g.id); talk.close(p.line); tell(g, pick(NEVER_MIND)); return true; }
+    // ("all the gold you can find near the furnace" is work of its own, not where the treasury goes)
+    if (p.intent?.act !== 'gold' && /\bgold\b/.test(t) && /\b(?:all|any|more|find|get|fetch|seams?|veins?)\b/.test(t) && !/\b(?:treasur\w*|keep|store|put|for (?:the|my|our))\b/.test(t)) { pending.delete(g.id); talk.close(p.line); doOrder(g, text, w.intent?.act === 'gold' ? w.intent : { act: 'gold', near: nearIn(text, planMap().places) || 'heart', side: null }, 'code'); return true; }
     // a place or a kind alone completes what was said before
     const near = w.known?.near || nearIn(text, planMap().places), kind = w.known?.kind || kindIn(text);
     if (!near && p.known.kind && ANYWHERE.test(t)) { pending.delete(g.id); talk.close(p.line); doOrder(g, p.text + ' / ' + text, { act: 'room', kind: p.known.kind, w: p.intent?.w || 3, h: p.intent?.h || 3, near: null, side: null }, 'code'); return true; }
