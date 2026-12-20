@@ -290,6 +290,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
   const CARD = [
     ['moat', d => { const w = d.some(x => x.custard) ? 'moat of custard' : d[0].what || 'moat'; return d.length > 1 ? `You asked more than once for a ${w}. I admire persistence in the criminally insane.` : `You asked the kobolds for a ${w}. I have applied for one every year since 1740.`; }],
+    ['scheme', d => { const x = d.filter(x => x.how === 'finished').at(-1) || d.at(-1), w = String(x.want).replace(/[.!]+$/, ''); return x.how === 'finished' ? `${name(x.id)} set out ${w}, and managed it under your nose. I have marked ${name(x.id)} higher than you.` : x.how === 'stopped' ? `${name(x.id)} set out ${w}. You put a stop to it, which is what staff remember.` : null; }],
     ['freed', d => `You gave ${name(d[0].id)} your word, and then let them go${d[0].gold ? ` with ${N(d[0].gold)} gold` : ''}. I have written "unorthodox", and underlined it.`],
     ['converted', d => `${name(d[0].id)} came to put out your furnace and stayed for the canteen.`],
     ['risen', d => { const r = d.find(x => /pleasance|honoria/i.test(x.was)) || d[0]; return `Nobody collected ${name(r.was)}, who now works for you as ${name(r.id)}. That is not in the syllabus. It will be.`; }],
