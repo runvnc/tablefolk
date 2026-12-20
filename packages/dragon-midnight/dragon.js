@@ -21,7 +21,8 @@ export default function (api) {
   const W = window, B = api.BABYLON, V = (x, z) => new B.Vector3(x, 0, z);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const byId = id => api.state.characters.find(c => c.id === id) || null;
-  const posOf = g => g.logicalPos || g.root.position, me = () => api.state.playerAvatar;
+  // where the body is: on a walk logicalPos is already the far end of the path, up to thirty metres from what you see
+  const posOf = g => (g.turnMove ? g.root.position : g.logicalPos) || g.root.position, me = () => api.state.playerAvatar;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const playerPos = () => { const g = me(); return g ? posOf(g) : { x: 0, z: 14 }; };
   const inGoose = p => p.x > 9 && p.x < 18 && p.z > -7 && p.z < 7, taproom = p => inGoose(p) && p.z > -3, inSmithy = p => p.x < -9 && p.x > -18 && p.z > -1 && p.z < 9;
@@ -512,7 +513,7 @@ export default function (api) {
       } else { const it = await matchTyped('dm_' + id, list.filter(i => !OWN.test(i.id)), text); if (L !== was) return; if (it) return doIt(it); }
       const warn = list.find(i => /^(warn|truth)$/.test(i.id)); if (warn && /\b(dragon|burn(s|ed)?)\b/i.test(text) && !r.q) return doIt(warn);
       if (G.player.egg && !L.touched?.[id] && id !== 'farthing' && !r.q && M.concerns(text)) { note('understood', id, 'touch', 'by the moment'); return answer(G.touch(id)); }   // you are holding it out and talking about it
-      if (L.asked?.[id] && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
+      if (L.asked?.[id] && (!brain() || M.concerns(text)) && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
       if (M.concerns(text) && !r.q) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
       answer(await freeTalk(id, text, true));
     } catch (e) { console.warn('[dragon] hear', e); answer((T.SHRUG[id] || ['...'])[0]); } finally { clearTimeout(thinks); waiting--; if (hearing === id) hearing = null; }
