@@ -111,7 +111,7 @@ export function createJobs(ctx) {
     if (a.turn !== mine) return text;
     if (r.act === 'greet') { openings.push(text.split(/\s+/).slice(0, 4).join(' ').replace(/[,.!?]+$/, '')); if (openings.length > 4) openings.shift(); }
     a.says = text; if (byId(g.id)) api.say(g, text, true);
-    if (app === a) showCard();
+    if (app === a) showCard(); else if (a.bye && card) bye(a, text);
     return text;
   }
   // two sums in one line, or a sum that may be no offer: a brain that acts reads which is offered ("I have 15 gold in total, so 5" was 15)
@@ -128,12 +128,12 @@ export function createJobs(ctx) {
     showCard(); await speak(g, a, r, words); return true;
   }
   function settle(g, a, r) {
-    const T = H.TRAITS[a.trait]; a.over = true; app = null; hideCard(); nextAt = gm() + 80; tally.hired++;
+    const T = H.TRAITS[a.trait]; a.over = true; app = null; bye(a); nextAt = gm() + 80; tally.hired++;
     hire(g, a.kind, { wage: a.wage, level: T.level || 1, happy: (T.happy || 0) + (r.generous ? 6 : 0), loyal: T.loyal || 0, hp: T.hp || 0, job: { at: gm(), wage: a.wage, trait: a.trait, promised: a.promised, settled: {} } });
     api.narrator(`${cap(g.id)} the ${KINDS[a.kind].label} is hired for ${a.wage} gold a pay day. It turns out to be ${T.label}.${a.promised.length ? ` You promised: ${a.promised.map(p => H.PROMISES[p].label).join(', ')}.` : ''}`);
   }
-  function gone(g, line) { if (app) app.over = true; app = null; nextAt = gm() + 30; hideCard(); api.narrator(line); setTimeout(() => { if (byId(g.id) && !R.get(g.id)) { ctx.puff(g); api.despawn(g); } }, 6000); }
-  function leaveNow(line) { const g = byId(app.id); if (!g) { app = null; return hideCard(); } api.say(g, line, true); gone(g, `${cap(g.id)} goes back through the portal.`); }
+  function gone(g, line, now = false) { const a = app; if (a) a.over = true; app = null; nextAt = gm() + 30; if (a && !now) bye(a, a.leaves || ''); else hideCard(); api.narrator(line); setTimeout(() => { if (byId(g.id) && !R.get(g.id)) { ctx.puff(g); api.despawn(g); } }, 6000); }
+  function leaveNow(line) { const g = byId(app.id); if (!g) { app = null; return hideCard(); } api.say(g, line, true); if (!ctx.heroes().length) app.leaves = line; gone(g, `${cap(g.id)} goes back through the portal.`, ctx.heroes().length > 0); }
   // a slap (or a soaking) at an interview
   function slapped(g) {
     if (!app || app.id !== g.id) return false;
@@ -143,7 +143,13 @@ export function createJobs(ctx) {
   }
 
   // ---- the interview card
-  let card = null;
+  let card = null, byeT = 0;
+  // the last word is read on the card too: it stays for that long, with nothing left on it to press (it went with the click on Hire, and the
+  // answer was a bubble somewhere by the portal, 2026-12-20)
+  function bye(a, text = '') {
+    if (!card) return; a.bye = true; letGo(); if (!card.classList.contains('bye')) { const i = card.querySelector('input'); if (document.activeElement === i) { i.blur(); const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); }; addEventListener('keydown', eat, true); setTimeout(() => removeEventListener('keydown', eat, true), 1500); } card.classList.add('bye'); }
+    card.querySelector('.kSays').textContent = text || '…'; clearTimeout(byeT); byeT = setTimeout(() => { if (card?.classList.contains('bye')) hideCard(); }, text ? 5000 + text.length * 60 : 14000);
+  }
   function showCard() {
     if (!app || app.over) return; const a = app, K0 = KINDS[a.kind];
     if (!card) {
@@ -151,6 +157,7 @@ export function createJobs(ctx) {
       card.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') send(); }); card.addEventListener('keyup', e => e.stopPropagation()); hold();
       card.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) return say(b.dataset.say); if (e.target.closest('.kSend')) send(); else if (e.target.closest('.kLook')) ctx.look(byId(app?.id)); });
     }
+    if (card.classList.contains('bye')) { clearTimeout(byeT); card.classList.remove('bye'); hold(); }
     const typed = card.querySelector('input')?.value || '', focus = !!card.querySelector('input:focus'), low = Math.max(1, Math.round(a.ask * .7));
     card.innerHTML = `<div class="kTop"><button type="button" class="kLook" title="Show me">${ICON[a.kind] || '👤'}</button><div><b>${esc(cap(a.id))}</b> <i>${esc(K0.label)}</i><br><small>wants <b class="kAsk">${a.ask} gold</b> a pay day · patience <span title="when it runs out, they walk out">${'●'.repeat(Math.max(0, a.patience))}${'○'.repeat(Math.max(0, 3 - a.patience))}</span></small></div></div>
 <div class="kMid"><p class="kSays">${esc(a.says || '…')}</p>
@@ -192,7 +199,7 @@ export function createJobs(ctx) {
   if (!document.getElementById('kHireCss')) { const s = document.createElement('style'); s.id = 'kHireCss'; s.textContent = `#kHire{position:fixed;right:18px;top:236px;z-index:38;width:min(360px,calc(100vw - 36px));box-sizing:border-box;padding:10px 12px;border-radius:14px;border:1px solid #9a7a44;background:linear-gradient(160deg,rgba(44,28,18,.97),rgba(21,13,9,.97));color:#f1e2c0;font:13px/1.4 system-ui;box-shadow:0 8px 30px #000a}
 #kHire .kTop{display:flex;gap:10px;align-items:center}#kHire i{font-style:normal;opacity:.75}#kHire .kAsk{color:#ffcf6a}#kHire .kSays{margin:8px 0 4px;font:15px/1.4 Georgia,serif}#kHire .kFacts{display:block;opacity:.8;min-height:1.2em}
 #kHire{display:flex;flex-direction:column;box-sizing:border-box}#kHire .kMid{flex:0 1 128px;min-height:0;overflow:auto}#kHire .kTop,#kHire .kRow{flex:0 0 auto}html.k-hiring #scenarioBanner,html.k-hiring #kCamHint{display:none!important}#kHire button{flex:0 0 auto;min-width:0;min-height:0;width:auto;padding:5px 9px;border-radius:8px;border:1px solid #9a7a44;background:#3a2818;color:#f3dca8;font:600 12px system-ui;cursor:pointer}#kHire .kLook{font-size:24px;width:44px;height:44px;padding:0;border-radius:50%}#kHire .go,#tfPickBar .kJobs .go{background:#7a3b1c}#kHire .kBtns{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:7px 0}#kHire .kBtns .two{grid-column:span 2}#kHire button:disabled{opacity:.4;cursor:default}#kHire .kRow{display:flex;gap:5px}#kHire input{flex:1 1 auto;width:auto;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #6b5432;background:#140d09;color:#f1e2c0;font:13px system-ui}
-html.keeper-raid #kHire{display:none}#tfPickBar .kJobs{width:min(520px,calc(100vw - 460px));min-width:340px}#tfPickBar .kJobs .kp{height:54px;overflow:auto;align-items:flex-start}#tfPickBar .kJobs textarea{width:100%;box-sizing:border-box;resize:none;padding:7px 9px;border-radius:8px;border:1px solid #8a6f3e;background:#d9c79a;color:#3a2413;font:600 14px Georgia,serif}@media (max-width:760px){#kHire{top:110px}}`; document.head.appendChild(s); }
+#kHire.bye .kBtns,#kHire.bye .kRow,#kHire.bye .kTop small{display:none}html.keeper-raid #kHire{display:none}#tfPickBar .kJobs{width:min(520px,calc(100vw - 460px));min-width:340px}#tfPickBar .kJobs .kp{height:54px;overflow:auto;align-items:flex-start}#tfPickBar .kJobs textarea{width:100%;box-sizing:border-box;resize:none;padding:7px 9px;border-radius:8px;border:1px solid #8a6f3e;background:#d9c79a;color:#3a2413;font:600 14px Georgia,serif}@media (max-width:760px){#kHire{top:110px}}`; document.head.appendChild(s); }
 
   // ---- afterwards: every game hour, promises kept please and broken ones rankle, and they say which
   function hour({ hungry, sleepless }) {

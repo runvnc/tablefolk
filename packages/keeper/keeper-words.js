@@ -71,6 +71,19 @@ export function readFreedom(text) {
 // cutting both left holes in what people said ("I'm a . 3 gold", "because I was to the bit", 2026-12-20)
 // a computer's name in what is said -> a person's ("sir_pleasance1" -> "Sir Pleasance")
 export const niceNames = t => String(t ?? '').replace(/\b([A-Za-z]+(?:_[A-Za-z]+)+)(\d*)\b|\b([A-Z][a-z]{2,}|[a-z]{3,})(\d{1,2})(?=['’]?s?\b)/g, (m, a, n, b) => a ? a.split('_').map(w => /^(?:the|of)$/.test(w) ? w : w.replace(/^\w/, c => c.toUpperCase())).join(' ') : b.replace(/^\w/, c => c.toUpperCase()));
+// a name in small letters that is an ordinary word as well ("bones", "rattle", "grub"): a name only where a name can stand, at the start
+// or after a comma, with a comma or a full stop after it ("the Rattle emanates from my Bones", 2026-12-20)
+const WORDY = /^(?:bones|rattle|marrow|knuckles|femur|tibia|skull|shin|rib|ribs|spine|grub|snag|scrap|wick|tangle|fidget|dust|silk|mook|clatter|clack|moss|thorn|ash|soot|bramble|nettle|pebble|cinder|spindle|chalky|dusty|creak|sternum|patella|coccyx|scapula|mandible|wishbone|quill|rags|crumpet)$/;
+export const asName = (text, at, id) => !WORDY.test(String(id).toLowerCase()) || /(?:^|[.!?,:;"“]\s*)$/.test(text.slice(0, at)) && /^\s*(?:[,!?.:]|$)/.test(text.slice(at + id.length));
+// who a line is for when it begins with names of the staff: "Grub and Yip, hide...", "tell Webb, Mogg and Snik to guard..." -> { ids, text } | null
+export function addressed(text, ids) {
+  const t = String(text || '').trim(), m = /^\W*(?:(?:hey|oi|ok|okay|right|now|please|and),? )*(tell|ask|order|send|have|get)?\s*/i.exec(t), verb = (m[1] || '').toLowerCase(); let rest = t.slice(m[0].length), sep = ''; const found = [];
+  for (;;) { const w = /^(?:and |& |also )?([a-z][a-z' ]*?)(?=\s*(?:,|:|&|;|!|-|\band\b|\bto\b|\bthat\b|$))/i.exec(rest), n = w?.[1].trim().toLowerCase().replace(/ /g, '_'), id = n && ids.find(i => i.toLowerCase() === n || i.toLowerCase().replace(/\d+$/, '') === n); if (!id) break; found.push(id); rest = rest.slice(w[0].length).replace(/^\s*(?:,\s*and\b|,|&|and\b)\s*/i, s => { sep = s; return ''; }); }
+  // ("Snag and Mook dig the gold")
+  if (found.length && sep) { const w = /^([a-z]+)\s+(?=\S)/i.exec(rest), id = w && ids.find(i => i.toLowerCase() === w[1].toLowerCase()); if (id) { found.push(id); rest = rest.slice(w[0].length); } }
+  if (!found.length) return null; const s = /^\s*(?::|;|!|-|to\b|that (?:they|he|she) (?:should|must|can)\b)?\s*/i.exec(rest)[0], words = rest.slice(s.length).trim();
+  if (!words || words.split(/\s+/).length < 2 || !verb && !sep && !s.trim() || /^(?:is|are|was|were|has|have|said|says|and|will|can|do|does|did|look|looks|seem|seems)\b/i.test(words)) return null; return { ids: [...new Set(found)], text: words.replace(/^./, c => c.toUpperCase()) };
+}
 // a line that is our own list of things to do, read out ("Guard the furnace follow Snik"): nobody says that
 export const isOrders = t => /^\W*(?:guard|follow|patrol|fetch|train|rest|fight|wait|eat|attack|work|study)\b[^.,;!?]*\b(?:guard|follow|patrol|fetch|train|rest|fight|wait|eat|attack|work|study)\b[^.,;!?]*\W*$/i.test(String(t || '')) && !/\b(?:i|we|me|my|you|your|and|or|to|will|then)\b/i.test(t);
 export function unstage(text) {

@@ -6,7 +6,7 @@
 //   readLine(text, { places }) -> { work, orders: [{ intent, sure, why, known, said }], maybe, nag: null | { kind }, likely: intent | null }
 //   agrees(reply, line) -> true when a reply sounds like a yes to work (it is not said then)
 import { whereIn } from './keeper-where.js';
-import { readOrder, nearIn, kindIn } from './keeper-plan.js';
+import { unpraised, readOrder, nearIn, kindIn } from './keeper-plan.js';
 import { ROOM_WORDS } from './keeper-words.js';
 
 const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
@@ -50,6 +50,7 @@ function goldBit(b, places) {
 }
 
 export function readLine(text, opt = {}) {
+  text = unpraised(text);
   const W = whereIn(text, opt.places || []), r = readLine1(W.notNear || W.wall || W.text !== String(text).replace(/\s+/g, ' ').trim() ? W.text : text, opt);
   if (W.notNear || W.wall) { const cave = (opt.places || []).find(p => p.kind === 'cavern')?.id || null, put = i => i?.act !== 'room' || i.error ? i : { ...i, ...(W.notNear ? { notNear: W.notNear, near: i.near === W.notNear ? null : i.near } : {}), ...(W.wall ? { wall: W.wall, near: i.near && i.near !== W.notNear ? i.near : cave, side: null, corner: null } : {}) }; for (const o of r.orders) o.intent = put(o.intent); r.likely = put(r.likely); }
   return r;

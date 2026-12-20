@@ -93,7 +93,9 @@
         if (!ids.length) pick.add(new Option('no characters', ''));
         for (const id of ids) pick.add(new Option(nameOf(id), id));
       }
-      if (document.activeElement !== pick && sel && pick.value !== sel) pick.value = sel;
+      // (somebody who has left is still the selected one for a while: the picker stood blank; the next line goes to the one it names then)
+      const who = ids.includes(sel) ? sel : ids.includes(pick.value) ? pick.value : ids[0] || '';
+      if (document.activeElement !== pick && who && pick.value !== who) pick.value = who;
       // the player's view: no "to:" with one character to talk to, and the
       // box says who listens
       document.getElementById('chatTarget')?.classList.toggle('single', ids.length <= 1);

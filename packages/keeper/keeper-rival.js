@@ -6,11 +6,12 @@
 // the line is said when it happened. Nothing waits for the model: calls are of the kind 'rival', called off when the player types.
 //   createRival(game) -> { lead(spec, visit), over(), tick(), trap(hero, t), soak(hero), right(), goal(hero), eating(hero), fell(hero),
 //     heard(hero, text), mail(), open(), where(), out(), data(), load(x), clear(), dispose(), state }
-import { mind, moment, truth, clash, HESTER, facts, check, complete, codePlan, prompt, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
+import { mind, moment, truth, clash, HESTER, facts, check, complete, codePlan, prompt, letterPrompt, letterText, reword, gossip, readClaims, honest, arriveLine, LINES, niceName, clip, has, spoken } from './rival-core.js';
 const W = window, RETURNS = 3;   // (beaten on her third return, she can be caught)
 export function createRival(G) {
   const { api, B, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, portalOpen, openLine, narrate, toast, badge, tell, talk, piles, prisoners, despawn, freeze, daze, hp, hurt, heal, visitIn, traps, save, acting, brainUsable, hiring, shelf } = G;
   let S, live, plan0, retryAt, tries, seq = 0, card = null, busy = false, typedAt = -1e9, meshes = [], sayAt = 0, queue = [];
+  let lastLetter = '';
   const fresh = () => ({ led: 0, history: [], plan: null, letter: null, caught: false, gossip: 0, said: [], stats: { asked: 0, firstTry: 0, dropped: 0, untrue: 0, replies: [], late: 0, tricked: 0 }, log: [] });
   const clear = () => { seq++; S = fresh(); live = null; plan0 = false; retryAt = 0; tries = 0; queue = []; busy = false; card?.remove(); card = null; gone(); };
   const gone = () => { for (const m of meshes) try { m.dispose(); } catch {} meshes = []; };
@@ -153,6 +154,8 @@ export function createRival(G) {
   }
   // the letters before this visit: hers and the player's
   const thread = () => !S.letter?.reply && !S.letter?.thread ? [] : [...(S.letter.thread || []), ...(S.letter.reply ? [{ from: 'her', text: S.letter.text }, { from: 'you', text: S.letter.reply }] : [])];
+  // (a letter that came when she had packed already is answered the next time)
+  const talk0 = () => { const L = thread(); if (L.length) return L; const t = S.history.flatMap(r => r.told || []).filter(t => t.via === 'letter' && !t.taken).at(-1); return t ? [...(lastLetter ? [{ from: 'her', text: lastLetter }] : []), { from: 'you', text: t.text }] : []; };
   const quiet = () => !heroes().length && !hiring() && performance.now() - typedAt > 6000;
   async function think() {
     const my = seq, F = facts(S.history), w = world(), mine = () => my === seq; busy = true; madeWay = false;
@@ -161,14 +164,18 @@ export function createRival(G) {
       if (strong() && tries < 4) {
         tries++; S.stats.asked++; const party = partyOf(nextSpec() || {}), T = W.TablefolkSchemes;
         // (she thinks in the answer itself, in a field of at most 120 words: with the brain's own thinking on she took 27 to 85 s, and all the others waited)
-        const raw = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread() }), 2000, false, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing');
-        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const raw2 = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread(), again: got.errors.join('; ') }), 2000, false, .6), again = check(T.parse(raw2), F, w); if (!T.parse(raw2)) cut('raw', raw2.slice(0, 90) + ' … ' + raw2.slice(-90)), again.errors = [...got.errors, 'again']; else if (!T.parse(raw)) got = { plan: {}, errors: Array(99) };
+        const raw = await ask(prompt(F, w, { round: S.led + 1, party, letters: talk0() }), 2000, false, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing');
+        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const raw2 = await ask(prompt(F, w, { round: S.led + 1, party, letters: talk0(), again: got.errors.join('; ') }), 2000, false, .6), again = check(T.parse(raw2), F, w); if (!T.parse(raw2)) cut('raw', raw2.slice(0, 90) + ' … ' + raw2.slice(-90)), again.errors = [...got.errors, 'again']; else if (!T.parse(raw)) got = { plan: {}, errors: Array(99) };
            if (!mine()) return; if (again.errors.length < got.errors.length) got = again; S.stats.dropped += got.errors.length; }
         if (got.plan.untrue && (got.plan.brings.length || got.plan.letter)) { S.stats.untrue += got.plan.untrue.length; p = complete(got.plan, F, w); if (p.lines.arrive && honestMention(p)) delete p.lines.arrive; }   // (no whole answer twice: the code's own plan)
       }
       p ||= complete(codePlan(F, w), F, w);
       S.plan = p; plan0 = true; tries = 0; cut('plan', { ...p }); const was = S.letter;
-      if (was?.reply && p.by === 'model' && p.letter) { S.letter = { text: p.letter, lie: p.lie, read: false, reply: '', at: performance.now(), thread: [...thread()] }; toast('✉ Hester Crabbe has written back.', 'info'); api.sound('keeper_pin'); S.letter.told = true; }
+      // (what they wrote last, if she has not taken it up in a letter yet: an answer that came too late for the last visit too)
+      const open1 = () => S.history.flatMap(r => r.told || []).filter(t => t.via === 'letter' && !t.taken), todo = open1().at(-1); let own = '';
+      if (p.by === 'code' && brainUsable() && visitIn() > 20 && (!was || was.reply)) { for (let k = 0; k < 2 && !own; k++) { try { own = letterText(await ask(letterPrompt(F, { told: todo?.text || '', mine: was?.text || lastLetter }), 110, false, .8), p); } catch {} if (!mine()) return; } cut('letter', own || 'the written one'); if (own) { p.letter = own; p.lie = false; } }
+      if (own || p.by === 'model') for (const t of open1()) t.taken = true; if (p.letter) lastLetter = p.letter;
+      if (was?.reply && (own || p.by === 'model') && p.letter) { S.letter = { text: p.letter, lie: p.lie, read: false, reply: '', at: performance.now(), thread: [...thread()] }; toast('✉ Hester Crabbe has written back.', 'info'); api.sound('keeper_pin'); S.letter.told = true; }
       else if (!was) S.letter = { text: p.letter, lie: p.lie, read: false, reply: S.letter?.reply || '', at: performance.now(), }; save();
       if (p.by === 'code' && brainUsable()) { p.linesBy = 'model'; const L = { arrive: arriveLine(p) }; for (const b of p.brings) L[b.item] = pick(LINES[b.item]); for (const k of ['tricked', 'beaten', ...(p.brings.some(b => b.item === 'lunch') ? ['lunch_no'] : [])]) L[k] = pick(LINES[k]);
         for (const [k, t] of Object.entries(L)) { while (mine() && !quiet() && S.plan === p && visitIn() > 14) await new Promise(r => setTimeout(r, 1500)); if (!mine() || S.plan !== p || visitIn() <= 14) return; let q = ''; try { q = spoken((await ask(reword(t, k, p), 70, false, .8)).replace(/\n+/g, ' ')); } catch { continue; }

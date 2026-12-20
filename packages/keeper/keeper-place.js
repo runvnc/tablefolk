@@ -14,7 +14,7 @@
 //   shift(plan, text, map, ref) -> { plan } | { error } | null (the words move nothing)
 //   mentionsPlace(text, map) -> bool
 import { ROOM_LABEL } from './keeper-words.js';
-import { nearIn, sideOf, sizeOf, cornerOf, kindIn, digWay, planNear } from './keeper-plan.js';
+import { unpraised, nearIn, sideOf, sizeOf, cornerOf, kindIn, digWay, planNear } from './keeper-plan.js';
 import { readLine } from './keeper-ask.js';
 import { whereIn } from './keeper-where.js';
 
@@ -151,6 +151,8 @@ export function against(job, plan, map, text) {
   const on = { n: dz < (inside ? -tall * .2 : -tall * .8), s: dz > (inside ? tall * .2 : tall * .8), e: dx < (inside ? -half * .2 : -half * .8), w: dx > (inside ? half * .2 : half * .8) }, word = { n: 'north', s: 'south', e: 'east', w: 'west' };
   const M = drawMap(map), where = `the ${nameOf(p)} is at ${span(M, p)}, and this is at ${span(M, boxOf(cells))}`;
   if (i.side && word[i.side] && !on[i.side]) return `the boss said ${inside ? `the ${word[i.side]} of` : `${word[i.side]} of`} the ${nameOf(p)}; ${where}`;
+  // (and beside its own columns or rows: "south of the library" was three squares to the west of it and a little lower; one column in common is not enough either, 2026-12-20)
+  if (i.side && word[i.side] && !inside && job.act !== 'gold') { const b = boxOf(cells), off = i.side === 'n' || i.side === 's' ? Math.min(p.x1, b.x1) - Math.max(p.x0, b.x0) + 1 : Math.min(p.z1, b.z1) - Math.max(p.z0, b.z0) + 1; if (off < Math.min(2, b.x1 - b.x0 + 1, b.z1 - b.z0 + 1, p.x1 - p.x0 + 1, p.z1 - p.z0 + 1)) return `the boss said ${word[i.side]} of the ${nameOf(p)}, and this is off to one side; ${where}`; }
   if (i.corner) { const want = [i.corner.z, i.corner.x].filter(Boolean); if (want.some(s => !on[s])) return `the boss said the ${want.map(s => word[s]).join('-')} corner; ${where}`; }
   if (job.act !== 'gold' && inside && gapTo(cells, p) > 1) return `the boss said the ${nameOf(p)}; ${where}`;
   if (job.act !== 'gold' && !inside && gapTo(cells, p) > 4) return `the boss said ${i.side ? word[i.side] + ' of' : 'by'} the ${nameOf(p)}, and this is ${gapTo(cells, p)} squares away from it`;
@@ -247,12 +249,13 @@ export async function placeOrder({ text, map, kinds, ask, gold, me, name, past, 
 // the word rules, for a brain that does not place (Gemma 4 E2B) and when a stronger one gives no answer. -> the same as placeOrder
 const COUNT = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
 export function rulesOrder({ text, map, intents = null, kinds = null }) {
+  text = unpraised(text);
   const plans = [], notes = []; let fits = true; const t = String(text).toLowerCase();
   if (map.things?.length) map = { ...map, places: [...map.places, ...map.things.filter(q => !map.places.some(p => p.x0 <= q.x && p.x1 >= q.x && p.z0 <= q.z && p.z1 >= q.z && p.kind !== 'cavern')).map(q => ({ id: q.name.replace(/^(?:a|an|the|some) /, ''), kind: 'spot', x0: q.x, x1: q.x, z0: q.z, z1: q.z }))] };
   // "make the canteen bigger, two more columns to the left", "one row further down"
   const kind = kindIn(t), stand = kind && /\b(?:bigger|larger|wider|longer|extend|enlarge|expand|more (?:rows?|columns?|squares?))\b/.test(t) && map.places.filter(p => p.kind === kind).sort((p, q) => nearSaid(t, q, map) - nearSaid(t, p, map))[0];
   if (stand) {
-    const n = +(t.match(/\b(\d|a|one|two|three|four|five)(?: more| extra)? (?:rows?|columns?|squares?)/)?.[1]?.replace(/^\D+$/, w => COUNT[w] || 1) || 1), D = [...new Set([...t.matchAll(/\b(left|right|up|down|below|above|north|south|east|west|top|bottom)\b(?! (?:the|of))/g)].map(m => ({ left: 'w', west: 'w', right: 'e', east: 'e', up: 'n', above: 'n', north: 'n', top: 'n' }[m[1]] || 's')))];
+    const n = +(t.match(/\b(\d|a|one|two|three|four|five)(?: more| extra)? (?:rows?|columns?|squares?|wider|longer|bigger)/)?.[1]?.replace(/^\D+$/, w => COUNT[w] || 1) || 1), D = [...new Set([...t.matchAll(/\b(left|right|up|down|below|above|north|south|east|west|top|bottom)\b(?! (?:the|of))/g)].map(m => ({ left: 'w', west: 'w', right: 'e', east: 'e', up: 'n', above: 'n', north: 'n', top: 'n' }[m[1]] || 's')))];
     for (const ds of D.length ? [D] : [['s'], ['n'], ['e'], ['w']]) { const b = { ...stand }; for (const d of ds) { if (d === 'w') b.x1 += n; if (d === 'e') b.x0 -= n; if (d === 's') b.z1 += n; if (d === 'n') b.z0 -= n; } const r = solve({ act: 'bigger', kind, cells: rect(b.x0, b.z0, b.x1 - b.x0 + 1, b.z1 - b.z0 + 1) }, map); if (!r.error) { plans.push(r); break; } if (!notes.length) notes.push(r.error); }
     return { plans, notes, ask: plans.length ? '' : `there is no room to make it bigger${D.length ? ' that way' : ''}`, fits: true, tries: 0 };
   }
@@ -262,14 +265,15 @@ export function rulesOrder({ text, map, intents = null, kinds = null }) {
   // "a trap in the passage between the furnace and the portal", "a tunnel from the gate up to the cavern": the two places are named
   { const tw = t.match(/\b(?:between|from) (?:the )?(.+?) (?:and|to|towards?|into) (?:the )?(.{3,30})/), a = tw && map.places.find(p => p.id === nearIn(tw[1], map.places)), z = tw && map.places.find(p => p.id === nearIn(tw[2], map.places));
     if (a && z && a !== z && (!kind || /\btraps?\b/.test(t)) && !/\bgold\b/.test(t)) {
-      if (/\btraps?\b/.test(t)) { const W = passagesOf(map).filter(p => p.ends.includes(a) && p.ends.includes(z)).sort((p, q) => p.ends.length - q.ends.length)[0]; if (W) { const free = W.cells.filter(c => map.isFloor(c.x, c.z)), r = free.length ? solve({ act: 'trap', cells: [free[free.length >> 1]] }, map) : {}; if (r.trap) return { plans: [r], notes, ask: '', fits: !/\btrap\b.*\btrap\b/.test(t) && left(t, map) < 1, tries: 0 }; } }
-      else if (/\b(?:tunnel|dig|passage|corridor|way through|connect|join)\w*\b/.test(t) && !/\bgold\b/.test(t)) { const r = solve({ act: 'tunnel', from: a.id, to: z.id }, map); if (!r.error) return { plans: [r], notes, ask: '', fits: left(t, map) < 1, tries: 0 }; } } }
+      if (/\btraps?\b/.test(t)) { const W = passagesOf(map).filter(p => p.ends.includes(a) && p.ends.includes(z)).sort((p, q) => p.ends.length - q.ends.length)[0]; if (W) { const free = W.cells.filter(c => map.isFloor(c.x, c.z)), r = free.length ? solve({ act: 'trap', cells: [free[free.length >> 1]] }, map) : {}; if (r.trap) return { plans: [r], notes, ask: '', fits: !/\btrap\b.*\btrap\b/.test(t) && !unread(t, map, [r]).length, tries: 0 }; } }
+      else if (/\b(?:tunnel|dig|passage|corridor|way through|connect|join)\w*\b/.test(t) && !/\bgold\b/.test(t)) { const r = solve({ act: 'tunnel', from: a.id, to: z.id }, map); if (!r.error) return { plans: [r], notes, ask: '', fits: !unread(t, map, [r]).length, tries: 0 }; } } }
   for (const i of intents) {
     if (i.error) { notes.push(i.error); continue; } if (kinds && i.act === 'room' && !kinds.includes(i.kind)) continue;
     if (A && Z && A !== Z && i.act === 'room') { const b = { x: (Math.max(Math.min(A.x1, Z.x1), Math.min(A.x0, Z.x0)) + Math.min(Math.max(A.x0, Z.x0), Math.max(A.x1, Z.x1))) / 2, z: (mid(A).z + mid(Z).z) / 2 }, w = i.w || 3, h = i.h || 3, q = nearestFit({ act: 'room', kind: i.kind, cells: rect(Math.round(b.x - (w - 1) / 2), Math.round(b.z - (h - 1) / 2), w, h) }, map, ''); if (q) { if (q.smaller) fits = false; plans.push({ ...q, intent: i, why: q.smaller ? `${w} by ${h} does not fit between them` : '' }); continue; } }
     if (i.act === 'gold') { const g = goldAt(t, i, map); if (g) { if (g.error) { notes.push(g.error); fits = false; } else plans.push({ ...g, intent: i }); continue; } }
     let p = planNear(i, map); if (p.error) { notes.push(p.error); fits = false; continue; } p.intent ||= i;
-    const job = { act: i.act === 'room' ? 'room' : i.act, kind: i.kind, cells: cellsOf(p) }; if (/^(?:room|dig)$/.test(job.act)) { const why = p.instead || against(job, p, map, text); if (why) { const q = nearestFit(job, map, text); if (q && !against({ ...job, cells: cellsOf(q) }, q, map, text)) p = { ...q, intent: i }; else { p.why = p.instead || ''; fits = false; notes.push(why); } } }
+    const job = { act: i.act === 'room' ? 'room' : i.act, kind: i.kind, cells: cellsOf(p) }; if (/^(?:room|dig)$/.test(job.act)) { const why = p.instead || against(job, p, map, text); if (why) { const q = nearestFit(job, map, text); const near0 = map.places.find(o => o.id === i.near), wish = `${job.act === 'room' ? `a ${i.w || 3} by ${i.h || 3} ${ROOM_LABEL[i.kind]}` : 'that'} does not fit ${i.side ? `right ${{ n: 'north', s: 'south', e: 'east', w: 'west' }[i.side] || 'beside'} of` : near0?.kind === 'cavern' ? 'there in' : 'beside'} the ${near0 ? nameOf(near0) : 'place you said'}`, bad = q && against({ ...job, cells: cellsOf(q) }, q, map, text);
+      if (q && !bad && !q.smaller) p = { ...q, intent: i }; else { if (q && !bad) p = { ...q, intent: i }; p.why = p.instead || wish; fits = false; notes.push(p.why); } } }
     plans.push(fits && i.act === 'room' ? Object.assign(onFloor(job, p, map, text), { intent: i }) : p);
   }
   // ("of two squares": a number of squares that is not what is shown)
@@ -277,13 +281,37 @@ export function rulesOrder({ text, map, intents = null, kinds = null }) {
   // (words the rules do not carry well: shown, and it waits for a yes)
   if (fits && !(A && Z && A !== Z) && /\b(?:between|as (?:far|close|near)|corridor|tunnel (?:on|between)|inside|in the (?:portal|furnace|front gate)|extend|short ?cut|straight|touching|outside|cave with|very|far (?:left|right)|against)\b/.test(t)) { fits = false; notes.push('I may have the place wrong'); }
   // (and any other word nobody here has read: it may be the one that matters, so it waits for a yes)
-  if (fits && left(t, map)) { fits = false; notes.push('I may not have understood all of it'); }
+  if (fits) { const u = unread(t, map, plans); if (u.length) { fits = false; notes.push(u[0] ? `I am not sure about "${u[0]}"` : 'I may not have understood all of it'); } }
   return { plans, notes, ask: plans.length ? '' : notes[0] || '', fits, tries: 0 };
 }
 // how many words of an order say something that the rules do not read
 const PLAIN = new Set(('a an the some any this that these those it its is be are was i we you my our your me us them they he she and or so then now please plz pls ok okay right hey oi lads boys snag boss can could would will want need like lets let get got have has put place build make dig claim mark set give do go new another one two three four five six seven eight nine ten twelve by x squares square size small big room rooms of in on at to for with near next beside by just over there here up us quick quickly again also too first time good nice little ' +
   'north south east west left right above below under top bottom side corner northern southern eastern western wall middle hand northeast northwest southeast southwest end part around out from gold vein veins seam all rock trap traps tunnel passage corridor cavern cave furnace portal gate front treasury please thanks bed beds food place somewhere').split(' '));
-export function left(text, map) { let t = String(text).toLowerCase().replace(/\b\d+(?:\s*(?:x|by)\s*\d+)?\b/g, ' '); for (const p of map.places) for (const w of `${nameOf(p)} ${String(p.id).replace(/_/g, ' ')}`.toLowerCase().split(' ')) if (w.length > 2) t = t.replace(new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}\\b`, 'g'), ' '); return t.split(/[^a-z']+/).filter(w => w.length > 1 && !PLAIN.has(w) && !kindIn(w)).length; }
+export function left(text, map) { let t = String(text).toLowerCase().replace(/\b\d+(?:\s*(?:x|×|by)\s*\d+)?\b/g, ' '); for (const l of Object.values(ROOM_LABEL)) t = t.replaceAll(l, ' '); for (const p of map.places) for (const w of `${nameOf(p)} ${String(p.id).replace(/_/g, ' ')}`.toLowerCase().split(' ')) if (w.length > 2) t = t.replace(new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}\\b`, 'g'), ' '); return t.split(/[^a-z']+/).filter(w => w.length > 1 && !PLAIN.has(w) && !kindIn(w)).length; }
+// what of an order nobody has read and would change where it goes. The rest of a sentence is talk: "they will steal from me", "for two
+// more staff". (Any unknown word made it wait for a yes: of 29 right ones 16 did, and so did "a lost property office north of the
+// treasury" while there was no such office on the map to know its name from, 2026-12-20.)
+const RISKY = /\b(?:where|not|don'?t|never|nowhere|away|far from|except|without|instead|cancel|off|forget|rows?|columns?|bigger|larger|wider|widen|longer|extend|expand|furthest|farthest|closest|nearest|level with|in line|halfway|opposite|behind|outside|inside|bend|same|other|second one)\b/,
+  SPACE = /\b(?:of|by|near|beside|next to|at|in|on|under|above|over|below|behind|beyond|past|outside|inside|from|to|towards|around|along|against|across) (?:the|that|those|this|these|my|our|your|its|his|her|their)\s+((?:[a-z'-]+ ?){1,4})/g, STOP = /^(?:and|or|so|then|but|of|by|near|beside|next|at|in|on|under|above|over|below|from|to|with|for|where|please|that|which|who|is|are|it|they|we|you|i|because|as)$/;
+const close = (a, b) => { if (Math.abs(a.length - b.length) > 1 || a === b) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else { if (++d > 1) return false; if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; } } } return d + (a.length - i) + (b.length - j) <= 1; };
+export function unread(text, map, plans = []) {
+  let t = String(text).toLowerCase().replace(/\b\d+(?:\s*(?:x|×|by)\s*\d+)?\b/g, ' '); const one = plans.length === 1 ? plans[0] : null;
+  const named = new Set(map.places.filter(p => `${nameOf(p)} ${String(p.id).replace(/_/g, ' ')}`.toLowerCase().split(' ').some(w => w.length > 3 && new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}\\b`).test(t))).map(p => p.kind)); if (one?.room) named.delete(one.room.kind);
+  // ("not next to the gold", "away from the furnace": held against the squares, and then it is read)
+  t = t.replace(/\b(?:not|nowhere|away|far)(?: too| anywhere)?(?: next to| near| beside| by| from| close to)+ (?:the |my |our )?([a-z ]{3,26}?)(?=$|[,.!?;]| (?:and|so|but|because|please)\b)/g, (m, w) => { if (!one) return m; const C = cellsOf(one), P = /\bgold\b/.test(w) ? null : map.places.find(p => p.id === nearIn(w, map.places)); if (P) return gapTo(C, P) > 2 ? ' ' : m; if (!/\bgold\b/.test(w)) return m; return C.some(c => { for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) if (map.isVein(c.x + x, c.z + z)) return true; return false; }) ? m : ' '; });
+  const known = w => w.length < 2 || PLAIN.has(w) || kindIn(w) || map.places.some(p => `${nameOf(p)} ${String(p.id).replace(/_/g, ' ')}`.toLowerCase().split(' ').includes(w));
+  { const rest = t.replace(/(^|[.!?]\s*)(?:(?:and|so|but|oh|also|by the way),? )?(?:where|what|why|how|who|which|is|are|do|does|did|have|has|can you)\b[^.!?]*\?+/g, (m, a) => kindIn(m) || nearIn(m, map.places) && !/^\W*(?:(?:and|so|but|oh|also|by the way),? )?(?:where|what|why|how|who) /.test(m) ? m : a); if (kindIn(rest) || nearIn(rest, map.places)) t = rest; }   // (a question beside the order)
+  // plain digging has no room to judge it by, and two places in one order are easily mixed up: there every word has to be known
+  if (!one || !one.room && !one.gold && !one.to && !one.trap || [...named].length > (one.to || one.trap ? 2 : 1)) { const of = plans.length > 1 && t.match(/\b(?:of|to|from|by|beside|next to) (?:it|them|that one|this one)\b/); return of ? [of[0]] : Array(left(t, map)).fill(''); }
+  // (talk: a sentence with no place and no room in it; "so nobody walks so far", "because...")
+  const S = t.split(/[.!?;]+/).map(s => s.replace(/(?:,| )\s*(?:so(?: that)?|because|cause|since|or) (?:the|they|we|i|he|she|it|nobody|everybody|people|you)\b.*$/, '').trim()).filter(s => s && (kindIn(s) || nearIn(s, map.places) || sideOf(s) || cornerOf(s) || RISKY.test(s) && !/^(?:do|don'?t) (?:worry|ask)\b/.test(s))), out = [];
+  for (const s of S) {
+    const risky = RISKY.exec(s); if (risky && !known(risky[0])) out.push(s.slice(risky.index).split(/,/)[0].trim().split(' ').slice(0, 5).join(' '));
+    for (const m of s.matchAll(SPACE)) { const W = []; for (const w of m[1].trim().split(' ')) { if (STOP.test(w)) break; W.push(w); } if (W.length && !W.some(w => known(w) && !/^(?:big|small|little|nice|good|first|another)$/.test(w))) out.push('the ' + W.join(' ')); }
+    const words = [...new Set(Object.values(ROOM_LABEL).concat(map.places.map(nameOf), 'tunnel').join(' ').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 4))]; for (const w of s.split(/[^a-z']+/)) if (w.length > 4 && !known(w) && words.some(q => close(w, q))) out.push(w);
+  }
+  return out;
+}
 // (of two dormitories the one "above the furnace")
 function nearSaid(t, p, map) { const i = nearIn(t.replace(new RegExp(ROOM_LABEL[p.kind].split(' ')[0] + '\\w*', 'g'), ' '), map.places), q = i && map.places.find(o => o.id === i); return q ? -Math.hypot(mid(q).x - mid(p).x, mid(q).z - mid(p).z) : 0; }
 // (moved by so many squares: a drag)
