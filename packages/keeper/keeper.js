@@ -1945,8 +1945,10 @@ export default function (api) {
         if (!r.plans.length) { if (!r.ask) return chatWith(g, text); const t = `${r.say ? r.say + ' ' : ''}${/[?]\s*$/.test(r.ask) ? r.ask : `I can't, boss: ${reason(r.ask).replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase())}. Where else?`}`; tell(g, t); remember(g, text, t); return { asked: true, error: t, by: 'model' }; }
         const left = r.plans.filter(p => !p.cancel); if (left.length < r.plans.length && left.length) strike(r.plans.filter(p => p.cancel).flatMap(p => p.cancel.flatMap(m => m.d)));
         const why = !r.fits && (r.plans.find(p => p.why)?.why || r.faults?.[0]) || '';
-        if (left.length && (why || open || mentionsPlace(text, r.map))) return showOrder(g, text, { ...r, plans: left }, { by: 'model', say: r.say, why: /^the boss said/.test(why) ? 'I could not make it fit just as you said' : why });
-        return putAll(g, text, r.plans, { by: 'model', ref: r.ref, say: r.say, not: r.faults || [] });
+        // (no place in the words: any free spot will do, and a first try that did not fit is nobody's business)
+        const placed = open || mentionsPlace(text, r.map), any = !placed && left.length > 0 && left.every(p => p.room);
+        if (left.length && !any && (why || placed)) return showOrder(g, text, { ...r, plans: left }, { by: 'model', say: r.say, why: /^the boss said/.test(why) ? 'I could not make it fit just as you said' : why });
+        return putAll(g, text, r.plans, { by: 'model', ref: r.ref, say: r.say, not: any ? [] : r.faults || [] });
       }
       // (no answer from the model: timed out, no JSON. Code reads it below)
     }

@@ -25,6 +25,7 @@ const SAY = {   // {do}: "guard the heart when heroes come"
 const J0 = id => (window.tablefolkJobs?.places?.placeNamed?.(id)?.kind) || id;   // a place's kind, from its id
 const FIGHT_R = 7;   // how far from its post a guard goes for a hero
 
+const BATTLE = /\b(?:get|hit|fight|attack|strike|stop|charge|beat|smash|thump|clobber) (?:him|her|them|the|that|those|for)\b/, FOE = /\b(?:inspector|hero(?:es)?|visitors?|knights?|raiders?|party|pleasance|honoria|crabbe|hester|buckles)\b/, PICKS = /\b(?:build|dig|tunnel|corridor|carve|claim|excavate|room for|rock)\b/;
 export function createPromises({ api, game }) {
   const { R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch, kit, brainUsable, isOrder, work, eat, rest, flee, strike, capacity, busyElsewhere, changed, captives = () => [], captiveNote = () => '' } = game;
   const W = window, BAB = () => W.BABYLON, V3 = (x, z) => new (BAB().Vector3)(x, 0, z);
@@ -184,7 +185,9 @@ export function createPromises({ api, game }) {
   // ---------------------------------------------------------------- the player speaks
   function hear(g, text) {
     if (!g || g.defeated || g._threat || !(R.get(g.id) || isImp(g))) return false;
-    const ctx = ctxFor(g), r = readTask(text, ctx), imp = isImp(g), low = String(text).toLowerCase();
+    const ctx = ctxFor(g), imp = isImp(g), low = String(text).toLowerCase(); let r = readTask(text, ctx);
+    // "the Inspector is coming, hit the buckles, go get him, and tell the goblins": a battle order, in whatever words, with nothing to dig in it
+    if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot') && BATTLE.test(low) && FOE.test(low) && !PICKS.test(low) && !/\?\s*$/.test(low)) r = { do: 'task', tasks: [{ act: 'attack', when: heroes().length ? null : 'heroes' }] };
     if (imp && game.isWork?.(text)) { if (of(g).length) { let_go(g); badge(g, 'back to digging'); } return false; }
     if (imp) {
       // digging and building are read elsewhere (keeper.js orderFrom); a new order there ends a promise made here

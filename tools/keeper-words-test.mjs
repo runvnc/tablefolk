@@ -45,5 +45,5 @@ for (const [k, list] of Object.entries(SET)) {
 }
 // what is cut out of a spoken line, and what is not
 if (!file) for (const [t, w] of [["I'm a *goblin*. 3 gold.", "I'm a goblin. 3 gold."], ['*scratches his head* No idea, boss.', 'No idea, boss.'], ['I was *used* to the bit.', 'I was used to the bit.']]) { const g = unstage(t).replace(/\s+/g, ' ').trim(); if (g !== w) { bad++; console.log(`  unstage: "${t}" -> "${g}"`); } }
-if (!file) for (const [t, w] of [['Ask sir_pleasance1, boss.', 'Ask Sir Pleasance, boss.'], ['Guard the furnace follow Snik', ''], ['I guard the furnace, you follow Snik.', 'I guard the furnace, you follow Snik.']]) { const g = spoken(t); if (g !== w) { bad++; console.log(`  spoken: "${t}" -> "${g}"`); } }
+if (!file) for (const [t, w] of [['Ask sir_pleasance1, boss.', 'Ask Sir Pleasance, boss.'], ['Guard the furnace follow Snik', ''], ['He always hummed "The Thornback Waltz" while he dug.', 'He always hummed "The Thornback Waltz" while he dug.'], ["Rattle rattles his jaw. \"I am fine, boss.\"", 'I am fine, boss.'], ['I guard the furnace, you follow Snik.', 'I guard the furnace, you follow Snik.']]) { const g = spoken(t); if (g !== w) { bad++; console.log(`  spoken: "${t}" -> "${g}"`); } }
 if (!file) process.exit(bad ? 1 : 0);
