@@ -55,7 +55,8 @@
     ['graphics-settings.js?v=20261218a'],
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
-    ['app.js?v=20261219p'],
+    ['sentence-keys.js?v=20261220f', 'module'],   // before every other listener for keys
+    ['app.js?v=20261220e'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261213a'],
@@ -106,7 +107,7 @@
     ['speech-input.js?v=20261204b'],
     ['worldgen-own.js?v=20261218c'],
     ['online-brain.js?v=20261206a'],
-    ['menus.js?v=20261219g', 'module'],
+    ['menus.js?v=20261220c', 'module'],
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261212a'],
     ['trade.js?v=20261024c'],
@@ -115,7 +116,7 @@
     ['sections.js?v=20261121c'],
     ['registry.js?v=20261120b'],
     ['tabletop.js?v=20261127d'],
-    ['welcome.js?v=20261219a'],
+    ['welcome.js?v=20261219b'],
     ['tile-render.js?v=20261025d'],
     ['llm_js/world-integration.js?v=20261219q', 'module'],
   ];
@@ -230,6 +231,10 @@
         const late = {}, ask = () => Promise.race([navigator.gpu.requestAdapter(), new Promise(r => setTimeout(() => r(late), 12000))]);
         adapter = await ask();
         if (adapter === late) adapter = await ask();
+        // no adapter: while the browser's graphics process is starting (or starting again after a crash) there is none for a
+        // second or two, and a good card was told "this browser cannot run Tablefolk" (a rented box, 2026-12-20): ask again
+        let again = 0; try { again = sessionStorage.getItem('tablefolk_webgpu_retried') ? 9 : 4; } catch { again = 4; }
+        for (; !adapter && again > 0; again--) { await new Promise(r => setTimeout(r, 900)); adapter = await ask(); }
         if (adapter === late) {
           showCompatibility('The graphics system is not answering.', 'This usually clears when you close the browser completely and open it again. If it keeps happening, restart the computer or update the graphics driver.', 'The world cannot be drawn just now.');
           return;

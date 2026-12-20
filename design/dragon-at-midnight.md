@@ -618,7 +618,16 @@ from the model could pass for a yes, the game says once that the person has not 
   or the true reason and the way on. The model only sorts what the code could not read; code decides what happens.
 - A yes can come before the plan (it is kept), and Hodge alone can begin "hatch the egg" once the egg has been in his hand.
 - People remember the evening that was, not a fixed line: how far the egg got, what stopped it, and whether they were there.
-- Where somebody is means where their body is. `logicalPos` is already the end of the path while they walk.
+- Where somebody is means where their body is. `logicalPos` is where the walk began until it is over (`bodyPos()` in `app/app.js`).
+
+### Round four (2026-12-19): what a third player met
+
+- **Nothing on the screen names what nobody has been told.** `unknown(K, text)` in `dragon-core.js` is the one list of secrets (egg, hands,
+  slate, white fire, the name); goals, hints, choices and the slate pass through it, and `core-test.mjs` reads every line over thousands of evenings.
+- **A typed line equal or close to a choice is that choice** (`offered` in `dragon-mind.js`), before anything else is tried.
+- **One truth for each thing**: the colour of the fire (`fireColour`), why the fire was not white (`cause`), the crate (`CRATE`), Marigold (`MARIGOLD`).
+- **Letters in a row are a sentence** (`app/sentence-keys.js`); T is held.
+- **Saving the village is not the end**, and the story says so the first time nothing burns.
 
 ### Then, in this order
 

@@ -22,6 +22,8 @@ every edit, `tunnel` for drive.mjs. Reviews cost money: the ledger is `tools/qa/
 | `node tools/qa/sheet.mjs clip.mp4 out.png --at=2.5 --span=1` | Frames of a moment, to look at yourself |
 | `node tools/qa/listen.mjs list.json --blind` | Sound files heard blind by Gemini Helium, three times each. Trust answers that agree; told what a sound is for, it agrees with anything. Not a judge of taste or of the mix in the game |
 | `node tools/qa/drive.mjs …` | Play by mouse, keyboard and screenshots only (its header lists the commands) |
+| `node tools/qa/typed-anywhere.mjs <world>` | Sentences typed with no box open reach the chat box whole; single letters are still keys |
+| `node tools/qa/gpu-loss.mjs <world> --times=2` | Kills the browser's graphics process in mid-game: does the world draw again, how soon, and is the evening the same one? Restart Chrome between runs |
 | `node tools/qa/calibrate.mjs <world>` | Plants known bugs and scores the video reviewer |
 | `node tools/qa/acting-eval.mjs --cdp=<port> --load=<model> --probe` | Does a brain do what it says: 40 requests scored in code (`--selftest` without a model; brains.md, "Acting") |
 | `node tools/qa/beside-test.mjs` | On the box: frames, graphics memory and tokens/s with an AI server on the same card, and whether the world was drawn at all |
