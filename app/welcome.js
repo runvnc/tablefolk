@@ -61,7 +61,7 @@
         <b>${esc(w.title)}</b><span class="wl-pitch">${esc(w.pitch)}</span>
         ${(w.tags || []).length ? `<span class="wl-tags">${w.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</button>`).join('')}
       </div>
-      <footer><a class="wl-build" href="/builder/">Build your own world →</a><span>The characters' brain (Gemma, about 2 GB) downloads once, then runs on your own graphics card. Chrome or Edge on a computer works best.</span></footer>
+      <footer><a class="wl-build" href="/builder/">Build your own world →</a><span>The characters' brain (Gemma, 2 to 3 GB) downloads once, then runs on your own graphics card. Chrome or Edge on a computer works best.</span></footer>
     </div>`;
     el.hidden = false; document.documentElement.classList.add('welcome-open');
   }
