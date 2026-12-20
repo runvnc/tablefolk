@@ -42,7 +42,7 @@ export function createRival(G) {
     const p = live.plan, own = p?.lines?.[event], t = own || (event === 'arrive' ? (p ? arriveLine(p) : 'Crabbe, Upper Fifth. Do not mind me. I am only here to take notes.') : pick(LINES[event])); queue.push({ event, text: t, by: own ? p.linesBy || 'model' : 'code' });
   }
   function voice() {
-    if (!queue.length || performance.now() < sayAt) return; const q = queue.shift(), g = her() || live?.heroes?.()[0]; if (!g) { queue.length = 0; return; }
+    if (!queue.length || performance.now() < sayAt) return; const q = queue.shift(), g = her(); if (!g) { queue.length = 0; return; }   // (nobody says her lines for her)
     sayAt = performance.now() + 3200; try { api.say(g, q.text, true); } catch {} talk.add({ who: HESTER.id, text: q.text }); S.said.push({ visit: S.led, ...q, untrue: live?.plan ? honest(q.text, live.plan, q.event) : '' }); while (S.said.length > 40) S.said.shift();
   }
   function tricked(key, text) {
@@ -71,7 +71,7 @@ export function createRival(G) {
       if (h) { live.used.add('lunch'); if (R.happy(o.id) < 55) { r.worked.push('lunch'); freeze(o, 14000); badge(o, 'eats a sandwich'); speak('lunch'); toast(`${niceName(o.id)} has sat down to a packed lunch! 🪣 Cold water, or they will finish it.`, 'warn'); }
         else { r.failed.push('lunch'); badge(o, 'no, thank you'); if (rests('staff')) tricked('staff', `${niceName(o.id)} was supposed to be unhappy, and would not touch the sandwich.`); else speak('lunch_no'); } } }
     if (p.brings.some(b => b.item === 'nurse') && !live.used.has('nurse') && hurtNow < .5) { live.used.add('nurse'); r.worked.push('nurse'); for (const h of H) { heal(h, Math.ceil(hp(h).max * .18)); badge(h, 'plaster!'); } speak('nurse'); narrate('The nurse goes round with the big bag. They feel better.'); }
-    if (p.brings.some(b => b.item === 'planks') && !r.planked && !live.used.has('planks') && hurtNow < .45) { live.used.add('planks'); speak('idle'); }
+    if (p.brings.some(b => b.item === 'planks') && !r.planked && !live.used.has('planks') && hurtNow < .45 && h0) { live.used.add('planks'); speak('idle'); }
     if (p.weakness === 'hunger' && !live.ate) { const c = roomsOf('hatchery').flatMap(q => q.cells).find(c => H.some(h => dist(posOf(h), c) < 5)); if (c) { live.ate = now + 8000 / (W.tablefolkModes?.speed || 1); live.halt = live.ate; for (const h of H) { daze(h, 8000); badge(h, 'lunch!'); } narrate('They have had no lunch, and they have smelt the canteen. Everybody stops.'); } }
   }
   // what they carry is seen on them
@@ -151,7 +151,10 @@ export function createRival(G) {
   // (the first line must say what she has brought: all of it for a reworded one)
   const honestMention = (p, all = false) => { const t = p.lines.arrive, n = p.brings.filter(b => !honest(t, { ...p, brings: p.brings.filter(x => x !== b) })).length; return p.brings.length > 0 && (all ? n > 0 : n === p.brings.length); };
   const nextSpec = () => G.nextVisit?.();
+  // (words spoken into the microphone, or any other talk with the player, go first: her call makes way)
+  const makeWay = () => { try { if (busy && W.tablefolkModelCalls?.calls?.().some(c => c.prio >= 2 && c.startedAt == null && c.endedAt == null)) { typedAt = performance.now(); W.tablefolkModelCalls.cancel('rival'); } } catch {} };
   function slow() {
+    makeWay();
     if (S.caught || live || !S.history.length || heroes().length || G.phase() === 'exam') return; const left = visitIn(), now = performance.now();
     if (!S.plan && !busy && now > retryAt && (quiet() || left < 20)) { if (left < 12 || tries >= 4 && strong()) { S.plan = complete(codePlan(facts(S.history), world()), facts(S.history), world()); S.stats.late++; cut('plan', 'late: the code\'s choice'); S.letter ||= { text: S.plan.letter, lie: S.plan.lie, read: false, reply: '', at: now }; } else think(); }
     if (S.letter?.text && !S.letter.told && !S.letter.shown) { S.letter.told = true; toast('✉ There is a letter from Hester Crabbe.', 'info'); api.sound('keeper_pin'); }

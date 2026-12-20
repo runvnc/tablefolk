@@ -2311,7 +2311,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   api.on('tablefolk-defeated', e => { try { onDefeated(e); } catch (err) { console.warn('[keeper] defeated', err); } });
   api.every(1500, () => { pauseButton(); try { if (on) goingTick(); } catch (e) { console.warn('[keeper] going', e); } });
   api.every(10000, () => { if (on) settle(); });
-  api.every(600, () => { try { trapTick(); if (on) { watchRaid(); rival.tick(); visits.tick(.6); whistleTick(); raidWatch(); strip(); } } catch (e) { console.warn('[keeper] raid', e); } });
+  api.every(150, () => { try { if (on && traps.length) trapTick(); } catch (e) { console.warn('[keeper] trap', e); } });   // (every 600 ms, a hero at a run stepped over it)
+  api.every(600, () => { try { if (on) { watchRaid(); rival.tick(); visits.tick(.6); whistleTick(); raidWatch(); strip(); } } catch (e) { console.warn('[keeper] raid', e); } });
   api.every(50, () => { if (on) try { fightBars(); drawPools(); } catch {} });
   api.every(2000, () => { if (on) impTick().catch(e => console.warn('[keeper] kobold', e)); });
   api.every(1500, () => { try { followUp(); } catch (e) { console.warn('[keeper] follow-up', e); } });
