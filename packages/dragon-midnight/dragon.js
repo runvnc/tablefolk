@@ -594,6 +594,8 @@ export default function (api) {
     const c = chat();
     if (document.activeElement === c && c) {
       if (e.repeat && /^[wasd]$/.test(k) && c.value.trim().toLowerCase() === k) { e.preventDefault(); c.value = ''; keyedAt = -1e9; W.tablefolkMenu?.close?.(); c.blur(); return; }   // a walking key held down was never a sentence: he walks off
+      // a menu opened under a walking hand, and the step went into the box: "w" and then "1" is a choice, not the sentence "w1"
+      if (!e.repeat && /^[1-9]$/.test(k) && /^[wasd]{1,3}$/i.test(c.value) && +k <= (W.tablefolkMenu?.active?.items?.length || 0)) { e.preventDefault(); e.stopImmediatePropagation(); c.value = ''; keyedAt = -1e9; draftTo = null; c.blur(); W.tablefolkMenu.offer(k); return; }
       if (k === 'escape' && draft()) c.value = ''; else if (e.key.length === 1 || k === 'backspace') keyedAt = performance.now(); return;
     }
     if (!typing() && c?.offsetParent && e.key.length === 1 && !e.repeat && (writing() || waiting > 0 && /^[a-z]$/.test(k))) { e.stopImmediatePropagation(); c.focus(); keyedAt = performance.now(); return; }   // the rest of a sentence, or the next one
