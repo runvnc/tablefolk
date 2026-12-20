@@ -6,6 +6,25 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice, after a fourth first-time player: **a mark nobody works at is handed out again** (a kobold who died or hung on the crane kept
+  its square, and in a narrow tunnel nobody else could dig: nine minutes); what a kobold says about the work is who is at it now, or why
+  nobody is. **Cancel, forget, only, first, not that one, the other one, bigger** work in words (`keeper-change.js`, `tools/keeper-change-test.mjs`), also in the Mark
+  box. Corners and the middle of a place; the squares are drawn while a kobold asks; all the gold veins at once. In a fight every hero and every one of the staff
+  keeps one button in one place, and nobody on the staff falls without ten seconds' notice. Over a minute between one party and the next; a party that returns has
+  new nonsense; heroes who stayed or went home do not raid again. A click on somebody puts the keys in the chat box; bubbles no longer pile up; no internal text on screen.
+- Apprentice of Malice: **the rival who learns**, switched off until she is tested (`?rival=1`; `packages/keeper/keeper-rival.js`, `rival-core.js`, `design/apprentice-rival.md`). Hester Crabbe, a prefect
+  with a notebook, leads every visit of the term, gets away when she is beaten, and comes back with a plan made from what she saw: umbrellas for
+  your buckets, planks for your traps, the back door that nobody guarded. A letter comes before her (it may lie), kobolds gossip (they do not), and you can
+  write back. What you let her see, or tell her, need not be true; she finds out in front of everybody. With a brain that acts
+  (`tablefolkAgency.acting()` strong) the model plans; with Gemma E2B code picks the counters.
+- `tools/cloud-gpu/play-box.sh`: `tunnel` fails when its port is another box's, or when it did not come up; `mine` asks whose the port is.
+
+- Apprentice of Malice, more words that work: put it back, carry on (but not the gold), "Snag on the gold, the others finish the library", a room made bigger or
+  moved, one more, both, who is on what, how much gold, which traps, what a room is for. **A kobold killed just before a reload no longer stands up as a body that
+  does nothing** in the only way to a mark; a square dug for one mark is ticked off in every other; a fault while an order is read is said, not talked over.
+- Apprentice of Malice: **the kobolds keep their pace in a big dungeon**. They waited for their turn among everybody in the world, and with two dozen on the
+  staff each struck the rock once in eight seconds; the keeper runs them itself now. "In that place", "between the canteen and the treasury", "far from the beds",
+  "the south one too". In a fight nothing moves or covers the buttons.
 - The Dragon Comes at Midnight is on /app, beside Apprentice of Malice: a first-time player finished it (70 minutes, Gemma 4 E2B) without wanting to quit.
 - Apprentice of Malice, after a third first-time player:
   - **A kobold never sounds like a yes unless there is a mark** (`keeper-ask.js`). A line that may be an order and was not understood gets
