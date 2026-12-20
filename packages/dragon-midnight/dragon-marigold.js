@@ -13,6 +13,24 @@ export function createMarigold(api, { things, sound }) {
   const idle = () => clip(patience <= 1 ? 'Idle_2' : 'Idle');
   function place(x, z, y) { const d = g(); if (!d) return; delete d.turnMove; W.setCharacterLogicalPosition(d, new B.Vector3(x, 0, z)); if (y != null) { yaw = y; d.root.rotation.y = y; } }
   function hide() { const d = g(); if (!d) return; foot ||= d.footHalf; d.footHalf = null; hidden = true; path = null; want = null; d._gone = true; d.root.setEnabled(false); place(-18, 14, 0); still = false; }
+  // The top of his skull, on the skin. His body is a sculpture hung on another animal's bones, and its head hangs most of a
+  // metre under the bone called Head: so one point of the skin is found once (a hand's breadth behind the brow, in the middle)
+  // and followed through its bones.
+  let crown = null;
+  function skull() {
+    const d = g(); if (!d) return null; const fx = -Math.sin(yaw), fz = -Math.cos(yaw), at = new B.Vector3(), o = d.root.position;
+    try {
+      if (crown?.of !== d) {
+        const m = d.root.getChildMeshes(false).filter(m => m.skeleton && m.isEnabled()).sort((a, b) => b.getTotalVertices() - a.getTotalVertices())[0]; if (!m) return null;
+        const pd = m.getPositionData(true, true), w = m.computeWorldMatrix(true), v = []; for (let i = 0; i < pd.length / 3; i++) { B.Vector3.TransformCoordinatesFromFloatsToRef(pd[i * 3], pd[i * 3 + 1], pd[i * 3 + 2], w, at); const dx = at.x - o.x, dz = at.z - o.z; if (Math.abs(dx * fz - dz * fx) < .12 && at.y - o.y > .7) v.push([i, dx * fx + dz * fz, at.y]); }
+        const snout = Math.max(...v.map(x => x[1])), top = v.filter(x => x[1] < snout - .42 && x[1] > snout - .58).sort((a, b) => b[2] - a[2])[0]; if (!top) return null;
+        crown = { of: d, m, i: top[0], p: m.getVerticesData('position').slice(top[0] * 3, top[0] * 3 + 3), b: m.getVerticesData('matricesIndices').slice(top[0] * 4, top[0] * 4 + 4), w: m.getVerticesData('matricesWeights').slice(top[0] * 4, top[0] * 4 + 4) };
+      }
+      const { m, p, b, w } = crown, M = m.skeleton.getTransformMatrices(m), all = w[0] + w[1] + w[2] + w[3] || 1, s = [0, 0, 0];
+      for (let k = 0; k < 4; k++) if (w[k]) { const a = b[k] * 16; for (let c = 0; c < 3; c++) s[c] += (p[0] * M[a + c] + p[1] * M[a + 4 + c] + p[2] * M[a + 8 + c] + M[a + 12 + c]) * w[k] / all; }
+      B.Vector3.TransformCoordinatesFromFloatsToRef(...s, m.getWorldMatrix(), at); return at;
+    } catch (e) { console.warn('[dragon] skull', e); return null; }
+  }
   function show(x, z, y) { const d = g(); if (!d) return; hidden = false; d._gone = false; d.footHalf = foot; place(x, z, y); d.root.setEnabled(true); sink = sinkTo = 0; evenGait(); idle(); }
   const yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
   const bones = {}; const bone = n => { const d = g(); if (!d) return null; if (bones.of !== d) { for (const k of Object.keys(bones)) delete bones[k]; bones.of = d; for (const t of d.rigRoot?.getDescendants?.(false) || d.root.getDescendants(false)) bones[t.name] ||= t; } return bones[n] || null; };
@@ -109,7 +127,7 @@ export function createMarigold(api, { things, sound }) {
     die() { path = null; token++; clip('Death', false); still = false; hiddenGlow(); }, interrupt() { token++; path = null; still = true; arrive = null; },
     leave(up) { patience = 4; up?.(); walk(0, 15, .3, 1.3).then(() => hide()); },
     // between his ears: where the small one rides home
-    headTop() { const h = bone('Head'), p = pos(); if (!h) return { x: p.x, y: 3, z: p.z, yaw }; const a = bone('Ear1.L'), b = bone('Ear1.R'), q = a && b ? a.getAbsolutePosition().add(b.getAbsolutePosition()).scale(.5) : h.getAbsolutePosition(); return { x: q.x, y: q.y + (a && b ? .02 : .28), z: q.z, yaw }; }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
+    headTop() { const h = bone('Head'), p = pos(), q = skull() || h?.getAbsolutePosition(); return q ? { x: q.x, y: q.y, z: q.z, yaw } : { x: p.x, y: 2, z: p.z, yaw }; }, reset() { token++; path = null; arrive = null; patience = 4; api2.onWords = null; hiddenGlow(); sink = sinkTo = 0; hide(); },
     dispose() { token++; api.scene.onAfterAnimationsObservable.remove(tailObs); if (obs) api.scene.onBeforeRenderObservable.remove(obs); hiddenGlow(); },
   };
   const hiddenGlow = () => { try { glow?.dispose(); } catch {} glow = null; };
