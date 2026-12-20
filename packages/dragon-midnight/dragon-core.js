@@ -165,7 +165,7 @@ export function answer(text, { name = false } = {}) {
   return 'deny';
 }
 // which of the evening's events a sentence speaks of
-export const MENTION = { tray: /\b(tray|mugs?|crockery)\b/, cow: /\b(cow|bishop)\b/, rope: /\b(bell ?rope|rope (breaks|will)|bell (breaks|rings|will))\b/, forge: /\b(forge|fire) (goes|will go|is going) out\b|\bswearing\b/, plate: /\bplate\b.*\b(door|cat)\b|\bcat\b.*\bplate\b/ };
+export const MENTION = { tray: /\b(tray|mugs?|crockery|tankards?|cups?)\b/, cow: /\b(cow|bishop|bovine|heifer|cattle)\b/, rope: /\b(bell ?rope|rope (breaks|will)|bell (breaks|rings|will))\b/, forge: /\b(forge|fire) (goes|will go|is going) out\b|\bswearing\b/, plate: /\bplate\b.*\b(door|cat)\b|\bcat\b.*\bplate\b/ };
 export const mentions = text => { const t = String(text || '').toLowerCase(); return EVENTS.filter(e => MENTION[e.id].test(t)); };
 export const SOFTER = { name: 1, tell: 0, here: 0, threat: -2, question: 0, plea: 0, deny: -1 };
 
@@ -223,7 +223,7 @@ export function lead(K, L, v = {}) {
     const asked = Object.keys(L.asked || {}).filter(i => /hatch|forge|bellows|coal/.test(L.asked[i]) && !L.crew[i]), N = { pike: 'Captain Pike', hodge: 'Hodge', rusk: 'Rusk', midge: 'Midge', farthing: 'Mr. Farthing' };
     if (L.plan === 'hatch' && !L.given?.forge && L.egg.where !== 'forge') return L.crew.hodge ? 'The fire was lit, and the egg was not in it. It is nailed up in that crate, and the tongs are on Hodge\'s bench.' : 'The plan was right. Hodge is the one who can light it, and Hodge had a reason not to. Ask him when he is alone.';
     if (L.plan !== 'hatch' && asked.length) return `You asked ${asked.map(i => N[i]).join(' and ')}, and it was the right thing to ask. ${asked.includes('hodge') && !L.key.hodge ? 'A no from Hodge is about his hands, not about the egg. Let him touch it, or be kind about them, alone.' : 'At eight they are all in one room. One of them standing up moves the others.'}`;
-    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? (L.given?.warm || L.egg.warm) > .75 ? 'It was so close. Half an hour sooner would do it. Pike can call supper early, if she believes you.' : 'Two on the bellows make it white. One only makes it orange.' : 'It was not in the fire for long.';
+    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? (L.given?.warm || L.egg.warm) > .75 ? ((L.forge.lostAir || 0) > 12 ? 'It was so close. Somebody on the bellows the whole evening would do it: Rusk, and you beside him.' : 'It was so close. Half an hour sooner would do it. Pike can call supper early, if she believes you.') : 'Two on the bellows make it white. One only makes it orange.' : 'It was not in the fire for long.';
     return K.facts.hands ? 'You know what it needs. You cannot do it on your own, and nobody has been asked.' : 'A smith\'s fire, the book says. There is a smith. Why is his forge always cold?';
   }
   if (f.egg && f.searching) return ends.includes('asleep') ? 'What fire is hotter than a kitchen\'s?' : f.coldGift || f.warm ? '"It is cold," he said. It need not be.' : 'You know what he is looking for, and you know where it is.';
