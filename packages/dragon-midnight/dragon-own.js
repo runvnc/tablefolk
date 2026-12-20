@@ -18,7 +18,7 @@ export function createOwn(x) {   // x: the game's own hands (dragon.js)
   const world = () => ({ L: L(), K: K(), gone: id => !byId(id) || !!byId(id)._gone });
   const ask = (messages, max, ms, temperature = .7) => model(null, null, max, { messages, ms, temperature });
   // a line that is not so is not said (and is counted)
-  const so = (t, when, o = O(), place = null) => { const bad = Q.untrue(t, o, { when, at: place }); if (bad) { note('untrue', t, bad); o.cut = (o.cut || 0) + 1; } return !bad; };
+  const so = (t, when, o = O(), place = null, id = '') => { const u = C.unknown(K(), t, L()), bad = (id && new RegExp(`(?:^|,)\\s*${{ pike: '(?:captain|pike)', farthing: '(?:mr\\.? )?farthing' }[id] || id}\\s*[,.!?]`, 'i').test(t) ? 'speaks to itself by name: ' + t : '') || Q.untrue(t, o, { when, at: place }) || Q.untold(id, t, world()) || (u ? 'tells: ' + u : ''); if (bad) { note('untrue', t, bad); o.cut = (o.cut || 0) + 1; } return !bad; };
   const kept = (o, when, who, line, fact = '') => o.said.push({ at: when, who, line, ...(fact ? { fact } : {}) });
 
   // ---------------------------------------------------------------- at the table
@@ -41,18 +41,18 @@ export function createOwn(x) {   // x: the game's own hands (dragon.js)
     const order = [...Q.FOLK.filter(id => p.people[id] && id !== 'midge').sort((a, b) => p.people[b].yes - p.people[a].yes), ...(p.people.midge ? ['midge'] : [])];
     for (const id of order) x.talkAt[id] = performance.now() + 60000;   // nobody leaves the table before they have answered
     for (const id of order) {
-      const a = p.people[id]; let line = a.answer; if (!line || !so(line, 'table', o)) line = (a.yes ? OK : NO)[id];
+      const a = p.people[id]; let line = a.answer; if (!line || !so(line, 'table', o, null, id)) line = (a.yes ? OK : NO)[id];
       await quiet(); if (L() !== was || was.phase !== 'evening') return true; x.eye(byId(id)); say(id, line); under(id, line, 2600 + line.length * 30); kept(o, 'table', id, line);
       if (!a.yes) (was.refused ||= {})[id] = 'own'; await sleep(1900 + line.length * 34); x.talkAt[id] = performance.now() + 400;
     }
-    if (L() !== was) return true; ui.talkingTo = null; if (p.people.pike?.yes && p.people.midge?.yes) was.pikeKnows = true;
+    if (L() !== was) return true; ui.talkingTo = null; if (p.people.pike?.yes && p.people.midge?.yes) was.pikeKnows = true; was.jobs.pike.gate = Q.quietPike(p);
     if (grown.length) { ui.plan(p.name, p.does, yes.length); things.sound.bell(.35, true); note('supper', 'own', yes.join()); x.slate(); }
     else { was.spoke = was.speeches > 2; ui.caption('Nobody gets up. Somebody gives you more goose. But you have said it aloud, and supper is not over.', 6000); }
     return true;
   }
 
   // ---------------------------------------------------------------- who goes where
-  const place = (k, id) => { const s = Q.SPOTS[k], [a, b] = SIDE[id]; return s.inside ? { x: s.x + a * .8, z: s.z + b * .6 } : { x: s.work.x + a * 1.2, z: s.work.z + b * 1.1 + .6 }; };
+  const place = (k, id) => { const s = Q.SPOTS[k], [a, b] = SIDE[id]; return s.inside ? { x: s.x + a * .8, z: s.z + b * .6 } : { x: s.work.x + a * 1.2, z: s.work.z - b * .9 - .7 }; };
   const from = (t, id) => { const s = Q.SPOTS[Q.THINGS[t].at], [a, b] = SIDE[id]; return { x: s.x + a * .7, z: s.z + b * .5 }; };
   const step = id => { const p = part(id); return p?.yes ? p.steps[p.i] || null : null; };
   // null: the timetable and the old jobs have them
@@ -77,11 +77,11 @@ export function createOwn(x) {   // x: the game's own hands (dragon.js)
     const o = O(), g = byId(id); if (!g || g._gone || (o.remarked ||= {})[id + key]) return; o.remarked[id + key] = true; note('own fact', id, fact);
     if (dist(posOf(g), playerPos()) > 15) { ui.toast(fact.replace(/\bYou were\b/g, `${NAME[id]} was`).replace(/\bYou have\b/g, `${NAME[id]} has`).replace(/\bYou\b/g, NAME[id])); return; }
     const t = await model(`${x.voiceOf(id)} The village is carrying out the porter's plan: "${o.plan.said}". Say one short, dry, funny sentence about what has just happened, at most 16 words, in your own voice. Say nothing that is not so, and promise nothing.`, `What has just happened: ${fact}`, 60, { ms: 9000 });
-    if (O() !== o || L().phase !== 'evening' || !t || !so(t, 'after')) return; await quiet(); if (O() !== o) return; say(id, t); kept(o, C.fmt(L().min), id, t, fact);
+    if (O() !== o || L().phase !== 'evening' || !t || !so(t, 'after', o, null, id)) return; await quiet(); if (O() !== o) return; say(id, t); kept(o, C.fmt(L().min), id, t, fact);
   }
   const ahead = (o, test, but) => Q.FOLK.some(i => { const p = o.plan.people[i]; return i !== but && p?.yes && p.steps.slice(p.i).some(test); });
   const beside = g => dist(playerPos(), g.root.position) < 2.6;   // you lend a hand by standing there
-  const mutter = (o, id, line) => { if (line && so(line, 'table')) { say(id, line); kept(o, C.fmt(L().min), id, line); } };
+  const mutter = (o, id, line) => { if (line && so(line, 'table', o, null, id)) { say(id, line); kept(o, C.fmt(L().min), id, line); } };
   const JOBS = { charcoal: 'coal', soak: 'water' };
   function job(o, id, st, p) {
     const l = L(), j = JOBS[st.job] || st.job; if (!p.begun) { p.begun = true; mutter(o, id, st.say); l.jobs[id][j] = true; if (j === 'haul' && id !== 'pike') l.jobs[id].wind = true; note('own job', id, j); x.slate(); }
@@ -130,25 +130,26 @@ export function createOwn(x) {   // x: the game's own hands (dragon.js)
 
   // ---------------------------------------------------------------- midnight: he comes to what is really there
   let coming = [];
-  function freeze() { const o = O(); coming = []; if (!o) return; o.frozen = Q.ledger(o, { L: L() }); o.met = []; things.own(o); note('ledger', o.frozen.join(' | ')); coming = Q.meets(o).map(m => ({ m, r: null, p: null })); if (coming[0]) begin(coming[0]); }
+  function freeze() { const o = O(); coming = []; if (!o) return; o.frozen = Q.ledger(o, { L: L() }); o.met = []; things.own(o); note('ledger', o.frozen.join(' | ')); coming = Q.meets(o, L().egg.where).map(m => ({ m, r: null, p: null })); if (coming[0]) begin(coming[0]); }
   const begin = c => c.p ||= ask(Q.meetPrompt(c.m, O(), world()), 240, 15000, .8).then(raw => { note('meet raw', raw); c.r = Q.readMeet(raw || '', c.m, O()); }).catch(() => {});
-  async function meet(t) {
+  async function meet(t) { try { await meets(t); } finally { x.shot?.(null); } }
+  async function meets(t) {
     const o = O(); if (!o) return; const stopped = () => !live(t) || L().dead || L().given;
     for (const [i, c] of coming.entries()) {
-      if (stopped()) return; const { work: w } = Q.SPOTS[c.m.at]; begin(c); await drake.walk(...C.inArena({ x: w.x, z: w.z + 3.2 }), .9, 1.6); if (stopped()) return; drake.face(w); if (coming[i + 1]) begin(coming[i + 1]);
+      if (stopped()) return; const { work: w } = Q.SPOTS[c.m.at]; begin(c); await drake.walk(...C.inArena({ x: w.x, z: w.z + 3.2 }), .9, 1.6); if (stopped()) return; drake.face(w); x.shot?.({ x: w.x, z: w.z + .9, y: .9, alpha: w.x > 2 ? Math.PI - .12 : .12, beta: 1.2, radius: 9 }); if (coming[i + 1]) begin(coming[i + 1]);
       for (const id of [...c.m.folk]) { await act(o, c, id); if (stopped()) return; }
       await Promise.race([c.p, sleep(6000)]); if (stopped()) return;
       let r = c.r; if (!r || r.seen && !so(r.seen, 'after')) r = Q.plainMeet(c.m); o.met.push({ m: { at: c.m.at, folk: c.m.folk }, r }); note('meets', c.m.at, JSON.stringify(r));
       drake.patience = Math.min(6, drake.patience + (Q.DOES[r.does] || 0)); ui.caption(r.seen, 5200); await does(o, c.m, r.does); if (stopped()) return;
       if (r.voice) { voice(r.voice); await drake.wait(3400); if (stopped()) return; }
-      if (r.who && r.line && byId(r.who) && !byId(r.who)._gone && so(r.line, 'after', o, c.m.at)) { say(r.who, r.line); under(r.who, r.line); kept(o, 'midnight', r.who, r.line, r.seen); await drake.wait(2600 + r.line.length * 18); }
+      if (r.who && r.line && byId(r.who) && !byId(r.who)._gone && so(r.line, 'after', o, c.m.at, r.who)) { say(r.who, r.line); under(r.who, r.line); kept(o, 'midnight', r.who, r.line, r.seen); await drake.wait(2600 + r.line.length * 18); }
     }
   }
   // what each of them does when he stands there
   async function act(o, c, id) {
     const e = part(id).end, g = byId(id); if (!g || g._gone || dist(posOf(g), place(e.at, id)) > 4) { c.m.folk = c.m.folk.filter(f => f !== id); note('not there', id); return; }
     W.faceToward?.(g, byId('dragon')); if (e.do === 'throw') { drake.patience--; things.sound.thump(.3); } const rig = { sing: 'cheer', dance: 'dance', 'make a noise': 'cheer', kneel: 'bow' }[e.do]; if (rig) W.playRig(g, rig, true);
-    ui.caption(Q.deed(id, o).replace(/: ".*$/s, '') + '.', 3400); if (e.say) { say(id, e.say); kept(o, 'midnight', id, e.say); } await drake.wait(2600 + (e.say?.length || 0) * 22);
+    ui.caption(Q.deed(id, o).replace(/: ".*$/s, '') + '.', 3400); const line = e.say && so(e.say, 'after', o, e.at, id) ? e.say : ''; if (line) { say(id, line); kept(o, 'midnight', id, line); } await drake.wait(2600 + line.length * 22);
   }
   async function does(o, m, what) {
     const wet = m.works.find(w => w.level > .05), food = m.works.find(w => w.has?.food || w.has?.bread), gone = k => { for (const w of m.works) if (w.kind === 'build' || k && w.kind === 'pile') w.gone = what; things.own(o); };
@@ -158,12 +159,14 @@ export function createOwn(x) {   // x: the game's own hands (dragon.js)
 
   // ---------------------------------------------------------------- and what it came to
   async function cause(v) {
-    const o = O(); if (!o) return ''; const met = o.met || []; let t = Q.spoken(await ask(Q.tellPrompt(o, world(), v, met), 110, 12000, .6)); note('own cause', t);
-    if (t.length < 25 || t.endsWith('…') || !so(t, 'after')) t = Q.plainTell(o, L(), met); kept(o, 'reckoning', '', t); K().lastOwn = { name: o.plan.name, said: o.plan.said };
+    const o = O(); if (!o) return ''; const met = o.met || []; if ((L().given || L().dead) && !o.works.length) { K().lastOwn = { name: o.plan.name, said: o.plan.said }; return ''; }   // (the old truth says it all)
+    const q = Q.tellPrompt(o, world(), v, met); let t = Q.telling(await ask(q, 130, 7000, .6)); if (t.length < 25 || !so(t, 'after')) t = Q.telling(await ask(q, 130, 5000, .6)); note('own cause', t);
+    if (t.length < 25 || !so(t, 'after')) t = Q.plainTell(o, L(), met); kept(o, 'reckoning', '', t); K().lastOwn = { name: o.plan.name, said: o.plan.said };
     return t + (L().given || L().dead ? ' ' + C.cause(L(), v, K()) : '');   // the egg's own truth is told by code, always
   }
   const rows = () => { const o = O(); return o && { name: o.plan.name, rows: [...Q.FOLK.filter(part).map(id => { const p = part(id), st = step(id); return [p.yes ? 'y' : 'bad', `${NAME[id].replace(/^Captain |^Mr\. /, '')}: ${!p.yes ? 'said no' : st ? Q.label(st) : p.end ? Q.label(p.end) : 'done'}`]; }),
     ...o.works.filter(w => w.kind !== 'pile').map(w => [w.done >= 1 ? 'y' : 'n', w.kind === 'ditch' ? `Ditch: ${w.done >= 1 ? 'dug' : Math.round(w.done * 100) + '%'}${w.level > .05 ? `, ${Math.round(w.level * 100)}% full` : ''}` : w.kind === 'build' ? `${cap(w.what)}: ${w.done >= 1 ? 'finished' : Math.round(w.done * 100) + '%'}` : 'Spilt on the ground: ' + Object.keys(w.poured).join(', ')])] }; };
   const knows = id => { const o = O(); if (!o) return ''; const p = part(id), st = step(id); return `Tonight's plan, which the porter gave at supper: "${o.plan.said}". ${p?.yes ? `You joined in. ${st ? `You are ${Q.label(st)} now.` : 'Your part is done.'}` : 'You said no to it.'} So far: ${Q.ledger(o, { L: L() }).filter(l => !/did not join|had not got/.test(l)).slice(0, 5).join('; ') || 'nothing has been done yet'}. Say nothing about it that is not so.`; };
-  return { able, level, supper, target, post, work, freeze, meet, cause, rows, knows, get on() { return !!O(); }, Q };
+  const back = () => { const o = O(); if (o) { C.PLANS.own.name = o.plan.name; C.PLANS.own.does = o.plan.does; setTimeout(() => things.own(O()), 1500); } };   // the page was opened again
+  return { able, level, back, supper, target, post, work, freeze, meet, cause, rows, knows, get on() { return !!O(); }, Q };
 }

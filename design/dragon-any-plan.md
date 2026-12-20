@@ -37,7 +37,8 @@ what was brought (a wall, a decoy, a sign: the model names it), `ring`, `tell` s
 
 `app/schemes-core.js` (from the Keeper): `parse`, `one` (names to things), `check` (each step against a simulated world, with the reason it
 cannot be done). From `packages/keeper/rival-core.js` the idea that a line is held against the facts before it is said (`honest`, `clash`).
-New: `packages/dragon-midnight/dragon-plans.js` (the kit, the prompts, the ledger; no game in it, tested in Node) and its stage in `dragon.js`.
+New: `packages/dragon-midnight/dragon-plans.js` (the kit, the prompts, the ledger; no game in it, tested in Node by `plans-test.mjs`) and the stage,
+`dragon-own.js` (who walks where, what stands on the green, the meeting at midnight), which `dragon.js` calls.
 
 ## Calls
 
@@ -48,3 +49,31 @@ One at supper (about 500 tokens out; people chew meanwhile), one when a step fai
 
 Five very different plans played on Qwen 4 35B A3B (UD-IQ2_XXS): the ditch of beer; selling him the village; hiding and playing dead; a feast in his
 honour; everybody sings on the hill. For each: the plan as said, the ledger, every line, and the count of lines that do not match the ledger.
+
+## What the first version taught (2026-12-20)
+
+- **A secret is a thing the model must not be given.** Told that his hands shake and that he never says so, Hodge told the whole table, two
+  evenings in five. Now he is given what he will and will not do, not why; `untold` and the game's own `unknown` hold the rest back.
+- **The way out must be tried, not assumed.** The player's own words for the true plan warmed the egg to the full, and then Captain Pike rang
+  the bell, because only the written plan told her not to. Whoever joins a plan now stands with it (`quietPike`).
+- **He does only what can be done to what is there**: he drinks where something is wet, eats where there is food (`readMeet`). At a forge with the
+  egg in it there is no meeting at all: that scene has its own words.
+- **Never list to the model what would please him**: he read the list out.
+- Put down and then poured out, in one place, is pouring; what somebody means to hold at midnight, they fetch first.
+- The board's sentence is cut at whole sentences; when the egg was given, the hand-written truth leads.
+- The smallest quant (UD-IQ2_XXS) writes good plans and bad brackets: `mend` reads them. Its answers are told to begin with `{`.
+
+Played to the end on Qwen 4 35B A3B UD-IQ2_XXS (RTX 3090, beside the game; 11.5 GB; a plan in 6 to 8 seconds), evening three each time:
+
+| The plan, as said | What code did | Said, and not so |
+| --- | --- | --- |
+| A ditch of Rusk's beer | Pike dug it right across, Rusk waited beside it with a barrel and then poured four; by midnight the earth had drunk all but a puddle | 10 lines, 2 |
+| Farthing sells him the village | Papers held out, Midge with a light; Hodge and Rusk refused | 8 lines, 1 |
+| Everybody hides and plays dead | One lantern at the watch house, a hot goose and blankets on the road ("THE GOOSE IS NOT MINE. THANK YOU.") | 7 lines, 0 |
+| A feast on the green | Goose, bread, mugs, blankets, a lantern; he picked the goose up and put it down | 10 lines, 2 |
+| Everybody sings to him | Three stood in the road; a barrel of beer was poured on the ground on the way | 8 lines, 2 |
+| We wake his egg | The forge lit and kept white, the egg warm by 23:13, no bell: it hatched | not counted |
+
+The five ended with houses burned, because nobody in them could answer WHERE. Lines counted by hand by the agent that wrote the code, against the
+ledger. What is not so is small: who did the digging, "last year", a father Midge does not have.
+

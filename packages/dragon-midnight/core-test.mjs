@@ -97,6 +97,22 @@ for (const x of Object.values(C.HIDES)) assert(x.where);
   const r = createRun(); r.down('w', 0); r.up('w', 900); assert.equal(r.down('h', 1000), null, 'a step, then a letter'); assert.equal(r.down('i', 1100), 'h'); }
 
 // the app's own rule for every other world
+// ---- the fifth player (2026-12-20, E2B, evening four)
+{ const M = await import('./dragon-mind.js'); const make = (o = {}) => { const K = C.newKeep(); K.n = 4; Object.assign(K.facts, o.facts || {}); const L = C.newLoop(4, K), c = {}; Object.assign(L.belief, o.belief || {}); const G = { L, K, player: { egg: !!o.egg }, aloneWith: () => true, learn: f => { K.facts[f] = 1; }, count: k => { c[k] = (c[k] || 0) + 1; return c[k] - 1; }, enlist: id => C.join(L, id, L.plan), plan: (p, by) => { C.setPlan(L, p); if (by) C.join(L, by, p); }, assign: (id, j) => { L.jobs[id][j] = true; }, assigned() {}, began() {}, come() {}, send() {} }; return G; };
+  const say = (G, id, t) => M.respond(G, id, { ...M.read(t, { id }), text: t });
+  // the charcoal is left and the bellows are pumped: she does it, and says so
+  let G = make({ belief: { pike: 3, hodge: 3, rusk: 3 }, facts: { egg: 1, forge: 1 } }); G.L.key.hodge = true; G.plan('hatch', 'pike'); G.enlist('hodge'); G.L.forge.lit = true; const t = 'Captain, leave the charcoal now and come pump the bellows with me. Two make it white!';
+  assert.equal(M.calledBy(t), 'pike'); assert.equal(M.volunteers(t), null); assert.equal(M.errand(t, 'pike'), null); say(G, 'pike', t); assert(G.L.jobs.pike.bellows && !G.L.jobs.pike.coal, JSON.stringify(G.L.jobs.pike));
+  assert.equal(M.volunteers('Leave the bellows to me'), 'bellows'); assert(M.read('Leave the charcoal to Rusk', { id: 'pike' }).asks.some(a => a.job === 'coal'));
+  // his own condition, in other words than the choice has: it is met
+  for (const w of ["You'll be judged here, in Cold Supper, and not by your duchess. My word on it. Now help us with the fire.", "You won't be handed over to her. You'll be judged here and not there.", 'Nobody will hand you over to the duchess.', "We won't give you back to her", 'You will be tried here, by us']) { G = make({ facts: { farthing: 1 } }); assert(M.matters(w, 'farthing'), w); const a = say(G, 'farthing', w); assert(G.L.farthingIn && /Tried/.test(a.line), w + ': ' + a?.line); G.plan('hatch'); assert(C.willJoin(G.L, 'farthing', 'hatch').yes && G.L.pledge.farthing === 'hatch'); }
+  for (const w of ['Will you be judged here?', 'Hand it over to me', 'Where is the duchess?']) { G = make({ facts: { farthing: 1 } }); say(G, 'farthing', w); assert(!G.L.farthingIn, w); }
+  // what she had been told of, and not mugs when it was the cow
+  G = make({ facts: { egg: 1, coldGift: 1 } }); G.L.belief.pike = 1; G.L.told.pike = { cow: true }; G.L.done = { tray: true, cow: true }; let p = T.supperLines(G.L, G.K, 'keep').find(l => l.id === 'pike').line; assert(/one cow/.test(p) && !/mug/.test(p), p);
+  // supper called early is early, and eight o'clock is supper again if nobody got up
+  const L = C.newLoop(4); L.min = 18 * 60 + 26; assert(!C.supperOn(L, 6)); L.supperAt = L.min; assert(C.supperOn(L)); L.min += 41; assert(!C.supperOn(L)); L.min = 20 * 60 + 1; assert(C.supperOn(L)); L.supperOver = true; assert(!C.supperOn(L));
+  G = make({ belief: { pike: 3 }, facts: { egg: 1 } }); G.L.min = G.L.supperAt = 18 * 60 + 26; assert(/Stand up in the Goose/.test(C.next(G.K, G.L).text), C.next(G.K, G.L).text);
+}
 { const { createRun } = await import('../../app/sentence-keys.js'), type = (s, ms) => { const r = createRun({ shy: true }); let t = 0; for (let i = 0; i < s.length; i++) { const g = r.down(s[i], t); r.up(s[i], t + 60); if (g != null) return g + s.slice(i); t += ms; } return null; };
   for (const s of ['Right you lazy lizards, who are you and what can you do for me?', 'dig out the gold', 'I am here', 'a goose', 'make a bed', 'hello', 'wake up', 'stop it', 'who are you', 'we need gold']) for (const ms of [40, 110, 260]) assert.equal(type(s, ms), s, 'app: ' + s);
   for (const s of ['m', 'mw', 'cd', 'ew', 'wasd', 'wwaad', 'v', ' ', 'e', 'we']) assert.equal(type(s, 150), null, 'app: ' + s + ' is play'); }
