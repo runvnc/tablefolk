@@ -669,8 +669,23 @@ export default function (api) {
     if (held.includes(g)) return { ms: 1500 };
     if (captive(g)) { const z = await schemes.turn(g, s); if (z) return z; K().setDoing(g, s, chamber.has(g.id) ? DEVICES[chamber.get(g.id).device].doing : 'sulking in a cell'); return { ms: 4000 }; }
     // (what the player asked of it and it agreed to, keeper-promise.js; a kobold takes the gold in its hands home first)
-    if (isImp(g)) { const raid = raiders(), p = raid.length ? await promises.fight(g, s, raid) : (api.inventory(g)?.gold || 0) > 0 ? null : await schemes.turn(g, s) || await promises.turn(g, s); if (p) return p; if (raid.length) return flee(g, s); return impWork(g, s, j); }
+    if (isImp(g)) return impTurn(g, s, j);
     if (jobs.is(g)) { K().setDoing(g, s, 'waiting for an interview'); return { ms: 2000 }; }
+    return urgentStaff(g, s, j);
+  }
+  // The kobolds do not wait for their turn in the world's round: it goes to one character after another, and with two dozen of
+  // them in the dungeon a kobold struck the rock once in eight seconds (2026-12-20). The keeper runs them itself, as it does the heroes
+  const impBusy1 = new Set(), impNext = new Map();
+  async function impTurn(g, s, j) {
+    const now = performance.now(), due = impNext.get(g.id) || 0, rate = W.tablefolkModes?.speed || 1; if (impBusy1.has(g.id) || due > now) return { ms: Math.max(1000, (due - now) * rate) };
+    impBusy1.add(g.id); try { const r = await impStep(g, s, j) || { ms: 2000 }; impNext.set(g.id, performance.now() + Math.max(quick(g, 1900), r.ms || 0) / rate); return r; } finally { impBusy1.delete(g.id); }
+  }
+  function koboldTurns() {
+    if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; const now = performance.now();
+    for (const g of hands()) { if (impBusy1.has(g.id) || (impNext.get(g.id) || 0) > now || g.pose?.mode === 'lie' || W.tablefolkModes?.mayAct?.(g) === false) continue; const s = K()?.S(g), j = J()?.jobOf?.(g); if (s && j) impTurn(g, s, j).catch(e => console.warn('[keeper] kobold', g.id, e)); }
+  }
+  async function impStep(g, s, j) { const raid = raiders(), p = raid.length ? await promises.fight(g, s, raid) : (api.inventory(g)?.gold || 0) > 0 ? null : await schemes.turn(g, s) || await promises.turn(g, s); if (p) return p; if (raid.length) return flee(g, s); return impWork(g, s, j); }
+  async function urgentStaff(g, s, j) {
     const c = creature(g); if (!c) return null;
     if ((frozen.get(g.id) || 0) > performance.now()) { K().setDoing(g, s, 'standing to attention'); return { ms: 500 }; }
     if (c.leaving) return leave(g, s);
@@ -1704,7 +1719,7 @@ export default function (api) {
   }
   // between two squares a kobold has no square of its own for a moment: who was at what in the last few seconds
   const lastOn = new Map(), onNow = g => board()?.claimOf(g.id)?.d || (o => o && performance.now() - o.t < 4000 && o.d.status === 'open' && !whyIdle(o.d) ? o.d : null)(lastOn.get(g.id));
-  const pace = new Map(), stalls = [];   // mark id -> { done, hits, near, t, n }
+  const still = new Map(), pace = new Map(), stalls = [];   // mark id -> { done, hits, near, t, n }
   function watchMarks() {
     const b = board(); if (!b || W.tablefolkModes?.paused) { for (const p of pace.values()) p.t = performance.now(); return; }
     const now = performance.now(), open = marks(); for (const id of [...pace.keys()]) if (!open.some(d => d.id === id)) pace.delete(id);
@@ -1714,6 +1729,8 @@ export default function (api) {
       for (const c of d.cells) if (c.st === 'claimed') { const g = byId(c.by), h = b.claimOf(c.by); if (!g || g.defeated || held.includes(g) || captive(g)) { if (h?.cell === c) b.release(c.by); if (c.st === 'claimed') { c.st = 'open'; c.by = null; } } else if (h?.cell !== c) { c.st = 'open'; c.by = null; } }
       const done = d.cells.filter(c => c.st === 'done').length, W1 = at(d), hits = W1.reduce((n, g) => n + (digging.get(g.id)?.hits || 0), 0), near = W1.length ? Math.min(...W1.map(g => { const c = b.claimOf(g.id)?.cell; return c ? dist(posOf(g), c) : 99; })) : 99, p = pace.get(d.id) || { done: -1, hits: 0, near: 99, t: now, n: 0 };
       if (done !== p.done) pace.set(d.id, { done, hits, near, t: now, n: 0 }); else { if (hits > p.hits || near < p.near - .7) p.t = now; p.hits = hits; p.near = hits > p.hits ? near : Math.min(p.near, near); pace.set(d.id, p); }
+      // (still: since when nothing really moved, a handing out counts for nothing)
+      { const r = still.get(d.id); if (!r || done !== r.done || hits > r.hits || near < r.near - .7 || whyIdle(d)) still.set(d.id, { done, hits, near: !r || done !== r.done || hits > r.hits ? near : Math.min(near, r.near), t: now }); else r.hits = Math.min(r.hits, hits); }
       const q = pace.get(d.id); if (whyIdle(d)) { q.t = now; continue; }
       if (now - q.t < 12000 / (W.tablefolkModes?.speed || 1)) continue;
       // free hands, and nothing has moved: everybody lets go of it, and the nearest one who is not at work elsewhere takes it
@@ -2638,6 +2655,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   // the heroes' turns are code: the keeper runs them itself (live.js waits for a brain before anyone acts, and with
   // no model, or a server not yet answered, the heroes stood at the gate)
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
+  api.every(300, () => { try { koboldTurns(); } catch (e) { console.warn('[keeper] kobolds', e); } });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
     save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, autoPay, diary, followUps: followUps.slice(), orders: orders.map(o => ({ ...o, at: 0 })), met: [...met], prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), spent: [...spent], secretsUsed: [...secretsUsed], jobs: jobs.data(), rival: rival.data(), turns: visits.told(), imps: kobolds().length + impsOwed }),
@@ -2673,7 +2691,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), still: Math.round((performance.now() - (still.get(d.id)?.t ?? performance.now())) / 1000), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], modelOrder: (g, t) => modelOrder(typeof g === "string" ? byId(g) : g, t), boardText: g => boardText(typeof g === "string" ? byId(g) : g).text, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
