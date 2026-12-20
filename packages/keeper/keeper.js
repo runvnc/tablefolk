@@ -1917,7 +1917,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     }
     // (somebody with a plan of their own: told to stop, offered gold, or answered what it asked; then orders; then any talk)
     if (g && schemes.hear(g, words, true)) { d.claimed = true; return; }
-    if (g && promises.hear(g, words)) { d.claimed = true; return; }
+    if (g && promises.hear(g, words)) { schemes.ordered(g); d.claimed = true; return; }
     if (g && !wordsOf(words).work && schemes.hear(g, words)) { d.claimed = true; return; }
     // (a strong model also gets what follows an order to the same kobold within two minutes: "no, the other wall")
     const followOn = g && brainReads() && /\b(no|not|wrong|other|there|here|left|right|north|south|east|west|instead|more|bigger|smaller|wider|longer|further|also|too|again|same|yes|that|this)\b/i.test(d.text) && (told.get(g.id) || []).some(p => Date.now() - (p.at || 0) < 120000);

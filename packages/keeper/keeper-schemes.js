@@ -77,11 +77,15 @@ export function createSchemes({ api, game }) {
     ...roomsOf().map(r => ({ id: r.id, name: r.id, names: [ROOM[r.kind].label], kind: r.kind, cells: r.cells }))].filter(p => p.c || p.cells);
   const reach = (g, x, z) => { try { const p = posOf(g); return dist(p, { x, z }) < 1.2 || !!W.findRoute?.(new (B().Vector3)(Math.round(p.x), 0, Math.round(p.z)), new (B().Vector3)(x, 0, z))?.length; } catch { return true; } };
   // a free square at a place ("behind" the furnace, by the wall of a room), one its body can get to
-  function spot(g, id, taken = null) {
+  // (trodden: how often somebody came by each square: a trap goes where people walk, not into a quiet corner)
+  const trodden = new Map(), stood = new Map();
+  function footsteps() { for (const g of creatures().concat(kobolds())) { const p = posOf(g), k = key(p.x, p.z); if (stood.get(g.id) !== k) { stood.set(g.id, k); trodden.set(k, (trodden.get(k) || 0) + 1); } } if (trodden.size > 900) trodden.clear(); }
+  function spot(g, id, taken = null, busy = false) {
     const p = placesNow().find(p => p.id === id); if (!p) return null;
     const ok = c => !isRock(c.x, c.z) && W.cellPassable?.(c.x, c.z) && !W.occupantAt?.(c.x, c.z, g) && !(taken && loose.some(l => key(l.x, l.z) === key(c.x, c.z)));
     let cs = p.cells?.slice() || []; if (!cs.length) for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) if (Math.hypot(x, z) >= (id === 'furnace' ? 2.6 : 1)) cs.push({ x: Math.round(p.c.x) + x, z: Math.round(p.c.z) + z });
     const from = p.c || posOf(g); cs = cs.filter(ok).sort((a, b) => dist(a, from) - dist(b, from) + (Math.random() - .5) * 1.5);
+    if (busy) { const h = c => trodden.get(key(c.x, c.z)) || 0; cs.sort((a, b) => h(b) - h(a)); }
     return cs.slice(0, 8).find(c => reach(g, c.x, c.z)) || null;
   }
   const whereIs = g => { const p = posOf(g), r = placesNow().map(q => ({ q, d: q.cells ? Math.min(...q.cells.map(c => dist(c, p))) : dist(q.c, p) })).sort((a, b) => a.d - b.d)[0]; return r && r.d < 4 ? r.q : null; };
@@ -152,7 +156,7 @@ export function createSchemes({ api, game }) {
     return { ms: Math.min(1500, r.ms || 1200) };
   }
   async function toPlace(id, st, at = st.to ?? st.at) {
-    const g = byId(id); if (!st.spot || st.spotFor !== at) { st.spot = spot(g, at, true); st.spotFor = at; } if (!st.spot) return { fail: `there is no way to ${placeName(at)}` };
+    const g = byId(id); if (!st.spot || st.spotFor !== at) { st.spot = spot(g, at, true, st.act === 'trap' || st.act === 'spoil'); st.spotFor = at; } if (!st.spot) return { fail: `there is no way to ${placeName(at)}` };
     return walk(id, st.spot.x, st.spot.z, placeName(at));
   }
   async function toPerson(id, who) {
@@ -316,7 +320,7 @@ export function createSchemes({ api, game }) {
   let talkedAt = -1e9, typedAt = -1e9;
   function quiet(id) {
     if (!acts()) return 'the brain does not act'; if (heroes().length) return 'heroes are here'; const b = busyGame(); if (b) return b;
-    if (!W.tablefolkLive?.on || W.tablefolkModes?.paused) return 'paused'; if (performance.now() - talkedAt < 45000 || performance.now() - typedAt < 5000) return 'the boss is talking';
+    if (!W.tablefolkLive?.on || W.tablefolkModes?.paused) return 'paused'; if (performance.now() - talkedAt < 20000 || performance.now() - typedAt < 5000) return 'the boss is talking';
     if (!W.tablefolk?.brainReady?.()) return 'no brain'; if (id) { const g = byId(id); if (!g || g.defeated || held.includes(g)) return 'gone'; if (promised(g)) return 'busy for the boss'; }
     return '';
   }
@@ -401,7 +405,7 @@ export function createSchemes({ api, game }) {
   function tick() {
     if (!acts()) { if (S.live().length) for (const p of S.live()) S.stop(p, 'another brain'); return; }
     if (heroes().length || busyGame() === 'heroes are coming') { for (const p of S.live()) S.rest(p.who); if (loose.some(l => l.thing === 'bucket') || [...hands.values()].some(h => h.bucket)) { for (const l of loose.filter(l => l.thing === 'bucket')) { away(l); narrate('The bucket turns up, just in time.'); } for (const [id, h] of hands) if (h.bucket) { delete h.bucket; carry(id); } } callOff(); return; }
-    walkersTick(); S.tick(); if (++slow % 10 === 0) findLoose();
+    footsteps(); walkersTick(); S.tick(); if (++slow % 10 === 0) findLoose();
     // (a pair of eyes over whoever has a plan on, now and then, when no words are there)
     if (slow % 5 === 0) for (const p of S.live()) { const g = byId(p.who); if (g && p.hinted && !(api.state.bubbles || []).some(b => b.node === g.root && !b.thought)) badge(g, '👀'); }
     // a bucket over a door, custard on the floor: the next one along
@@ -411,7 +415,7 @@ export function createSchemes({ api, game }) {
   }
   async function turn(g, s) {
     const d = drawn.get(g.id); if (d) { if (d.until > performance.now() && !S.of(g.id)) { doing(g.id, d.text); return { ms: 900 }; } drawn.delete(g.id); }
-    if (!acts()) return null; { const p = S.of(g.id); if (p && promised(g)) { if (p.who === g.id) undo(p, 'the boss gave other orders'); else p.helpers = p.helpers.filter(x => x !== g.id); return null; } } if (g.pose?.mode === 'lie' && S.of(g.id)) kit().wake(g, s); return S.turn(g.id);
+    if (!acts()) return null; if (g.pose?.mode === 'lie' && S.of(g.id)) kit().wake(g, s); return S.turn(g.id);
   }
   function card(g) {
     if (!acts()) return ''; const p = recent(g.id), out = []; if (p) out.push(p.who === g.id ? tellAll(p) : `You are helping ${called(p.who)}: they want ${p.want}.`);
@@ -419,8 +423,10 @@ export function createSchemes({ api, game }) {
     return out.join(' ');
   }
   (W.tablefolkSaveHooks ||= {}).keeper_schemes = { save: () => ({ owed: [...loose, ...[...hands.values()].flatMap(h => Object.keys(h).map(t => ({ thing: t, n: h[t] })))].filter(l => l.thing === 'gold').reduce((a, l) => a + l.n, 0), seen: [...seen] }), restore: x => { clear(); for (const [k, v] of x?.seen || []) seen.set(k, v); if (x?.owed) setTimeout(() => { deposit(x.owed); piles(); }, 1500); } };
-  function clear() { for (const l of loose.slice()) away(l); for (const h of hands.values()) drop(h._mesh); hands.clear(); seen.clear(); walkers.clear(); drawn.clear(); lastPlan.clear(); answered.clear(); lastFree = -1e9; S.clear(); }
+  function clear() { for (const l of loose.slice()) away(l); for (const h of hands.values()) drop(h._mesh); hands.clear(); seen.clear(); walkers.clear(); drawn.clear(); lastPlan.clear(); answered.clear(); trodden.clear(); stood.clear(); lastFree = -1e9; S.clear(); }
   return { tick, turn, hear, spoke, saw, card, settle, clear, undo, acts, core: S, replies, loose, remember, happened, scene: world.scene, quiet, walkers,
+    // an order it took from the boss ends its own plan (a promise made in talk waits until the plan is done)
+    ordered: g => { const p = S.of(g.id); if (p?.who === g.id) undo(p, 'the boss gave other orders'); else if (p) p.helpers = p.helpers.filter(x => x !== g.id); },
     seen: () => acts() ? S.live().filter(p => p.hinted && byId(p.who)).map(p => ({ id: p.who, doing: byId(p.who)._job?.doing || 'up to something' })) : [],
     row: g => acts() && S.of(g.id) ? ' <small title="ask them">👀 up to something</small>' : '',
     missing: t => { const l = loose.find(l => l.thing === t), h = [...hands].find(([, h]) => h[t]); return l || h ? t : ''; },

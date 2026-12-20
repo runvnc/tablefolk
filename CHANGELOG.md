@@ -6,6 +6,11 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice, with a brain that does what it says (acting "middle" or "strong"): the staff and the prisoners make plans of their
+  own out of what you did to them, and carry them out where you can see it. Ask them about it, stop them, pay them off or say yes
+  (`packages/keeper/keeper-schemes.js`; the part any world can use is `app/schemes-core.js`). Smaller brains play as before.
+- A model call of one kind can be called off (`tablefolkModelCalls.cancel(kind)`, `app/modes-core.js`): a character's own planning stops at
+  the first letter you type.
 - The start-up hang is found and fixed: a world could wait for ever for its characters (about one load in five on a test machine). Babylon
   closes its mesh-unpacking worker with jobs still waiting; bodies are now unpacked on the page (`app/meshopt.js`), from our own copy of the
   unpacker. `tools/browser-test/load-loop-test.mjs`: 40 loads, none stuck.

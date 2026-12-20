@@ -160,6 +160,26 @@ promises nothing.
 - The label under a creature (point at it, or select it) and the 👹 Staff
   panel show the promise, with a button to call it off. Promises are saved.
 
+## Plans of their own (a brain that acts)
+
+With a brain measured to do what it says (the This device pane's "acting": middle or strong; Gemma 4 12B, Bonsai 2.5 27B),
+the staff, the prisoners and now and then a kobold want things for themselves. With a smaller brain, or none, the game
+plays without this.
+
+- At a quiet moment one of them makes a plan out of something that happened to it: a bucket of cold water, wages not
+  paid, a broken promise, what you said to it. It has an aim and two to five steps: take (pies, gold, your bucket, the
+  wage book...), put, give, say, talk somebody into helping, ask you for something, pin up a note, balance the bucket
+  over a path, spill custard, dig a hole, stand guard, make a show of it, refuse to work, a shoving match, let a prisoner
+  out; a prisoner may try to escape.
+- You see it: a purple line under the objective ("👀 Grub: carrying 4 pies under one arm"; click it to go there), eyes over
+  its head, the things themselves lying about.
+- Talk to it. It answers knowing what it is really up to, and may own up or lie badly. "Stop that and put it back" always
+  works. Offer gold and it may drop the plan. What it asks you to your face is answered with Yes or No, typed or clicked.
+- Limits: one plan at a time; none in a raid, a staff meeting or while you talk; at most 12 gold and never more than a
+  tenth of what you have; one pie always stays; everything taken is found by a kobold some minutes later and put back; the
+  bucket is back on its hook when heroes come; nobody is hurt. While the bucket is gone, so is the cold-water power.
+- A plan that came off, or that you stopped, is mentioned at prize-giving.
+
 ## The Headmaster: lessons
 
 `"keeper": { "realm": "St Merrimoor's", "unlocked": ["dig"], "lord": { "name": "Sir Pleasance" }, "lessons": [...] }`
@@ -344,7 +364,9 @@ Possession is not built.
   `tortureLog`.
 - `tablefolkKeeper.promises`: `give(g, { act: 'guard', place: 'heart' })` (null, or why not), `of(g)`, `label(g)`,
   `callOff(id)`, `history`; event `tablefolk-promise`.
-- Tests: `tools/promise-test.mjs` (words to tasks), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
+- `tablefolkKeeper.schemes`: `core.make(id)` (a plan now), `core.live()`, `core.plans`, `core.log`, `core.stats`, `undo(plan)`, `happened(g)`,
+  `quiet()` (why none is made now); event `tablefolk-scheme` `{ id, what: 'begun' | 'finished' | 'stopped' | 'failed', want }`.
+- Tests: `tools/promise-test.mjs` (words to tasks), `tools/schemes-test.mjs` (plans of their own), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
   watched), `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
   `tools/keeper-torture-test.mjs`, `tools/keeper-words-test.mjs` (orders in a player's own words; with
   `tools/browser-test/keeper-heldout.json`, the set that was never tuned on) (Node); `tools/browser-test/keeper-lessons-test.mjs`
