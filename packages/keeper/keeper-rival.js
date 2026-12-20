@@ -66,6 +66,8 @@ export function createRival(G) {
     if (!live.arrived) { live.arrived = now; live.whole = 0; dress(H); } if (now - live.arrived > 3800) speak('arrive');   // (after the banner that says she is back, which is drawn over it)
     if (p && live.dressed < H.length) dress(H);
     const pp = placeNamed('portal'), pc = pp && { x: (pp.x0 + pp.x1) / 2, z: (pp.z0 + pp.z1) / 2 };
+    // (what only happened to them is no reason for a turn of their own: asked what she does about a blow, she broke a crystal off the wall)
+    for (const h of H) { const q = api.getBrainConfig(h.id)?.pendingChat; if (q?.length && q.some(l => /^\s*[\[(]/.test(l))) api.setBrainConfig(h.id, { pendingChat: q.filter(l => !/^\s*[\[(]/.test(l)) }); }
     for (const h of H) live.whole = Math.max(live.whole, H.reduce((a, x) => a + hp(x).max, 0));
     if (h0) {
       const at = posOf(h0);
