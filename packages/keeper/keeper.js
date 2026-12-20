@@ -1981,7 +1981,9 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     try { W.tablefolkDesignate?.board?.release?.(g.id); const s = K()?.S(g); if (s) s.dz = null; } catch {}
     if (r.again) { for (const d of r.made || []) d.priority = 5; tell(g, `That is marked already, boss. ${truly(r.made[0], g)}`); return r; }
     const t = r.text || 'the work', short = r.trap ? R.traps() ? '' : ' The workshop has none ready: it goes down as soon as one is made.' : r.cost && api.resource('gold') < r.cost ? ` You have ${Math.floor(api.resource('gold'))}: we claim a square whenever there is gold for it.` : '';
-    tell(g, fill(pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r) + short, [{ label: '↩ Take it back', run: () => undo(g, r.rec) }]);
+    // ("we are on it" only when somebody can be)
+    const idle = r.made?.[0] && r.made.every(d => whyIdle(d)) ? whyIdle(r.made[0]) : '', sayNo = idle && !short && !/workshop|on the crane/.test(idle) ? ` Nobody can start yet: ${idle}.` : '';
+    tell(g, fill(idle ? 'Marked, boss: {t}.' : pick(ORDER_OK), { t, T: t.replace(/^\w/, c => c.toUpperCase()) }) + costLine(r) + short + sayNo, [{ label: '↩ Take it back', run: () => undo(g, r.rec) }]);
     return r;
   }
   // not sure of the words: it says what it made of them and what that costs, and waits for a yes
