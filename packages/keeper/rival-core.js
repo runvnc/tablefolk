@@ -197,7 +197,7 @@ ${Object.entries(ITEMS).map(([k, t]) => `  {"item": "${k}"${k === 'lunch' ? ', "
 - "target", one of: ${Object.entries(TARGETS).map(([k, t]) => `"${k}" (${t})`).join(', ')}
 - "weakness": what this plan leaves open, one of:
 ${Object.entries(WEAK).map(([k, t]) => `  "${k}": ${t}`).join('\n')}
-  (not one that a thing you bring protects you from)
+  (not one that a thing you bring protects you from: with umbrellas not "water", with planks not "traps", with coaching not "talk")
 Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.kind}`).join(', ') || 'nobody'}.
 
 Answer with one JSON object and nothing else:
