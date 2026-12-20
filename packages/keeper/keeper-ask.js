@@ -29,7 +29,7 @@ export function readTrap(t, places) {
   if (/\btrap[- ]?mak\w+/.test(t) || ROOM_WORDS.workshop.test(t) && !/\btraps?\b (?:in|at|by|near|on|for|where|outside|along|inside)\b/.test(t)) return null;   // (a workshop, where traps are made)
   if (/^(?:\W|so|well|hey|and)*(?:how|what (?!about|we need)|who|when|why (?!don'?t|not)|is |are |do |did |does |have (?:you|we)|where (?:is|are|did)|it'?s a trap|that'?s a trap|i (?:hate|love|like|fell|stepped|heard))/.test(t)) return null;
   const n = (t.slice(0, m.index).match(/\b(\d|two|three|four|five|a few|some|several|lots of|a couple of)\s+(?:\w+ )?$/) || [])[1], count = n ? N[n] || +n || ({ 'a couple of': 2 })[n] || 3 : 1;
-  const near = nearIn(t.slice(m.index), places) || nearIn(t, places);
+  const bare = x => x.replace(/\btraps?\b|\bspikes?\b/g, ' '), near = nearIn(bare(t.slice(m.index + m[0].length)), places) || nearIn(bare(t.slice(0, m.index)), places);   // ("traps" is also what a workshop is for: "two traps at the front gate" went to the workshop)
   return { intent: { act: 'trap', near: near || places.find(p => p.kind === 'hero_gate')?.id || 'hero_gate', n: Math.min(5, count) }, sure: true, why: '', known: { near }, work: true };
 }
 
@@ -42,6 +42,7 @@ const NAG = /\b(?:what(?:'?s| is| are| r) (?:\w+ ){0,3}?(?:waiting|the hold ?up|
 
 // ("a dorm, and also gold near the back wall": a part that is no order by itself, beside one that is)
 function goldBit(b, places) {
+  b = b.replace(/^\W*(?:(?:please|now|and|then|also|oh|you|lads|boys|somebody|someone|one of you|the (?:rest|others?)|(?:can|could) (?:you|someone|somebody)) )*(?:send|have|get|let|put|tell|set) (?:(?:some|any)(?:one|body)|one of (?:you|them|the kobolds|your lot)|a kobold|(?:the )?others?|the rest|two of you|snag|tibb|mook|fidget|grot|scrap|wick)(?: else)? (?:on |to |for |after |at |off to |out for |onto )?(?:get |fetch |dig |mine )?/, '');
   if (REMARK.test(b) || kindIn(b) || !/^\W*(?:(?:some|the|that|all the|more|any|dig|get|mine|fetch|grab) ){0,3}(?:gold|shinies|nuggets|ore)\b(?! (?:first|last|is|was|bed|one|in it|goes)\b)/.test(b)) return null;
   const s = (b.match(/\b(north|south|east|west)\b/) || [])[1];
   return { work: true, sure: true, why: '', known: {}, intent: { act: 'gold', near: nearIn(b, places) || 'heart', side: s ? s[0] : null } };
@@ -50,6 +51,10 @@ function goldBit(b, places) {
 export function readLine(text, { places = [] } = {}) {
   const t0 = norm(text), t = pronouns(sizes(t0), places), none = { work: false, orders: [], maybe: false, nag: null, likely: null }; if (!t) return none;
   const TWO = /,?\s+(?:and then|and also|then also|oh and|as well as|and after that|after that|plus|\+|and|then|also)\s+(?!(?:a half|so on|out|up|down|over|through|the )\b)|,\s+/;
+  // ("To the purple portal!", "Onwards to the portal": a way there is meant, or feet: asked, not cheered)
+  const toward = t.match(/^\W*(?:(?:right|now|ok|okay|quick|quickly|lads|boys|onwards?|forward|off|straight|next|and|then|everyone|all|go|on|let's go)[\s,!]+)*(?:to|for|towards?) (?:the |that |our )?([a-z' -]{3,30})[!.\s]*$/), goal = toward && nearIn(toward[1], places); if (goal && ['portal', 'hero_gate', 'cavern'].includes(places.find(p => p.id === goal)?.kind)) return { ...none, work: true, maybe: true, orders: [{ work: true, sure: false, why: 'talk?', known: { to: goal }, intent: { act: 'tunnel', to: goal } }], likely: { act: 'tunnel', to: goal } };
+  // ("another vein as well", "and more gold")
+  const more = !kindIn(t) && /^\W*(?:(?:and|now|ok|okay|then|also|plus|right|good|great|well done|lads|boss)\W+)*(?:(?:some |even |a bit )?more gold|another (?:gold )?(?:vein|seam)|(?:the )?next (?:gold )?(?:vein|seam)|one more (?:vein|seam)|gold)\b/.test(t) && !/\?/.test(t) ? { act: 'gold', near: nearIn(t, places) || 'heart', side: null } : null; if (more && !readOrder(t, { places }).sure) return { ...none, work: true, maybe: true, orders: [{ work: true, sure: true, why: '', known: {}, intent: more }], likely: more };
   const trap = readTrap(t, places); if (trap && !t.split(TWO).some(b => !TRAP.test(b) && readOrder(b, { places }).intent)) return { ...none, work: true, orders: [trap], maybe: true };
   const read = x => readTrap(x, places) || readOrder(x, { places }), whole = read(t), got = [], sentences = t.split(/(?<=[.!?;])\s+|\s+-+\s+/).filter(x => /[a-z]/.test(x));
   // (each sentence by itself, and in it what "and", "then", "also", a comma part)
