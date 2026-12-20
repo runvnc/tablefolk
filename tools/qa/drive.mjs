@@ -4,7 +4,7 @@
 //   node tools/qa/drive.mjs resume keeper-lair --run=first1 [...]   the same world again, going on from its saved progress
 //   node tools/qa/drive.mjs look [--run=]             a screenshot (its path is printed), and any page errors since
 //   node tools/qa/drive.mjs click 640 360 [--right] [--double]   ·  move 640 360  ·  drag 100 200 300 400
-//   node tools/qa/drive.mjs type "dig out the gold"   ·  key Enter  ·  hold w 1200 (ms)  ·  scroll -300  ·  wait 10
+//   node tools/qa/drive.mjs type "dig out the gold"   ·  key Enter  ·  hold w 1200 (ms)  ·  scroll -300 [640 360]  ·  wait 10
 //   node tools/qa/drive.mjs note "what confused me"   into the run's log, with the time and the last picture
 // Every command but note ends with a screenshot after --settle ms (default 700). work/<run>/log.jsonl keeps it all.
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ try {
   else if (cmd === 'type') await page.keyboard.type(a.join(' '), { delay: 25 });
   else if (cmd === 'key') await page.keyboard.press(a[0]);
   else if (cmd === 'hold') { await page.keyboard.down(a[0]); await sleep(n[1] || 500); await page.keyboard.up(a[0]); }
-  else if (cmd === 'scroll') await page.mouse.wheel(0, n[0]);
+  else if (cmd === 'scroll') { await page.mouse.move(n[1] || 640, n[2] || 360); await page.mouse.wheel(0, n[0]); }   // (each command is a new connection: the pointer would be at 0,0)
   else if (cmd === 'wait') await sleep(Math.min(60, n[0] || 5) * 1000);
   else if (cmd !== 'look') throw new Error('unknown command: ' + cmd);
   await sleep(+arg('settle', 700));
