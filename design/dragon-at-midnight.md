@@ -612,6 +612,14 @@ from the model could pass for a yes, the game says once that the person has not 
   hands; hotter or easier.
 - The boards at the end hint and do not instruct. The first burning is shown from above. Things heard from across the green are captioned.
 
+### Round three (2026-12-19): the right thing, said in plain words
+
+- `dragon-mind.js` reads a request (which job, which plan, whose) before anything else, and answers from the state of the evening: the job,
+  or the true reason and the way on. The model only sorts what the code could not read; code decides what happens.
+- A yes can come before the plan (it is kept), and Hodge alone can begin "hatch the egg" once the egg has been in his hand.
+- People remember the evening that was, not a fixed line: how far the egg got, what stopped it, and whether they were there.
+- Where somebody is means where their body is. `logicalPos` is already the end of the path while they walk.
+
 ### Then, in this order
 
 1. Agnes, the forge and the **hatching**.

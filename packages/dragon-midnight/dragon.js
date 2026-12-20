@@ -21,7 +21,8 @@ export default function (api) {
   const W = window, B = api.BABYLON, V = (x, z) => new B.Vector3(x, 0, z);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const byId = id => api.state.characters.find(c => c.id === id) || null;
-  const posOf = g => g.logicalPos || g.root.position, me = () => api.state.playerAvatar;
+  // where the body is: on a walk logicalPos is already the far end of the path, up to thirty metres from what you see
+  const posOf = g => (g.turnMove ? g.root.position : g.logicalPos) || g.root.position, me = () => api.state.playerAvatar;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const playerPos = () => { const g = me(); return g ? posOf(g) : { x: 0, z: 14 }; };
   const inGoose = p => p.x > 9 && p.x < 18 && p.z > -7 && p.z < 7, taproom = p => inGoose(p) && p.z > -3, inSmithy = p => p.x < -9 && p.x > -18 && p.z > -1 && p.z < 9;
@@ -348,7 +349,7 @@ export default function (api) {
     return `${api.getBrainConfig(id)?.personality || ''} ${T.VOICE[id][0]} You talk like this: ${T.VOICE[id][1].map(s => `"${s}"`).join(' ')} It is ${C.fmt(L.min)} on a Thursday evening in the village of Cold Supper. ${know.join(' ')} Answer the porter in one or two short, dry, funny sentences. Speak as yourself, plain words only. Do not repeat those examples. Never promise to do anything new. Never give advice about the egg, the fire or the dragon, and never invent facts about them.`;
   }
   // a model's line that is out of character, or advice it cannot know: the written ones are better
-  const flat = (id, s) => id === 'hodge' && /\b(the|a|our) (black)?smith\b/i.test(s) || /\b(egg|forge|bellows|charcoal|steady|glow|temperature|embers?|hatch\w*|incubat\w*)\b/i.test(s) && !L.key[id] || /\b(as an ai|language model|friend[.!]$|adventurer|traveler)\b/i.test(s) || T.VOICE[id][1].some(v => C2(v) === C2(s)) || s.split(/\s+/).length < 3;
+  const flat = (id, s) => id === 'hodge' && /\b(the|a|our) (black)?smith\b/i.test(s) || /\b(egg|forge|bellows|charcoal|steady|glow|temperature|embers?|hatch\w*|incubat\w*)\b/i.test(s) && !L.key[id] || /\b(as an ai|language model|friend[.!]$|adventurer|traveler)\b/i.test(s) || T.VOICE[id][1].some(v => C2(s).includes(C2(v)) || C2(s).startsWith(C2(v).slice(0, 18))) || s.split(/\s+/).length < 3;
   const C2 = s => String(s).toLowerCase().replace(/[^a-z]+/g, '');
   async function freeTalk(id, text, quietly = false) {
     const g = byId(id); let line = null;
@@ -356,7 +357,7 @@ export default function (api) {
     // a model says "I'll fetch the sacks" and stands there: only code gives work, so a promise in small talk is not said
     if (line) { const keep = line.split(/(?<=[.!?])\s+/).filter(s => !(T.PROMISE.test(s) && !T.HARMLESS.test(s))).join(' '); if (keep !== line) { note('promise cut', line); line = keep || T.NOTHING_DONE[id] || null; } }
     if (line && flat(id, line)) { note('flat', line); line = null; }
-    if (!line) { const s = T.SHRUG[id] || ['...']; line = s[count('shrug_' + id) % s.length]; }
+    if (!line) { const s = [...(T.VOICE[id]?.[1] || []), ...(T.SHRUG[id] || ['...'])]; line = s[count('shrug_' + id) % s.length]; }
     if (!quietly) say(g, line);
     return line;
   }
@@ -384,7 +385,7 @@ export default function (api) {
       }, 2600);
     },
     // who came along when a plan began, or changed
-    began(p, by, was, came) { note('began', p, by, came.join()); ui.plan(C.PLANS[p].name, C.PLANS[p].does, 1 + came.length); if (came.length) setTimeout(() => { if (L.plan === p) ui.caption(`${came.map(i => T.NAMES[i]).join(' and ')} ${came.length > 1 ? 'come' : 'comes'} too.`, 3600); }, 1500); },
+    began(p, by, was, came) { note('began', p, by, came.join()); const was2 = L; setTimeout(() => { if (L === was2 && L.plan === p && L.phase === 'evening') ui.plan(C.PLANS[p].name, C.PLANS[p].does, 1 + came.length); }, 6500); if (came.length) setTimeout(() => { if (L === was2 && L.plan === p) ui.caption(`${came.map(i => T.NAMES[i]).join(' and ')} ${came.length > 1 ? 'come' : 'comes'} too.`, 3600); }, 4500); },
     relay(from, to, a) { const g = byId(to), p = a.plan === 'warm' || !a.plan ? L.plan || 'hatch' : a.plan; if (!g || g._gone) return `${T.NAMES[to]}'s gone.`; const ok = from !== to && (L.plan === p && L.crew[to] || C.willJoin(L, to, p, { supper: from === 'pike' || L.belief.pike >= 2, keep: K }).yes), was = L; if (ok) { if (L.plan !== p) (L.pledge ||= {})[to] = p; const line = M.ask(G, to, { ...a, plan: a.job === 'hands' ? a.plan : p }); if (dist(posOf(g), playerPos()) < 14) setTimeout(() => { if (L === was && L.phase === 'evening') { say(to, line); eye(g); } }, 3200); else ui.toast(`${T.NAMES[to]} is on the way.`); } return M.relayLine(G, from, to, a, ok); },
     whereis(id, who) { const g = byId(who), p = g && placeOf(posOf(g)); return !g || g._gone ? 'Gone. I don\'t know where.' : dist(posOf(g), posOf(byId(id))) < 5 ? ({ midge: `Right *there*. Look.` }[id] || 'There. You could touch them.') : { pike: `${cap(p)}. I keep track.`, hodge: `${cap(p)}, last I looked. I don't look much.`, rusk: `${cap(p)}, I should think!`, farthing: `${cap(p)}, I believe.`, midge: `${cap(p)}. I always know.` }[id]; },
     giveCrate() { L.crate = 'farthing'; note('crate given'); },
@@ -396,7 +397,9 @@ export default function (api) {
   const strip = s => s.replace(/\s*\(Worked before\.\)$/, '');
   let current = null;
   // Supper: you stand up, and say it to everyone at once
-  const tableYes = (l, plan) => { const k = K.saidYes ||= {}, n = k[l.id + '_' + plan] = (k[l.id + '_' + plan] || 0) + 1; return n > 1 && M.AGAIN[plan]?.[l.id] ? M.AGAIN[plan][l.id][(n - 2) % M.AGAIN[plan][l.id].length] : l.line; };
+  const tableYes = (l, plan) => {
+    if (L.crew[l.id] && L.plan === plan && M.ONIT[l.id]) return M.ONIT[l.id];   // they began hours ago: not a decision, a report
+    const n = M.evenings(K, l.id, plan); return n > 1 && M.AGAIN[plan]?.[l.id] ? M.AGAIN[plan][l.id][(n - 2) % M.AGAIN[plan][l.id].length] : l.line; };
   const planItems = (all = false) => [['hatch', all || C.knowsHatch(K), 'We hatch the egg, in Hodge\'s forge.', ['hatch', 'forge', 'furnace', 'smithy', 'white hot', 'wake it', 'wake the baby']], ['keep', all || !!K.facts.egg && !K.facts.forge, 'We keep the egg warm by this fire, and give it to him.', ['keep it warm', 'by the fire', 'by this fire', 'this fire', 'give it back', 'give it to him', 'give him', 'egg back', 'hand it over', 'return it', 'wants his egg', 'let him have']], ['fight', true, 'We fight him. Auntie on the green, and a bolt.', ['fight', 'kill', 'shoot', 'auntie', 'weapon', 'bolt', 'attack', 'siege']], ['water', true, 'We soak every house, so nothing burns.', ['water', 'soak', 'bucket', 'buckets', 'wet', 'drench', 'roofs']]]
     .filter(x => x[1]).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
   function openSupper(line) {
@@ -506,13 +509,15 @@ export default function (api) {
       if (r.asks.length || r.stop || r.topic && !weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why, r.asks.map(x => [x.who || id, x.plan, x.job].join('/')).join(' ')); return answer(a.line); } }
       const subject = strict(list.filter(i => !OWN.test(i.id) && i.id !== 'secret'), text); if (subject && !(subject.id === 'give' && r.q)) return doIt(subject);
       if (weak) { const a = M.respond(G, id, r); if (a) { note('understood', id, a.why); return answer(a.line); } }
+      // "Evening, Hodge! Bit nippy without your coals, isn't it?" asks for nothing: no sorting it into a job
+      if (r.topic === 'greet' && !/\b(?:can|could|will|would|please|pls|need|want|help|let's|lets|must|should|give|get|take|put|make|light|fetch|bring|carry|pump|hold|touch|tell|where|when|why|how do)\b/i.test(text)) return answer(brain() ? await freeTalk(id, text, true) : M.respond(G, id, { ...r, plain: true }).line);
       if (brain()) {   // a model sorts what code could not place; what comes of it is decided in the same way
         const raw = await model(null, null, 40, { messages: M.sortPrompt(text, id, { plan: L.plan, lit: L.forge.lit }), temperature: 0, ms: 5000 }); if (L !== was) return; const r2 = M.parseSort(raw, text); note('sorted', id, String(raw).slice(0, 80));
         if (r2) { const a = M.respond(G, id, { ...r2, text }); if (a) { note('understood', id, a.why, 'by the model'); return answer(a.line); } }
       } else { const it = await matchTyped('dm_' + id, list.filter(i => !OWN.test(i.id)), text); if (L !== was) return; if (it) return doIt(it); }
       const warn = list.find(i => /^(warn|truth)$/.test(i.id)); if (warn && /\b(dragon|burn(s|ed)?)\b/i.test(text) && !r.q) return doIt(warn);
       if (G.player.egg && !L.touched?.[id] && id !== 'farthing' && !r.q && M.concerns(text)) { note('understood', id, 'touch', 'by the moment'); return answer(G.touch(id)); }   // you are holding it out and talking about it
-      if (L.asked?.[id] && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
+      if (L.asked?.[id] && (!brain() || M.concerns(text)) && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
       if (M.concerns(text) && !r.q) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
       answer(await freeTalk(id, text, true));
     } catch (e) { console.warn('[dragon] hear', e); answer((T.SHRUG[id] || ['...'])[0]); } finally { clearTimeout(thinks); waiting--; if (hearing === id) hearing = null; }
@@ -552,23 +557,23 @@ export default function (api) {
     if (L.egg.where === 'farthing' && byId('farthing') && !byId('farthing')._gone) add('Stop Mr. Farthing', posOf(byId('farthing')), 3.2, () => { L.egg.where = 'player'; L.thief = 'caught'; stop(byId('farthing')); say('farthing', '...I wasn\'t going to sell it. I was going to keep *walking* with it. (He gives it to you, with both hands.)'); ui.toast('You are carrying the egg.'); }, 6);
     if (L.forge.lit || L.jobs.hodge.forge) {
       if (L.sack) add('Empty the sack into the forge', { x: -13, z: 3 }, 4.4, () => { L.sack = false; L.forge.coal = Math.min(4, L.forge.coal + 1); things.sound.coal(playerPos()); (K.stats.sacks ||= 0); K.stats.sacks++; }, 5);
-      if (carry) add('Lay the egg in the coals', P.forge, 4, () => { L.egg.where = 'forge'; things.sound.heart(); ui.caption('You lay it in the coals with the tongs. Nothing bad happens. Then it hums.', 5500); setTimeout(() => say('midge', 'It *likes* it.'), 2500); }, 6);
+      if (carry) add('Lay the egg in the coals', P.forge, 5.4, () => { L.egg.where = 'forge'; things.sound.heart(); ui.caption('You lay it in the coals with the tongs. Nothing bad happens. Then it hums.', 5500); setTimeout(() => say('midge', 'It *likes* it.'), 2500); }, 6);
       else if (L.forge.lit) add(pumping ? 'Push, in time' : 'Pump the bellows', P.bellows, 2.6, () => { if (pumping) { push(); return; } const p0 = playerPos(); pumping = { x: p0.x, z: p0.z }; pumpedAt = performance.now(); C.pump(L); things.pump(); if (!L.saidPump) { L.saidPump = true; ui.toast('You go on pumping until you walk away. Press E as the ring closes: in time, two can do the work of three. T lets time pass.'); } }, 1.4);
     }
     if (!hands2 && (L.plan === 'hatch' || L.forge.lit)) add('Take a sack of charcoal', P.coal, 2.2, () => { L.sack = true; api.sound('pickup'); }, .5);
     if (L.sheets) add('Take the washing off Auntie', a, 2.6, () => { L.sheets = false; ui.toast('A siege engine. It says AUNTIE on the side.'); learn('slate'); ui.slate(L, C); });   // (her name is painted on)
     if (L.phase === 'midnight' && L.haul >= 1 && L.bolts.straight + L.bolts.bent && !at('pike', a, 3)) add('Aim Auntie yourself', a, 2.4, () => { L.aimedByYou = true; const s = L.bolts.straight ? 'straight' : 'bent'; L.bolts[s]--; things.bolts(L.bolts); things.shoot(a, { x: 0, z: -12 }, false); ui.caption('The bolt goes backwards. The statue loses its head.', 4000); });
-    if (!L.tongs) add("Take Hodge's tongs", P.tongs, 2.6, () => { L.tongs = true; api.sound('pickup'); ui.toast('Smithy tongs. They would open most things.'); }, .2);
+    if (!L.tongs) add("Take Hodge's tongs", P.tongs, 2.6, () => { L.tongs = true; api.sound('pickup'); ui.toast('Smithy tongs. They would open most things.'); }, dist(p, P.tongs) < 1.9 && (L.whereKnown || K.facts.egg) && L.crate !== 'open' ? 3.6 : .2);   // (Hodge stands at his bench: wanted tongs come before a word with him)
     if (L.crate === 'player') { if (L.tongs) add('Prise open the crate', p, 9, () => openCrate(p), -1.2); }
     if (L.crate === 'hidden') { const h = C.HIDES[C.hideFor(L.n)]; add(L.tongs ? 'Prise open the crate' : 'Look at the crate', h, 1.9, () => { if (L.tongs) openCrate(h); else { learn('crateOdd'); L.whereKnown = true; ui.caption('CHEESE, it says. It is nailed shut. The straw sticking out is scorched, and the floor underneath it is warm. You would need tongs.', 6000); } }, .6); }
     if (L.egg.where === 'open') add(L.eggTouched ? `Pick up the egg (${C.warmth(L.egg.warm)})` : 'Put your hand on it', L.eggAt, 1.9, () => {
       if (!L.eggTouched) { L.eggTouched = true; learn('egg'); things.sound.heart(); ui.caption('It is the size of a good cheese. It is ' + C.warmth(L.egg.warm) + '. Something inside it turns over and leans against your hand. You know that weight: you carried it here.', 8000); return; }
       L.egg.where = 'player'; ui.toast('You are carrying the egg. Whoever puts a bare hand on it will remember.'); }, .8);
-    if (carry) add('Lay the egg by the fire', P.hearth, 2.6, () => { L.egg.where = 'hearth'; ui.caption('You bank the embers round it. After a while it stops shivering. You had not noticed it was shivering.', 5500); if (at('rusk', P.hearth, 5)) setTimeout(() => say('rusk', "Is that for breakfast? ...No. No, I can see that it isn't."), 1800); }, 1);
+    if (carry) add('Lay the egg by the fire', P.hearth, 2.6, () => { L.egg.where = 'hearth'; ui.caption('You bank the embers round it. After a while it stops shivering. You had not noticed it was shivering.', 5500); if (at('rusk', P.hearth, 5)) setTimeout(() => say('rusk', "Is that for breakfast? ...No. No, I can see that it isn't."), 1800); }, 3);
     if (L.egg.where === 'hearth') add(`Take the egg (${C.warmth(L.egg.warm)})`, P.hearth, 2.4, () => { L.egg.where = 'player'; things.sound.heart(); }, -.2);
     if (L.plate === 1 && !inGoose(p) && p.x < 7 && p.x > -8 && p.z < 14) add('Set out the cold supper here', p, 9, () => { L.plate = 2; L.supper = { x: p.x, z: p.z }; ui.toast('A goose on a plate, in the middle of a village, at night. Everyone thinks you are mad.'); }, -1.6);
     if (K.facts.egg && !K.facts.forge && L.pagesLeft) add('Look for eggs in the old book', P.shelf, 1.8, () => { const pg = T.BOOK.filter(b => b[0] === 'Of the Egg'); ui.pages(pg, 'The Worm of Cold Supper', 'So that is what it needs.').then(() => { for (const x of pg[0][2]) learn(x); }); }, .4);
-    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, -.1);
+    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, L.pagesLeft && K.pages < T.BOOK.length && dist(p, P.shelf) < 1.4 ? 3 : -.1);
     if (L.phase === 'evening') for (const id of FOLK) { const g = byId(id); if (g && !g._gone) add('Talk to ' + T.NAMES[id], posOf(g), 2.5, () => talkTo(id), id === aim ? 2 : .5); }
     return out.sort((x, y) => x.d - y.d);
   }
@@ -591,6 +596,8 @@ export default function (api) {
     const c = chat();
     if (document.activeElement === c && c) {
       if (e.repeat && /^[wasd]$/.test(k) && c.value.trim().toLowerCase() === k) { e.preventDefault(); c.value = ''; keyedAt = -1e9; W.tablefolkMenu?.close?.(); c.blur(); return; }   // a walking key held down was never a sentence: he walks off
+      // a menu opened under a walking hand, and the step went into the box: "w" and then "1" is a choice, not the sentence "w1"
+      if (!e.repeat && /^[1-9]$/.test(k) && /^[wasd]{1,3}$/i.test(c.value) && +k <= (W.tablefolkMenu?.active?.items?.length || 0)) { e.preventDefault(); e.stopImmediatePropagation(); c.value = ''; keyedAt = -1e9; draftTo = null; c.blur(); W.tablefolkMenu.offer(k); return; }
       if (k === 'escape' && draft()) c.value = ''; else if (e.key.length === 1 || k === 'backspace') keyedAt = performance.now(); return;
     }
     if (!typing() && c?.offsetParent && e.key.length === 1 && !e.repeat && (writing() || waiting > 0 && /^[a-z]$/.test(k))) { e.stopImmediatePropagation(); c.focus(); keyedAt = performance.now(); return; }   // the rest of a sentence, or the next one

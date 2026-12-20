@@ -35,7 +35,7 @@
   // kinds a whole village says at once (bedtime): one of them every so often, from anyone
   const KIND_GAP = { bed: 15000, wake: 15000, allclear: 30000, raid: 4000 }, kindAt = {};
   const W = () => window.tablefolk, P = () => window.tablefolkPlay, M = () => window.tablefolkMind;
-  const posOf = g => g.logicalPos || g.root.position;
+  const posOf = g => (g.turnMove ? g.root.position : g.logicalPos) || g.root.position;   // where the body is, not where its walk ends
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const norm = v => Array.isArray(v) ? { any: v } : (v && typeof v === 'object' ? v : {});
   function merge(into, pools) {
