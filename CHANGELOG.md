@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The Dragon Comes at Midnight is on /app, beside Apprentice of Malice: a first-time player finished it (70 minutes, Gemma 4 E2B) without wanting to quit.
 - Apprentice of Malice, after a third first-time player:
   - **A kobold never sounds like a yes unless there is a mark** (`keeper-ask.js`). A line that may be an order and was not understood gets
     that for an answer, and the likeliest work as one click. "What are you waiting for?" and "how is the library coming along?" are
