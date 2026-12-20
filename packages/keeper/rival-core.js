@@ -142,7 +142,8 @@ export function complete(p, F, world, rand = Math.random) {
   if (!p.because?.length) p.because = c.because; p.lines ||= {}; p.learnt ||= c.learnt; p.hopes ||= c.hopes;
   const cited = F.filter(f => p.because.includes(f.n)), rest = (...keys) => [...cited, ...F].find(f => keys.some(k => keysOf(f).includes(k)));
   p.rests = []; const add = (key, f) => { if (f) p.rests.push({ key, n: f.n, how: f.how, text: f.text }); };
-  if (p.counts) for (const c of p.counts) add(c.key, F.find(f => f.n === c.n)); else {   // (a strong brain says itself what it counts on; for the others it is read off the notes)
+  const against = { portal: /^portal\.guarded/, water: /^water$/, traps: /^traps$/, gold: /^gold\.little/, staff: /^happy\./ }, covered = k => p.brings.some(b => COVERS[b.item] === k);   // (a note that says the opposite is no reason, and what she came prepared for is no trust)
+  if (p.counts) for (const c of p.counts.filter(c => !covered(c.key) && !keysOf(F.find(f => f.n === c.n)).some(k => against[c.key].test(k)))) add(c.key, F.find(f => f.n === c.n)); else {   // (a strong brain says itself what it counts on; for the others it is read off the notes)
   if (p.route !== 'gate') add('portal', rest('portal.open')); if (p.target === 'treasury') add('gold', rest('gold.much'));
   for (const b of p.brings) if (b.item === 'lunch') add('staff', rest('sad.' + b.for));
   if (!p.brings.some(b => b.item === 'umbrellas')) add('water', has(F, 'water.none', true).find(f => f.how === 'told')); if (!p.brings.some(b => b.item === 'planks')) add('traps', has(F, 'traps.none', true).find(f => f.how === 'told')); }
