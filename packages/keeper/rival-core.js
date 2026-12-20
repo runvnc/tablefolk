@@ -101,7 +101,7 @@ export function clash(text, r, dry = 0) {
 }
 
 // ---- the plan, checked part by part
-const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover a trap', umbrellas: 'a bucket of water runs off your umbrellas', coaching: 'your party is not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go (you do not know yet how, so say nothing of how)' };
+const EVENTS = { arrive: 'as you come in: what you brought, and for what (nothing has been used yet)', planks: 'your planks cover the first trap', umbrellas: 'the first bucket of water runs off your umbrellas', coaching: 'your party is, this once, not fooled by the apprentice', lunch: 'the one you brought the lunch for sits down and eats it', lunch_no: 'the one you brought the lunch for refuses it', nurse: 'your nurse puts the party on its feet', idle: 'something you brought was not needed', tricked: 'you find out that what you saw or were told was a trick', beaten: 'you are beaten again, and go (you do not know yet how, so say nothing of how)' };
 export const LINES = {
   planks: ['Trap. Plank. Next.', 'Mind the pit, everyone: it has a lid today.'], umbrellas: ['Umbrellas UP. Thank you. Page four: "water".', 'It is raining indoors, exactly as I wrote down.'],
   coaching: ['Nobody move! That is the trick. We practised this.', 'We have all been told about you. Twice, with diagrams.'], lunch: ['Cheese and pickle. Take your time. Nobody here has ever asked how you are, have they?'], lunch_no: ['You do not want it? But you looked so miserable! I wrote it DOWN.'],
@@ -202,6 +202,8 @@ Each line is one or two short sentences, at most 25 words, said aloud in your ow
 }
 // what she knows, for talk with her face to face: her notebook, and the plan as it is
 export const mind = (F, p, full) => `${HESTER.name}, ${HESTER.who} You are in the dungeon of an apprentice villain, and it is the apprentice who speaks to you. ${full ? `Your notebook: ${F.slice(-14).map(f => `[${f.how}] ${f.text}`).join(' ')} ` : ''}${p ? `Today you came by ${ROUTES[p.route]}, to ${TARGETS[p.target]}. You brought ${list(p.brings.map(b => b.item === 'lunch' ? `a packed lunch for ${niceName(b.for)}` : ARRIVE[b.item])) || 'your notebook'}, and nothing else. ` : ''}You make up your own mind about what you are told.`;
+// said at the moment itself, by a brain that is quick and strong enough: what happened is told as it was, what she makes of it is hers
+export const moment = (F, p, what) => [{ role: 'system', content: `${mind(F, p, true).replace(/^Hester/, 'You are Hester')}` }, { role: 'user', content: `${what} Say aloud what you make of it, to the apprentice: one or two short sentences, at most 22 words. Only the words you speak. Claim nothing that is not in your notes.` }];
 export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];
 // true things a kobold may pick up, one at a time
 export function gossip(p) {
