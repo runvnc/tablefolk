@@ -99,7 +99,7 @@ export const HATCH = 1;
 export const eventBy = id => EVENTS.find(e => e.id === id);
 
 // Kept from one evening to the next (the notebook): nothing else is.
-export const newKeep = () => ({ v: 1, n: 1, facts: {}, preds: {}, secrets: {}, awake: {}, reckonings: [], plan: {}, pages: 0, killed: 0, seen: {}, stats: {} });
+export const newKeep = () => ({ v: 1, n: 1, facts: {}, preds: {}, secrets: {}, awake: {}, reckonings: [], heard: {}, plan: {}, pages: 0, killed: 0, seen: {}, stats: {} });
 // One evening: forgotten at midnight.
 export const newLoop = (n, keep) => {
   const L = { n, min: START, phase: 'evening', done: {}, told: {}, belief: { pike: 0, hodge: 0, rusk: 0 }, key: {}, jobs: { pike: {}, hodge: {}, rusk: {}, midge: {}, farthing: {} }, pikeKnows: false, lied: false,
@@ -149,9 +149,14 @@ export function route(L) {
 }
 export const PATIENCE = n => n === 1 ? 1 : 4;
 // what the player says to "WHERE?": code reads it, whoever the player is talking to
-export function answer(text, { name = false } = {}) {
+// Handing it over is heard first, however sorry the sentence is on its way there (QA 2026-12-20: "Here is your egg. I carried it, I'm
+// sorry, I didn't know" was taken for begging, at the one moment the evening is about). have: it is in your arms, or warm in a fire
+const THING = "(?:egg|child|baby|little one|young one|young|son|daughter|boy|girl|family|treasure|stone|little dragon|him|her|it|this|that|what (?:was|you|is)[a-z ]{0,24})";
+const GIVES = new RegExp(`\\b(?:here(?:'s| is| it is| he is| she is| you (?:go|are)| take| have)|take (?:your |the |back )?${THING}|have (?:it|him|her) back|(?:this|it|that|he|she)(?:'s| is)? (?:is )?(?:yours|your (?:egg|child|baby|little one|young))|(?:it )?belongs (?:to|with) you|(?:give|giving|gave|return|returning|bring|bringing|brought|hand|handing|carried|keep|kept|saved|warmed|have|got|hold|holding)(?:ing)?(?: you| back| over)* (?:your |the |back |my )?${THING}(?: back| over| here| safe| warm| to you| for you)?|(?:your|the) (?:egg|child|baby|little one|young one) (?:is|lives|sleeps)|for you|(?:in|at|by|near|inside) (?:my|the|our|this|that) (?:\\w+ )?(?:arms|hands|feet|fire|forge|hearth|coals|smithy))\\b`), WONT = /\b(?:won't|will not|can't|cannot|never|not going to|don't want to|refuse to|shan't|not until|only if|unless) (?:\w+ ){0,3}(?:give|hand|let|return|tell|say|have|take|get)\b|\byou (?:can't|cannot|won't|will never|shall not|may not) (?:have|get|take)\b|\bmine\b/;
+export const gives = text => { const t = ' ' + String(text || '').toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9?' ]+/g, ' ').replace(/\s+/g, ' ') + ' '; return !WONT.test(t) && GIVES.test(t) && !/^ (?:but |so |and )*(?:what|who|why|how|where)\b/.test(t) && !/\b(?:don't|do not|didn't|haven't|never|not) (?:\w+ )?(?:have|got|carry|take|took|carried|here)\b(?! (?:know|mean))/.test(t.replace(/\b(?:didn't|did not|don't|never) (?:should|meant|know|mean|realise|realize|understand)\b[a-z ]*/g, ' ')); };
+export function answer(text, { name = false, have = false } = {}) {
   const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9?' ]+/g, ' ') + ' ';
-  if (/\bmar[iy]gold\b/.test(t)) return 'name';
+  if (/\bmar[iy]gold\b/.test(t)) return 'name'; if (have && gives(text)) return 'here';
   // "I lost it, somebody took it" tells him nothing: only a name or a place does
   const dunno = /\b(idk|dunno|(don'?t|do not|didn'?t) (even |really )?(know|have)|no (idea|clue)|(somebody|someone) (else )?(took|stole|must|has|moved)|i('ve)? lost it|(isn'?t|not) here)\b/.test(t) && !/\b(farthing|merchant|crate|back room|tent|bell tower|forge|coals|by the fire)\b/.test(t);
   if (dunno) return /\b(please|sorry|mercy|spare)\b/.test(t) ? 'plea' : 'deny';
@@ -238,7 +243,7 @@ const lead0 = (K, L, v = {}) => {
   return 'There is a book on the shelf in the Goose. Somebody wrote all this down once.';
 };
 // (K is already the next evening's: what was learnt at midnight may be spoken of)
-export const lead = (K, L, v = {}) => { const t = lead0(K, L, v); return unknown(K, t) ? 'What was in that crate? Midge sees where Farthing puts things. There are tongs on Hodge\'s bench.' : t; };
+export const lead = (K, L, v = {}) => { const t = lead0(K, L, v); return plain(K, unknown(K, t) ? 'What was in that crate? Midge sees where Farthing puts things. There are tongs on Hodge\'s bench.' : t); };
 // the next thing, in one line under the clock: never the whole answer, always something to do now
 // nobody came: there is still an evening, and one thing in it worth doing
 function alone(K, L, carry, is) {
@@ -282,10 +287,19 @@ function step(K, L, { carry = false, talked = true } = {}) {
 }
 // What nobody has been told yet is not said by the screen either: goals, choices, the slate and the hints are all read through
 // this (QA 2026-12-19: "What does an egg like that need?" before anybody had seen one). -> the fact that is missing, or null
-const SECRETS = [['egg', /\b(?:eggs?|hatch\w*|hatchling|little one)\b/i], ['hands', /\b(?:about|know about) (?:his|your) hands\b|\bhands shake\b/i], ['slate', /\bauntie\b/i], ['forge', /\bwhite[- ]hot\b|\bhotter than a kitchen|\bwill not wake there\b/i], ['name', /\bmarigold\b/i, 'grace'], ['kill', /\bwhen he died\b/i], ['where', /\b(?:back room of the Goose|farthing's tent|behind the bell tower|behind the smithy)\b/i, 'egg']];
-export const unknown = (K, text, L = null) => SECRETS.find(([f, re, or]) => re.test(String(text || '')) && !K.facts[f] && !(or && K.facts[or]) && !(f === 'where' && L?.whereKnown) && !(f === 'kill' && K.killed))?.[0] || null;
-export const planName = (K, plan) => !unknown(K, PLANS[plan].name) ? PLANS[plan].name : { hatch: 'Light the forge', keep: 'Keep the fire in' }[plan] || PLANS[plan].name;
-export const planDoes = (K, plan) => !unknown(K, PLANS[plan].does) ? PLANS[plan].does : { hatch: 'Keep Hodge\'s forge burning until midnight.', keep: 'Keep the fire in the Goose burning, and let him come.', fight: 'Forge a bolt, and shoot him.' }[plan] || '';
-export const next = (K, L, o = {}) => { const r = step(K, L, o); return !unknown(K, r.text, L) ? r : L.tongs || L.whereKnown ? alone(K, L, o.carry, (text, at = null) => ({ text: unknown(K, text, L) ? 'What was in that crate? Open it and see' : text, at })) : { text: 'What was in that crate? Midge sees where people put things', at: 'midge' }; };
+// A guess of the player's is not knowledge, and a name nobody has said is nobody's: what people said and what was shown is
+// listened to (listen), and a word that may give something away stands on the screen only once it has been heard there.
+const HEARD = { hatch: /\bhatch\w*/i, cold: /\b(?:egg|it|it's|that's)(?: is| was|'s)? (?:\w+ )?(?:cold|freezing|shivering|lukewarm)\b|\bstops? shivering\b|\bkeep (?:it|an egg|the egg|that) warm\b/i, watch: /\bwatch house\b/i, pike: /\bpike\b/i, hodge: /\bhodge\b/i, rusk: /\brusk\b/i, farthing: /\bfarthing\b/i, midge: /\bmidge\b/i };
+export function listen(K, text) { const h = K.heard ||= {}, t = String(text || ''); let any = false; for (const k in HEARD) if (!h[k] && HEARD[k].test(t) && (k !== 'cold' || K.facts.egg || K.facts.crateOdd || /^[^a-z]+$/.test(t))) any = h[k] = true; return any; }
+// somebody whose name you have not heard is called what he looks like
+const LOOKS = { pike: [/\b(?:Captain )?Pike\b/g, 'the captain of the watch'], hodge: [/\bHodge\b/g, 'the smith'], rusk: [/\bRusk\b/g, 'the innkeeper'], farthing: [/\b(?:Mr\. )?Farthing\b/g, 'the man in the clean gloves'], midge: [/\bMidge\b/g, 'the girl who hides under tables'] };
+export function plain(K, text) { let t = String(text || ''); for (const k in LOOKS) if (!K.heard?.[k]) t = t.replace(LOOKS[k][0], (m, at) => { const s = LOOKS[k][1]; return !at || /[.!?:"] ?"?$/.test(t.slice(0, at)) ? s[0].toUpperCase() + s.slice(1) : s; }); return t; }
+const KNOW = { hatch: K => K.heard?.hatch, warm: K => K.facts.warm || K.facts.coldGift || K.heard?.cold, watch: K => K.heard?.watch, cheese: K => K.facts.crateOdd || K.facts.egg };
+const SECRETS = [['hatch', /\bhatch\w*|\blittle one\b/i], ['warm', /\bkeep (?:the egg|it) (?:warm|by)\b|\bback warm\b|\b(?:get|let) it (?:get )?warm\b|\bit is (?:cold|warm|keeping)\b/i], ['watch', /\bwatch house\b.*\bcount|\bcount\w* heads\b/i], ['cheese', /\bnot cheese\b/i], ['egg', /\beggs?\b/i], ['hands', /\b(?:about|know about) (?:his|your) hands\b|\bhands shake\b/i], ['slate', /\bauntie\b/i], ['forge', /\bwhite[- ]hot\b|\bhotter than a kitchen|\bwill not wake there\b/i], ['name', /\bmarigold\b/i, 'grace'], ['kill', /\bwhen he died\b/i], ['where', /\b(?:back room of the Goose|farthing's tent|behind the bell tower|behind the smithy)\b/i, 'egg']];
+export const unknown = (K, text, L = null) => SECRETS.find(([f, re, or]) => re.test(String(text || '')) && !(KNOW[f] ? KNOW[f](K) : K.facts[f]) && !(or && K.facts[or]) && !(f === 'where' && L?.whereKnown) && !(f === 'kill' && K.killed))?.[0] || null;
+export const planName = (K, plan) => !unknown(K, PLANS[plan].name) ? PLANS[plan].name : (plan === 'hatch' && K.facts.forge && K.facts.egg ? 'The egg in a white fire' : plan === 'keep' && K.facts.egg ? 'Give the egg back' : { hatch: 'Light the forge', keep: 'Give him what is his' }[plan] || PLANS[plan].name);
+export const planDoes = (K, plan) => !unknown(K, PLANS[plan].does) ? PLANS[plan].does : { hatch: 'Keep Hodge\'s forge burning until midnight.', keep: 'No bell and no sword. He is given what he came for.', fight: 'Forge a bolt, and shoot him.' }[plan] || '';
+export const next = (K, L, o = {}) => { const r = next0(K, L, o); return { ...r, text: plain(K, r.text) }; };
+const next0 = (K, L, o = {}) => { const r = step(K, L, o); return !unknown(K, r.text, L) ? r : L.tongs || L.whereKnown ? alone(K, L, o.carry, (text, at = null) => ({ text: unknown(K, text, L) ? 'What was in that crate? Open it and see' : text, at })) : { text: 'What was in that crate? Midge sees where people put things', at: 'midge' }; };
 export const goalText = K => !K.facts.saved ? 'Stop the village burning at midnight.' : K.facts.egg ? 'Get to Friday: everybody, and the egg.' : 'The houses can be saved. Now get to Friday.';
 export const inArena = p => { const c = clampA(p); return [c.x, c.z]; };

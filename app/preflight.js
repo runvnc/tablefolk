@@ -56,7 +56,7 @@
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
     ['sentence-keys.js?v=20261220f', 'module'],   // before every other listener for keys
-    ['app.js?v=20261220e'],
+    ['app.js?v=20261220f'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261213a'],
@@ -107,7 +107,7 @@
     ['speech-input.js?v=20261204b'],
     ['worldgen-own.js?v=20261218c'],
     ['online-brain.js?v=20261206a'],
-    ['menus.js?v=20261220c', 'module'],
+    ['menus.js?v=20261220d', 'module'],
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261212a'],
     ['trade.js?v=20261024c'],
