@@ -23,7 +23,7 @@ import { readLine, agrees } from './keeper-ask.js';
 import { createVisits, VISIT } from './keeper-visits.js';
 import { readChange, readHands, selfFix } from './keeper-change.js';
 import { oneOf, asideIn } from './keeper-where.js';
-import { placeOrder, rulesOrder, describe, shift, moveTo, slide, cellsOf as squaresOf, mentionsPlace } from './keeper-place.js';
+import { placeOrder, rulesOrder, describe, shift, moveTo, slide, cellsOf as squaresOf, mentionsPlace, refIn } from './keeper-place.js';
 import { createShow } from './keeper-show.js';
 import { createRival } from './keeper-rival.js';
 import { createTalk } from './keeper-talk.js';
@@ -1108,7 +1108,7 @@ export default function (api) {
   const WAKE = [(n, k) => `${n} owed me two gold. I am not going to ask for it.`, (n, k) => `That was ${n}'s spot by the canteen. Nobody sits there today.`, (n, k) => `${n} was the worst singer in this dungeon. It is very quiet now.`, (n, k) => `I had a whole argument ready for ${n}. Best one I ever thought of.`];
   async function wake() {
     if (!mourned.length || heroes().length || comingRaid) return; const d = mourned.splice(0), last = d[d.length - 1], names = d.map(x => x.name), all = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
-    glide(last.x, last.z, 1400); narrate(`It is quiet. ${all} ${d.length > 1 ? 'are' : 'is'} gone: ${last.name}, ${last.kind}, ${last.days} ${last.days > 1 ? 'days' : 'day'} on the staff.`);
+    glide(last.x, last.z, 1400); narrate(`It is quiet. ${all} ${d.length > 1 ? 'are' : 'is'} gone.${d.length > 1 ? '' : ` ${last.kind.replace(/^./, c => c.toUpperCase())}, ${last.days} ${last.days > 1 ? 'days' : 'day'} on the staff.`}`);
     const who = creatures().filter(c => !c.defeated && !captive(c)).sort((a, b) => dist(posOf(a), last) - dist(posOf(b), last))[0]; if (!who) return;
     let text = ''; if (brainUsable()) try {
       const out = await Promise.race([W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: `You are ${title(who)}, ${PERSON[R.get(who.id)?.kind] || 'a creature'} You work for an apprentice villain in a comic dark fantasy for all ages.` }, { role: 'user', content: `${all} fell in the fight just now and will not come back. You worked beside them. Say one or two short sentences about ${last.name} to the apprentice: something small and particular, a little funny and truly sad. Only the words you speak, at most 28 words.` }], max_tokens: 70, temperature: .9, agentId: who.id, thinking: false, priority: 1 }), new Promise(r => setTimeout(() => r(null), 9000))]);
@@ -1378,9 +1378,9 @@ export default function (api) {
       const out = await Promise.race([call, new Promise(res => setTimeout(() => res(null), 15000))]);
       const read = out => unstage(out?.choices?.[0]?.message?.content).replace(/\([^)]*\)/g, '').replace(/^\s*[\w ]{1,30}:\s*/, '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim(); let t = read(out);
       // (asked the same again, the small brain gave the same answer word for word, 2026-12-19: once more, then a line of the code's)
-      if (t && !r.broke && !r.converted && repeats(t, e.lines)) {
+      const again = t => repeats(t, e.lines) || (e.lines || []).some(l => l.slice(0, 36) === t.slice(0, 36)); if (t && !r.broke && !r.converted && again(t)) {
         const more = await Promise.race([W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }, { role: 'assistant', content: t }, { role: 'user', content: 'You have said exactly that already. Answer again in quite other words, and say that you have been asked this before.' }], max_tokens: 90, temperature: 1, agentId: g.id, thinking: false, priority: words ? 2 : 1 }), new Promise(res => setTimeout(() => res(null), 8000))]);
-        t = read(more); if (!t || repeats(t, e.lines)) return { text: fresh(), by: 'code', why: 'repeated' };
+        t = read(more); if (!t || again(t)) return { text: fresh(), by: 'code', why: 'repeated' };
       }
       if (!t) return { text: fallback, by: 'code', why: 'empty' };
       if (REFUSAL.test(t)) { tally.refusals++; return { text: fallback, by: 'code', why: 'refused' }; }
@@ -1851,13 +1851,13 @@ export default function (api) {
     const r = await placeOrder({ text, map, kinds: kindsNow(), ask, gold: Math.floor(api.resource('gold')), me: p ? { x: Math.round(p.x), z: Math.round(p.z), facing: { '-1,0': 'east', '1,0': 'west', '0,-1': 'north', '0,1': 'south' }[f] } : null, name: g ? title(g) : 'a kobold', past: (g && told.get(g.id)) || [], ghost, dig: mentor.unlocked('dig') });
     const bar = r.plans.some(q => q.trap) && trapBar(); if (bar) { r.plans = r.plans.filter(q => !q.trap); (r.faults ||= []).push(bar); if (!r.plans.length) r.ask = bar; }
     if (r.notes.length) console.info('[keeper] place:', text, '| sent back:', r.notes.join(' | '), '| now:', r.plans.map(q => describe(q, map)).join(' + ') || r.ask);
-    return { ...r, map, ref: nearIn(text, map.places) };
+    return { ...r, map, ref: refIn(text, map) };
   }
   const textOf = (plans, map, ref) => plans.map(p => describe(p, map, ref)).join('; and ');
   const reason = t => String(t).replace(/^"[^"]*": /, '').replace(/^./, c => c.toUpperCase()).replace(/\.$/, '');
   // shown, and waiting: p.plans is what stands there. One click, one word or some quiet seconds take it
   function showOrder(g, text, r, { by = 'code', say = '', why = '' } = {}) {
-    const map = r.map || placeMap(), p = { intent: r.plans[0].intent || null, plans: r.plans, text, by, ref: r.ref ?? nearIn(text, map.places), at: gm(), known: { kind: r.plans[0].room?.kind }, fits: r.fits && !why };
+    const map = r.map || placeMap(), p = { intent: r.plans[0].intent || null, plans: r.plans, text, by, ref: r.ref ?? refIn(text, map), at: gm(), known: { kind: r.plans[0].room?.kind }, fits: r.fits && !why };
     const T = textOf(p.plans, map, p.ref), cost = p.plans.reduce((n, q) => n + costOf(q), 0), gold = cost ? `, ${cost} gold` : '';
     p.line = tell(g, `${say ? say + ' ' : ''}${p.fits ? pick(/^dig/.test(T) ? ['This, boss: {T}{c}?', 'These ones, boss? {T}{c}.'] : ['Here, boss: {T}{c}?', 'Like this, boss? {T}{c}.', 'I would put it here, boss: {T}{c}.']).replace('{T}', T).replace('{c}', gold).replace(/(^|[.?!:] )([a-z])/, (m, a, b) => a === '' ? b.toUpperCase() : m) : `${reason(why || r.notes?.at(-1) || 'It does not fit just as you said')}. The nearest I can do is ${/^dig/.test(T) ? 'to ' : ''}${T}${gold}. Shall we?`}`, [{ label: 'Yes, there', run: () => accept(g, p, 'click') }, { label: 'No', run: () => drop1(g, p) }]);
     stand(g, p); remember(g, text, `(shown on the map) ${T}`); return { text: T, asked: true, shown: true, by };
