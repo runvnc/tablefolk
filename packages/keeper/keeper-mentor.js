@@ -157,7 +157,7 @@ export function createMentor(ctx) {
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   const onResize = () => dodge(true); addEventListener('resize', onResize);
   // a fight to watch: what he is saying goes after ms
-  function brief(ms) { clearTimeout(hideTimer); const go = () => { if (inUse()) hideTimer = setTimeout(go, 1500); else hideMsg(true); }; hideTimer = setTimeout(go, ms); }
+  function brief(ms) { clearTimeout(hideTimer); const m = () => root?.querySelector('.kMsg'), go = () => { if (m()?.matches(':hover') || root?.querySelector('.kMsg input')?.value.trim()) hideTimer = setTimeout(go, 1500); else hideMsg(true); }; hideTimer = setTimeout(go, ms); }
   // (it went by itself: a click already on its way to it does nothing, instead of landing on the map behind)
   function hideMsg(alone = false) {
     const m = root?.querySelector('.kMsg'); open = null; if (!m || m.hidden) return;
@@ -277,12 +277,16 @@ export function createMentor(ctx) {
   ];
   const MENDS = /\b(?:mend|heal|repair|restor|fix|refuel|feed|revive|rekindl|strengthen|replenish|recover)\w*\b[^.!?]*\bfurnace\b|\bfurnace\b[^.!?]*\b(?:mend|heal|repair|restor|fix|refuel|revive|rekindl|strengthen|replenish|recover)\w*\b/i;
   const plain = q => PLAIN.find(([re]) => re.test(String(q).toLowerCase()))?.[1] || null;
+  let lastPlain = '';
   async function ask(q) {
     mount(); clearTimeout(hideTimer);   // it stays while he thinks
 const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task stays above the answer: asking wiped it, 2026-12-19)
     root.querySelector('.kText').innerHTML = (brief ? `<div class="kWas">${esc(brief)}</div>` : '') + `<div class="kText q">“${esc(q)}”</div>…`; root.querySelector('.kMsg').hidden = false; dodge();
     // (remarks, jokes and gossip go without the dungeon's books: with the rules before it the small model read them out, in an office's words, 2026-12-20)
-    const game = /\b(?:how|where|when|what (?:do|should|can|is|are|does)|why (?:can'?t|won'?t|is|are|does|do)|which|can i|do i|should i|help|stuck|next|button|gold|wages?|pay|room|build|dig|trap|heal|water|crane|hire|staff|furnace|lesson|task|question)\b/i.test(q) && !/\b(?:you(?:r|rself)? (?:school|wife|love|engaged|married|old|young|childhood|name)|propose|honoria|marry|sorry|thank)\b/i.test(q);
+    const game = /\b(?:how (?:do|can|to|much|many|long|should)|where|help|stuck|what (?:should|now|next|do i|am i|must|happens|is (?:a|the|my)|are (?:the|my))|can i|do i|should i|may i|why (?:can'?t|won'?t|is|are|does|do|did) (?:i|my|the|they|it|nobody|no))\b/i.test(q);
+    // (what the small model says of the rules is wrong as often as right: "pay wages to see what gain might appear". The common questions have
+    // an answer of his own; a second time the model may try)
+    const known0 = game && W.tablefolkAgency?.acting?.() !== 'strong' ? plain(q) : null; if (known0 && known0 !== lastPlain) { lastPlain = known0; say(known0, { show: cur()?.show, q, quiet: true, brief }); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'asked', q, by: 'code' } })); return known0; }
     const t = await speak(game ? `${situation()}\n\nThe apprentice asks you: "${q}"\nAnswer in at most three sentences, in character, and make it useful. Use only the rules above: never invent a rule, a creature's job or a button; nothing mends the furnace (no gold, no digging, no spell): it is only kept from harm by beating the heroes before they reach it; if the rules do not say, admit it with a sneer. say exactly what to do next if they are stuck (the buttons are ▦ Mark, 🪝 Crane, 🪣 Cold water, ✚ Heal, 📌 Notice, 🔔 Assembly, 💰 Pay wages; they can also type orders to a kobold, like "dig out the gold east of the furnace").` : `The apprentice, in your dungeon, says to you: "${q}"\nWhat they speak of may be true: take it up, by its name. Answer in one or two short sentences, at most 35 words, with a dry joke that fits these very words. No advice, no tasks, no buttons, and none of the words an office uses. This is how you talk: "Nothing has collapsed yet. I have marked you down for optimism." "We were engaged once, for a fortnight. The fortnight has asked not to be named."`, game ? 160 : 80);
     const l = cur(), wrong = t && t.split(/(?<=[.!?])\s+/).some(x => MENDS.test(x) && !/\b(?:not|never|nothing|no|cannot|can't|won't|don't)\b/i.test(x)), known = wrong ? 'Nothing mends the furnace, apprentice: not gold, not digging, not kind words. What it has lost it has lost. Stop the next heroes before they reach it: guards by the gate, healthy staff, a bucket in your hand.' : t ? null : plain(q);
     say(known || t || (l ? `Pay attention, apprentice. ${fillStats(l.hint || l.say, ctx.stats())}` : 'You have passed. Go and gloat somewhere else.'), { show: l?.show, q, quiet: true, brief });
