@@ -6,6 +6,13 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The Dragon Comes at Midnight, after a second player who mostly typed: a request in your own words gets the job, or the true reason and
+  the way round it, with or without a model (`dragon-mind.js`). Hodge can start the forge by himself once he has touched the egg; a yes
+  is kept until there is a plan; a speech counts from the doorway of the Goose; every line typed shows something, and the same one
+  twice is answered differently. People speak of what really happened the evening before. A line goes to whoever it names.
+  On 450 unseen wordings: 397 read right with no model (`tools/qa/dragon-words.json`). A wide box to write in, no model names over the
+  picture, a wider door, an ending with nothing over it, and the end cards blame what was really missing.
+- A menu can hand typed words to its game first (`take` on a menu, `app/menus.js`).
 - Outside AI libraries (web-llm, Transformers.js, wllama) are fetched only when a model of their kind is chosen. They were imports of the
   characters' part, so one slow CDN left every character mute, the default model's too.
 - A player's own server with a model that reasons whatever it is told (Muse Glimmer 1.5): short answers no longer come back empty; the

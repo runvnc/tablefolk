@@ -89,7 +89,7 @@ export default function (api) {
     if (id === 'farthing' && L.thief === 'going') return { ...P.hearth, near: 1.6 };
     if (id === 'midge' && L.egg.where === 'midge') return { x: 1, z: 13 };
     if (id === 'midge' && L.midgeRoad === 'going') return { ...C.HIDES[C.hideFor(L.n)], near: 1.4 };
-    if (supperTime() && SEAT[id]) return SEAT[id];
+    if (supperTime() && SEAT[id] && !(L.plan && L.crew[id] && Object.values(j).some(Boolean))) return SEAT[id];   // whoever has begun already eats standing up
     const see = L.told[id] && C.EVENTS.find(e => L.told[id][e.id] && m > e.at - 13 && m < e.at + 5); if (see && id !== 'rusk' && !L.crew[id]) return { x: see.loc.x + { pike: -2, hodge: -3 }[id], z: see.loc.z + 1, near: 1.2 };   // told that something will happen, they go and stand there
     if (id === 'rusk' && L.ruskHid) return P.backRoom;
     if (id === 'pike' && L.pikeLooks) return [P.watchHouse, { x: -3, z: -8 }, { x: 4, z: 8 }][Math.floor(m / 9) % 3];

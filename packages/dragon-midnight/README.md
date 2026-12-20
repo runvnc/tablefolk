@@ -23,7 +23,8 @@ Keys: walk with W A S D, **E** does what is written by it, **T** lets time pass 
 | File | What is in it |
 | --- | --- |
 | `dragon-core.js` | the rules, with no page in them: belief, who agrees to what, the egg's warmth, his route, the verdict, the causes and leads of the Reckoning |
-| `core-test.mjs` | `node packages/dragon-midnight/core-test.mjs` |
+| `dragon-mind.js` | what a typed sentence asks for and what comes of it: `read()` (code, no model), `respond()` (the job, or the true reason and the way round it), `sortPrompt()`/`parseSort()` (a model sorts only what code could not place), what each remembers of the evening before |
+| `core-test.mjs`, `words-test.mjs` | `node packages/dragon-midnight/core-test.mjs`; the reader against 1,330 ways of asking (`tools/qa/dragon-words.json`) |
 | `dragon-talk.js` | what can be said to whom and what it does; the book; the notebook's facts |
 | `dragon.js` | the clock, the timetable, jobs, menus, midnight, going round |
 | `dragon-marigold.js` | his walk (his own path and turning, not the engine's routes) and what he does with his head |
@@ -34,9 +35,16 @@ Keys: walk with W A S D, **E** does what is written by it, **T** lets time pass 
 | `art/` | the book's cover, the last picture and the egg's scales (FLUX.2 pro through fal.ai) |
 | `make-scenario.py`, `people.json` | the map and the people; run the script after changing either |
 
-Code decides belief, jobs, clues, memory and endings. With a model loaded, words typed to a person are matched to the
-same choices, and the model says the decided answer its own way; words that match nothing are answered freely from
-what that person knows. With no model the written lines are used, and the game can be won the same way.
+Code decides belief, jobs, clues, memory and endings, and the same road is taken at every level of AI. A typed sentence goes
+to whoever it names, else to whoever was spoken to last, else to the nearest. `read()` looks for a request, a subject and a
+person; `respond()` gives the job or says why not. What it cannot place goes to the menu's subjects, then to the model (which only
+names a kind of request: what comes of it is still decided in code), then to small talk. Small talk that gives advice about the egg or
+the fire, or is out of character, is replaced by a written line. With no model the game can be won the same way.
+
+**The right request never falls through to small talk.** A no is the true reason and the way round it, worded differently the second
+time; a yes nobody can act on yet is kept (`L.pledge`) until a plan begins. Hodge can begin the hatching alone, once he has touched the
+egg or somebody has been kind about his hands. At supper any line with a plan in it counts as standing up, from the doorway too. The
+same sentence twice gets "I've said." **Every typed line shows something**: an answer, or where the person is who cannot hear you.
 
 **A sentence is never cut.** While a draft stands in the chat box, or a key came in the last second or so, the clock stands, no scene
 changes, and no key picks a choice (`writing()`, `quiet()` in `dragon.js`; `sentence()` in `app/menus.js`). Every new cut or card must
@@ -53,4 +61,5 @@ For tests: `window.tablefolkDragon` (`L` this evening, `K` what is kept, `startA
 `tools/qa/work/<run>/`.
 `tools/qa/dragon-play.mjs whole` is one game from Begin to a win at eye level with typed lines. `tools/qa/dragon-scenes.mjs` sets up
 short scenes (supper, name, eye, promise, foretell, gap, burning, hearth, forge, night) and photographs them.
+`tools/qa/dragon-heard.mjs --file=<json>` types a file of wordings in the browser, each from the same evening, and judges by what the game then holds.
 `tools/qa/dragon-words.mjs` types recruiting lines in a player's own words and counts who joined.
