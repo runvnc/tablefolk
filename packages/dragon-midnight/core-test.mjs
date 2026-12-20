@@ -78,4 +78,9 @@ for (const x of Object.values(C.HIDES)) assert(x.where);
   for (const s of ['wasd', 'wwdd', 'e', 't', 'j', 'we', 'de', 'sdwe'.slice(1), 'r', 'h']) assert.equal(type(s), null, s + ' is no sentence'); assert.equal(type('wde', 110, { talking: true }), null); assert.equal(type('h', 110, { talking: true }), 'h');
   const r = createRun(); r.down('w', 0); r.up('w', 900); assert.equal(r.down('h', 1000), null, 'a step, then a letter'); assert.equal(r.down('i', 1100), 'h'); }
 
+// the app's own rule for every other world
+{ const { createRun } = await import('../../app/sentence-keys.js'), type = (s, ms) => { const r = createRun({ shy: true }); let t = 0; for (let i = 0; i < s.length; i++) { const g = r.down(s[i], t); r.up(s[i], t + 60); if (g != null) return g + s.slice(i); t += ms; } return null; };
+  for (const s of ['Right you lazy lizards, who are you and what can you do for me?', 'dig out the gold', 'I am here', 'a goose', 'make a bed', 'hello', 'wake up', 'stop it', 'who are you', 'we need gold']) for (const ms of [40, 110, 260]) assert.equal(type(s, ms), s, 'app: ' + s);
+  for (const s of ['m', 'mw', 'cd', 'ew', 'wasd', 'wwaad', 'v', ' ', 'e', 'we']) assert.equal(type(s, 150), null, 'app: ' + s + ' is play'); }
+
 console.log('core: all assertions passed');

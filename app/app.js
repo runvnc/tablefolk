@@ -142,15 +142,35 @@ function showGfxRecoveryBanner(reason){
   document.body.appendChild(bar);
 }
 let _tfFallbackReloading = false;
+// The world is gone from the screen until the page has opened again: say so, hold the game still (tablefolkGraphicsLost, and
+// the event for whatever keeps its own time), and reload as soon as the card gives out a device that lives.
+async function openAgain(){
+  window.tablefolkGraphicsLost=true; try{ window.dispatchEvent(new CustomEvent('tablefolk-graphics-lost')); }catch{}
+  const c=document.createElement('div'); c.id='tfGfxAgain'; c.setAttribute('role','status');
+  c.style.cssText='position:fixed;inset:0;z-index:99998;display:grid;place-items:center;background:rgba(15,12,10,.94);color:#ede6d9;font:17px/1.5 system-ui,sans-serif;text-align:center;padding:24px';
+  c.innerHTML='<div><b>The browser\'s graphics stopped for a moment.</b><br>The world opens again by itself, where it was last saved.</div>'; document.body.appendChild(c);
+  try{ state.engine?.stopRenderLoop(); }catch{}   // the games keep their time by the frames
+  const nap=ms=>new Promise(r=>setTimeout(r,ms)), t0=performance.now(); let calm=0;
+  while(calm<2 && performance.now()-t0<9000){
+    await nap(600);
+    const d=await Promise.race([(async()=>{ const a=await navigator.gpu.requestAdapter(); return a?await a.requestDevice():null; })().catch(()=>null), nap(2500)]);
+    const ok=!!d && await Promise.race([d.lost.then(()=>false), d.queue.onSubmittedWorkDone().then(()=>nap(300)).then(()=>true,()=>false)]);
+    try{ d?.destroy(); }catch{} calm=ok?calm+1:0;
+  }
+  location.reload();
+}
 function triggerRetroFallback(why){
   if(_tfFallbackReloading) return;
   let already=false; try{ already=sessionStorage.getItem('tablefolk_oom_reloaded')==='1'; }catch{}
   // The browser's graphics process can crash with plenty of memory free (seen 13 minutes into a game, 2 of 12 GB used):
-  // after a minute of good running, the first loss opens WebGPU again; a second one means Retro 3D.
-  let retried=true; try{ retried=sessionStorage.getItem('tablefolk_webgpu_retried')==='1'; }catch{}
-  if(!already && !retried && performance.now()>60000 && /lost|destroyed|unknown/i.test(String(why)) && !/memory/i.test(String(why))){
-    try{ sessionStorage.setItem('tablefolk_webgpu_retried','1'); _tfFallbackReloading=true; }catch{}
-    if(_tfFallbackReloading){ console.warn('[WebGPU] lost after', Math.round(performance.now()/1000), 's: opening it again:', why); location.reload(); return; }
+  // after a minute of good running the world opens in WebGPU again. A page opened again at once can lose the new device
+  // too, seconds later, in the same crash (tools/qa/gpu-loss.mjs, the third crash of one Chrome): so first wait until the
+  // card answers, and one more loss is forgiven. Five minutes of good running and the count starts over.
+  const ran=performance.now(); let tries=9; try{ tries=+sessionStorage.getItem('tablefolk_webgpu_retried')||0; }catch{}
+  if(ran>300000) tries=Math.min(tries,0);
+  if(!already && tries<2 && (tries || ran>60000) && /lost|destroyed|unknown/i.test(String(why)) && !/memory/i.test(String(why))){
+    try{ sessionStorage.setItem('tablefolk_webgpu_retried',String(tries+1)); _tfFallbackReloading=true; }catch{}
+    if(_tfFallbackReloading){ console.warn('[WebGPU] lost after', Math.round(ran/1000), 's: opening it again:', why); openAgain(); return; }
   }
   window._tfWebGPUFailedReason=why;
   recordGfxChoice('WebGPU OOM/lost', why, why);

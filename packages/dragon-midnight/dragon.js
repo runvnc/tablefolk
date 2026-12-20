@@ -646,6 +646,7 @@ export default function (api) {
   }
   const onUp = e => { const k = (e.key || '').toLowerCase(), now = performance.now(); if (k.length === 1) hand.up(k, now); if (k === 't' && holding) { holdT(false); if (hand.alone(now)) setTimeout(() => { if (started && !writing() && !ui.covered && now - toldT > 6000) { toldT = now; ui.toast('Hold T down to let time pass.'); } }, 450); } };
   let toldT = -1e9; const onDown = e => { const k = (e.key || '').toLowerCase(); if (!e.repeat) downAt[k] = performance.now(); };
+  W.tablefolkOwnLetters = true;   // (app/sentence-keys.js leaves the letters to onKey)
   W.addEventListener('keydown', onDown, true); W.addEventListener('keydown', onKey, true); W.addEventListener('keyup', onUp, true);
   function act() { const a = actions()[0]; if (a) { if (warp > 1) toggleWait(false); a.run(); nearby(); } else ui.toast('Nothing to do here. Walk up to a person or a thing and press E. (Hold T: time passes.)'); }
   ui.onPrompt = act;
@@ -923,5 +924,5 @@ export default function (api) {
   });
   document.body.classList.add('dm-game'); api.every(200, tick);
   W.tablefolkDragon = { get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = { ...C.newKeep(), ...keep }; save(); ui.white(false); resetWorld(); begin(); }, get ended() { return ended; } };
-  return { dispose() { run++; started = false; later(null); holdT(false); W.removeEventListener('keydown', onDown, true); W.removeEventListener('keyup', onUp, true); W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
+  return { dispose() { run++; started = false; W.tablefolkOwnLetters = false; later(null); holdT(false); W.removeEventListener('keydown', onDown, true); W.removeEventListener('keyup', onUp, true); W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
 }
