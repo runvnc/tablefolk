@@ -6837,7 +6837,7 @@ function updateBubbles(dt){
     // (a speaker in view or just out of it: the whole bubble stays on the page, or is off it altogether)
     const hw=b.div.offsetWidth/2+6, vw=window.innerWidth; let bx=p.x>=-hw&&p.x<=vw+hw&&vw>hw*2 ? clamp(p.x,hw,vw-hw) : p.x;
     const bh=b.div.offsetHeight, y0=p.y-42-up, min=(low.get(b.node)??topPad)+bh, by=p.y>=0&&p.y<=window.innerHeight&&y0<min ? (low.set(b.node,min+6),min) : y0;
-    for(const r of window.tablefolkBubbleAvoid?.()||[]) if(p.x>=-hw && bx-hw<r.right+4 && bx+hw>r.left-4 && by-bh<r.bottom+4 && by>r.top-4 && r.right+hw*2+8<vw) bx=r.right+hw+4;   // (a game's own panel: what is said goes beside it, not under it)
+    for(const r of window.tablefolkBubbleAvoid?.()||[]) if(p.x>=-hw && bx-hw<r.right+4 && bx+hw>r.left-4 && by-bh<r.bottom+4 && by>r.top-4) { if(r.right+hw*2+8<vw) bx=r.right+hw+4; else if(r.left-hw*2-8>0) bx=r.left-hw-4; }   // (a game's own panel: what is said goes beside it, not under it)
     b.div.style.left=bx+'px'; b.div.style.top=by+'px';
     stack.set(b.node,up+b.div.offsetHeight+6);
   }
