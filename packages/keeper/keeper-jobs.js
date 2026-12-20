@@ -148,7 +148,7 @@ export function createJobs(ctx) {
   // answer was a bubble somewhere by the portal, 2026-12-20)
   function bye(a, text = '') {
     if (!card) return; a.bye = true; letGo(); if (!card.classList.contains('bye')) { const i = card.querySelector('input'); if (document.activeElement === i) { i.blur(); const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); }; addEventListener('keydown', eat, true); setTimeout(() => removeEventListener('keydown', eat, true), 1500); } card.classList.add('bye'); }
-    card.querySelector('.kSays').textContent = text || '…'; clearTimeout(byeT); byeT = setTimeout(() => { if (card?.classList.contains('bye')) hideCard(); }, text ? 3500 + text.length * 55 : 14000);
+    card.querySelector('.kSays').textContent = text || '…'; clearTimeout(byeT); byeT = setTimeout(() => { if (card?.classList.contains('bye')) hideCard(); }, text ? 5000 + text.length * 60 : 14000);
   }
   function showCard() {
     if (!app || app.over) return; const a = app, K0 = KINDS[a.kind];

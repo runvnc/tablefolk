@@ -7267,7 +7267,9 @@ async function main(){ window.TABLEFOLK_STATE=state; window.TABLEFOLK_WORLD=WORL
   // (14 a frame in the market village); uniforms took the village's CPU frame
   // from 9.4 to 6.3 ms (p95 20 -> 9 ms), 2026-11-08. Our rigs have 23-24
   // bones; WebGPU's uniform room (16384 vectors) holds thousands.
-  scene.onNewSkeletonAddedObservable.add(sk=>{ if(engine.isWebGPU) sk.useTextureToStoreBoneMatrices=false; });
+  // Set as the skeleton is made: onNewSkeletonAddedObservable comes a moment later, and a body drawn before it kept a shader that
+  // reads a texture nobody fills any more: a pool of light and a speech bubble with nobody in them (2026-12-20).
+  if(engine.isWebGPU){ const add=scene.addSkeleton; scene.addSkeleton=function(sk){ sk.useTextureToStoreBoneMatrices=false; return add.call(this,sk); }; }
   scene.clearColor=new BABYLON.Color4(.030,.058,.088,1);
   scene.fogMode=BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity=.0075; scene.fogColor=new BABYLON.Color3(.045,.105,.145); const hk=await HavokPhysics(); scene.enablePhysics(new BABYLON.Vector3(0,-9.81,0),new BABYLON.HavokPlugin(true,hk));
   // fast-forward (worldSpeed): the frame's time times the speed, taken in fixed ~1/60 s steps (no bigger steps, no tunnelling)
