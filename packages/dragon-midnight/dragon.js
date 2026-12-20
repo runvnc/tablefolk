@@ -397,7 +397,9 @@ export default function (api) {
   const strip = s => s.replace(/\s*\(Worked before\.\)$/, '');
   let current = null;
   // Supper: you stand up, and say it to everyone at once
-  const tableYes = (l, plan) => { const k = K.saidYes ||= {}, n = k[l.id + '_' + plan] = (k[l.id + '_' + plan] || 0) + 1; return n > 1 && M.AGAIN[plan]?.[l.id] ? M.AGAIN[plan][l.id][(n - 2) % M.AGAIN[plan][l.id].length] : l.line; };
+  const tableYes = (l, plan) => {
+    if (L.crew[l.id] && L.plan === plan && M.ONIT[l.id]) return M.ONIT[l.id];   // they began hours ago: not a decision, a report
+    const n = M.evenings(K, l.id, plan); return n > 1 && M.AGAIN[plan]?.[l.id] ? M.AGAIN[plan][l.id][(n - 2) % M.AGAIN[plan][l.id].length] : l.line; };
   const planItems = (all = false) => [['hatch', all || C.knowsHatch(K), 'We hatch the egg, in Hodge\'s forge.', ['hatch', 'forge', 'furnace', 'smithy', 'white hot', 'wake it', 'wake the baby']], ['keep', all || !!K.facts.egg && !K.facts.forge, 'We keep the egg warm by this fire, and give it to him.', ['keep it warm', 'by the fire', 'by this fire', 'this fire', 'give it back', 'give it to him', 'give him', 'egg back', 'hand it over', 'return it', 'wants his egg', 'let him have']], ['fight', true, 'We fight him. Auntie on the green, and a bolt.', ['fight', 'kill', 'shoot', 'auntie', 'weapon', 'bolt', 'attack', 'siege']], ['water', true, 'We soak every house, so nothing burns.', ['water', 'soak', 'bucket', 'buckets', 'wet', 'drench', 'roofs']]]
     .filter(x => x[1]).map(([id, , label, keywords]) => ({ id, label: label + (K.lastPlan === id ? '  (As last night.)' : ''), keywords: [...keywords, ...(K.lastPlan === id ? ['same as last', 'as last night', 'like last night'] : [])] }));
   function openSupper(line) {
