@@ -70,9 +70,12 @@ const TERMS = { planks: /\bplanks?\b|\bboards?\b/, umbrellas: /\bumbrellas?\b|\b
 const OTHER = /\b(?:ropes?|ladders?|nets?|cannons?|catapults?|dogs?|hounds?|horses?|dragons?|shovels?|spades?|picklocks?|crowbars?|lanterns?|earplugs?|goggles|wellingtons|gal+oshes|raincoats?|mackintosh\w*|towels?|helmets?|shields?|decoys?|spy|spies|tunnel(?:l?ed|s)?|explosives?|gunpowder|potions?|spells?|maps?|army|reinforcements|policem[ae]n)\b/;
 // (on arrival nothing has been done yet: "I have laid planks over the first two traps" is a claim too)
 const EARLY = /\b(?:i|we|they|have|has|'ve|already)\s+(?:\w+\s+)?(?:laid|covered|planked|bridged|crossed|freed|rescued|released|emptied|robbed|disarmed|fed)\b/;
+// (a line for a thing that happens must not say that it did not: "Somebody might have refused it. Nobody did")
+const AGAINST = { lunch: /\brefus\w+|\bdeclin\w+|\bwould not (?:eat|touch)/, lunch_no: /\bnobody did\b|\bmight have\b|\b(?:ate|eats|eating|sat|sits)\b(?![^.!?]{0,20}\bnot\b)/, coaching: /\bfooled us\b|\bwe were fooled\b/, planks: /\b(?:not|never|no)\b[^.!?]{0,20}\b(?:needed|wanted|used)\b|\bwas wanted\b/, umbrellas: /\b(?:not|never|no|nothing)\b[^.!?]{0,20}\b(?:needed|wanted|used|came up|buckets?)\b/, nurse: /\bnobody (?:was|is)\b|\bnot needed\b/, idle: /\bworked\b/ };
 export function honest(text, plan, event = '') {
   const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), not = w => new RegExp(`\\b(?:no|not|never|without|forg\\w+|left|nor|any)\\b[^.!?]{0,24}$`).test(t.slice(0, t.search(w)));
   for (const [k, re] of Object.entries(TERMS)) if (re.test(t) && !plan.brings.some(b => b.item === k) && !not(re)) return k;
+  if (AGAINST[event]?.test(t)) return 'the opposite of what it is for';
   if (event === 'arrive' && EARLY.test(t) && !not(EARLY)) return 'a deed not done yet';
   if (OTHER.test(t) && !not(OTHER)) return t.match(OTHER)[0];
   const back = /\b(?:portal|back ?door|back way|round the back)\b/, front = /\bfront (?:gate|door)\b|\bby the gate\b/, me = /\b(?:i|we|us|our|me)\b/;
@@ -186,7 +189,7 @@ Answer with one JSON object and nothing else:
 {"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
  "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. Make them want to answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
-Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. The lines are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
+Each line is one or two short sentences, at most 25 words, said aloud in your own dry voice, about this dungeon and these notes. Write only the lines for things you bring, and for "idle", "tricked" and "beaten"; each as if that had just happened. They are written before the visit: say nothing in them of how it went, beyond what the line is for. Name no thing, way in or helper that is not in this plan.${again ? `\n\nYour last answer could not be carried out: ${again}. Answer again, with the whole plan.` : ''}` },
   { role: 'user', content: `Plan visit ${round}${party ? `. You will be leading ${party}` : ''}.` }];
 }
 export const reword = (line, event, plan) => [{ role: 'system', content: `You are ${HESTER.name}, ${HESTER.who} A comic dark fantasy for all ages.` }, { role: 'user', content: `Say this in your own words, aloud, in one or two short sentences. Write only the words she speaks: no actions, no brackets. Keep every fact, add none.\n"${line}"` }];
