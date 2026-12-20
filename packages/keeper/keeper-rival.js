@@ -1,3 +1,4 @@
+// Switched off for now: window.tablefolkRivalOn = true or ?rival=1 turns her on, for work on her.
 // keeper-rival.js: Hester Crabbe in the game (design/apprentice-rival.md; her head is rival-core.js). She leads every visit of the term.
 // Code keeps the record of what she saw and was told; between visits a plan is made in the background (by the model where
 // tablefolkAgency.acting() is 'strong', else by code, with the model only wording her lines), checked, and carried out here:
@@ -14,13 +15,14 @@ export function createRival(G) {
   const clear = () => { seq++; S = fresh(); live = null; plan0 = false; retryAt = 0; tries = 0; queue = []; busy = false; card?.remove(); card = null; gone(); };
   const gone = () => { for (const m of meshes) try { m.dispose(); } catch {} meshes = []; };
   const pick = a => a[Math.floor(Math.random() * a.length)], cut = (k, v) => { S.log.push({ k, v }); while (S.log.length > 60) S.log.shift(); };
+  const enabled = () => W.tablefolkRivalOn === true || /[?&]rival=1\b/.test(location.search);
   const her = () => api.state.characters.find(g => g.id === HESTER.id && !g.defeated && g._threat);
   const staffNow = () => { const m = new Map(); for (const r of S.history) for (const s of r.staff) if (R.get(s.id)) m.set(s.id, s); return [...m.values()]; };
   const world = () => ({ staff: staffNow(), portal: !!portalOpen() }), strong = () => acting() === 'strong' && brainUsable();
 
   // ---------------------------------------------------------------- the visit: what the plan changes in it
   function lead(spec, visit) {
-    if (S.caught) return spec; seq++; try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} busy = false;
+    if (S.caught || !enabled()) return spec; seq++; try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} busy = false;
     const names = (W.tablefolkThreats?.KINDS?.heroes?.names || []).filter(n => !api.state.characters.some(c => c.id === n)), off = (visit * 3) % Math.max(1, names.length);
     spec.names = [HESTER.id, ...names.slice(off), ...names.slice(0, off)]; spec.who = ['adventurer', ...[].concat(spec.who).slice(1)];
     const total = spec.count + (spec.round ? 1 : 0); S.led++;
@@ -157,13 +159,13 @@ export function createRival(G) {
   const makeWay = () => { try { if (busy && W.tablefolkModelCalls?.calls?.().some(c => c.prio >= 2 && c.startedAt == null && c.endedAt == null)) { typedAt = performance.now(); W.tablefolkModelCalls.cancel('rival'); } } catch {} };
   function slow() {
     makeWay();
-    if (S.caught || live || !S.history.length || heroes().length || G.phase() === 'exam') return; const left = visitIn(), now = performance.now();
+    if (S.caught || !enabled() || live || !S.history.length || heroes().length || G.phase() === 'exam') return; const left = visitIn(), now = performance.now();
     if (!S.plan && !busy && now > retryAt && (quiet() || left < 20)) { if (left < 12 || tries >= 4 && strong()) { S.plan = complete(codePlan(facts(S.history), world()), facts(S.history), world()); S.stats.late++; cut('plan', 'late: the code\'s choice'); S.letter ||= { text: S.plan.letter, lie: S.plan.lie, read: false, reply: '', at: now }; } else think(); }
     if (S.letter?.text && !S.letter.told && !S.letter.shown) { S.letter.told = true; toast('✉ There is a letter from Hester Crabbe.', 'info'); api.sound('keeper_pin'); }
     if (S.plan && !S.revise && (S.gossip === 0 && left < 72 || S.gossip === 1 && left < 42)) { const all = gossip(S.plan), g = S.gossip === 0 ? all[Math.floor(Math.random() * (all.length - 1))] : all.at(-1), k = kobolds().find(o => !o.defeated); S.gossip++; if (k && g) { tell(k, g.text); cut('gossip', g.text); } }
   }
   // ---- the letter, and the answer to it
-  const mail = () => S.letter?.text && !live && !S.caught ? { unread: !S.letter.read, answered: !!S.letter.reply } : null;
+  const mail = () => enabled() && S.letter?.text && !live && !S.caught ? { unread: !S.letter.read, answered: !!S.letter.reply } : null;
   const closeCard = () => { card?.remove(); card = null; };
   function open() {
     if (!S.letter) return; if (card) return closeCard(); S.letter.read = true;
@@ -182,7 +184,7 @@ export function createRival(G) {
     seq++; try { W.tablefolkModelCalls?.cancel?.('rival'); } catch {} busy = false; S.plan = null; S.letter.shown = true; retryAt = performance.now() + 1500; typedAt = -1e9; tries = 0; save();
   }
   clear();
-  return { lead, over, tick, slow, trap, soak, right, goal, halted, fell, heard, mail, open, out: () => S.caught, clear, reply, state: () => S, live: () => live, think, facts: () => facts(S.history),
+  return { lead, over, tick, slow, trap, soak, right, goal, halted, fell, heard, mail, open, out: () => S.caught || !enabled(), clear, reply, state: () => S, live: () => live, think, facts: () => facts(S.history),
     where: () => S.led >= 1 && !S.caught ? 'nobody has seen which way' : '',
     data: () => ({ ...S, log: S.log.slice(-20) }), load: x => { clear(); if (x) S = { ...fresh(), ...x, stats: { ...fresh().stats, ...x.stats } }; if (S.plan) plan0 = true; retryAt = performance.now() + 6000; },
     dispose() { document.removeEventListener('input', typing, true); clear(); } };

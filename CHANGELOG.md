@@ -6,7 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
-- Apprentice of Malice: **the rival who learns** (`packages/keeper/keeper-rival.js`, `rival-core.js`, `design/apprentice-rival.md`). Hester Crabbe, a prefect
+- Apprentice of Malice: **the rival who learns**, switched off until she is tested (`?rival=1`; `packages/keeper/keeper-rival.js`, `rival-core.js`, `design/apprentice-rival.md`). Hester Crabbe, a prefect
   with a notebook, leads every visit of the term, gets away when she is beaten, and comes back with a plan made from what she saw: umbrellas for
   your buckets, planks for your traps, the back door that nobody guarded. A letter comes before her (it may lie), kobolds gossip (they do not), and you can
   write back. What you let her see, or tell her, need not be true; she finds out in front of everybody. With a brain that acts

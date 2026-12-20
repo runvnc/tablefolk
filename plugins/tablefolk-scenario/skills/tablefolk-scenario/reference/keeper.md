@@ -335,7 +335,8 @@ raid is on.
   something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it
   lasts. Two buttons at the top: the right one takes 22% of their health and leaves them dazed, the wrong one, or none for 16 s, gives
   25% back; a bucket just ends it. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
-- **The rival who learns** (`keeper-rival.js`, `rival-core.js`; `design/apprentice-rival.md`): Hester Crabbe leads every visit of the term. Beaten,
+- **The rival who learns** (`keeper-rival.js`, `rival-core.js`; `design/apprentice-rival.md`): **switched off for now**
+  (`window.tablefolkRivalOn = true` or `?rival=1`, for work on it). Hester Crabbe leads every visit of the term. Beaten,
   she slips away, until her third return: then she can be caught.
   - Code keeps the record of what she saw and was told: the way in, traps trodden on, buckets, nonsense ended well, who fell or was caught, the
     staff she met and how they looked, who stood by the portal, the gold in sight, words said or written to her.
