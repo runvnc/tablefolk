@@ -1325,12 +1325,14 @@ export default function (api) {
     wavering: ['If I did know something, and I am not saying that I do... who else would hear of it?', 'It is very damp on this shelf, and you are being very reasonable. It is hardly fair.'],
   };
   const REFUSAL = /\b(i can'?t (help|assist|do|continue|write|role)|i cannot (help|assist|continue|do)|i won'?t (help|continue)|as an ai|language model|i'?m (sorry|not able),? but|not comfortable)\b/i;
+  const AGAIN = ['You have asked me that. I have answered it. One of us is not taking notes.', 'Again? I gave you my answer, and it was a good one.', 'I am not a parrot. Ask me something new.'];
   async function captiveLine(g, e, r, words) {
     const s = e.s, mood = s.hero ? r.mood : 'own', shelf = e.device === 'shelf', desk = roomsOf('torture').length > 0;
     const need = desk ? 'the detention room is over there, you know: that crane of yours could drop me in it' : 'you have not even got a detention room to question me in';
     const first = shelf && !e.told; if (shelf) e.told = true;
     let fallback = first ? pick([`From a shelf? Between an umbrella and one glove? I am ${title(g)} of St Merrimoor's, and ${need}. Standards, villain!`, `Ha! You will get nothing out of ${title(g)} on a shelf. And ${need}!`]) : pick(shelf && LINES_SHELF[mood] || LINES_T[mood] || LINES_T.defiant);
     if (r.broke && e.secret) fallback = `All right! All right! ${e.secret.fact.replace(/^\w/, c => c.toUpperCase())}. Now please, no more ${shelf ? 'of that voice' : e.device === 'bard' ? 'lute' : e.device === 'wheel' ? 'spinning' : 'feathers'}.`;
+    const fresh = () => pick([...(shelf && LINES_SHELF[mood] || LINES_T[mood] || LINES_T.defiant), ...AGAIN].filter(l => !repeats(l, e.lines))) || pick(AGAIN); if (!first && !r.broke && !r.converted && repeats(fallback, e.lines)) fallback = fresh();
     if (!brainUsable()) return { text: fallback, by: 'code' };
     const who = s.hero ? `${title(g)}, a ${s.kind === 'adventurer' ? 'young adventurer' : s.kind} from St Merrimoor's School for Heroes, captured by an apprentice villain` : `${g.id}, a ${KINDS[R.get(g.id)?.kind]?.label || 'creature'} who works for an apprentice villain and has been put in detention as a punishment`;
     const sys = `You are ${who}. ${shelf ? `You are sitting on a damp shelf of the Academy of Malice's lost property office, between an umbrella and one glove, labelled and waiting to be collected. ${desk ? 'The villain has a detention room with a Tickle Desk, and has not put you in it yet.' : 'The villain has no detention room to question prisoners in, which you find unprofessional.'}` : `You are in the detention room of the Academy of Malice, on ${DEVICES[e.device].label}: you ${DEVICES[e.device].line.replace(/^is |^must /, '')}.`} This is a comic dark fantasy rated PG-13, a boarding school for villains: the devices are absurd (tickling, spinning, bad lute music), nobody bleeds, nothing is graphic or cruel. Stay in character and keep it funny.` +
@@ -1340,7 +1342,12 @@ export default function (api) {
     try {
       const call = W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 90, temperature: .9, agentId: g.id, thinking: false, priority: words ? 2 : 1 });
       const out = await Promise.race([call, new Promise(res => setTimeout(() => res(null), 15000))]);
-      let t = String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, '').replace(/\([^)]*\)/g, '').replace(/^\s*[\w ]{1,30}:\s*/, '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim();
+      const read = out => String(out?.choices?.[0]?.message?.content || '').replace(/\*[^*]*\*/g, '').replace(/\([^)]*\)/g, '').replace(/^\s*[\w ]{1,30}:\s*/, '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim(); let t = read(out);
+      // (asked the same again, the small brain gave the same answer word for word, 2026-12-19: once more, then a line of the code's)
+      if (t && !r.broke && !r.converted && repeats(t, e.lines)) {
+        const more = await Promise.race([W.tablefolkLLM.chat.completions.create({ messages: [{ role: 'system', content: sys }, { role: 'user', content: user }, { role: 'assistant', content: t }, { role: 'user', content: 'You have said exactly that already. Answer again in quite other words, and say that you have been asked this before.' }], max_tokens: 90, temperature: 1, agentId: g.id, thinking: false, priority: words ? 2 : 1 }), new Promise(res => setTimeout(() => res(null), 8000))]);
+        t = read(more); if (!t || repeats(t, e.lines)) return { text: fresh(), by: 'code', why: 'repeated' };
+      }
       if (!t) return { text: fallback, by: 'code', why: 'empty' };
       if (REFUSAL.test(t)) { tally.refusals++; return { text: fallback, by: 'code', why: 'refused' }; }
       if (TOO_DARK.test(t)) { tally.tooDark++; return { text: fallback, by: 'code', why: 'too dark' }; }
@@ -1361,7 +1368,7 @@ export default function (api) {
       if (r.broke) { e.secret = pickSecret(); secretsUsed.add(e.secret.id); try { e.secret.apply(); } catch (err) { console.warn('[keeper] secret', err); } tally.secrets++; note('secret', { id: g.id, talked: !!words || performance.now() - (talkTo.get(g.id) ?? -1e9) < 45000, by: DEVICES[e.device]?.label || '' }); }
     }
     clip(g, 'hit'); badge(g, r.mood); if (e.device !== 'shelf') api.sound(e.device === 'bard' ? 'keeper_lute' : 'keeper_rack', g);
-    const line = await captiveLine(g, e, r, words);
+    const line = await captiveLine(g, e, r, words); (e.lines ||= []).push(line.text); if (e.lines.length > 8) e.lines.shift();
     try { api.say(g, line.text, true); } catch {}
     const rec = { what: r.converted ? 'converted' : r.broke ? 'confessed' : 'tortured', id: g.id, tactic: r.tactic, mood: r.mood, resist: e.s.resist, words, line: line.text, by: line.by, why: line.why || '', secret: r.broke ? e.secret?.fact : null };
     if (words) (e.talk ||= []).push({ q: String(words).slice(0, 120), a: line.text.slice(0, 140) });

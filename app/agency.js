@@ -62,6 +62,8 @@
  *
  *   tablefolkAgency.acting() -> 'none' | 'small' | 'middle' | 'strong': does the brain do what it says
  *     (measured with the check, acting-core.js), for a game that has a version for each
+ *   tablefolkAgency.planning() -> null (not measured) | { passed, of, kinds, plans, faults, ms }: can it plan out of notes
+ *     (acting-core.js PLANS): asked one question at a time, in quiet moments, of a brain that acts 'strong'. No game uses it yet
  *   window.tablefolkAgency = { level(g), why(g), setting(), setSetting(v), probe: { run, result, running }, stats(), ... }
  * Events: tablefolk-activity { agentId, phase: start|end, key, kind, label, by: model|plan|code|safety|fallback, routine, outcome, reason, why, minutes }
  *         tablefolk-plan { agentId, items, why, revised, reason }
@@ -355,6 +357,26 @@
     if (qs.get('probe') !== '1' && probe.result()) return;
     probe.run({ force: qs.get('probe') === '1' }).catch(e => console.warn('[agency] probe', e));
   }, 3000);
+
+  // ---- can it plan? (acting-core.js PLANS) After the check and in the background: one question at a time, only while nobody
+  // else wants the brain and the player is not typing; an answer that was called off is asked again later. ?plans=0: never
+  const PLANS_V = 1, plansKey = () => probeKey().replace('tablefolkProbe:v' + PROBE_V, 'tablefolkPlans:v' + PLANS_V); let planBusy = false, typed = 0;
+  document.addEventListener('input', () => { typed = performance.now(); if (planBusy) { try { window.tablefolkModelCalls?.cancel?.('plans'); } catch {} } }, true);
+  const plansSoFar = () => { try { return JSON.parse(localStorage.getItem(plansKey()) || 'null') || { faults: {}, ms: [], tries: 0 }; } catch { return { faults: {}, ms: [], tries: 0 }; } };
+  async function planStep(force = false) {
+    const P = window.TablefolkActing, at = plansKey(), r = plansSoFar(), q = P?.PLANS.find(q => r.faults[q.id] == null); if (!q || planBusy) return false;
+    if (!force && (probe.running || acting() !== 'strong' || r.tries > P.PLANS.length * 3 || performance.now() - typed < 15000 || (window.tablefolkModelCalls?.calls?.() || []).some(c => c.endedAt == null))) return false;
+    planBusy = true; r.tries++;
+    try {
+      const t = performance.now(), o = await window.tablefolkLLM.chat.completions.create({ messages: q.messages, max_tokens: 400, temperature: 0, thinking: false, agentId: 'probe', kind: 'plans', priority: 0 });
+      const text = clean(o?.choices?.[0]?.message?.content); if (plansKey() === at && text) { r.faults[q.id] = q.fault(text); r.ms.push(Math.round(performance.now() - t)); }
+    } catch {} finally { planBusy = false; }
+    if (plansKey() === at) try { localStorage.setItem(at, JSON.stringify(r)); } catch {}
+    if (P.PLANS.every(q => r.faults[q.id] != null)) { const x = P.planResult(r.faults); window.tablefolkDiag?.note('brain', `planning from notes: ${x.passed}/${x.of} (a closed menu ${x.kinds.menu}/3, told against seen ${x.kinds.seen}/3)`); }
+    return true;
+  }
+  const planning = () => { const P = window.TablefolkActing, r = plansSoFar(); return !P || P.PLANS.some(q => r.faults[q.id] == null) ? null : { ...P.planResult(r.faults), faults: r.faults, ms: [...r.ms].sort((a, b) => a - b)[r.ms.length >> 1] }; };
+  setInterval(() => { if (qs.get('plans') !== '0' && qs.get('probe') !== '0' && !qs.has('art') && window.tablefolk?.brainReady?.() && window.tablefolkLLM) planStep().catch(() => {}); }, 20000);
 
   // ---------------------------------------------------------------- what the model is told (above rails)
   const HOW = 'How this world works: the day has a clock. People work, eat, sleep at night and gather in the evening. Goods are made from materials (grain, flour, ore, firewood) that run out and grow back; stores and chests hold them; gold buys what you lack. Raiders come now and then. Everyone remembers what you do to them, and news travels.';
@@ -1015,5 +1037,5 @@
   // what a game may leave to this brain, by measurement: 'none' (no model), 'small' (also: not measured yet), 'middle',
   // 'strong' (acting-core.js level; brains.md, "Acting"). Never from the model's name, size or the card's memory.
   const acting = () => { const k = brainKey(); if (!k || /^none/.test(k) || qs.has('art') || window.tablefolkBrainInfo?.()?.engine === 'none') return 'none'; return probe.result()?.acting?.level || 'small'; };
-  window.tablefolkAgency = { acting, addOptions, removeOptions, level, why, resolve, setting, setSetting, describe, brainDefault, probe, levelFrom, diagRow, systemLines, promptLines, cardLines, commandsFor, options, tick, eventPick, threat, danger, stats, profile, domain, note, LEVELS, get turnSeconds() { return medianTurn(); } };
+  window.tablefolkAgency = { acting, planning, planStep, addOptions, removeOptions, level, why, resolve, setting, setSetting, describe, brainDefault, probe, levelFrom, diagRow, systemLines, promptLines, cardLines, commandsFor, options, tick, eventPick, threat, danger, stats, profile, domain, note, LEVELS, get turnSeconds() { return medianTurn(); } };
 })();
