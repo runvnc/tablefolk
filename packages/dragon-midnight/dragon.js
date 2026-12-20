@@ -561,7 +561,7 @@ export default function (api) {
     if (!hands2 && (L.plan === 'hatch' || L.forge.lit)) add('Take a sack of charcoal', P.coal, 2.2, () => { L.sack = true; api.sound('pickup'); }, .5);
     if (L.sheets) add('Take the washing off Auntie', a, 2.6, () => { L.sheets = false; ui.toast('A siege engine. It says AUNTIE on the side.'); learn('slate'); ui.slate(L, C); });   // (her name is painted on)
     if (L.phase === 'midnight' && L.haul >= 1 && L.bolts.straight + L.bolts.bent && !at('pike', a, 3)) add('Aim Auntie yourself', a, 2.4, () => { L.aimedByYou = true; const s = L.bolts.straight ? 'straight' : 'bent'; L.bolts[s]--; things.bolts(L.bolts); things.shoot(a, { x: 0, z: -12 }, false); ui.caption('The bolt goes backwards. The statue loses its head.', 4000); });
-    if (!L.tongs) add("Take Hodge's tongs", P.tongs, 2.6, () => { L.tongs = true; api.sound('pickup'); ui.toast('Smithy tongs. They would open most things.'); }, .2);
+    if (!L.tongs) add("Take Hodge's tongs", P.tongs, 2.6, () => { L.tongs = true; api.sound('pickup'); ui.toast('Smithy tongs. They would open most things.'); }, dist(p, P.tongs) < 1.9 && (L.whereKnown || K.facts.egg) && L.crate !== 'open' ? 3.6 : .2);   // (Hodge stands at his bench: wanted tongs come before a word with him)
     if (L.crate === 'player') { if (L.tongs) add('Prise open the crate', p, 9, () => openCrate(p), -1.2); }
     if (L.crate === 'hidden') { const h = C.HIDES[C.hideFor(L.n)]; add(L.tongs ? 'Prise open the crate' : 'Look at the crate', h, 1.9, () => { if (L.tongs) openCrate(h); else { learn('crateOdd'); L.whereKnown = true; ui.caption('CHEESE, it says. It is nailed shut. The straw sticking out is scorched, and the floor underneath it is warm. You would need tongs.', 6000); } }, .6); }
     if (L.egg.where === 'open') add(L.eggTouched ? `Pick up the egg (${C.warmth(L.egg.warm)})` : 'Put your hand on it', L.eggAt, 1.9, () => {
@@ -571,7 +571,7 @@ export default function (api) {
     if (L.egg.where === 'hearth') add(`Take the egg (${C.warmth(L.egg.warm)})`, P.hearth, 2.4, () => { L.egg.where = 'player'; things.sound.heart(); }, -.2);
     if (L.plate === 1 && !inGoose(p) && p.x < 7 && p.x > -8 && p.z < 14) add('Set out the cold supper here', p, 9, () => { L.plate = 2; L.supper = { x: p.x, z: p.z }; ui.toast('A goose on a plate, in the middle of a village, at night. Everyone thinks you are mad.'); }, -1.6);
     if (K.facts.egg && !K.facts.forge && L.pagesLeft) add('Look for eggs in the old book', P.shelf, 1.8, () => { const pg = T.BOOK.filter(b => b[0] === 'Of the Egg'); ui.pages(pg, 'The Worm of Cold Supper', 'So that is what it needs.').then(() => { for (const x of pg[0][2]) learn(x); }); }, .4);
-    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, -.1);
+    add(K.pages >= T.BOOK.length ? 'Read the book again' : 'Read the old book', P.shelf, 1.8, readBook, L.pagesLeft && K.pages < T.BOOK.length && dist(p, P.shelf) < 1.4 ? 3 : -.1);
     if (L.phase === 'evening') for (const id of FOLK) { const g = byId(id); if (g && !g._gone) add('Talk to ' + T.NAMES[id], posOf(g), 2.5, () => talkTo(id), id === aim ? 2 : .5); }
     return out.sort((x, y) => x.d - y.d);
   }
