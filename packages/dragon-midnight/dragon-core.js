@@ -242,6 +242,7 @@ export function next(K, L, { carry = false, talked = true } = {}) {
   if (L.phase !== 'evening') return is('');
   if (L.egg.where === 'farthing') return is('Stop Mr. Farthing', 'farthing');
   if (L.egg.where === 'midge' && m > 21 * 60 + 5) return L.waiting ? is('Midge has the egg. Wait with her (T), and he will come') : L.foundMidge ? is('Midge has the egg. Ask her for it, or wait with her', { x: 1, z: 12 }) : is('There is a lantern on the south road', { x: 1, z: 12 });
+  if (L.key.hodge && !L.plan && knowsHatch(K) && !L.hodgeShut) return is('Hodge will light his forge, if you ask him', 'hodge');
   if (m < SUPPER - 2 && !L.plan) {
     const e = EVENTS.find(e => !L.done[e.id] && e.at < SUPPER && K.preds[e.id]);
     const more = !K.secrets.pike && L.belief.pike < 2 && told && EVENTS.find(x => !L.done[x.id] && x.at < SUPPER && K.preds[x.id] && !L.told.pike?.[x.id]); if (more) return is(`One guess is luck. Tell Captain Pike what happens at ${fmt(more.at)}, too`, 'pike');

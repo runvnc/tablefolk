@@ -363,7 +363,8 @@ export default function (api) {
 
   // ---------------------------------------------------------------- talking: menus over the rules
   const count = k => { countOf[k] = (countOf[k] || 0) + 1; return countOf[k] - 1; };
-  const G = {
+  const coming = {}; const G = {
+    ask: (id, a) => M.ask(G, id, a),
     get L() { return L; }, get K() { return K; },
     enlist(id) { if (!L.plan) return; C.join(L, id, L.plan); note('join', id, L.plan); ui.slate(L, C); },
     plan(p, by) { const same = L.plan === p; if (!same) { C.setPlan(L, p); for (const k of Object.keys(loads)) delete loads[k]; } if (by) C.join(L, by, p); for (const id of FOLK) if (L.pledge?.[id] === p && !L.crew[id]) { C.join(L, id, p); delete L.pledge[id]; note('pledge kept', id, p); if (id !== by) setTimeout(() => { if (L.plan === p) ui.toast(`${T.NAMES[id]} said yes before, and comes.`); }, 2500); } L.slate = true; K.lastPlan = p; if (p === 'fight') learn('slate'); note('plan', p); ui.slate(L, C); save(); },
@@ -387,7 +388,7 @@ export default function (api) {
     relay(from, to, a) { const g = byId(to), p = a.plan === 'warm' || !a.plan ? L.plan || 'hatch' : a.plan; if (!g || g._gone) return `${T.NAMES[to]}'s gone.`; const ok = from !== to && (L.plan === p && L.crew[to] || C.willJoin(L, to, p, { supper: from === 'pike' || L.belief.pike >= 2, keep: K }).yes), was = L; if (ok) { if (L.plan !== p) (L.pledge ||= {})[to] = p; const line = M.ask(G, to, { ...a, plan: a.job === 'hands' ? a.plan : p }); if (dist(posOf(g), playerPos()) < 14) setTimeout(() => { if (L === was && L.phase === 'evening') { say(to, line); eye(g); } }, 3200); else ui.toast(`${T.NAMES[to]} is on the way.`); } return M.relayLine(G, from, to, a, ok); },
     whereis(id, who) { const g = byId(who), p = g && placeOf(posOf(g)); return !g || g._gone ? 'Gone. I don\'t know where.' : dist(posOf(g), posOf(byId(id))) < 5 ? ({ midge: `Right *there*. Look.` }[id] || 'There. You could touch them.') : { pike: `${cap(p)}. I keep track.`, hodge: `${cap(p)}, last I looked. I don't look much.`, rusk: `${cap(p)}, I should think!`, farthing: `${cap(p)}, I believe.`, midge: `${cap(p)}. I always know.` }[id]; },
     giveCrate() { L.crate = 'farthing'; note('crate given'); },
-    touch(id) { const g0 = byId(id), p0 = playerPos(); if (g0 && dist(posOf(g0), p0) > 1.5) { stop(g0); const c = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => ({ x: Math.round(p0.x) + x, z: Math.round(p0.z) + z })).filter(c => W.cellPassable?.(c.x, c.z, g0) !== false && !W.occupantAt(c.x, c.z, g0)).sort((a, b) => dist(a, posOf(g0)) - dist(b, posOf(g0)))[0]; if (c) go(g0, c, .2); }   // a hand on it is a hand on it: they come to you
+    touch(id) { const g0 = byId(id), p0 = playerPos(); if (g0 && dist(posOf(g0), p0) > 1.5) { stop(g0); const c = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => ({ x: Math.round(p0.x) + x, z: Math.round(p0.z) + z })).filter(c => W.cellPassable?.(c.x, c.z, g0) !== false && !W.occupantAt(c.x, c.z, g0)).sort((a, b) => dist(a, posOf(g0)) - dist(b, posOf(g0)))[0]; if (c) { coming[id] = performance.now() + 4500; go(g0, c, .2); } }   // a hand on it is a hand on it: they come to you
       (L.touched ||= {})[id] = true; K.awake[id] = true; if (L.belief[id] != null) { L.belief[id] = 3; L.key[id] = true; } learn('egg'); learn('touch'); if (id === 'rusk') L.key.rusk = true; save(); things.sound.heart(); ui.toast(`${T.NAMES[id]} will remember tonight.`);
       return { pike: '(She takes her glove off. She puts her hand flat on it and goes very still.) ...It\'s got a pulse. Why has it got a *pulse?*', hodge: '(His hand stops shaking.) Huh. (He takes it away, and it starts again. He puts it back.)', rusk: 'It\'s lovely! It\'s like bread! Why am I crying?', midge: 'It\'s scared. It\'s not scared of *me*.' }[id]; },
   };
@@ -429,7 +430,7 @@ export default function (api) {
       const q = posOf(g), p = playerPos(); let best = null; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const c = { x: Math.round(q.x) + dx, z: Math.round(q.z) + dz }, d = dist(c, q); if (d < 1.3 || d > 2.3 || W.cellPassable?.(c.x, c.z, me()) === false || W.occupantAt(c.x, c.z, me())) continue; const s = dist(c, p); if (!best || s < best.s) best = { ...c, s }; }
       if (best) go(me(), best, .2);
     }
-    stop(g); eye(g); W.selectCharacter?.(g); W.faceToward?.(g, me()); W.faceToward?.(me(), g, 3000); ui.hush();
+    if (performance.now() > (coming[id] || 0)) { stop(g); W.faceToward?.(g, me()); } eye(g); W.selectCharacter?.(g); W.faceToward?.(me(), g, 3000); ui.hush();
     const pend = L.pendingLine?.[id]; if (pend) { delete L.pendingLine[id]; if (pend.includes(T.MARROW)) marrow(); }
     const greet = text || pend || T.opening(id, G); if (!text) say(g, greet);
     const list = T.items(id, G); current = { id, list };
@@ -487,7 +488,7 @@ export default function (api) {
   const nearest = r => FOLK.filter(i => byId(i) && !byId(i)._gone && dist(posOf(byId(i)), playerPos()) <= r).sort((a, b) => dist(posOf(byId(a)), playerPos()) - dist(posOf(byId(b)), playerPos()))[0] || null;
   const strict = (items, text) => items.map(i => [i, (i.keywords || []).filter(k => norm(k).trim().length > 3 && new RegExp('\\b' + norm(k).trim().replace(/ +/g, '\\s+')).test(' ' + norm(text) + ' ')).length]).filter(x => x[1] && !negated(x[0], text)).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   // the subjects respond() has better answers to than the menu's own words for them
-  const OWN = /^(join|touch|hands|plan_.*|task_.*|small|warn|truth|hot|company|count)$/;
+  const OWN = /^(join|light|touch|hands|plan_.*|task_.*|small|warn|truth|hot|company|count)$/;
   // One sentence to one person, at every level of AI: what it asks for (dragon-mind.js), then the menu's subjects, then a model that
   // sorts it, then small talk. Something is always said, and within a moment something is always seen.
   async function hear(id, text) {
@@ -632,15 +633,23 @@ export default function (api) {
   // At eye level the view turns to whoever speaks, unless the player has just turned it himself
   let looking = null, eyeYaw = null, eyeMine = -1e9;
   function eye(g, y = 0, ms = 2600) { if (!api.state.firstPerson || !g || L.phase === 'opening' || g._gone) return; looking = { g, y, until: performance.now() + ms }; }
+  // a door is as wide as you are: walking at its frame, or at the wall beside it, slides you into it (QA 2026-12-19: an hour on a post)
+  const DOORS = [[9, 4.5, 'z', .45], [15, -3, 'x', 0], [7, -11, 'z', 0]]; let jamAt = null, jam = 0;
+  function doors() {
+    const g = me(), w = g?.root.position, dt = Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000); if (!w || g.turnMove || !KEYS.size || typing()) { jamAt = null; jam = 0; return; }
+    const y = api.state.fpYaw || 0, c = api.state.camera?.alpha || 0, f = api.state.firstPerson ? { x: Math.sin(y), z: Math.cos(y) } : { x: -Math.cos(c), z: -Math.sin(c) }, n = (...k) => k.some(x => KEYS.has(x)) ? 1 : 0, a = n('w', 'arrowup') - n('s', 'arrowdown'), b = n('d', 'arrowright') - n('a', 'arrowleft'), v = { x: f.x * a + f.z * b, z: f.z * a - f.x * b };
+    for (const [x, z, across, half] of DOORS) { const on = across === 'z' ? 'x' : 'z', along = { x, z }[on] - w[on], o = { x, z }[across] - w[across], off = Math.sign(o) * Math.max(0, Math.abs(o) - half); if (Math.abs(along) > 1.5 || Math.abs(off) > 1.6 || Math.abs(along) > .15 && Math.sign(v[on]) !== Math.sign(along) || Math.abs(v[on]) < .55) continue;
+      if (jamAt != null && Math.abs(w[on] - jamAt) < dt * .7) jam += dt; else jam = 0; jamAt = w[on]; if (jam > .1 && Math.abs(off) > .03) w[across] += Math.sign(off) * Math.min(Math.abs(off), dt * 2.2); return; }
+    jamAt = null; jam = 0;
+  }
   const eyeObs = api.scene.onBeforeRenderObservable.add(() => {
+    doors();
     const st = api.state; if (!st.firstPerson) { looking = null; eyeYaw = null; return; } const now = performance.now();
     if (eyeYaw != null && Math.abs(Math.atan2(Math.sin(st.fpYaw - eyeYaw), Math.cos(st.fpYaw - eyeYaw))) > .004) { eyeMine = now; if (looking && now - looking.until + 2600 > 250) looking = null; }
     if (looking && now < looking.until && now - eyeMine > 900) { const q = looking.g.root.position, p = playerPos(), a = Math.atan2(q.x - p.x, q.z - p.z), d = Math.hypot(q.x - p.x, q.z - p.z), da = Math.atan2(Math.sin(a - st.fpYaw), Math.cos(a - st.fpYaw)), k = 1 - Math.exp(-Math.min(.05, api.scene.getEngine().getDeltaTime() / 1000) * 5); if (Math.abs(da) > .12 || looking.on) { looking.on = Math.abs(da) > .02; st.fpYaw += da * k; } let y = looking.y + (d < 4 ? .13 + .16 / Math.max(.8, d) : 0);   // close to: the face above the box of choices, not behind it
       if (looking.g.id === 'dragon') { const h = drake.headTop(); y = -Math.max(-.1, Math.min(.5, Math.atan2(h.y - .35 - 1.5, Math.max(1, Math.hypot(h.x - p.x, h.z - p.z))))); } st.fpPitch += (y - (st.fpPitch || 0)) * k; }
     if (looking && now >= looking.until) looking = null;
     eyeYaw = st.fpYaw;
-    // a door is as wide as you are: walking at its frame slides you into it
-    const g = me(), w = g?.root.position; if (w && !g.turnMove && KEYS.size && pushed > .12) for (const [x, z, across] of [[9, w.z > 4.5 ? 5 : 4, 'z'], [15, -3, 'x'], [7, -11, 'z']]) { const o = across === 'z' ? z - w.z : x - w.x, along = across === 'z' ? x - w.x : z - w.z; if (Math.abs(along) < 1.5 && Math.abs(o) < 1.6 && Math.abs(o) > .05) w[across] += Math.sign(o) * Math.min(Math.abs(o), .03); }
   });
   async function midnight(t) {
     L.phase = 'midnight'; note('midnight'); W.tablefolkMenu?.close?.(); ui.talkingTo = null;
