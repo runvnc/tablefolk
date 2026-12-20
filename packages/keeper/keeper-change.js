@@ -7,7 +7,7 @@
 //     target: { what: 'room' | 'gold' | 'dig' | 'trap' | 'all' | 'last', kind, near, side }
 //     off: marks to come off · only: everything but this comes off · first: this before the rest · down: a room that may stand already
 //     fix: the last intent, corrected · ask: something is wrong with the last order and nobody said what · rest: the other words, to be read as orders
-import { nearIn, kindIn, sizeOf, sideOf, cornerOf } from './keeper-plan.js';
+import { nearIn, kindIn, sizeOf, sideOf, cornerOf, TYPOS } from './keeper-plan.js';
 
 const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, ' ').replace(/\s+/g, ' ').trim();
 const FILL = /^(?:\W|(?:and|but|then|so|ok|okay|oh|ah|argh|ugh|hey|oi|well|right|now|please|pls|just|boss|lads|lad|guys|boys|everyone|everybody|all of you|you lot|you|wait|hang on|hold on|sorry|actually|yes|yeah|listen|look|tibb|snag|mook|fidget|grot|scrap|wick|kobolds?|on second thoughts?|changed my mind|i changed my mind|i'?ve changed my mind|can you|could you|would you|let'?s|maybe|better|for now|also)\b[\s,.!:;-]*)+/;
@@ -32,13 +32,42 @@ function targetOf(text, places) {
 const MORE = /\b(?:too|also|another|as well|one more|next|second|in addition|extra)\b/, ORDERVERB = /\b(?:build|make|dig|mine|put|claim|set up|construct|get|want|need)\b/;
 const bigger = (n, up) => Math.max(2, Math.min(9, n + (up ? 1 : -1)));
 
-export function readChange(text, { places = [], last = null } = {}) {
-  let t = norm(text); if (!t) return null;
+// ---- who does it, and what was struck off taken up again
+//   hands: { who: name | 'you' | 'all', on: target }   ("put Mook on the gold", "you two do the library", "everyone on the gold")
+//   again: target | { what: 'last' }                   ("finish it then", "put the library back", "carry on with the library")
+const NAMES = 'tibb|snag|mook|fidget|grot|scrap|wick|him|her|them|it|that one|this one|somebody|someone|everyone|everybody|all of (?:you|them)|all hands|the (?:other|others|rest)(?: of you)?|one of you|two of you|you two|you(?: lot)?|yourself';
+const HANDS = new RegExp(`\\b(?:(?:put|set|send|get|stick|move|have|let|want) (${NAMES})(?: back)? (?:on|onto|to|at|do|doing|dig|digging|help(?: with| on)?|work(?:ing)? on|over to)|(${NAMES})\\W+(?:(?:can|should|must|go(?: and)?|please|just) )*(?:do|get on(?: with)?|work on|get on|help(?: with| on)?|switch to|go to|on)) (?:with )?(?:to |on )?(?:the |that |our |my )?(.{2,40})$`);
+const AGAIN = /^(?:(?:go on|then|just|please|ok|fine|actually|no|ugh|well|so|and|but)[\s,.]+)*(?:finish|resume|restart|continue|carry on(?: with)?|go (?:on|back)(?: with)?|back(?= to\\b)|keep going(?: with)?|put|bring|do|build|start|get on with)\b(.*)$/;
+function handsIn(d, places) { const m = d.match(HANDS); if (!m) return null; const on = targetOf(m[3], places); if (!on || on.what === 'all' || on.what === 'last' && !/^(?:it|that)\b/.test(m[3])) return null; const w = m[1] || m[2]; return { who: /^(?:you|yourself)$/.test(w) ? 'you' : /^(?:you lot|every|all)/.test(w) ? 'all' : w, on }; }
+function againIn(d, places) {
+  const m = d.match(AGAIN); if (!m) return null; const r = m[1].trim(), back = /\b(?:back(?: (?:on|up))?|again|after all|too after all|where (?:we|you) (?:left|stopped)|as (?:it was|before)|the same)\b/.test(r), verb = /^(?:\W|go on|then|just|please|ok|fine|actually|no|ugh|well|so|and|but)*(?:finish|resume|restart|continue|carry on|go back to|go on|keep going|back to)/.test(d);
+  if (!back && !verb) return null; const q = r.replace(/\b(?:with|back(?: (?:on|up))?|again|after all|then|now|please|where (?:we|you) (?:left|stopped)(?: off)?|as (?:it was|before)|on the list)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (/\b\d|\bfirst\b/.test(q)) return null;
+  if (/^to (?:what|work|your work|it|normal|business)\b/.test(q) || /^(?:all|everything|the lot)$/.test(q)) return { what: 'all' }; if (!q) return { what: 'all' }; const t = targetOf(q, places); return !t || t.what === 'all' && !verb ? null : t;
+}
+
+// several hands in one line: "just Snag on it, the others can finish the library"
+export function readHands(text, { places = [], struck = false } = {}) {
+  const parts = norm(text).replace(/[.!?]+$/, '').split(/[,;.]\s+|\s+and (?=(?:the (?:others?|rest)|you|everyone|tibb|snag|mook|fidget|grot|scrap|wick)\b)/).filter(Boolean), out = [];
+  for (const p of parts) { const only = /^(?:(?:no|ok|right|so|and|but),? )*(?:just|only)\b/.test(p), q = p.replace(/^(?:(?:no|ok|right|so|and|but|then|well),? )*(?:just |only )?/, ''), h = handsIn(q, places); if (h) { out.push({ ...h, only }); continue; }
+    const m = q.match(new RegExp(`^(${NAMES}) (?:(?:can|should|must|may|will|to) )?((?:finish|resume|continue|carry on|go back to|keep|do|build|get on)\\b.*)$`)), a = m && (againIn(m[2], places) || targetOf(m[2].replace(/^\w+/, ''), places)); if (a) { out.push({ who: m[1], on: a, again: true }); continue; }
+    const s = q.match(new RegExp(`^(${NAMES}) on (?:it|that|this)$`)); if (s) { out.push({ who: s[1], on: { what: 'last' }, only }); continue; } return null; }
+  return out.length > 1 || out[0]?.only ? out : null;
+}
+export function readChange(text, { places = [], last = null, struck = false } = {}) {
+  let t = TYPOS.reduce((t, [re, to]) => t.replace(re, to), norm(text)); if (!t) return null;
+  { const v = t.replace(/[.!?]+$/, '').replace(/^(?:\W|ok|okay|right|well|then|now|so|and|please|ugh|fine|no|yes|oi|hey)+\b\s*/, '').trim(), u = v.replace(FILL, '').trim(), h = handsIn(v, places), a = struck && againIn(v, places); if (h) return { off: [], down: [], rest: '', hands: h }; { const M = struck && v.match(/^(.*?)[,.;!]* ?\b(?:but|just|only|and) not (?:the |that |with )?(.+?)(?:,.*)?$/), y = M && againIn(M[1].replace(/[\s,.]+$/, ''), places), no = M && targetOf(M[2], places); if (y && no && no.what !== 'last') return { off: [], down: [], rest: '', again: { what: 'all' }, except: no }; }
+    if (a) return { off: [], down: [], rest: '', again: a };
+    if (struck && /(?:^|[,.!] ?)(?:ok |now |everyone |everybody |all )*(?:go )?back to (?:what|work|your (?:work|jobs)|normal|business)\b/.test(v)) return { off: [], down: [], rest: '', again: { what: 'all' } };
+    { const M = u.match(/^(?:and |plus |also )*(?:put |add |set |make )?(?:(?:one|a|two|three|another)(?: more)?|more)(?: (?:one|traps?|of (?:those|them|the same)))? (?:just |right )?((?:where|at|by|near|in|next to|beside|behind|on|outside|inside|before)\b.+)$/), k = M && /\b(?:more|another)\b/.test(u) && last; if (k && (last.act === 'trap' || last.act === 'room') && !kindIn(M[1].replace(/^.*?\b(?:at|by|near|in|to|beside|behind|on)\b/, ' '))) { const side = sideOf(M[1]), near = nearIn(M[1].replace(/^.*\b(?:comes? (?:in)?to|meets?|opens? (?:in)?to|leads? to)\b/, ' '), places) || nearIn(M[1], places); if (near) return { off: [], down: [], rest: '', more: { ...last, n: 1, near, side: side || null, corner: null } }; } }
+    { const M = u.match(/^(?:can you |could you |please |let'?s |now )*(?:move|shift|relocate|transfer) (?:the |that |our |my )?([a-z ]{3,24}?) (?:(?:over |right )?(?:next to|near|beside|by|to|into|closer to|close to)) (.+)$/), k = M && kindIn(M[1]); if (k) { const near = nearIn(M[2], places), corner = cornerOf(M[2]); if (near || corner) return { off: [], down: [], rest: '', move: { act: 'room', kind: k, w: 0, h: 0, near: near || null, side: corner ? null : sideOf(M[2]) || null, ...(corner ? { corner } : {}) } }; } }
+    { const M = u.match(/^(?:can you |could you |please |now |no,? |wait,? |and )*(?:make|enlarge|extend|expand|shrink|widen) (?:the |that |our |my )?(?:([a-z ]{3,24}?)(?= (?:a (?:bit|little)|bigger|larger|smaller|wider|to|into|by|\d)|[,.]|$))?/), k = M && M[1] && kindIn(M[1]), size = sizeOf(u.replace(/\b(?:big|large|bigger|larger|wide|small|little|tiny)\b/g, ' ')); if (k && (/\b(?:bigger|larger|smaller|wider|enlarge|extend|expand|shrink|widen)\b/.test(u))) return { off: [], down: [], rest: '', resize: { kind: k, w: size?.w || 0, h: size?.h || 0, up: !/\b(?:smaller|shrink)\b/.test(u) } }; }
+    if (last && /^(?:hm+ |no |ok |actual+y |wait )*(?:put|move|have) (?:it|that|this) back(?: (?:where|to where|to the|in the|as|how) .*)?$/.test(u)) return { off: [], down: [], rest: '', back: true };
+    if (last && /^(?:actual+y |no,? |well,? |oh |sorry,? |do |dig |i want |let'?s have |let'?s do )*(?:both|the two of them|all of them|that one (?:too|as well)|the other (?:one )?(?:too|as well))(?: of them| of those| then| please)*$/.test(u)) return { off: [], down: [], rest: '', both: true }; }
   if (/\b(?:don'?t|do not|never|didn'?t|did you|have you|you) forget\b/.test(t) || /^why\b.*\bstop/.test(t)) t = t.replace(/\b(?:(?:don'?t|do not|never) forget(?: (?:about|to))?)\b/g, ' ').trim();
   const out = { off: [], only: null, first: null, down: [], fix: null, ask: false, rest: '' }, rest = [];
   // "a canteen instead of the library", "gold rather than rooms"
-  t = t.replace(/[\s,]*\b(?:instead of|rather than|not|in place of) (?:the |a |an |that |digging |building |making )*([a-z][a-z' ]{2,24}?)(?=$|[,.;!?]|\b(?:and|but|then)\b)/g, (m, what) => { if (/^[\s,]*not\b/.test(m) && !/^\s*,/.test(m)) return m; const q = targetOf(what, places); if (!q || q.what === 'last' || /\b(?:north|south|east|west|left|right)\b/.test(what)) return m; out.off.push({ ...q, soft: true }); return ' '; });
-  const parts = t.split(/(?<=[.!?;:])\s+|,\s*|\s+-+\s+|\s+(?=(?:and|but|then|so|just|only)\s)/).filter(x => /[a-z]/.test(x));
+  t = t.replace(/[\s,]*\b(?:instead of|rather than|not|in place of) (?:the |a |an |that |digging |building |making )*([a-z][a-z' ]{2,24}?)(?=$|[,.;!?]|\b(?:and|but|then|can|could|i|we|you|put|build|make|let|lets|have|dig|please)\b)/g, (m, what) => { if (/^[\s,]*not\b/.test(m) && !/^\s*,/.test(m)) return m; const q = targetOf(what, places); if (!q || q.what === 'last' || /\b(?:north|south|east|west|left|right)\b/.test(what)) return m; out.off.push({ ...q, soft: true }); return ' '; });
+  const parts = t.split(/(?<=[.!?;:])\s+|,\s*|\s+-+\s+|\s+(?=(?:and|but|then|so|only)\s)/).filter(x => /[a-z]/.test(x));
   for (const raw of parts) {
     let c = raw.trim().replace(/[.!?;:,]+$/, ''), said = c; for (let k = 0; k < 2; k++) c = c.replace(FILL, '').trim();
     const no = NO.test(c); let d = no ? c.replace(NO, '').replace(NO, '').replace(FILL, '').trim() : c, m, q;
@@ -53,18 +82,23 @@ export function readChange(text, { places = [], last = null } = {}) {
     if (no && (q = targetOf(d, places)) && q.what !== 'last' && !last && d.split(' ').length < 4 && !ORDERVERB.test(d)) { out.off.push(q); continue; }   // ("no library")
     rest.push(said);
   }
+  // ("forget the tunnel, heroes will just use it to nick my gold": a reason, no order)
+  const WHY = /^(?:\W|and|but|so|because|cos|cause|since|as|or)*(?:(?:the |our |my |those |these )?(?:heroes?|they|it|he|she|that|this|goblins?|everyone|everybody|nobody|we|i|there|you|inspector|staff|gold|money|library|room|place)(?:'?ll|'?s|'?re|'?m|'?d|'?ve)?) (?!(?:need|want|should|must|could do with|would like|lot)\b)/;
+  if (out.off.length || out.down.length || out.only) for (let i = rest.length - 1; i >= 0; i--) if (WHY.test(rest[i]) || /^(?:because|cos|cause|since|or)\b/.test(rest[i])) rest.splice(i, 1);
   out.rest = rest.join(', ').replace(/^(?:and|but|then|so)\s+/, '');
   if (out.off.length || out.only || out.first || out.down.length) { out.off = out.off.filter((q, i) => !out.off.slice(0, i).some(p => p.what === q.what && p.kind === q.kind)); return out; }
   if (out.lost && !out.rest) return { ...out, unknown: out.lost };
-  // ---- the last order, corrected
-  if (!last) return null;
+  // ---- the last order, corrected (a question why is none: "I said everybody. Why is Tibb still at the library?")
+  if (!last || /\b(?:why|what|who|how (?:much|many|long))\b/.test(t)) return null;
   const u = t.replace(FILL, '').trim(), said = u.match(/\bi (?:said|meant|mean|asked for|told you|wanted|did say|want it)\b\s*(.*)$/), neg = NO.test(u) || out.no, it = /\b(?:make|move|put|shift|have|build|turn) (?:it|that|this|them)\b|\b(?:it|that) (?:should|must|needs to|has to|was supposed to|ought to) (?:be|go)\b/.test(u), wrong = /\b(?:wrong|not (?:there|here|that one|this one|that)|other (?:one|side|corner|end|way|gold|vein|wall|spot|bit)|too (?:big|small|far|close|wide|narrow|large))\b/.test(u), size1 = /^(?:(?:a )?(?:bit |little |lot |much )*(?:bigger|smaller|larger|wider)|\d+ ?(?:x|by) ?\d+)\b/.test(u);
   if (!(said || neg || it || wrong || size1 || /\binstead\b/.test(u) || /^(?:oops|actually|sorry|i mean)\b/.test(t))) return null;
-  if (MORE.test(u) && !said && !it) return null;
+  if (MORE.test(u.replace(/\b(?:more|too) (?:small|big|little|large|wide|narrow|close|far)\b/g, '')) && !said && !it) return null;
   const body = said ? said[1] : u.replace(NO, ''), kind = kindIn(body.replace(/\b(?:near|next to|by|beside|of|under|below|above|behind|from) (?:the |my |our )?[a-z ]+$/, ' ')), other = /\b(?:the )?other (?:one|side|corner|end|way|gold|vein|wall|spot|bit)\b|\bopposite side\b/.test(u);
   if (kind && last.act === 'room' && kind !== last.kind && ORDERVERB.test(body) && !said && !/\binstead\b/.test(u)) return null;   // (a new order, not a correction)
   const fix = { ...last }; let n = 0; delete fix.avoid;
-  const size = sizeOf(body), up = /\b(?:bigger|larger|wider|too small|too narrow)\b/.test(u), less = /\b(?:smaller|too big|too large|too wide)\b/.test(u), corner = cornerOf(body), side = sideOf(body.replace(/\bright (?:away|now|there|here)\b/g, ' ')), near = nearIn(kind ? body.replace(/^\W*(?:the |a |an )?\w+(?: \w+)? (?=(?:in|at|by|near|next|beside|to|on)\b)/, '') : body, places);
+  // ("I meant south WEST": with both named, or a corner named before, it is the corner)
+  const two = body.replace(/[-\/]/g, ' ').match(/\b(north|south|top|bottom|upper|lower) ?(west|east|left|right)\b/), one = last.corner && !last.corner.mid && body.match(/\b(north|south|top|bottom|east|west|left|right)\b/), Z = { north: 'n', top: 'n', upper: 'n', south: 's', bottom: 's', lower: 's' }, X = { west: 'w', left: 'w', east: 'e', right: 'e' };
+  const size = sizeOf(body.replace(/\b(?:big|large|bigger|larger|wide|small|little|tiny|huge)\b/g, ' ')), up = /\b(?:bigger|more big|larger|wider|too small|too narrow)\b/.test(u), less = /\b(?:smaller|more small|tinier|less big|too big|too large|too wide)\b/.test(u), corner = cornerOf(body) || (two && (last.corner || last.act === 'room') ? { z: Z[two[1]], x: X[two[2]] } : one ? { x: X[one[1]] || last.corner.x, z: Z[one[1]] || last.corner.z } : null), side = sideOf(body.replace(/\bright (?:away|now|there|here)\b/g, ' ')), near = nearIn(kind ? body.replace(/^\W*(?:the |a |an )?\w+(?: \w+)? (?=(?:in|at|by|near|next|beside|to|on)\b)/, '') : body, places);
   const rel = /\b(?:near|next to|by|beside|in|at|to|of|under|below|above|behind|over|from|around)\b/.test(body);
   if (kind && kind !== last.kind && last.act === 'room') { fix.kind = kind; n++; } else if (kind && last.act !== 'room') { fix.act = 'room'; fix.kind = kind; fix.w ||= 3; fix.h ||= 3; n++; }
   if (last.act !== 'room' && GOLD.test(body) && last.act !== 'gold') { fix.act = 'gold'; n++; }
