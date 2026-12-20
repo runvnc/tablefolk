@@ -40,6 +40,13 @@ const WORKISH = /\b(?:dig\w*|dug|mine|mining|tunnel\w*|build\w*|buil[dt]|mak(?:e
 // ---- a nudge about what was asked before
 const NAG = /\b(?:what(?:'?s| is| are| r) (?:\w+ ){0,3}?(?:waiting|the hold ?up|the delay|keeping you|taking so long|holding)|why (?:is|are|has|have)(?:n'?t| not)? (?:\w+ ){0,2}?(?:nothing|nobody|no ?one|you|we|it|that|this|anyone|anybody) (?:\w+ ){0,2}?(?:happen\w*|moving|digging|started|working|standing|done|finished|begun|doing|still|ready|built)|still waiting|i'?m waiting|waiting (?:here|for you)|get on with it|get a move on|are you (?:\w+ )?(?:going to|gonna|even|actually|deaf|asleep|listening)|(?:how|hows|how'?s|how is|how are) (?:\w+ ){0,5}?(?:coming (?:along|on)|going|getting on|progress\w*|doing with)|any (?:progress|news|luck|update)|have (?:you|they|we) (?:\w+ )?(?:started|begun|finished|done|got|dug|built|made)|did you (?:\w+ )?(?:start|finish|do|dig|build|make|get|hear)|(?:is|are) (?:\w+ ){1,5}?(?:done|ready|finished|built|dug|started) ?(?:yet)?|(?:done|finished|ready|started|there) yet|nothing(?:'?s| is| has)? (?:happen\w*|moving|changed|moved)|where(?:'?s| is| are) (?:my|the|our) (?:\w+ ){1,4}?(?:i (?:asked|ordered|wanted)|you promised)|you (?:said|promised) you(?:'?d| would)|i (?:already )?(?:asked|told|said) (?:you|for|to)|as i (?:said|asked)|today,? please|this (?:week|century|year)|chop chop|hurry up|snap to it|look lively|stop (?:standing|staring|dawdling|slacking)|don'?t just stand|how (?:much )?long(?:er)?|when (?:will|is|are) (?:\w+ ){1,4}?(?:done|ready|finished|be|start)|just standing)\b|^\W*(?:well|and|so|hello|oi|ahem|snag|tibb|mook)?\W*(?:well|so|and|now|go|go on(?: then)?|come on(?: then)?|move|today|anytime|any time|hello|get digging|start|quickly|hurry)\W*[.!?]*$/;
 
+// ("a dorm, and also gold near the back wall": a part that is no order by itself, beside one that is)
+function goldBit(b, places) {
+  if (REMARK.test(b) || kindIn(b) || !/^\W*(?:(?:some|the|that|all the|more|any|dig|get|mine|fetch|grab) ){0,3}(?:gold|shinies|nuggets|ore)\b(?! (?:first|last|is|was|bed|one|in it|goes)\b)/.test(b)) return null;
+  const s = (b.match(/\b(north|south|east|west)\b/) || [])[1];
+  return { work: true, sure: true, why: '', known: {}, intent: { act: 'gold', near: nearIn(b, places) || 'heart', side: s ? s[0] : null } };
+}
+
 export function readLine(text, { places = [] } = {}) {
   const t0 = norm(text), t = pronouns(sizes(t0), places), none = { work: false, orders: [], maybe: false, nag: null, likely: null }; if (!t) return none;
   const TWO = /,?\s+(?:and then|and also|then also|oh and|as well as|and after that|after that|plus|\+|and|then|also)\s+(?!(?:a half|so on|out|up|down|over|through|the )\b)|,\s+/;
@@ -50,7 +57,7 @@ export function readLine(text, { places = [] } = {}) {
   const usable = r => r.work && r.intent && !r.intent.error && r.intent.act !== 'cannot';
   for (const s of sentences) {
     const r = read(s), bits = s.split(TWO).filter(x => /[a-z]/.test(x));
-    const own = bits.length > 1 ? bits.map(b => ({ b, r: read(b) })).filter(x => usable(x.r) && x.r.intent.act !== 'dig') : [];
+    const own = bits.length > 1 ? bits.map(b => { const r = read(b); return { b, r: usable(r) ? r : goldBit(b, places) || r }; }).filter(x => usable(x.r) && x.r.intent.act !== 'dig') : [];
     const kinds = own.filter((x, i) => own.findIndex(y => same(y.r.intent, x.r.intent)) === i);
     if (kinds.length > 1 && (usable(r) || r.work || kinds.some(x => x.r.sure))) { for (const x of kinds) got.push({ ...x.r, sure: x.r.sure || r.sure || kinds.some(y => y.r.sure) }); }
     else if (usable(r)) got.push(r); else if (!r.work || !r.intent) { const n = /^\W*(?:in|by|near|next to|beside|over|on|at|inside|somewhere|both)\b/.test(s) && nearIn(s, places); if (n) place = n; }

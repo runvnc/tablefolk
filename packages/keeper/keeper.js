@@ -1808,7 +1808,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     const D = W.tablefolkDesignate, open = (D?.list() || []).filter(d => d.status === 'open' && d.by === 'player' && (!kind || d.kind === kind)), f = followUps.filter(q => !kind || q.room.kind === kind).at(-1), d = f ? D.list().find(q => q.id === f.dig) : open.at(-1), gold = Math.floor(api.resource('gold'));
     if (!d) {
       if (kind && roomsOf(kind).length) { const t = `The ${ROOM[kind].label} is done, boss: ${roomsOf(kind).reduce((n, q) => n + q.cells.length, 0)} squares of it.`; tell(g, t); return { talk: true, line: t }; }
-      return offer(g, text, kind ? { act: 'room', kind, w: 3, h: 3, near: null, side: null } : lastMiss.get(g.id) || null, kind ? `Nobody has marked a ${ROOM[kind]?.label || kind}, boss.` : orders.length ? 'All that you marked is done, boss.' : 'There is nothing marked for us yet, boss.');
+      return offer(g, text, kind ? { act: 'room', kind, w: 3, h: 3, near: null, side: null } : lastMiss.get(g.id) || null, kind ? `Nobody has marked a ${ROOM[kind]?.label || kind}, boss.` : orders.length ? 'Nothing is marked just now, boss: we are waiting for you.' : 'There is nothing marked for us yet, boss.');
     }
     const n = d.cells.length, done = d.cells.filter(c => c.st === 'done').length, stuck = d.cells.filter(c => c.st === 'blocked').length, at = d.cells.filter(c => c.st === 'claimed').length, cost = COST[d.kind] || 0, label = f ? `the ${ROOM[f.room.kind].label}` : d.kind === 'dig' ? 'the digging' : d.kind === 'trap' ? 'the trap' : `the ${ROOM[d.kind]?.label || d.kind}`;
     const t = (d.kind === 'trap' && !R.traps() ? `For the workshop, boss: it has no trap ready. ${label.replace(/^t/, 'T')} goes down as soon as one is made.` : d.kind === 'dig' ? `${f ? `For ${label} we have rock to clear first, boss` : 'We are digging, boss'}: ${done} of ${n} squares done.` : cost && gold < cost ? `For gold, boss. ${label.replace(/^t/, 'T')} has ${done} of ${n} squares, and the next costs ${cost}.` : `${label.replace(/^t/, 'T')} has ${done} of ${n} squares, boss.`) + (stuck ? ` We cannot get at ${stuck} of them: is there a way in?` : !at && d.kind !== 'trap' && !(cost && gold < cost) ? ' Nobody is on it just now; I am going.' : '');
@@ -1866,7 +1866,8 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     if (!r.work) return line.maybe ? offer(g, text, line.likely) : chatWith(g, text);
     if (!r.intent && !r.said && !r.known?.kind && r.why !== 'to' && (line.likely || lessonWork())) return offer(g, text, line.likely);
     if (!r.intent || r.why === 'where' && r.said) return askBack(g, text, r);
-    if (!r.sure) return propose(g, text, r.intent, r.by);
+    // (a room named in the words, and a guess at something else: the room is what is offered)
+    if (!r.sure) return propose(g, text, line.likely?.act === 'room' && r.by !== 'code' && r.intent.kind !== line.likely.kind ? line.likely : r.intent, r.by);
     return doOrder(g, text, r.intent, r.by);
   }
   // it is done, and only then said: the marks are made first, the words come from them
@@ -1941,7 +1942,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
   // a kobold's plain talk: its own words from the model, but never a promise of work (there is none behind it), and an
   // order nobody understood is owned up to
   const CHATTER = ['Heh. My claws itch when I stand still, boss.', 'Rock is better company than goblins, boss. Present boss excepted.', 'I had an uncle who dug up. We don\'t talk about him.', 'It is warm by the furnace. It looks at me, though.', 'Nobody asks us things, boss. It\'s nice.'];
-  const OWN_UP = 'I only dig and build, boss, and I want to get it right. Say what, and where: "a 3 by 3 treasury in the cavern", "dig a tunnel to the portal".';
+  const OWN_UP = 'Say what, and where: "a 3 by 3 treasury in the cavern", "dig a tunnel to the portal".';
   const PROMISES = /\b(i|we)('?ll| will| shall| can do| am on| are on| got it)\b|\b(i'?m|we'?re|i am|we are) (on it|going|gonna|starting|digging|building|off to|right on)\b|\b(on it|right away|at once|will do|consider it|got it|you got it|as you (wish|command|say)|coming (right )?up|straight away|immediately|let'?s (dig|build|go|get|make)|yes,? boss,? (right|we|i)|aye,? boss)\b/i;
   const said = new Map();   // kobold id -> the last lines of the talk with it
   async function chatWith(g, text) {
@@ -2076,7 +2077,9 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     raid: spec => {
       scaleRaid(); spec = { sound: 'keeper_hero', ...spec };
       // a visit of the term: as many as the staff can be expected to see off, a little stronger every time
-      if (+spec.grow) { const q = heroParty({ day: +spec.grow, creatures: R.list().filter(c => !c.leaving).map(c => ({ kind: c.kind, level: c.level })) }); let n = Math.min(+spec.max || 6, q.heroes.length); if (api.flag('keeper_stayedHome') && n > 1) { n--; api.flag('keeper_stayedHome', false); spec.warning = (spec.warning || '') + ' (One of them stayed at home. You were kind to a friend of theirs.)'; } spec.count = n; spec.hp = q.hp + 4; spec.who = q.heroes.map(h => h.kind); spec.hp = Math.round(spec.hp * VISIT.health[Math.min(VISIT.health.length, +spec.grow) - 1]);
+      if (+spec.grow) { const q = heroParty({ day: +spec.grow, creatures: R.list().filter(c => !c.leaving).map(c => ({ kind: c.kind, level: c.level })) }); let n = Math.min(+spec.max || 6, q.heroes.length); if (api.flag('keeper_stayedHome') && n > 1) { n--; api.flag('keeper_stayedHome', false); spec.warning = (spec.warning || '') + ' (One of them stayed at home. You were kind to a friend of theirs.)'; } // (two would run as soon as one is down, and that is no fight: three at least, each a little weaker for it)
+        const m = Math.max(3, n); spec.count = m; spec.who = Array.from({ length: m }, (_, i) => q.heroes[i % q.heroes.length].kind);
+        spec.hp = Math.round((q.hp + 4) * VISIT.health[Math.min(VISIT.health.length, +spec.grow) - 1] * Math.min(1, (n + .8) / m));
         // (from the second visit on one of them comes in by the back way, so that a guard at the gate is no answer to everything)
         if (+spec.grow > 1 && spec.count > 1 && stats().portalOpen) { spec.count--; spec.round = { round2: true, count: 1, who: [spec.who[spec.count]], hp: spec.hp, names: [(W.tablefolkThreats?.KINDS?.heroes?.names || [])[spec.count]].filter(Boolean), from: 'portal', announce: 'One of them has come round the back, by the portal, and is making for the furnace!' }; } }
       // (as strong as the staff can bear: 140 health was too much for three beginners, too little is no exam)
