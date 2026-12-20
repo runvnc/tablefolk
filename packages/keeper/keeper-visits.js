@@ -32,7 +32,7 @@ export const TRICKS = {
     T('Extra credit! This one is worth extra credit!', 'are comparing their homework, and blows bounce off the satchels. A wrong answer would spoil it.', '✏️ Shout a wrong answer', '📚 Wish them luck', 'Now neither of them is sure of anything.', 'How kind. They revise, and are the better for it.')] },
 };
 export function trickOf(spec = {}) { const t = [spec.name, spec.title, spec.announce, spec.warning].filter(Boolean).join(' '); return [TRICKS.head, TRICKS.inspector, ...Object.values(TRICKS)].find(q => q.match.test(t)); }
-export const VISIT = { waits: 16, dazed: 4500, hurt: .22, heals: .25, at: [.97, .5], health: 1.7, lordHealth: 1.25, buckle: .2, buckles: 3 };
+export const VISIT = { waits: 16, dazed: 4500, hurt: .22, heals: .12, at: [.97, .5], health: [1.25, 1.4, 1.5, 1.6], lordHealth: 1.25, buckle: .2, buckles: 3 };
 
 // ctx: heroes(), hp(g) -> { hp, max }, engaged(hero), hurt(g, n, how), heal(g, n), daze(g, ms), say(g, text), toast(text, kind), narrate(text), badge(g, text), sound(id, g), speed(), paused(), knowsLord(), called(g)
 export function createVisits(ctx, rand = Math.random) {
