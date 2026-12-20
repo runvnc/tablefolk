@@ -14,7 +14,7 @@
 //   shift(plan, text, map, ref) -> { plan } | { error } | null (the words move nothing)
 //   mentionsPlace(text, map) -> bool
 import { ROOM_LABEL } from './keeper-words.js';
-import { nearIn, sideOf, sizeOf, cornerOf, kindIn, digWay } from './keeper-plan.js';
+import { nearIn, sideOf, sizeOf, cornerOf, kindIn, digWay, planNear } from './keeper-plan.js';
 import { readLine } from './keeper-ask.js';
 import { whereIn } from './keeper-where.js';
 
@@ -62,17 +62,18 @@ ${ghost ? `Shown to the boss at this moment as "?", waiting for a yes: ${ghost.t
 The boss says: "${String(text).slice(0, 400)}"
 
 Jobs you can give:
-{"job": "room", "kind": "<room>", "columns": [first, last], "rows": [first, last]}   a rectangle. A room with no size said is 3 by 3. Put it on free floor (.) unless the words ask for rock; never on another room.
+{"job": "room", "kind": "<room>", "columns": [first, last], "rows": [first, last]}   a rectangle. A room with no size said is 3 by 3. Put it on free floor (.) unless the words ask for rock; never on another room, nor on H, P or G: those rooms are full, so "in the furnace room" means right beside it.
 {"job": "dig", "columns": [first, last], "rows": [first, last]}   rock to clear
 {"job": "gold", "veins": [numbers]}   dig out those veins (the way to them is dug too)
 {"job": "tunnel", "to": "<place>" or [column, row], "from": "<place>", or null}   a way through the rock
 {"job": "trap", "at": [[column, row], ...]}   on free floor
 {"job": "bigger", "kind": "<room>", "columns": [first, last], "rows": [first, last]}   a room that stands, with its new rectangle
 {"job": "cancel", "marks": [numbers]}   take marks off
-How to place: "east of the treasury" is a rectangle whose first column is just after the treasury's last column, in about the same rows; "in the east of the cavern" is inside the cavern's columns and rows, at their high end; "next to" touches or nearly touches. Work out the columns and rows from the numbers above, then check on the map that every square is free.
+How to place: "east of the treasury" is a rectangle whose first column is just after the treasury's last column, in about the same rows; "in the east of the cavern" is inside the cavern's columns and rows, at their high end; "next to" touches or nearly touches. Work out the columns and rows from the numbers above, then check on the map that every square is free. "As far as possible from the gate" is the free floor with the biggest difference in columns and rows from it. Give only the jobs that were asked for: no digging of your own, the rock of a room and the way to it are dug anyway.
 
-Answer: {"where": "<the columns and rows of the place named, and which side of it>", "jobs": [the jobs, in the order said; [] when no work is asked for], "ask": "<a question, only when you cannot tell what or where; else empty>", "say": "<an answer to whatever else the boss said to you, in character, one short sentence; nothing about the work; empty if there was nothing else>"}${note ? `\n\nYour last answer was sent back: ${note}\nGive the whole answer again, put right. If the boss's words really mean what you gave, give it again as it was.` : ''}` }];
+Answer: {"where": "<the columns and rows of the place named, and which side of it>", "jobs": [the jobs, in the order said; [] when no work is asked for], "ask": "<a question, only when you cannot tell what is wanted; when no place was said, choose a good free one yourself and do not ask; else empty>", "say": "<an answer to whatever else the boss said to you, in character, one short sentence; nothing about the work; empty if there was nothing else>"}${note ? `\n\nYour last answer was sent back: ${note}\nGive the whole answer again, put right. If the boss's words really mean what you gave, give it again as it was.` : ''}` }];
 }
+const placeAt = (c, map) => map.places.filter(p => p.kind !== 'spot' && c.x >= p.x0 - 1 && c.x <= p.x1 + 1 && c.z >= p.z0 - 1 && c.z <= p.z1 + 1).sort((p, q) => (p.x1 - p.x0) * (p.z1 - p.z0) - (q.x1 - q.x0) * (q.z1 - q.z0))[0] || null;
 const kindOf = s => { const t = String(s || '').toLowerCase().replace(/_/g, ' ').trim(); return KINDS.includes(t) ? t : KINDS.find(k => ROOM_LABEL[k].toLowerCase() === t) || kindIn(t); };
 export function readPlace(raw, map) {
   const m = String(raw || '').match(/\{[\s\S]*\}/); let o = null; try { o = m && JSON.parse(m[0]); } catch { try { o = JSON.parse(m[0].replace(/,\s*([\]}])/g, '$1')); } catch {} } if (!o || typeof o !== 'object') return null;
@@ -83,7 +84,7 @@ export function readPlace(raw, map) {
     if (act === 'room' || act === 'bigger') { const cells = area(j), kind = kindOf(j.kind); jobs.push(cells && kind ? { act, kind, cells } : { act: 'bad', why: kind ? 'that rectangle is missing or far too big' : `there is no room called "${j.kind}"` }); }
     else if (act === 'dig') { const cells = area(j); jobs.push(cells ? { act, cells } : { act: 'bad', why: 'that rectangle is missing or far too big' }); }
     else if (act === 'gold') { const v = num(j.veins).filter(n => V[n - 1]); jobs.push(v.length ? { act, cells: v.flatMap(n => V[n - 1]), veins: v.length } : { act: 'bad', why: 'there is no gold vein with that number' }); }
-    else if (act === 'tunnel') { const t = Array.isArray(j.to) && j.to.length >= 2 ? { cells: [M.toCell(+j.to[0], +j.to[1])] } : { to: nearIn(String(j.to || ''), map.places) }; jobs.push(t.cells || t.to ? { act, ...t, from: typeof j.from === 'string' ? nearIn(j.from, map.places) : null } : { act: 'bad', why: `there is no place called "${j.to}"` }); }
+    else if (act === 'tunnel') { const pt = Array.isArray(j.to) && j.to.length >= 2 ? M.toCell(+j.to[0], +j.to[1]) : null, at = pt && placeAt(pt, map), t = pt ? at && at.kind !== 'cavern' ? { to: at.id } : { cells: [pt] } : { to: nearIn(String(j.to || ''), map.places) }; jobs.push(t.cells || t.to ? { act, ...t, from: typeof j.from === 'string' ? nearIn(j.from, map.places) : Array.isArray(j.from) ? placeAt(M.toCell(+j.from[0], +j.from[1]), map)?.id || null : null } : { act: 'bad', why: `there is no place called "${j.to}"` }); }
     else if (act === 'trap') { const c = (Array.isArray(j.at) ? Array.isArray(j.at[0]) ? j.at : [j.at] : []).filter(q => Array.isArray(q) && q.length > 1).map(q => M.toCell(+q[0], +q[1])); jobs.push(c.length ? { act, cells: c.slice(0, 8) } : { act: 'bad', why: 'the squares for the trap are missing' }); }
     else if (act === 'cancel') { const v = num(j.marks).filter(n => (map.marks || [])[n - 1]); jobs.push(v.length ? { act, marks: v.map(n => map.marks[n - 1]) } : { act: 'bad', why: 'there is no mark with that number' }); }
   }
@@ -100,23 +101,30 @@ function dug(cells, map, most = 5) {
   return extra.length > most ? { error: `nobody can get there: it is inside solid rock, ${plural(extra.length)} from the nearest floor of ours` } : { dig: [...extra, ...rock], way: extra.length };
 }
 export function solve(job, map) {
-  const fault = c => map.isEdge(c.x, c.z) ? 'bedrock, which cannot be dug' : map.reserved?.(c.x, c.z, job.kind) ? 'marked for another room already' : map.isRock(c.x, c.z) ? '' : map.roomKind?.(c.x, c.z) ? `the ${ROOM_LABEL[map.roomKind(c.x, c.z)] || 'another room'}` : map.isFloor(c.x, c.z) ? '' : map.isOpen(c.x, c.z) ? 'taken (the furnace, the portal, the gate or a thing stands there)' : 'floor that is not joined to our dungeon, or a thing stands there';
+  const fixedAt = c => map.places.find(p => /^(?:heart|portal|hero_gate|board)$/.test(p.kind) && c.x >= p.x0 && c.x <= p.x1 && c.z >= p.z0 && c.z <= p.z1);
+  const fault = c => map.isEdge(c.x, c.z) ? 'bedrock' : map.reserved?.(c.x, c.z, job.kind) ? 'a room that is marked already' : map.isRock(c.x, c.z) ? '' : map.roomKind?.(c.x, c.z) ? `the ${ROOM_LABEL[map.roomKind(c.x, c.z)] || 'another room'}` : map.isFloor(c.x, c.z) || map.isSealed?.(c.x, c.z) ? '' : fixedAt(c) ? `the ${nameOf(fixedAt(c))}` : 'something that stands there';
+  const inWay = (bad, of) => { const w = [...new Set(bad.map(([, f]) => f))]; return { error: `${w.join(' and ')} ${w.length > 1 ? 'are' : 'is'} in the way there (${bad.length} of its ${of} squares)`, bad: bad.map(([c]) => c) }; };
   if (job.act === 'bad') return { error: job.why };
-  if (job.act === 'room') { const bad = job.cells.map(c => [c, fault(c)]).filter(([, f]) => f); if (bad.length) { const w = [...new Set(bad.map(([, f]) => f))]; return { error: `${bad.length} of its ${job.cells.length} squares are ${w.join(' or ')}`, bad: bad.map(([c]) => c) }; } const d = dug(job.cells, map); return d.error ? d : { dig: d.dig, way: d.way || 0, room: { kind: job.kind, cells: job.cells } }; }
-  if (job.act === 'bigger') { const bad = job.cells.map(c => [c, map.roomKind?.(c.x, c.z) === job.kind ? '' : fault(c)]).filter(([, f]) => f); if (bad.length) return { error: `${bad.length} of its squares are ${[...new Set(bad.map(([, f]) => f))].join(' or ')}`, bad: bad.map(([c]) => c) }; const more = job.cells.filter(c => map.roomKind?.(c.x, c.z) !== job.kind); if (!more.length) return { error: 'that is no bigger than it is now' }; if (more.length === job.cells.length) return { error: `it does not touch the ${ROOM_LABEL[job.kind]} that stands` }; const d = dug(more, map); return d.error ? d : { dig: d.dig, way: d.way || 0, room: { kind: job.kind, cells: more }, grow: true }; }
-  if (job.act === 'dig' || job.act === 'gold') { const rock = job.cells.filter(c => map.isRock(c.x, c.z) && !map.isEdge(c.x, c.z)); if (!rock.length) return { error: 'there is no rock there to dig: it is open, or bedrock' }; const groups = job.act === 'gold' ? split(rock) : [rock], all = new Map(); let way = 0; for (const g of groups) { const d = dug(g, map, job.act === 'gold' ? 14 : 5); if (d.error) return d; way += d.way || 0; for (const c of d.dig) all.set(K(c.x, c.z), c); } return { dig: [...all.values()], way, room: null, ...(job.act === 'gold' ? { gold: rock, lots: groups.length } : {}) }; }
-  if (job.act === 'tunnel') { const p = job.to && map.places.find(q => q.id === job.to), goals = job.cells || rect(Math.floor(p.x0), Math.floor(p.z0), Math.ceil(p.x1) - Math.floor(p.x0) + 1, Math.ceil(p.z1) - Math.floor(p.z0) + 1); if (goals.some(c => map.isOpen(c.x, c.z))) return { error: `the ${p ? nameOf(p) : 'place'} is open to the dungeon already` }; const q0 = p || map.places.find(q => goals.some(c => c.x >= q.x0 - 1 && c.x <= q.x1 + 1 && c.z >= q.z0 - 1 && c.z <= q.z1 + 1)); const way = digWay(map, goals, job.from && map.places.find(q => q.id === job.from)); return way?.length ? { dig: way, room: null, to: q0 ? nameOf(q0) : 'the place you named' } : { error: 'no way can be dug there' }; }
-  if (job.act === 'trap') { const ok = job.cells.filter(c => map.isFloor(c.x, c.z) && !map.isTrap?.(c.x, c.z)); return ok.length ? { dig: [], room: null, trap: ok } : { error: 'a trap goes on free floor, and none of those squares is' }; }
+  if (job.act === 'room') { const bad = job.cells.map(c => [c, fault(c)]).filter(([, f]) => f); if (bad.length) return inWay(bad, job.cells.length); const d = dug(job.cells, map); return d.error ? d : { dig: d.dig, way: d.way || 0, room: { kind: job.kind, cells: job.cells } }; }
+  if (job.act === 'bigger') { const bad = job.cells.map(c => [c, map.roomKind?.(c.x, c.z) === job.kind ? '' : fault(c)]).filter(([, f]) => f); if (bad.length) return inWay(bad, job.cells.length); const more = job.cells.filter(c => map.roomKind?.(c.x, c.z) !== job.kind); if (!more.length) return { error: 'that is no bigger than it is now' }; if (more.length === job.cells.length) return { error: `it does not touch the ${ROOM_LABEL[job.kind]} that stands` }; const d = dug(more, map); return d.error ? d : { dig: d.dig, way: d.way || 0, room: { kind: job.kind, cells: more }, grow: true }; }
+  if (job.act === 'dig' || job.act === 'gold') { const rock = job.cells.filter(c => map.isRock(c.x, c.z) && !map.isEdge(c.x, c.z)); if (!rock.length) return { error: 'there is no rock there to dig: it is open, or bedrock' }; const groups = job.act === 'gold' ? split(rock) : [rock], all = new Map(); let way = 0; for (const g of groups) { const d = dug(g, map, job.act === 'gold' ? 14 : 5); if (d.error) return d; way += d.way || 0; for (const c of d.dig) all.set(K(c.x, c.z), c); } return { dig: [...all.values()], way, room: null, ...(job.act === 'gold' ? { gold: rock } : { area: job.cells }) }; }
+  if (job.act === 'tunnel') { const p = job.to && map.places.find(q => q.id === job.to); let goals = job.cells || rect(Math.floor(p.x0), Math.floor(p.z0), Math.ceil(p.x1) - Math.floor(p.x0) + 1, Math.ceil(p.z1) - Math.floor(p.z0) + 1); if (job.cells) goals = region(goals, map); if (goals.some(c => map.isOpen(c.x, c.z))) return { error: `the ${p ? nameOf(p) : 'place'} is open to the dungeon already` }; const q0 = p || map.places.find(q => goals.some(c => c.x >= q.x0 - 1 && c.x <= q.x1 + 1 && c.z >= q.z0 - 1 && c.z <= q.z1 + 1)); const way = digWay(map, goals, job.from && map.places.find(q => q.id === job.from)); return way?.length ? { dig: way, room: null, to: q0 ? nameOf(q0) : 'the place you named' } : { error: 'no way can be dug there' }; }
+  if (job.act === 'trap') { const ok = job.cells.filter(c => map.isFloor(c.x, c.z) && !map.isTrap?.(c.x, c.z)), c = job.cells[0]; if (ok.length) return { dig: [], room: null, trap: ok }; if (map.isSealed?.(c.x, c.z)) return { error: 'that floor is not joined to our dungeon yet, so nobody can carry a trap there. It wants a tunnel first', hard: true }; for (let d = 1; d < 3; d++) for (let x = -d; x <= d; x++) for (let z = -d; z <= d; z++) if (map.isFloor(c.x + x, c.z + z) && !map.isTrap?.(c.x + x, c.z + z)) return { dig: [], room: null, trap: [{ x: c.x + x, z: c.z + z }] }; return { error: 'a trap goes on free floor, and none of those squares is' }; }
   if (job.act === 'cancel') return { cancel: job.marks, dig: [], room: null };
   return { error: 'that is no job we know' };
 }
+// (a square of a sealed cave stands for the whole of that cave)
+function region(cells, map) { const c = cells[0]; if (map.isRock(c.x, c.z) || map.isOpen(c.x, c.z)) return cells; const seen = new Map([[K(c.x, c.z), c]]), q = [c]; while (q.length && seen.size < 200) { const a = q.pop(); for (const [x, z] of NB) { const n = { x: a.x + x, z: a.z + z }, k = K(n.x, n.z); if (!seen.has(k) && Math.abs(n.x - c.x) + Math.abs(n.z - c.z) < 4 && !map.isRock(n.x, n.z) && !map.isEdge(n.x, n.z)) { seen.set(k, n); q.push(n); } } } return [...seen.values()]; }
 function split(cells) { const left = new Map(cells.map(c => [K(c.x, c.z), c])), out = []; while (left.size) { const q = [left.values().next().value], g = []; left.delete(K(q[0].x, q[0].z)); while (q.length) { const c = q.pop(); g.push(c); for (const [x, z] of NB) { const k = K(c.x + x, c.z + z); if (left.has(k)) { q.push(left.get(k)); left.delete(k); } } } out.push(g); } return out; }
 export const cellsOf = plan => plan.room ? plan.room.cells : plan.trap || plan.gold || plan.dig;
 // what plain words say about the place, held against the squares: the size, the side of a place, beside it, not beside it
+let read0 = {};   // (the words of one order are read once, however many places are tried for it)
+const reading = (text, map) => read0.text === text && read0.map === map ? read0 : read0 = { text, map, line: readLine(text, { places: map.places }), W: whereIn(text, map.places, true) };
 export function against(job, plan, map, text) {
-  if (!/^(?:room|dig|gold)$/.test(job.act)) return ''; const line = readLine(text, { places: map.places }), same = line.orders.filter(o => o.intent && o.intent.act === job.act && (job.act !== 'room' || o.intent.kind === job.kind)), i = same.length === 1 ? same[0].intent : null, cells = job.act === 'gold' ? job.cells : cellsOf(plan), c = mid(boxOf(cells)), W = whereIn(text, map.places, true);
+  if (!/^(?:room|dig|gold)$/.test(job.act)) return ''; const { line, W } = reading(text, map), same = line.orders.filter(o => o.intent && o.intent.act === job.act && (job.act !== 'room' || o.intent.kind === job.kind)), i = same.length === 1 ? same[0].intent : null, cells = job.act === 'gold' ? job.cells : cellsOf(plan), c = mid(boxOf(cells));
   if (job.act !== 'gold') { const t = String(text).toLowerCase(), s = /\d|\b(?:two|three|four|five|six|seven)\b.{0,8}\b(?:by|x)\b/.test(t) && line.orders.length < 2 ? sizeOf(t) : null, b = boxOf(cells); if (s && job.act === 'room' && !(b.x1 - b.x0 + 1 === s.w && b.z1 - b.z0 + 1 === s.h)) return `the boss said ${s.w} by ${s.h}, and this is ${b.x1 - b.x0 + 1} by ${b.z1 - b.z0 + 1}`; }
   const no = W.notNear && map.places.find(p => p.id === W.notNear); if (no && gapTo(cells, no) < 2) return `the boss does not want it beside the ${nameOf(no)}`;
+  if (job.act === 'gold' && line.orders.length < 2) { const g = goldAt(String(text).toLowerCase(), i || { act: 'gold', near: nearIn(text, map.places) }, map); if (g?.gold && !g.gold.some(q => cells.some(c => c.x === q.x && c.z === q.z))) return `the boss's words mean the gold at ${span(drawMap(map), boxOf(g.gold))}`; }
   if (!i) return ''; const p = i.near && map.places.find(q => q.id === i.near); if (!p) return ''; const inside = p.kind === 'cavern', m = mid(p), dx = c.x - m.x, dz = c.z - m.z, half = (p.x1 - p.x0 + 1) / 2, tall = (p.z1 - p.z0 + 1) / 2;
   const on = { n: dz < (inside ? -tall * .2 : -tall * .8), s: dz > (inside ? tall * .2 : tall * .8), e: dx < (inside ? -half * .2 : -half * .8), w: dx > (inside ? half * .2 : half * .8) }, word = { n: 'north', s: 'south', e: 'east', w: 'west' };
   const M = drawMap(map), where = `the ${nameOf(p)} is at ${span(M, p)}, and this is at ${span(M, boxOf(cells))}`;
@@ -124,8 +132,12 @@ export function against(job, plan, map, text) {
   if (i.corner) { const want = [i.corner.z, i.corner.x].filter(Boolean); if (want.some(s => !on[s])) return `the boss said the ${want.map(s => word[s]).join('-')} corner; ${where}`; }
   if (job.act !== 'gold' && inside && gapTo(cells, p) > 1) return `the boss said the ${nameOf(p)}; ${where}`;
   if (job.act !== 'gold' && !inside && gapTo(cells, p) > 4) return `the boss said ${i.side ? word[i.side] + ' of' : 'by'} the ${nameOf(p)}, and this is ${gapTo(cells, p)} squares away from it`;
-  if (job.act === 'room' && plan.dig.length && !/\b(?:rock|dig|solid|wall|carve|hollow)\b/i.test(text)) { const free = freeLike(job, map, c, i.side ? q => ({ n: q.z < m.z - (inside ? 0 : tall), s: q.z > m.z + (inside ? 0 : tall), e: q.x < m.x - (inside ? 0 : half), w: q.x > m.x + (inside ? 0 : half) }[i.side]) : () => true); if (free) return `${plan.dig.length} of its squares are rock, though free floor for it is there at ${span(M, boxOf(free))}`; }
   return '';
+}
+// a room put partly on rock with free floor beside it: there (the rounded corners of the cavern)
+export function onFloor(job, plan, map, text) {
+  if (job.act !== 'room' || !plan.dig.length || /\b(?:rock|dig|solid|carve|hollow)\b/i.test(text)) return plan; const c = mid(boxOf(job.cells));
+  const free = freeLike(job, map, c, m => Math.hypot(m.x - c.x, m.z - c.z) < 2.3), q = free && solve({ ...job, cells: free }, map); return q && !q.error && !against({ ...job, cells: free }, q, map, text) ? q : plan;
 }
 function freeLike(job, map, c, ok) { const b = boxOf(job.cells), w = b.x1 - b.x0 + 1, h = b.z1 - b.z0 + 1; let best = null, bd = 4.5; for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) { const cells = rect(b.x0 + dx, b.z0 + dz, w, h), m = mid(boxOf(cells)), d = Math.hypot(m.x - c.x, m.z - c.z); if (d < bd && ok(m) && cells.every(q => map.isFloor(q.x, q.z) && !map.reserved?.(q.x, q.z, job.kind))) { best = cells; bd = d; } } return best; }
 // the nearest place to the one wished for where it can be built, and lies where the words say; else a smaller one
@@ -141,6 +153,7 @@ export function describe(plan, map, ref = null) {
   const cells = cellsOf(plan), b = boxOf(cells), c = mid(b); { const p = ref && map.places.find(q => q.id === ref); if (!p || gapTo(cells, p) > 4) ref = null; }
   const gold = plan.room || plan.trap ? 0 : plan.dig.filter(q => map.isVein(q.x, q.z)).length;
   const where = (() => {
+    if (plan.grow) { const r = cellsOf(plan), own = map.places.filter(p => p.kind === plan.room.kind).sort((p, q) => gapTo(r, p) - gapTo(r, q))[0]; return own ? `on its ${wind(mid(own), c)} side` : ''; }
     if (plan.to) return ''; const P = map.places.filter(p => p.kind !== 'spot' && !(plan.room && p.kind === plan.room.kind && !plan.grow)), near = P.filter(p => p.kind !== 'cavern').map(p => ({ p, d: gapTo(cells, p) })).sort((x, y) => (y.p.id === ref) - (x.p.id === ref) || x.d - y.d), cave = P.find(p => p.kind === 'cavern' && cells.every(q => q.x >= p.x0 && q.x <= p.x1 && q.z >= p.z0 && q.z <= p.z1)), part = p => { const m = mid(p), ew = (m.x - c.x) / (p.x1 - p.x0 + 1), ns = (c.z - m.z) / (p.z1 - p.z0 + 1), t = [ns < -.16 ? 'north' : ns > .16 ? 'south' : '', ew > .16 ? 'east' : ew < -.16 ? 'west' : ''].filter(Boolean).join('-'); return t ? `in the ${t} of the ${nameOf(p)}` : `in the middle of the ${nameOf(p)}`; };
     const N = near[0]; if (cave && (ref === cave.id || !N || N.d > 2 && N.p.id !== ref)) return part(cave); if (!N) return '';
     const w = wind(mid(N.p), c), far = N.d - 1; return N.d <= 1 ? `right beside the ${nameOf(N.p)}${w ? `, on its ${w} side` : ''}` : `${far > 1 ? `${far} squares ` : 'just '}${w} of the ${nameOf(N.p)}`;
@@ -158,8 +171,13 @@ export function mentionsPlace(text, map) {
 }
 // "further north", "two to the left", "bigger", "4 by 3", "turn it", "other side of the treasury": the place that is shown, moved
 export function shift(plan, text, map, ref = null) {
-  const job0 = plan.room ? { act: 'room', kind: plan.room.kind } : plan.trap || plan.to || plan.way != null && !plan.dig.length ? null : { act: 'dig' }; if (!job0) return null;
-  const t = ' ' + String(text).toLowerCase().replace(/[^a-z0-9×' ]+/g, ' ').replace(/\s+/g, ' ') + ' ', N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, couple: 2, few: 3 }, b = boxOf(cellsOf(plan)), w = b.x1 - b.x0 + 1, h = b.z1 - b.z0 + 1;
+  const t = String(text).toLowerCase(), big = /\b(?:bigger|larger|wider|longer|taller|deeper|smaller|narrower|shorter)\b/, way = /\b(?:further |farther |more |bit |to the |over )*(?:north|south|east|west|left|right|up|down)(?:wards?)?\b/;
+  if (big.test(t) && way.test(t.replace(big, ' ')) && !/ (?:on|at|to) the (?:left|right|north|south|east|west)(?: side)? (?:bigger|wider)/.test(t)) { const a = shift1(plan, t.replace(big, ' ').replace(/\band\b/g, ' '), map, ref); if (a?.plan) { const b = shift1(a.plan, 'make it ' + t.match(big)[0], map, ref); return b?.plan ? b : a; } }
+  return shift1(plan, text, map, ref);
+}
+function shift1(plan, text, map, ref = null) {
+  const job0 = plan.room ? { act: 'room', kind: plan.room.kind } : plan.trap || plan.to || plan.gold || plan.grow ? null : { act: 'dig' }; if (!job0) return null;
+  const t = ' ' + String(text).toLowerCase().replace(/[^a-z0-9×' ]+/g, ' ').replace(/\s+/g, ' ') + ' ', N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, couple: 2, few: 3 }, b = boxOf(plan.area || cellsOf(plan)), w = b.x1 - b.x0 + 1, h = b.z1 - b.z0 + 1;
   if (t.trim().split(' ').length > 14 || kindIn(t.replace(/ of the .*/, ' ')) && plan.room && kindIn(t.replace(/ of the .*/, ' ')) !== plan.room.kind) return null;
   const at = (x, z, w1, h1) => ({ ...job0, cells: rect(x, z, w1, h1) }), go = list => { let err = null; for (const j of list) { const r = solve(j, map); if (!r.error) return { plan: { ...r, dir: plan.dir } }; err ||= r.error; } return { error: err || 'it does not fit there' }; };
   const s = /\d|\bby\b/.test(t) ? sizeOf(t.replace(/\b(?:bigger|smaller|larger)\b/g, ' ')) : null, cx = Math.round((b.x0 + b.x1) / 2), cz = Math.round((b.z0 + b.z1) / 2);
@@ -168,21 +186,73 @@ export function shift(plan, text, map, ref = null) {
   if (/\b(?:turn|rotate|sideways|other way round)\b/.test(t) && w !== h) return go([at(b.x0, b.z0, h, w), at(b.x1 - h + 1, b.z0, h, w), at(b.x0, b.z1 - w + 1, h, w)]);
   const P = ref && map.places.find(p => p.id === ref); if (/\b(?:other|opposite|wrong) side\b/.test(t) && P) { const m = mid(P), c = mid(b), x = Math.round(2 * m.x - c.x - (w - 1) / 2), z = Math.round(2 * m.z - c.z - (h - 1) / 2), o = []; if (Math.abs(c.x - m.x) >= Math.abs(c.z - m.z)) for (const k of [0, 1, -1, 2, -2]) for (const q of [0, 1, -1, 2, -2]) o.push(at(x + k, b.z0 + q, w, h)); else for (const k of [0, 1, -1, 2, -2]) for (const q of [0, 1, -1, 2, -2]) o.push(at(b.x0 + q, z + k, w, h)); return go(o); }
   const dirs = [...t.matchAll(/\b(north|south|east|west|left|right|up|down|higher|lower)(?:wards?)?\b/g)].map(m => m[1]), D = { north: [0, -1], up: [0, -1], higher: [0, -1], south: [0, 1], down: [0, 1], lower: [0, 1], east: [-1, 0], right: [-1, 0], west: [1, 0], left: [1, 0] };
-  const moves = /\b(?:further|farther|more|bit|little|squares?|move|shift|push|put it|nudge|over|again|not far|up|down|too far)\b/.test(t) || t.trim().split(' ').length < 4; if (!dirs.length || !moves || / of the /.test(t) || nearIn(t, map.places)) return null;
+  const moves = /\b(?:further|farther|more|bit|little|squares?|move|shift|push|put it|nudge|over|again|not far|up|down|too far|(?:one|two|three|four|five|\d) to the)\b/.test(t) || t.trim().split(' ').length < 4; if (!dirs.length || !moves || / of the /.test(t) || nearIn(t, map.places)) return null;
   const n = t.match(/\b(\d|one|two|three|four|five|six|couple|few)\b(?: of)?(?: squares?| more| further| to| tiles?|\b)/), back = /\btoo far\b/.test(t) ? -1 : 1, step = n ? N[n[1]] || +n[1] || 1 : /\b(?:bit|little|touch|nudge|tad)\b/.test(t) ? 1 : 2, v = dirs.reduce(([x, z], d) => [x + D[d][0], z + D[d][1]], [0, 0]).map(q => Math.sign(q) * back);
   const o = []; for (let k = step; k >= 1; k--) o.push(at(b.x0 + v[0] * k, b.z0 + v[1] * k, w, h)); if (!n) for (let k = step + 1; k <= step + 4; k++) o.push(at(b.x0 + v[0] * k, b.z0 + v[1] * k, w, h)); const r = go(o); return { ...r, dir: v };
 }
 // the same thing with its middle on a square (a click, a drag)
-export function moveTo(plan, cell, map) { const b = boxOf(cellsOf(plan)), w = b.x1 - b.x0 + 1, h = b.z1 - b.z0 + 1; if (plan.trap) { const r = solve({ act: 'trap', cells: [cell] }, map); return r.error ? r : { plan: r }; } if (plan.to || plan.grow || !plan.room && cellsOf(plan).length !== w * h) return null; const job = { act: plan.room ? 'room' : 'dig', kind: plan.room?.kind }, at = (x, z) => ({ ...job, cells: rect(x, z, w, h) }), x = cell.x - Math.floor((w - 1) / 2), z = cell.z - Math.floor((h - 1) / 2); const r = solve(at(x, z), map); return r.error ? { error: r.error } : { plan: r }; }
+export function moveTo(plan, cell, map) { const b = boxOf(plan.area || cellsOf(plan)), w = b.x1 - b.x0 + 1, h = b.z1 - b.z0 + 1; if (plan.trap) { const r = solve({ act: 'trap', cells: [cell] }, map); return r.error ? r : { plan: r }; } if (plan.to || plan.grow || plan.gold || !plan.room && !plan.area && cellsOf(plan).length !== w * h) return null; const job = { act: plan.room ? 'room' : 'dig', kind: plan.room?.kind }, at = (x, z) => ({ ...job, cells: rect(x, z, w, h) }), x = cell.x - Math.floor((w - 1) / 2), z = cell.z - Math.floor((h - 1) / 2); const r = solve(at(x, z), map); return r.error ? { error: r.error } : { plan: r }; }
+const OFF = /\b(?:cancel|stop|off|remove|forget|don'?t|do not|no more|never ?mind|undo|scrap|instead|leave|delete|drop|unmark|clear|not)\b/i;
 // the whole of it: asked, checked, sent back once with the reason. -> { plans, ask, say, fits, notes, tries }
 export async function placeOrder({ text, map, kinds, ask, gold, me, name, past, ghost, dig = true }) {
   let note = '', last = null; const notes = []; const base = { map, text, kinds, gold, me, name, past, ghost, dig };
   for (let k = 1; k <= 2; k++) {
     const r = readPlace(await ask(placePrompt({ ...base, note })), map); if (!r) { if (k > 1) break; note = 'it was no whole JSON object.'; notes.push(note); continue; }
     const faults = [], plans = [], soft = [];
-    for (const j of r.jobs) { const ok = j.kind && !kinds.some(q => q.id === j.kind) ? { error: `the ${ROOM_LABEL[j.kind]} cannot be built yet` } : !dig && /^(?:dig|gold|tunnel)$/.test(j.act) ? { error: 'digging has not been taught yet' } : solve(j, map); if (ok.error) { const near = k > 1 && nearestFit(j, map, text); if (near) { near.why = ok.error; plans.push(near); } faults.push(`"${j.act}${j.kind ? ' ' + ROOM_LABEL[j.kind] : ''}": ${ok.error}`); continue; } const w = against(j, ok, map, text); if (w) soft.push(w); ok.why = w; plans.push(ok); }
-    last = { plans, ask: r.ask || (faults.length && !plans.length ? faults[0].replace(/^"[^"]*": /, '') : ''), say: r.say, fits: !faults.length && !soft.length, notes, tries: k, faults };
-    if (last.fits || k > 1) break; note = [...faults, ...soft].join('; ') + '.'; notes.push(note);
+    const T = String(text), rooms = r.jobs.filter(j => j.act === 'room'); let hard = '';
+    for (const j of r.jobs) {
+      if (j.act === 'cancel' && !OFF.test(T)) continue;   // (it took off a mark nobody had spoken of)
+      if (j.act === 'dig' && rooms.some(q => j.cells.every(c => q.cells.some(d => Math.max(Math.abs(d.x - c.x), Math.abs(d.z - c.z)) < 2)))) continue;   // (a room's own rock is dug with it)
+      if (j.act === 'trap' && j.cells.length > 1 && !/\btraps\b|\b(?:two|three|four|\d) trap/i.test(T)) j.cells = [j.cells[j.cells.length >> 1], ...j.cells.filter((c, n) => n !== j.cells.length >> 1)];
+      let ok = j.kind && !kinds.some(q => q.id === j.kind) ? { error: `the ${ROOM_LABEL[j.kind]} cannot be built yet`, hard: true } : !dig && /^(?:dig|gold|tunnel)$/.test(j.act) ? { error: 'digging has not been taught yet', hard: true } : solve(j, map);
+      if (ok.trap && !/\btraps\b|\b(?:two|three|four|\d) trap/i.test(T)) ok.trap = ok.trap.slice(0, 1);
+      // (asked for inside the furnace, portal or gate room, which are full: right beside it, and said. Sent back, it went off to the far end of the cavern)
+      const full = ok.error && j.act === 'room' && map.places.find(p => /^(?:heart|portal|hero_gate)$/.test(p.kind) && j.cells.filter(c => c.x >= p.x0 && c.x <= p.x1 && c.z >= p.z0 && c.z <= p.z1).length >= j.cells.length / 3);
+      if (full) { const near = nearestFit(j, map, ''); if (near) { near.why = `no room can stand in the ${nameOf(full)} room: it is full`; plans.push(near); hard = near.why; continue; } }
+      if (ok.error) { if (ok.hard) hard = ok.error; const near = (k > 1 || ok.hard) && nearestFit(j, map, text); if (near && !ok.hard) { near.why = ok.error; plans.push(near); } faults.push(`"${j.act}${j.kind ? ' ' + ROOM_LABEL[j.kind] : ''}": ${ok.error}`); continue; }
+      const w = against(j, ok, map, text); if (w) soft.push(w); else ok = onFloor(j, ok, map, text); ok.why = w; plans.push(ok);
+    }
+    last = { plans, ask: r.ask || (faults.length && !plans.length ? faults[0].replace(/^"[^"]*": /, '') : ''), say: r.say, fits: !faults.length && !soft.length && !hard, notes, tries: k, faults };
+    if (last.fits || hard || k > 1) break; note = [...faults, ...soft].join('; ') + '.'; notes.push(note);
   }
   return last || { plans: [], ask: '', say: '', fits: false, notes, tries: 2, none: true };
+}
+
+// the word rules, for a brain that does not place (Gemma 4 E2B) and when a stronger one gives no answer. -> the same as placeOrder
+const COUNT = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+export function rulesOrder({ text, map, intents = null, kinds = null }) {
+  const plans = [], notes = []; let fits = true; const t = String(text).toLowerCase();
+  if (map.things?.length) map = { ...map, places: [...map.places, ...map.things.filter(q => !map.places.some(p => p.x0 <= q.x && p.x1 >= q.x && p.z0 <= q.z && p.z1 >= q.z && p.kind !== 'cavern')).map(q => ({ id: q.name.replace(/^(?:a|an|the|some) /, ''), kind: 'spot', x0: q.x, x1: q.x, z0: q.z, z1: q.z }))] };
+  // "make the canteen bigger, two more columns to the left", "one row further down"
+  const kind = kindIn(t), stand = kind && /\b(?:bigger|larger|wider|longer|extend|enlarge|expand|more (?:rows?|columns?|squares?))\b/.test(t) && map.places.filter(p => p.kind === kind).sort((p, q) => nearSaid(t, q, map) - nearSaid(t, p, map))[0];
+  if (stand) {
+    const n = +(t.match(/\b(\d|a|one|two|three|four|five)(?: more| extra)? (?:rows?|columns?|squares?)/)?.[1]?.replace(/^\D+$/, w => COUNT[w] || 1) || 1), D = [...new Set([...t.matchAll(/\b(left|right|up|down|below|above|north|south|east|west|top|bottom)\b(?! (?:the|of))/g)].map(m => ({ left: 'w', west: 'w', right: 'e', east: 'e', up: 'n', above: 'n', north: 'n', top: 'n' }[m[1]] || 's')))];
+    for (const ds of D.length ? [D] : [['s'], ['n'], ['e'], ['w']]) { const b = { ...stand }; for (const d of ds) { if (d === 'w') b.x1 += n; if (d === 'e') b.x0 -= n; if (d === 's') b.z1 += n; if (d === 'n') b.z0 -= n; } const r = solve({ act: 'bigger', kind, cells: rect(b.x0, b.z0, b.x1 - b.x0 + 1, b.z1 - b.z0 + 1) }, map); if (!r.error) { plans.push(r); break; } if (!notes.length) notes.push(r.error); }
+    return { plans, notes, ask: plans.length ? '' : `there is no room to make it bigger${D.length ? ' that way' : ''}`, fits: true, tries: 0 };
+  }
+  if (!intents) { const L = readLine(text, { places: map.places }); intents = L.orders.filter(o => o.sure && o.intent).map(o => o.intent); if (!intents.length && L.likely) { intents = [L.likely]; fits = false; } }
+  const two = t.match(/\bbetween (.+?) and (.{3,40})/), A = two && map.places.find(p => p.id === nearIn(two[1], map.places)), Z = two && map.places.find(p => p.id === nearIn(two[2], map.places));
+  if (A && Z && A !== Z) intents = intents.filter((i, n) => i.act !== 'room' || intents.findIndex(q => q.act === 'room') === n);   // ("between the library and the lost property office" orders no second office)
+  for (const i of intents) {
+    if (i.error) { notes.push(i.error); continue; } if (kinds && i.act === 'room' && !kinds.includes(i.kind)) continue;
+    if (A && Z && A !== Z && i.act === 'room') { const b = { x: (Math.max(Math.min(A.x1, Z.x1), Math.min(A.x0, Z.x0)) + Math.min(Math.max(A.x0, Z.x0), Math.max(A.x1, Z.x1))) / 2, z: (mid(A).z + mid(Z).z) / 2 }, w = i.w || 3, h = i.h || 3, q = nearestFit({ act: 'room', kind: i.kind, cells: rect(Math.round(b.x - (w - 1) / 2), Math.round(b.z - (h - 1) / 2), w, h) }, map, ''); if (q) { if (q.smaller) fits = false; plans.push({ ...q, intent: i, why: q.smaller ? `${w} by ${h} does not fit between them` : '' }); continue; } }
+    if (i.act === 'gold') { const g = goldAt(t, i, map); if (g) { if (g.error) { notes.push(g.error); fits = false; } else plans.push({ ...g, intent: i }); continue; } }
+    let p = planNear(i, map); if (p.error) { notes.push(p.error); fits = false; continue; } p.intent ||= i;
+    const job = { act: i.act === 'room' ? 'room' : i.act, kind: i.kind, cells: cellsOf(p) }; if (/^(?:room|dig)$/.test(job.act)) { const why = p.instead || against(job, p, map, text); if (why) { const q = nearestFit(job, map, text); if (q && !against({ ...job, cells: cellsOf(q) }, q, map, text)) p = { ...q, intent: i }; else { p.why = p.instead || ''; fits = false; notes.push(why); } } }
+    plans.push(fits && i.act === 'room' ? Object.assign(onFloor(job, p, map, text), { intent: i }) : p);
+  }
+  // (words the rules do not carry well: shown, and it waits for a yes)
+  if (fits && !(A && Z && A !== Z) && /\b(?:between|as (?:far|close|near)|corridor|tunnel (?:on|between)|inside|in the (?:portal|furnace|front gate)|extend|short ?cut|straight|touching|outside|cave with|very|far (?:left|right)|against)\b/.test(t)) { fits = false; notes.push('I may have the place wrong'); }
+  return { plans, notes, ask: plans.length ? '' : notes[0] || '', fits, tries: 0 };
+}
+// (of two dormitories the one "above the furnace")
+function nearSaid(t, p, map) { const i = nearIn(t.replace(new RegExp(ROOM_LABEL[p.kind].split(' ')[0] + '\\w*', 'g'), ' '), map.places), q = i && map.places.find(o => o.id === i); return q ? -Math.hypot(mid(q).x - mid(p).x, mid(q).z - mid(p).z) : 0; }
+// (moved by so many squares: a drag)
+export const slide = (plan, d, map) => { const b = boxOf(plan.area || cellsOf(plan)); return moveTo(plan, { x: b.x0 + d.x + Math.floor((b.x1 - b.x0) / 2), z: b.z0 + d.z + Math.floor((b.z1 - b.z0) / 2) }, map); };
+// the gold on the side that was said, the nearest to the place that was said. null: no side in the words
+function goldAt(t, i, map) {
+  const m = t.match(/\b(north|south|east|west|left|right|above|below|under|up|down|top|bottom)(?:[- ]?(?:and |hand )?(north|south|east|west|left|right))?(?:ern|most)?\b/); if (!m) return null; const D = { north: [0, -1], above: [0, -1], up: [0, -1], top: [0, -1], south: [0, 1], below: [0, 1], under: [0, 1], down: [0, 1], bottom: [0, 1], east: [-1, 0], right: [-1, 0], west: [1, 0], left: [1, 0] }, v = [m[1], m[2]].filter(Boolean).map(w => D[w]).reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
+  const p = map.places.find(q => q.id === (i.near || i.to)) || map.places.find(q => q.kind === 'heart'); if (!p) return null; const c = mid(p), both = v[0] && v[1];
+  const V = veinsOf(map).map(g => { const q = mid(boxOf(g)), dx = q.x - c.x, dz = q.z - c.z, along = dx * v[0] + dz * v[1], off = both ? Math.abs(Math.abs(dx) - Math.abs(dz)) : Math.abs(v[0] ? dz : dx); return { g, ok: both ? dx * v[0] > .5 && dz * v[1] > .5 : along > 0 && off <= along * 1.3 + 1, d: Math.hypot(dx, dz) }; }).filter(q => q.ok).sort((a, b) => a.d - b.d);
+  if (!V.length) return { error: `there is no gold ${m[0]} of the ${nameOf(p)}` }; const all = /\b(?:all|both|every|each|veins|bits|patches)\b/.test(t) ? V : V.slice(0, 1); return solve({ act: 'gold', cells: all.flatMap(q => q.g) }, map);
 }

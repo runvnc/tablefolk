@@ -101,7 +101,7 @@
     ['orders-core.js?v=20261219b'],
     ['weather.js?v=20261127b'],
     ['powers.js?v=20261219j'],
-    ['designate.js?v=20261219i'],
+    ['designate.js?v=20261220a'],
     ['orders.js?v=20261219a'],
     ['decider.js?v=20261210d'],
     ['speech-input.js?v=20261204b'],
