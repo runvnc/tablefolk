@@ -52,7 +52,8 @@ if (typeof window !== 'undefined' && !window.tablefolkSentenceKeys) {
     if (!window.tablefolkScenario?.active || !/[\p{L}\d ',.!?]/u.test(e.key)) return;
     const k = e.key.toLowerCase(); if (e.repeat) { if (held.some(h => h.e.key.toLowerCase() === k)) eat(e); return; }
     const b = box(); if (!open(b)) { run.clear(); return; }
-    const said = run.down(e.key, e.timeStamp);
+    let said = run.down(e.key, e.timeStamp);
+    if (said == null && k === ' ' && window.tablefolkMenu?.active && run.text.trim().length > 1) said = run.text.slice(0, -1);   // "we dig here" over a menu: the space is no choice
     if (said != null) { eat(e); clearTimeout(timer); held = []; run.clear(); b.focus(); b.value = (b.value ? b.value.replace(/\s*$/, ' ') : '') + said + e.key; b.setSelectionRange?.(b.value.length, b.value.length); b.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if (WALKS.test(k) && held.length) arm();
     if (WALKS.test(k) || k === ' ' && !held.length || /[\d',.!?]/.test(k) && !held.length) return;   // walking never waits

@@ -626,7 +626,8 @@ export default function (api) {
     // a letter while somebody waits for an answer begins a sentence: it goes to the chat box, not to the game's shortcuts
     if (typing()) return; const box = W.tablefolkMenu?.active, now = performance.now(); if (box !== boxSeen) { boxSeen = box; boxAt = now; }
     if (e.key.length === 1 && !e.repeat && c?.offsetParent) {
-      const text = hand.down(e.key, now, { talking: !!box || waiting > 0 });
+      let text = hand.down(e.key, now, { talking: !!box || waiting > 0 });
+      if (text == null && box && k === ' ' && hand.text.trim()) { if (hand.text.trim().length > 1) text = hand.text.slice(0, -1); else { e.preventDefault(); e.stopImmediatePropagation(); return; } }   // "We soak every house": W and E are keys, and the space after them chose the line that was lit
       if (text != null) { e.stopImmediatePropagation(); later(null); holdT(false); KEYS.clear(); c.value = text; c.focus(); c.setSelectionRange?.(text.length, text.length); keyedAt = now; hand.clear(); note('a sentence'); return; }   // (and this letter lands after it)
     }
     if (box && /^[a-z]$/.test(k)) {   // W A S D and E are no sentence yet: a box that opens under a walking hand does not write them down. Held, they walk away from a talk
@@ -643,7 +644,7 @@ export default function (api) {
   };
   // E, J and V wait a moment for the next letter: with one behind it, it was a word. T is held down, which no word does.
   const hand = createRun(), downAt = {}; let boxSeen = null, boxAt = 0, laterT = 0, holding = 0;
-  const later = (f, ms) => { clearTimeout(laterT); laterT = f ? setTimeout(() => { if (started && !writing() && !typing() && !W.tablefolkMenu?.active && !ui.covered) f(); }, ms) : 0; };
+  const later = (f, ms) => { clearTimeout(laterT); const go = () => { if (started && !writing() && !typing() && !W.tablefolkMenu?.active && !ui.covered) f(); }; laterT = f ? setTimeout(() => { laterT = setTimeout(go, 40); }, ms - 40) : 0; };   // (in two steps: after a busy frame the timer would come before the letters that were typed in it)
   function holdT(on) {
     if (on) { if (L.phase !== 'evening' || holding) return; ui.holding(HOLD_T); holding = setTimeout(() => { holding = 0; ui.holding(0); hand.clear(); if (!writing() && !typing()) toggleWait(); }, HOLD_T); return; }
     if (!holding) return; clearTimeout(holding); holding = 0; ui.holding(0);

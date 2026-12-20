@@ -55,7 +55,7 @@
     ['graphics-settings.js?v=20261218a'],
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
-    ['sentence-keys.js?v=20261220d', 'module'],   // before every other listener for keys
+    ['sentence-keys.js?v=20261220e', 'module'],   // before every other listener for keys
     ['app.js?v=20261220d'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
