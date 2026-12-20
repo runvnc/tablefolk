@@ -196,7 +196,7 @@ export function cause(L, v, K = null) {
   if (v.end === 'cold' && L.roadEnd) return 'He found Midge on the south road, holding it up in both arms. He burned nothing. It had been out in the cold for three hours, and it did not move.';
   if (v.end === 'cold' && L.thief) return 'Mr. Farthing ran for the road with it under his coat. He did not run fast enough, and it was cold.';
   if (v.end === 'cold' && K && K.reckonings?.some(r => r.end === 'cold')) return L.plan === 'fight' ? 'You gave it back while the village was getting ready to shoot him. He took it from you as if you were the only one there. It was cold.' : L.crate === 'open' || L.egg.where === 'given' ? 'He had it back, and it was cold again. He breathed on it, very carefully, and nothing in it moved. Nobody had lit it a fire.' : 'He opened the crate himself, and it was cold in there.';
-  if (v.end === 'cold') return 'You gave him what he came for. It was cold. He curled round it and waited for it to move, and it was still six o\'clock afterwards.';
+  if (v.end === 'cold') return 'You gave him what he came for. It was cold. He lay down beside it and waited for it to move, and it was still six o\'clock afterwards.';
   if (v.end === 'weapon') return 'He had his egg, and it was warm. But you had shot at him in the dark with it listening, and it was afraid.';
   if (v.end === 'late') return 'He had his egg, and it was warm. But the village was already burning, and it could hear.';
   if (v.end === 'killed') return 'The dragon is dead. Under the Goose\'s floorboards, under the cheering, something small was crying.';
