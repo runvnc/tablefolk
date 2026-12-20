@@ -52,7 +52,7 @@ export function items(id, G) {
 
   if (id === 'farthing') {
     if (L.crate === 'player' && !G.player.egg) {
-      add(1, 'give', "Here's your crate.", ['here is your', "here's your", 'your crate', 'your cheese', 'deliver', 'take it'], () => { G.giveCrate(); return L.n <= 2 ? '(He counts out four gold. You were promised three.) Keep it. Keep it! What would I do with it *tomorrow?*' : '(He pays without counting.) Lovely. Run along.'; });
+      add(1, 'give', "Here's your crate.", ['here is your', "here's your", 'your crate', 'your cheese', 'deliver', 'take it'], () => { G.giveCrate(); if (L.farthingIn) return '(He pays you, and does not look at the crate, and then he does.) It is heavier than cheese. I always knew that.'; return L.n <= 2 ? '(He counts out four gold. You were promised three.) Keep it. Keep it! What would I do with it *tomorrow?*' : '(He pays without counting.) Lovely. Run along.'; });
       if (!K.facts.egg) add(2, 'what', ["It's not cheese, is it?", 'What kind of cheese is it?'], ['not cheese', 'what is in', "what's in", 'really in', 'inside', 'this box', 'the box'], () => { G.learn('crateOdd'); return 'It is a very *private* cheese.'; });
       add(3, 'keep', "I'm keeping it tonight.", ['keep', 'mine', 'not giving', 'no'], () => { L.crateKept = true; return L.n <= 3 ? 'You... I shall have to tell the Captain. I shan\'t tell the Captain. Please be careful with it. *Please.*' : 'Ah. You\'ve looked, then. Don\'t let it get cold. I let it get cold.'; });
     } else if ((L.crate === 'farthing' || L.crate === 'hidden') && !K.facts.egg) add(3, 'crate', 'What was in that crate?', ['crate', 'cheese'], () => (G.learn('crateOdd'), 'Cheese. A sort of round one. Warm. (He looks at his hands.) They can be warm.'));
