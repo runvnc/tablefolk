@@ -2,7 +2,7 @@
 
 A village, one evening, a dragon at midnight, and six o'clock again. The design is `design/dragon-at-midnight.md`;
 the scenario is `scenarios/dragon-midnight.json` (open it with `/app/?scenario=/scenarios/dragon-midnight.json`; it is
-not listed on /app yet). Auntie and the crate are our own models (`make-models.py`, Blender); the forge and the
+listed on /app). Auntie and the crate are our own models (`make-models.py`, Blender); the forge and the
 fires are made in code.
 
 An evening: before eight, show people that you know what is coming. At eight everybody is in the Goose: stand up and

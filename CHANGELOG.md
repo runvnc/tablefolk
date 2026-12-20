@@ -19,6 +19,10 @@ skill (internals); `git log` has every commit.
   (`tablefolkAgency.acting()` strong) the model plans; with Gemma E2B code picks the counters.
 - `tools/cloud-gpu/play-box.sh`: `tunnel` fails when its port is another box's, or when it did not come up; `mine` asks whose the port is.
 
+- Apprentice of Malice, more words that work: put it back, carry on (but not the gold), "Snag on the gold, the others finish the library", a room made bigger or
+  moved, one more, both, who is on what, how much gold, which traps, what a room is for. **A kobold killed just before a reload no longer stands up as a body that
+  does nothing** in the only way to a mark; a square dug for one mark is ticked off in every other; a fault while an order is read is said, not talked over.
+- The Dragon Comes at Midnight is on /app, beside Apprentice of Malice: a first-time player finished it (70 minutes, Gemma 4 E2B) without wanting to quit.
 - Apprentice of Malice, after a third first-time player:
   - **A kobold never sounds like a yes unless there is a mark** (`keeper-ask.js`). A line that may be an order and was not understood gets
     that for an answer, and the likeliest work as one click. "What are you waiting for?" and "how is the library coming along?" are

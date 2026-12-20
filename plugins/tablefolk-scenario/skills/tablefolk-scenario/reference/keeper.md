@@ -141,6 +141,10 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   A bare "no" gets a question. The Mark box reads them too.
 - **Is it being done?** is answered from the marks at that moment: who is at it, how far it is, or why nobody is; a free kobold then goes itself.
   "We are on it" is never said of work that nobody does.
+- **After something was struck off**: "put it back", "finish it then", "carry on, but not the gold" mark it again (`struckOff`). "Just Snag on it, the others can
+  finish the library" hands the kobolds out (`readHands`, `handsMany`); "make the library 4 by 4" resizes what is marked; "move the canteen next to the dormitory"
+  asks, builds the new one first and takes the old one down after. "Who is on what?", "how much gold?", "which traps have we got?", "what does a library do?" are
+  answered by code from the marks (`facts`). When part of a line was not understood, the kobold says which part.
 - **Corners and middles**: "in the top left corner of the cave" is that corner, or the kobold says what stands there and what would fit. The
   squares a kobold asks about are drawn until it is answered.
 - **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ...", "Prudence, ..." for Prudence Pike). An order for
