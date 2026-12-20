@@ -1,6 +1,6 @@
 // keeper-change-test.mjs: work called off, put first, or meant otherwise (packages/keeper/keeper-change.js), and the places of a corner
 //   node tools/keeper-change-test.mjs
-import { readChange } from '../packages/keeper/keeper-change.js'; import { readLine } from '../packages/keeper/keeper-ask.js'; import { cornerOf } from '../packages/keeper/keeper-plan.js';
+import { readChange, readHands } from '../packages/keeper/keeper-change.js'; import { readLine } from '../packages/keeper/keeper-ask.js'; import { cornerOf } from '../packages/keeper/keeper-plan.js';
 const places = [{ id: 'furnace', kind: 'heart', x0: -2, x1: 2, z0: -8, z1: -4 }, { id: 'portal', kind: 'portal', x0: -2, x1: 2, z0: -1, z1: 1 }, { id: 'cavern', kind: 'cavern', x0: -13, x1: -5, z0: -9, z1: 2 }, { id: 'front_gate', kind: 'hero_gate', x0: -8, x1: -5, z0: 6, z1: 9 }, { id: 'treasury 1', kind: 'treasury', x0: -9, x1: -7, z0: -5, z1: -3 }, { id: 'workshop 1', kind: 'workshop', x0: -13, x1: -11, z0: -2, z1: 0 }];
 const Lib = { act: 'room', kind: 'library', w: 3, h: 3, near: 'cavern', side: null }, Gold = { act: 'gold', near: 'portal', side: 'w' };
 const t = q => q.what === 'room' ? q.kind : q.what, short = c => !c ? '-' : [c.off.length && 'off ' + c.off.map(t).join('+'), c.down.length && 'down ' + c.down.map(t).join('+'), c.only && 'only ' + t(c.only), c.first && 'first ' + t(c.first), c.fix && 'fix ' + JSON.stringify(Object.fromEntries(Object.entries(c.fix).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(c.last?.[k])))), c.ask && 'ask', c.unknown && 'unknown', c.rest && 'rest'].filter(Boolean).join(' · ');
@@ -16,4 +16,14 @@ for (const [s, w] of [['in the top left corner of the big cave', 'wn'], ['north-
 const orders = s => readLine(s, { places }).orders, act = o => `${o.intent?.act}${o.intent?.kind ? ' ' + o.intent.kind : ''} ${o.intent?.near || o.intent?.to || ''}${o.sure ? '' : '?'}`.trim();
 for (const [s, w] of [['two traps in the corridor at the front gate', 'trap front_gate'], ['put a trap near the front gate', 'trap front_gate'], ['Build a library in the middle of the big cave, and send someone for the gold west of the portal', 'room library cavern, gold portal'], ['To the purple portal!', 'tunnel portal?'], ['And more gold, another vein as well', 'gold heart']]) { const g = orders(s).map(act).join(', '); ok(g === w, `${s} -> ${g} (wanted ${w})`); }
 ok(orders('dig out all the gold veins that are left')[0]?.intent.all, 'all the gold'); ok(!orders('dig the gold east of the furnace')[0]?.intent.all, 'one vein');
+// said after something was struck off, or about who is on what
+const ch = (s, last = Lib, struck = true) => readChange(s, { places, last, struck });
+ok(ch('ok carry on')?.again?.what === 'all', 'carry on'); ok(ch('ugh fine. finish it then')?.again?.what === 'last', 'finish it then'); ok(ch('ok panic over, back to what you were all doing')?.again?.what === 'all', 'back to what you were doing');
+{ const c = ch('ok carry on. but not the gold, that can wait'); ok(c?.again?.what === 'all' && c.except?.what === 'gold', 'carry on, but not the gold'); }
+ok(ch('pause everything for a sec')?.off[0]?.what === 'all', 'pause everything'); ok(ch('hm no put it back where it was')?.back, 'put it back');
+ok(ch('make the libary bigger, 4 x 4')?.resize?.w === 4, 'a size for a room that is there'); ok(ch('is too big. make more small')?.fix?.w === 2, 'more small');
+ok(ch('move the canteen next to the furnace')?.move?.kind === 'hatchery', 'move the canteen'); ok(ch('and one more where the corridor comes into the cave', { act: 'trap', near: 'front_gate', n: 1 })?.more?.act === 'trap', 'one more');
+{ const c = ch('actually forget the tunnel, heroes will just use it to nick my gold'); ok(c?.off[0]?.what === 'dig' && !c.only && !c.rest, 'a reason is no order'); }
+{ const h = readHands('just snag on it, the others can finish the library', { places, struck: true }); ok(h?.length === 2 && h[0].who === 'snag' && h[0].only, 'who is on what'); }
+ok(!ch('perfect dont touch it now'), 'do not touch it');
 console.log(`keeper-change: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);
