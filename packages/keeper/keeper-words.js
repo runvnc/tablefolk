@@ -81,7 +81,8 @@ export function unstage(text) {
 // rattles his jaw. 'I am fine.'"), and whole sentences
 export function spoken(text, name = '', max = 220) {
   let t = niceNames(text).replace(/\s+/g, ' ').trim(); if (!t || isOrders(t)) return '';
-  const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
+  const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()).filter(w => /[.!?…,]$/.test(w)), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
+  // (a name in quotes is no speech: 'they always hummed "The Thornback Waltz"' came out as the waltz alone)
   if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
   t = t.replace(/^["“]|["”]$/g, '').trim().replace(/^[A-Z][a-z]+[!.:,] ["“](?=[A-Z])/, '');   // ('Yapping! "The old job was too boring!')
   t = t.replace(/^(?:[A-Z][a-z]+, )?(?:a|an|the) [a-z, ]{3,40}(?:kobold|goblin|digger)[^.!?:"]{0,30}:\s*["“]?/, '').replace(/[^.!?]*\b(?:comic dark fantasy|language model|the prompt|as an ai)\b[^.!?]*[.!?]*\s*/gi, '').trim();   // (its own instructions, read out)
