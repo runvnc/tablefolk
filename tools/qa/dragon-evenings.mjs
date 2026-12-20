@@ -1,0 +1,20 @@
+// The change of evening, many times over, with a model loaded: does anything grow, does the page or the graphics card go?
+//   CDP_PORT=9241 APPROVE_DOWNLOAD=1 node tools/qa/dragon-evenings.mjs [times=30] [model=e4b]     BOX="ssh ..." also reads nvidia-smi there
+import { connect, openWorld, sleep } from './lib.mjs'; import { execSync } from 'node:child_process';
+const N = +(process.argv[2] || 30), model = process.argv[3] || 'e4b', { page, close } = await connect({ width: 1280, height: 720 }), ev = (f, a) => page.evaluate(f, a); let loads = 0; page.on('load', () => loads++); page.on('console', m => { if (/lost|device|out of memory|crash/i.test(m.text())) console.log('  console:', m.text().slice(0, 200)); });
+const smi = () => { if (!process.env.BOX) return ''; try { return execSync(`${process.env.BOX} "nvidia-smi --query-gpu=memory.used --format=csv,noheader; ps -eo rss,args --sort=-rss | grep -E 'type=(gpu-process|renderer)' | grep -v grep | awk '{s[\\$0 ~ /gpu-process/]+=\\$1} END {printf \\"gpu %d MB, pages %d MB\\", s[1]/1024, s[0]/1024}'"`, { timeout: 20000 }).toString().trim().replace(/\n/g, ' | '); } catch { return '?'; } };
+await openWorld(page, 'dragon-midnight', { model }); loads = 0;
+if (model !== 'none') for (let i = 0; ; i++) { const r = await ev(() => ({ ready: !!tablefolk.brainReady?.(), asks: document.getElementById('modelConsent') && !document.getElementById('modelConsent').hidden })); if (r.ready) break; if (r.asks) { if (!process.env.APPROVE_DOWNLOAD) { console.log('it asks to download'); process.exit(2); } await ev(() => document.getElementById('approveModelDownload')?.click()); } if (i > 400) { console.log('the model did not load'); process.exit(2); } await sleep(1500); }
+const brain = await ev(() => window.tablefolkBrainInfo?.()?.model || window.tablefolkBrainInfo?.()?.engine); console.log('model:', brain);
+await ev(() => { tablefolkDragon.startAt({ n: 3, facts: { goal: 1, searching: 1, egg: 2, forge: 2, touch: 2 }, awake: { midge: true }, preds: { tray: true, cow: true } }); window.__mark = 1; }); await sleep(1500);
+const count = () => ev(() => { const s = state.scene; return `meshes ${s.meshes.length} materials ${s.materials.length} textures ${s.textures.length} lights ${s.lights.length} particles ${s.particleSystems.length} observers ${s.onBeforeRenderObservable.observers.length} bubbles ${state.bubbles.length} heap ${Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)} MB`; });
+let gone = 0; for (let i = 0; i <= N; i++) {
+  if (i % 3 === 0 || i === N) console.log(String(i).padStart(3), await ev(() => tablefolkDragon.K.n), await count(), smi());
+  if (i === N) break;
+  // an evening with something in it: a word to somebody (the model answers), a house on fire, then the change, by its button
+  await ev(() => { const g = state.characters.find(c => c.id === 'pike'), p = g.root.position; setCharacterLogicalPosition(state.playerAvatar, new BABYLON.Vector3(p.x + 1, 0, p.z + 1)); selectCharacter(g); }); await page.locator('#chatInput').fill('What do you think the stars are made of, Captain? ' + i); await page.locator('#chatInput').press('Enter'); await sleep(3500);
+  await ev(() => { const d = tablefolkDragon; window.tablefolkMenu?.close(); d.things.burn('goose', d.C.BUILDINGS.goose); d.L.burned = ['goose']; d.drake.enter(); d.drake.breathe(); }); await sleep(1500);
+  await ev(() => { tablefolkDragon.round({ end: 'burned', win: false }); }); for (let k = 0; k < 40 && !await page.locator('#dmCard .go').isVisible().catch(() => false); k++) await sleep(150); await sleep(300); await page.locator('#dmCard .go').click().catch(() => {});
+  await sleep(1800); if (!await ev(() => window.__mark).catch(() => 0)) { gone++; console.log(`  THE PAGE WAS LOADED AGAIN at change ${i + 1}`); await page.waitForFunction(() => window.tablefolkDragon?.K?.n > 1, null, { timeout: 90000 }); await ev(() => { window.__mark = 1; }); }
+}
+console.log(`${N} changes, ${gone} reloads; reset took ${await ev(() => tablefolkDragon.resetMs.slice(-5).join(', '))} ms`); await close(); process.exit(gone ? 1 : 0);
