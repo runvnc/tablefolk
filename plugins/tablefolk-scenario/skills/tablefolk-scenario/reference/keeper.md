@@ -84,6 +84,11 @@ blows, a vein four; a vein gives the kobold 30 gold, which it carries to the
 nearest treasury square, else to the furnace. The heart holds 100 gold, every
 treasury square 40 more; gold that does not fit is lost (a toast says so).
 
+**Marks are watched** (`watchMarks`, each second): the square of a kobold who died or hangs on the crane goes free at once, and a mark with free
+hands and no progress for 12 s is handed out again. What keeps a mark waiting for a reason (no gold, no trap ready, rock nobody can get at,
+a raid, all hands at something more urgent) is left, and said when asked. `tablefolkKeeper.marksNow()` lists each mark, who is at it, why not, and for
+how long nothing moved; `tablefolkKeeper.stalls()` the times it had to step in.
+
 ## Rooms
 
 Mark a room over open floor (dug squares, the cavern; not rock, another room,
@@ -130,6 +135,14 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   how much, and Yes / No; nothing is marked before the yes. "Wherever it fits" is a place. A moat, a tower or anything with custard in it is refused.
 - **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"
   button: the marks go, and the gold paid comes back.
+- **Taken back, put first, meant otherwise** (`keeper-change.js` `readChange`): "forget the library", "only gold", "drop everything and...",
+  "a canteen instead of the library", "the library can wait, gold first", "no, the other one", "I said the top left corner", "make it bigger".
+  The marks change first, and the answer tells what came off, what gold came back and what was marked instead. A room that stands is taken down after a yes.
+  A bare "no" gets a question. The Mark box reads them too.
+- **Is it being done?** is answered from the marks at that moment: who is at it, how far it is, or why nobody is; a free kobold then goes itself.
+  "We are on it" is never said of work that nobody does.
+- **Corners and middles**: "in the top left corner of the cave" is that corner, or the kobold says what stands there and what would fit. The
+  squares a kobold asks about are drawn until it is answered.
 - **Who is spoken to**: the one picked, or the one a line starts with ("Grub, ...", "Prudence, ..." for Prudence Pike). An order for
   picks given to one of the staff is passed on to the nearest kobold. The
   talk log over the chat box keeps the last lines, your own too (`keeper-talk.js`).
@@ -330,8 +343,12 @@ raid is on.
   A creature a hero reaches on its way fights back. A assembly overrides the muster (they fight at the flag).
 - **The kobolds flee**: behind the furnace while the heroes are far from it, else to the open square farthest from
   them; one a hero catches strikes back.
-- **At the top, a button for everyone in the fight**: a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
-- **Their nonsense** (`keeper-visits.js`): twice in a fight (at the first blows, and at half their health; the Inspector once) a party begins
+- **Nobody on the staff falls at once**: a blow that may be the last waits ten seconds (`BRINK`), with their button flashing at the top and a cry for
+  help; healing them starts it afresh.
+- **Room to breathe**: 75 s at least between the end of one fight and the next party, the two bosses included.
+- **Who comes**: raiders of the term have names of their own; whoever is in lost property, rose as a skeleton or was let go does not come again.
+- **At the top, a button for everyone in the fight**, each in one place from the first moment to the last (grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
+- **Their nonsense** (`keeper-visits.js`): twice in a fight (a party that returns does the two things it has done least often; the first at the first blows, and at half their health; the Inspector once) a party begins
   something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it
   lasts. Two buttons at the top: the right one takes 22% of their health and leaves them dazed, the wrong one, or none for 16 s, gives
   25% back; a bucket just ends it. A term visit has 1.7 times the health it had, and from the second one on a hero comes in by the portal.
@@ -393,7 +410,7 @@ Possession is not built.
 - `tablefolkKeeper.schemes`: `core.make(id)` (a plan now), `core.live()`, `core.plans`, `core.log`, `core.stats`, `undo(plan)`, `happened(g)`,
   `quiet()` (why none is made now); event `tablefolk-scheme` `{ id, what: 'begun' | 'finished' | 'stopped' | 'failed', want }`.
 - Tests: `tools/promise-test.mjs` (words to tasks), `tools/schemes-test.mjs` (plans of their own), `tools/keeper-ask-test.mjs` (whole lines; with `tools/browser-test/keeper-lines4.json` a set to
-  count), `tools/keeper-visits-test.mjs` (the parties' nonsense), `tools/keeper-rival-test.mjs` (the rival's notes, plans and honest lines), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
+  count), `tools/keeper-change-test.mjs` (work called off or corrected), `tools/keeper-visits-test.mjs` (the parties' nonsense), `tools/keeper-rival-test.mjs` (the rival's notes, plans and honest lines), `tools/browser-test/keeper-promise-test.mjs` (asked in the game and
   watched), `tools/keeper-rules-test.mjs`, `tools/keeper-plan-test.mjs`,
   `tools/keeper-torture-test.mjs`, `tools/keeper-words-test.mjs` (orders in a player's own words; with
   `tools/browser-test/keeper-heldout.json`, the set that was never tuned on) (Node); `tools/browser-test/keeper-lessons-test.mjs`

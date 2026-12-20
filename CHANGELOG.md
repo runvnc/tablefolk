@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- Apprentice of Malice, after a fourth first-time player: **a mark nobody works at is handed out again** (a kobold who died or hung on the crane kept
+  its square, and in a narrow tunnel nobody else could dig: nine minutes); what a kobold says about the work is who is at it now, or why
+  nobody is. **Cancel, forget, only, first, not that one, the other one, bigger** work in words (`keeper-change.js`, `tools/keeper-change-test.mjs`), also in the Mark
+  box. Corners and the middle of a place; the squares are drawn while a kobold asks; all the gold veins at once. In a fight every hero and every one of the staff
+  keeps one button in one place, and nobody on the staff falls without ten seconds' notice. Over a minute between one party and the next; a party that returns has
+  new nonsense; heroes who stayed or went home do not raid again. A click on somebody puts the keys in the chat box; bubbles no longer pile up; no internal text on screen.
 - Apprentice of Malice: **the rival who learns**, switched off until she is tested (`?rival=1`; `packages/keeper/keeper-rival.js`, `rival-core.js`, `design/apprentice-rival.md`). Hester Crabbe, a prefect
   with a notebook, leads every visit of the term, gets away when she is beaten, and comes back with a plan made from what she saw: umbrellas for
   your buckets, planks for your traps, the back door that nobody guarded. A letter comes before her (it may lie), kobolds gossip (they do not), and you can
