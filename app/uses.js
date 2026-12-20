@@ -226,7 +226,7 @@
   function use(g, name) {
     if (!g) return;
     const o = find(g, name);
-    if (!o) return fail(g, `there is no ${name || 'thing'} in sight to use`, false);
+    if (!o) return fail(g, `(looks round for ${name ? `the ${String(name).replace(/_/g, ' ')}` : 'something to use'}, in vain)`, false);
     return useThing(g, o);
   }
   function useThing(g, o) {

@@ -46,7 +46,9 @@ export function createMentor(ctx) {
   const inUse = () => { const m = root?.querySelector('.kMsg'), i = root?.querySelector('input'); return !!m && !m.hidden && (m.matches(':hover') || m.contains(document.activeElement) || !!i?.value.trim()); };
   let placed = '';
   function dodge(force = false) {
-    const m = root?.querySelector('.kMsg'); if (!m || m.hidden || !force && inUse()) return;
+    const m = root?.querySelector('.kMsg'); if (!m || m.hidden) return;
+    // (Staff or the Notice is open: he waits behind it, or the two of them covered the dungeon; a raid's briefing does not wait)
+    const tuck = !!document.querySelector('#tfPickBar:not([hidden]) .keeperPanel') && !(m.classList.contains('now') && !m.contains(document.activeElement)); m.classList.toggle('tuck', tuck); if (tuck || !force && inUse()) return;
     const was = m.style.cssText; m.style.cssText = ''; place(m);
     placed = m.style.cssText; if (placed === was) return;
   }
@@ -89,7 +91,7 @@ export function createMentor(ctx) {
 #kMentor .kObj{pointer-events:auto;cursor:pointer;background:linear-gradient(#2a1d14,#1a120c);border:1px solid #8a6a3a;color:#f3dca8;border-radius:10px;padding:5px 12px;font:600 13px/1.3 Georgia,serif;box-shadow:0 2px 10px #0008;max-width:100%}
 #kMentor .kObj:empty{display:none}#kMentor .kObj.war{background:linear-gradient(#5a1710,#3a0e0a);border-color:#ff8a5a;color:#ffe2c8;font-size:15px}html.keeper-raid #kMentor .kMsg:not(.now){display:none}#kMentor .kObj b{color:#ffcf6a}#kMentor .kObj .pr{opacity:.8;font-weight:500;margin-left:6px}
 #kMentor .kMsg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(600px,calc(100vw - 720px));min-width:340px;pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:linear-gradient(160deg,rgba(40,26,16,.96),rgba(20,13,9,.96));border:1px solid #9a7a44;border-radius:12px;padding:10px 12px;color:#f1e2c0;box-shadow:0 6px 24px #000a}
-#kMentor .kMsg[hidden]{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
+#kMentor .kMsg[hidden],#kMentor .kMsg.tuck{display:none}#kMentor .kSeal{flex:0 0 40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c8402c,#6a140c);display:grid;place-items:center;font-size:21px;color:#ffe2c0;box-shadow:inset 0 0 6px #0008}
 #kMentor .kBody{flex:1;min-width:0}#kMentor .kWho{font:700 12px Georgia,serif;color:#e8b860;letter-spacing:.06em;text-transform:uppercase}
 #kMentor .kText{font:15px/1.4 Georgia,serif;margin:3px 0 7px}#kMentor .kText.q{opacity:.75;font-style:italic;font-size:13px}
 #kMentor .kWas{font-size:13px;line-height:1.35;opacity:.72;max-height:72px;overflow:auto;border-bottom:1px solid #6a5030;margin-bottom:5px;padding-bottom:4px}#kMentor,#kMentor *{user-select:none;-webkit-user-select:none}#kMentor input{user-select:text;-webkit-user-select:text}#kMentor .kAct{display:flex;gap:6px;align-items:center}#kMentor .kAct button{flex:0 0 auto;width:auto;background:#3a2818;color:#f3dca8;border:1px solid #8a6a3a;border-radius:7px;padding:3px 9px;cursor:pointer;font:600 12px system-ui}
@@ -129,7 +131,7 @@ export function createMentor(ctx) {
     // the lesson stays up while the characters' model downloads: it was gone long before anyone could act on it
     // (nor while the player is writing to him: it closed under the question and the keys became game controls)
     const writing = () => { const i = root?.querySelector('input'); return !!i && (document.activeElement === i || !!i.value.trim()); };
-    const later = () => { hideTimer = setTimeout(() => { if (!writing() && !inUse() && (W.tablefolk?.brainReady?.() || W.tablefolkBrainInfo?.()?.engine === 'none')) hideMsg(true); else later(); }, ms); }; later();
+    const later = () => { hideTimer = setTimeout(() => { if (!writing() && !inUse() && !m.classList.contains('tuck') && (W.tablefolk?.brainReady?.() || W.tablefolkBrainInfo?.()?.engine === 'none')) hideMsg(true); else later(); }, ms); }; later();
   }
   function voice() { return ctx.voice?.() || 'pack:villain_m'; }
   const onResize = () => dodge(true); addEventListener('resize', onResize);
@@ -188,8 +190,15 @@ export function createMentor(ctx) {
     heldBack = false; const v = term.visits[Math.min(visit, term.visits.length - 1) === visit ? visit : 1 + (visit % Math.max(1, term.visits.length - 1))] || term.visits[0]; visit++; visitIn = +term.every || 240;
     ctx.raid({ ...v, grow: visit, warn: +term.warn || 30 }); if (v.say) say(fillStats(v.say, ctx.stats()), { now: true, lesson: true }); ctx.save?.();
   }
+  // an empty purse after the exam: said once in a while, with the way out of it (a hint about beds is no use without a coin)
+  let poorFor = 0, poorSaid = -1e9, poorAt = 0;
+  function purse() {
+    const now = performance.now(), dt = Math.min(2, (now - poorAt) / 1000); poorAt = now; if (phase === 'exam' || ctx.still?.() || ctx.raiding?.()) return;
+    const st = ctx.stats(); if (st.gold >= 15) { poorFor = 0; return; } if ((poorFor += dt) < 40 || now - poorSaid < 300000) return;
+    poorSaid = now; say(st.veins ? 'The purse is empty, apprentice. I shook it. There is still gold in the rock: tell a kobold to dig it out. They enjoy being asked; nobody else asks them anything.' : 'The purse is empty, and so is the rock. From here on you live as I do, on other people\'s hats: see off the next visit, and the Academy pays.', { now: true });
+  }
   function tick() {
-    visits(); if (phase === 'free') objective();
+    visits(); purse(); if (phase === 'free') objective();
     if (done || !lessons.length) return;
     const l = cur(); if (!l) return;
     if (!l._shown) { if (performance.now() >= waitUntil) present(l); return; }
@@ -280,10 +289,10 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
   // ---- the report card: two or three things that happened in this game, the oddest first, each in a written line
   const N = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n), Cap = t => t.replace(/^./, c => c.toUpperCase());
   const CARD = [
-    ['moat', d => d.length > 1 ? 'You asked more than once for a moat of custard. I admire persistence in the criminally insane.' : 'You asked for a moat of custard. I have applied for one every year since 1740.'],
+    ['moat', d => { const w = d.some(x => x.custard) ? 'moat of custard' : d[0].what || 'moat'; return d.length > 1 ? `You asked more than once for a ${w}. I admire persistence in the criminally insane.` : `You asked the kobolds for a ${w}. I have applied for one every year since 1740.`; }],
     ['freed', d => `You gave ${name(d[0].id)} your word, and then let them go${d[0].gold ? ` with ${N(d[0].gold)} gold` : ''}. I have written "unorthodox", and underlined it.`],
     ['converted', d => `${name(d[0].id)} came to put out your furnace and stayed for the canteen.`],
-    ['risen', d => `Nobody collected ${name(d[0].was)}, who now works for you as ${name(d[0].id)}. That is not in the syllabus. It will be.`],
+    ['risen', d => { const r = d.find(x => /pleasance|honoria/i.test(x.was)) || d[0]; return `Nobody collected ${name(r.was)}, who now works for you as ${name(r.id)}. That is not in the syllabus. It will be.`; }],
     ['fell', d => `${d.length > 2 ? `${Cap(N(d.length))} of your staff` : d.map(x => name(x.id)).join(' and ')} fell in your service, and ${d.length > 1 ? 'are' : 'is'} marked down as absent.`],
     ['broken', d => `You promised ${name(d[0].id)} ${d[0].label}. There was none. It is the first truly promising thing I have seen you do.`],
     ['notice', d => { const t = d.at(-1).text.trim(); return `Your advertisement, "${t.length > 70 ? t.slice(0, 67).replace(/\s+\S*$/, '') + '...' : t.replace(/[.!]+$/, '')}", has been framed and hung in the staff room, as evidence.`; }],

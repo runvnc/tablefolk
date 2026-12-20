@@ -11,7 +11,7 @@ export const ROOM_WORDS = {
   training: /\b(boxing (ring|club|room)|work ?out (room|place|area)|fitness (room|centre|center|suite)|training( rooms?| grounds?)?|gymnasiums?|gyms?|dojo|arena|drill ?(hall|room)?)\b/,
   library: /\b(librar(y|ies)|book rooms?|reading (rooms?|nook|corner|place)|study|studies|research( room)?|archives?|books?)\b/,
   workshop: /\b(workshops?|work ?rooms?|tool ?(sheds?|rooms?)|trap (rooms?|factory|shop)|tinker\w* (rooms?|shed|den|place)|forges?|smithy|smithies|crafting|factory)\b/,
-  prison: /\b(lost (and|&|n) found|cages?|slammer|lock ?ups?|holding (cells?|pens?|rooms?|area)|lost[ -]property( offices?| rooms?)?|prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
+  prison: /\b(lost (and|&|n) found|cages?|slammer|cell ?blocks?|lock ?ups?|holding (cells?|pens?|rooms?|area)|lost[ -]property( offices?| rooms?)?|prisons?|jails?|cells|dungeon cells|brig|gaol)\b/,
   torture: /\b((tickl\w+|interrogation|questioning|confession) (chambers?|rooms?|places?|parlou?rs?|dens?|booths?|cells?)|detentions?( rooms?| halls?| chambers?)?|torture( chamber| room)?|persuasion( chamber| room)?|interrogation( room)?|questioning room)\b/,
 };
 export const HEART = /\b(furnace|boiler|(dungeon )?heart)\b/;
@@ -35,7 +35,7 @@ const KEEP = '(?:keep|keeps|keeping|store|stores|storing|stash|stashing|stack|ho
 const ROOMISH = '(?:room|rooms|place|space|spot|somewhere|someplace|hall|chamber|area|corner|nook|den|hole|house|office|store|storage|shed|cellar|closet|cupboard|pen|cage)';
 export const ROOM_NOUN = new RegExp(`\\b${ROOMISH}\\b`);
 export const PURPOSE = {
-  treasury: new RegExp(`\\b${KEEP}\\b[^.!?]{0,24}\\b(?:gold|money|coins?|cash|loot|treasures?|riches|wealth|valuables|shinies|shiny (?:stuff|things?|bits)|savings)\\b|\\b(?:gold|money|coin|cash|loot|treasure)[ -]?(?:room|store|storage|stash|hoard|pit|house|box|cellar|place|hall|chamber|pile)s?\\b|\\b(?:strong ?rooms?|safes?|piggy ?banks?|coffers?|money ?box)\\b|\\b(?:for|of) (?:all )?(?:the |our |my |your )?(?:gold|money|coins|cash|loot|riches|valuables)\\b`),
+  treasury: new RegExp(`\\b${KEEP}\\b[^.!?]{0,24}\\b(?:gold|money|coins?|cash|loot|treasures?|riches|wealth|valuables|shinies|shiny (?:stuff|things?|bits)|savings)\\b|\\b(?:gold|money|coin|cash|loot|treasure)[ -]?(?:room|store|storage|stash|hoard|pit|house|box|cellar|place|hall|chamber|pile)s?\\b|\\b(?:strong ?rooms?|safes?|piggy ?banks?|coffers?|money ?box)\\b|(?:\\bfor|\\b(?:room|place|store|house|full|hall|pile|box|chamber)s? of) (?:all )?(?:the |our |my |your )?(?:gold|money|coins|cash|loot|riches|valuables)\\b`),
   lair: /\b(sleep\w*|slumber\w*|nap|naps|napping|snooz\w*|doz(?:e|ing)|kip|snor(?:e|es|ing)|bed down|lie down|lay down (?:their|your) heads?|(?:get|have|take) (?:some |a )?rest|rest(?:ing)? (?:up|at night|their)|for resting|pillows?|mattress\w*|blankets?|hammocks?|cots?|bunkhouse|shut ?eye|pyjamas|pajamas|(?:spend|for) the night|quarters|crash)\b/,
   hatchery: /\b(eat\w*|feed\w*|fed|meals?|dinners?|lunch\w*|breakfasts?|suppers?|snack\w*|cook\w*|grub hall|soups?|stews?|pies?|hungry|hunger|starv\w*|munch\w*|chow|nosh|scoff|dine|dining|fill (?:their|your) (?:bell\w+|stomachs?)|bellies|tables? and (?:benches|chairs)|restaurant|cafe|diner|pantry|buffet|chefs?)\b/,
   training: /\b(train(?:ing)?|practi[sc]e|practi[sc]ing|exercis\w*|work ?outs?|working out|work out|spar(?:ring)?|punch\w*|lift(?:ing)? (?:weights?|heavy)|weights|muscles?|get (?:stronger|fitter|tougher|fit|strong)|build up (?:strength|their)|toughen\w*|fitness|fight(?:ing)? (?:practi[sc]e|each other|dummies|lessons)|learn(?:ing)? (?:to|how to) fight|boxing|dumm(?:y|ies)|hit things|whack\w*|sweat)\b/,
@@ -46,10 +46,10 @@ export const PURPOSE = {
 };
 // how the fixed places look to somebody who does not know their names
 export const LOOKS = {
-  portal: /\b(?:(?:big |giant |glowing |shiny |weird |spinning |swirly |swirling |magic(?:al)? |spooky |round |bright |that |funny |strange |glowy )*(?:purple|violet|pink|lilac|mauve)(?: (?:\w+ ){0,2}(?:ring|swirl\w*|thing\w*|circle|hole|whirl\w*|vortex|spiral|glow\w*|light|door|gate|gateway|disc|disk|puddle|pool|portal|bit|stuff|spinny|magic|one))?|swirl(?:y|ing|ies|s)?(?: (?:\w+ ){0,2}(?:ring|thing\w*|circle|hole|door|light|gate|disc|pool|bit|stuff))?|whirl(?:pool|y|ing)\w*(?: (?:thing|ring))?|vortex|spinn(?:y|ing)(?: (?:\w+ )?(?:thing|ring|circle|hole|light|disc))|spiral|magic(?:al)? (?:door\w*|gate\w*|ring|circle|hole)|gateway|teleport\w*|(?:where|from where|that|which) (?:the |our |my |all |new |your )*(?:monsters?|creatures?|staff|goblins?|recruits?|minions?|applicants?|workers?|helpers?)(?: \w+){0,2} (?:come|comes|arrive|arrives|appear|appears|turn up|pop|pops|show up|step)\w*(?: (?:in|out|from|through|up))*)\b/,
+  portal: /\b(?:(?:big |giant |glowing |shiny |weird |spinning |swirly |swirling |magic(?:al)? |spooky |round |bright |that |funny |strange |glowy )*(?:purple|violet|pink|lilac|mauve)(?: (?:\w+ ){0,2}(?:ring|swirl\w*|thing\w*|circle|hole|whirl\w*|vortex|spiral|glow\w*|light|door|gate|gateway|disc|disk|puddle|pool|portal|bit|stuff|spinny|magic|one))?|swirl(?:y|ing|ies|s)?(?: (?:\w+ ){0,2}(?:ring|thing\w*|circle|hole|door|light|gate|disc|pool|bit|stuff))?|whirl(?:pool|y|ing)\w*(?: (?:thing|ring))?|vortex|spinn(?:y|ing)(?: (?:\w+ )?(?:thing|ring|circle|hole|light|disc))|spiral|magic(?:al)? (?:door\w*|gate\w*|ring|circle|hole)|gateway|teleport\w*|(?:(?:purple|staff|monster|creature) )*(?:spawn\w*|arrivals?|summoning) (?:swirl\w*|vortex|point|ring|circle|door|gate|portal|hole|spot|place)|(?:where|from where|that|which) (?:the |our |my |all |new |your )*(?:monsters?|creatures?|staff|goblins?|recruits?|minions?|applicants?|workers?|helpers?)(?: \w+){0,2} (?:come|comes|arrive|arrives|appear|appears|turn up|pop|pops|show up|step)\w*(?: (?:in|out|from|through|up))*)\b/,
   cavern: /\b(?:(?:big|large|huge|giant|wide|great|natural|empty|open|enormous|massive|vast|roomy)(?: (?:big|large|huge|wide|open|empty|dark|old|natural|hollow|rocky))* (?:cave|caves|cavern|space|hall|hollow|hole|area|room|chamber|void|grotto|place|bit)|caves?|grotto|cavernous \w+|hollow)\b/,
   heart: /\b(?:(?:big |giant |iron |metal |old |hot |black |round |grinning |smiling |scary |ugly )*(?:stove|oven|kettle|cauldron|pot|burner|heater|fire(?:place)?|metal (?:thing|monster|beast|face)|iron (?:thing|monster|beast|face)|pot ?belly|grinning (?:thing|face|pot|\w+)|(?:thing|pot|stove|one|lump|machine|metal|iron)(?: \w+){0,2} (?:with|that has|has got) (?:a |the |that )?(?:\w+ ){0,2}(?:face|grin|teeth|smile|mouth|eyes)|face)|where (?:the |our )?fire (?:is|burns))\b/,
-  gate: /\b(?:(?:front|main|way|big) ?(?:door\w*|entrance|gates?|way in)|entrance|way in|(?:where|which|that) (?:the |those |all )*(?:heroes|knights?|enem\w+|intruders?|good ?guys|do-?gooders?|adventurers?|baddies|goodies|visitors)(?: \w+){0,2} (?:come|comes|enter|enters|get|gets|arrive|arrives|walk|march|break|barge|show|turn|storm|burst)\w*(?: (?:in|from|through|up|down))*|(?:heroes|knights?|enem(?:y|ies))'? ?(?:door|gate|entrance))\b/,
+  gate: /\b(?:(?:front|main|way|big) ?(?:door\w*|entrance|gates?|way in)|entrance|way in|(?:where|which|that) (?:the |those |all )*(?:heroes|knights?|enem\w+|intruders?|good ?guys|do-?gooders?|adventurers?|baddies|goodies|visitors)(?: \w+){0,2} (?:come|comes|enter|enters|get|gets|arrive|arrives|walk|march|break|barge|show|turn|storm|burst)\w*(?: (?:in|from|through|up|down))*|(?:hero(?:es)?|raid(?:ers?)?|knights?|enem(?:y|ies)|main|wooden|castle|outer|entry|entrance)(?:'s|')? ?(?:(?:entry|entrance|wooden|front|iron|main|hero|raid) )?(?:doors?|gates?|entrance|entry)|portcullis|entry ?way)\b/,
   board: /\b(?:(?:wooden |big |little |job |jobs |notice ?|sign ?|bulletin |message |wanted )*(?:board|sign ?post|sign|signs|noticeboard|poster|placard|notice|billboard|advert)|two posts|posts)\b/,
 };
 
@@ -65,4 +65,18 @@ export function readFreedom(text) {
   if (/\b(?:not|never|won't|can't|cannot|don't|nobody|no one|let me|why|who said|wish)\b/.test(q)) return null;
   const m = t.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\s+(?:(?:shiny|whole|pieces? of|lovely) )?(?:gold|coins?)\b/), gold = m && !/\byou (?:owe|pay|give) me\b/.test(t) ? NUMS[m[1]] ?? +m[1] : 0;
   return { gold: gold || 0, later: LATER.test(q) };
+}
+
+// what a model wrote for somebody to say -> the spoken words only: no narration around the quotes or in front ("Rattle
+// rattles his jaw. 'I am fine.'"), and whole sentences
+export function spoken(text, name = '', max = 220) {
+  let t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) return '';
+  const q = [...t.matchAll(/["“]([^"“”]{3,})["”]/g)].map(m => m[1].trim()), out = t.replace(/["“][^"“”]*["”]/g, ' ').trim();
+  if (q.length && out.split(' ').length > 2 && q.join(' ').length > 12) t = q.join(' ');
+  t = t.replace(/^["“]|["”]$/g, '').trim().replace(/^[A-Z][a-z]+[!.:,] ["“](?=[A-Z])/, '');   // ('Yapping! "The old job was too boring!')
+  const n = String(name).replace(/\d+$/, '').replace(/_/g, ' ').trim().replace(/[^a-z ]/gi, '');
+  const tells = n && new RegExp(`^(?:the )?(?:${n}|${n.split(' ').pop()}|skeleton|goblin|kobold|he|she) (?:[a-z]+ly )?(?!is\\b|was\\b|has\\b|needs\\b|wants\\b|says no\\b)[a-z]+s\\b(?![^.!?]*\\b(?:i|me|my|you|your|boss)\\b)[^.!?]*[.!?]+\\s*`, 'i');
+  if (tells) for (let i = 0; i < 2 && tells.test(t) && t.replace(tells, '').length > 8; i++) t = t.replace(tells, '');
+  if (t.length > max) { const cut = t.slice(0, max), e = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), /[.!?]$/.test(cut) ? cut.length - 1 : -1); t = e > 30 ? cut.slice(0, e + 1) : cut.replace(/\s+\S*$/, '') + '...'; }
+  return t.trim();
 }

@@ -21,6 +21,8 @@ is('keep snik safe', 'guard snik'); is('protect yip', 'guard yip'); is('look aft
 is('someone should watch the gate', "guard the heroes' gate"); is('stand guard here', 'guard this spot'); is('go to the portal and guard it', 'guard the portal'); is('go stand by the heart and protect it', 'guard the heart');
 is('you were supposed to guard the heart', 'guard the heart'); is('would you mind guarding the heart for a while', 'guard the heart for a while'); is('why don’t you guard the heart?', 'guard the heart'); is('keep guarding the heart', 'guard the heart');
 is('guard the heart until the heroes are gone', 'guard the heart until the heroes are gone'); is('guard the heart for two hours', 'guard the heart for 2 hours'); is('guard the heart until I say so', 'guard the heart');
+// words carried to another
+is('go and tell snik a joke', 'tell snik a joke'); is('tell snik a funny joke please', 'tell snik a joke'); is('go over and say hello to yip', 'tell yip hello'); is('tell snik that supper is ready', 'tell snik what you said'); is('tell a joke to yip', 'tell yip a joke'); is('tell snik to guard the heart', 'cannot relay'); is('tell me a joke', 'unclear'); is('apologise to snik', 'tell snik sorry');
 // conditions
 is('if a hero comes, protect the heart', 'guard the heart when heroes come'); is('protect the heart if a hero comes', 'guard the heart when heroes come'); is('when the heroes attack, fight them', 'attack the heroes when they come');
 is('attack any heroes when they come', 'attack the heroes when they come'); is('if you see a knight, hide', 'stay out of the fighting when heroes come'); is('train until heroes come, then guard the heart', 'train until heroes come THEN guard the heart');

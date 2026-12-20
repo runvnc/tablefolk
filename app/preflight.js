@@ -34,7 +34,7 @@
     ['confirm-dialog.js?v=20261018a'],
     ['toast.js?v=20261018a'],
     ['sfx.js?v=20261122b'],
-    ['ui-polish.js?v=20261107a'],
+    ['ui-polish.js?v=20261219b'],
     ['tabs.js?v=20261219a'],
     ['library.js?v=20261018a'],
     ['packs.js?v=20261212a'],
@@ -53,7 +53,7 @@
     ['graphics-settings.js?v=20261218a'],
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
-    ['app.js?v=20261219j'],
+    ['app.js?v=20261219m'],
     ['bodies.js?v=20261212a'],
     ['scenery.js?v=20261121a'],
     ['combat.js?v=20261213a'],
@@ -77,8 +77,8 @@
     ['books.js?v=20261211p'],
     ['book-reader.js?v=20261206b'],
     ['debug-panel.js?v=20261206c'],
-    ['mind.js?v=20261219c'],
-    ['uses.js?v=20261211s'],
+    ['mind.js?v=20261219e'],
+    ['uses.js?v=20261219b'],
     ['roles.js?v=20261120c'],
     ['play.js?v=20261213b'],
     ['animals.js?v=20261114c'],
@@ -114,7 +114,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261218a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219o', 'module'],
+    ['llm_js/world-integration.js?v=20261219q', 'module'],
   ];
 
   function browserSummary() {

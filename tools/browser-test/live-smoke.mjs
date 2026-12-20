@@ -13,6 +13,9 @@ for (const name of process.argv.slice(2)) {
     if (r.card || r.bar || /ready|fail/i.test(r.brain || '')) break; await new Promise(x => setTimeout(x, 2000)); }
   console.log(name, s(), JSON.stringify(r)); await mirror(p).catch(e => console.log('no mirror', e.message.slice(0, 100)));
   await p.locator('button', { hasText: /^\s*(start|begin)\s*$/i }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => console.log('no start button')); await new Promise(x => setTimeout(x, 9000));
+  // one typed line, if asked for: SAY="Hello, who are you?"
+  if (process.env.SAY) { const n = await p.evaluate(() => document.querySelectorAll('#chatTo option').length); await p.locator('#chatInput').fill(process.env.SAY).catch(() => {}); await p.locator('#chatInput').press('Enter').catch(() => {}); await new Promise(x => setTimeout(x, 14000));
+    console.log('said it;', n, 'to pick from; heard:', JSON.stringify(await p.evaluate(() => (typeof state === 'undefined' ? null : state.characters)?.flatMap(c => (c._lines || []).slice(-2).map(l => c.id + ': ' + String(l.text ?? l.t ?? JSON.stringify(l)).slice(0, 120))).slice(-6)).catch(e => e.message.slice(0, 80)))); }
   await p.screenshot({ path: `${process.env.OUT}/${name}.jpg`, type: 'jpeg', timeout: 15000 }).catch(e => console.log('no picture', e.message.slice(0, 80)));
   console.log([...new Set(errs)].slice(0, 12).join('\n') || 'no errors'); await p.close();
 }
