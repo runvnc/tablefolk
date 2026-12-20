@@ -43,7 +43,11 @@ function roomKind(t) {
   const anchored = h => new RegExp(NEAR.source + '\\s+(?:the\\s+|my\\s+|our\\s+|a\\s+|an\\s+)?(?:new\\s+|old\\s+|big\\s+)?$').test(u.slice(0, h.i));
   return (hits.find(h => !anchored(h)) || hits[0])?.k || null;
 }
+const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+export const bedsIn = n => Math.floor((n || 0) / 4.5);   // (what keeper.js finds room for, about)
 function sizeOf(t) {
+  const b = t.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:\w+ )?(?:beds?|bunks?)\b/), nb = b && (COUNT[b[1]] || +b[1]);
+  if (nb > 2) { const s = Math.ceil(nb * 4.5), w = Math.min(9, Math.ceil(Math.sqrt(s))); return { w, h: Math.min(9, Math.ceil(s / w)), beds: nb }; }
   const m = t.match(/\b(\d{1,2})\s*(?:x|by|×|\*)\s*(\d{1,2})\b/); if (m) return +m[1] > 9 || +m[2] > 9 ? { w: 9, h: 9, error: `${+m[1]} by ${+m[2]} is too big, 9 by 9 is the most we can do` } : { w: Math.max(1, +m[1]), h: Math.max(1, +m[2]) };
   const n = t.match(/\b(\d{1,2}|nine|twelve|sixteen|twenty[- ]?five)\s+(squares|tiles)\b/);
   if (n) { const v = { nine: 9, twelve: 12, sixteen: 16, 'twenty five': 25, 'twenty-five': 25, twentyfive: 25 }[n[1]] || +n[1]; const s = Math.max(1, Math.round(Math.sqrt(v))); return { w: s, h: Math.max(1, Math.round(v / s)) }; }
@@ -53,7 +57,7 @@ function sizeOf(t) {
   return null;
 }
 // ("dig up the gold to the east": that "up" is no side)
-function sideOf(t) { const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
+function sideOf(t) { const r = t.match(/\b(?:right )?(below|under|underneath|beneath|above|left of|right of)\b(?= )/); if (r) return { above: 'n', 'left of': 'w', 'right of': 'e' }[r[1]] || 's'; const m = t.match(/\b(north|south|east|west)(?:ward|wards|ern)?\b/) || t.replace(/\b(dig|digging|open|clear|set|hurry|go|come|get) up\b(?! from)/g, ' ').match(/\b(up|down)(?:wards?)?\b/); return m ? SIDES[m[1]] : null; }
 // the place the words name (its id, its kind, or "the heart"), the longest match
 function placeIn(t, places, not = null) {
   let best = null;
@@ -85,6 +89,13 @@ export function parseOrder(text, { places = [] } = {}) {
   return null;
 }
 
+// "wherever it fits", "you choose": any place will do
+export const ANYWHERE = /\b(?:any(?:where|place)(?: at all)?(?: (?:(?:you|it|that|there'?s)[ '\w]{0,24}|with space|free|suitable|sensible|that fits))?|where ?e?ver(?: (?:it|you|there|is|they|that)[ '\w]{0,28})?|(?:you|your) (?:choose|decide|pick|choice)|up to you|i don'?t (?:care|mind) where)\b/;
+// what nobody down there can build: refused, and funnily (a custard moat was a hole far to the west, 2026-12-19)
+const WILD = /\b(moats?|rivers?|lakes?|ponds?|(?:swimming )?pools?|fountains?|waterfalls?|bridges?|drawbridges?|towers?|windows?|gardens?|balcon(?:y|ies)|chimneys?|elevators?|helipads?|statues?|railways?|roller ?coasters?|catapults?|custard|jelly|chocolate)\b/;
+const NO_WILD = { moat: 'A moat, boss? We are kobolds: the last thing we dug that held water was Uncle Pim. Dry rooms and dry tunnels only.', custard: 'Custard is not a building material, boss. We asked, after the last time. Rock we can do.', jelly: 'We tried jelly, boss. It would not hold a torch.', chocolate: 'Chocolate walls, boss? With US in here? They would not see teatime.', window: 'A window, boss? It would look out on rock. We can save you the glass.', bridge: 'A bridge over what, boss? We would have to dig the hole first, and then you would only want a bridge.', tower: 'A tower, boss? There is a roof. It is the whole idea of a dungeon.', garden: 'A garden, boss? The only thing that grows down here is Gorza.', statue: 'We did a statue once, boss. It looked like you. We were asked to stop.' };
+function wild(t) { const m = t.match(WILD)?.[1]; if (!m) return null; const w = m.replace(/ies$/, 'y').replace(/s$/, ''), k = /custard|jelly|chocolate/.test(t) && !/moat/.test(t) ? t.match(/custard|jelly|chocolate/)[0] : w; return { act: 'cannot', what: w, say: /moat/.test(t) && /custard/.test(t) ? 'A custard moat, boss? Lovely on Tuesday. By Friday it is a floor, and the heroes walk in over it with spoons. We dig rock: rooms, tunnels, holes. Nothing with a skin on.' : NO_WILD[k] || `A ${w}, boss? We have picks. We do rooms, tunnels and holes, and the holes are the good ones.` }; }
+
 // ---------------------------------------------------------------- the player's own words, and how sure the reading is
 // readOrder(text, { places }) -> { work, intent, sure, why, known: { kind, near, to } }
 //   work:   the words may ask for digging or building (false: plain talk; nobody has to ask a model)
@@ -94,14 +105,16 @@ export function parseOrder(text, { places = [] } = {}) {
 const DET = "(?:(?:the|my|our|your|that|this|those|these|a|an|some|all|where|whatever|big|old|new|nice|little|other|same|just|right|there|is|it|its|very|lovely|first|existing)\\s+){0,5}";
 const PREP = "(?:next to|near to|near|nearby|beside|besides|by|alongside|along|adjacent to|adjoining|close to|closest to|right by|off of|off|behind|in front of|around|round|at|from|towards?|opposite|facing|past|beyond|between|against|touching|across from|over by|over at|over in|over to|down by|down at|up by|up at|out by|inside|within|into|in|on|onto|to|under|above|below|(?:(?:to|on|at) )?(?:the )?(?:north|south|east|west|left|right|far|other|near)(?:ern)?(?: ?(?:side|edge|end))?(?: hand side)? (?:of|from)|(?:north|south|east|west)|(?:edge|side|end|corner|middle|back|front|top|bottom) of|where|beneath|bordering|attached to|connected to|joined to|joining|and)";
 const ANCHOR = new RegExp(`\\b${PREP}\\s+${DET}$`);
-const DIG2 = /\b(dig|digs|mine|tunnel|excavate|carve|hollow|burrow|bore|drill|chisel|hack|smash|bash|break|knock|chip|cut|clear|open|pick(?:axe)?|scoop|shovel|demolish|remove|claw|scrape|gouge|punch|blast|chop|crack|plough|plow|work your way|get digging|start digging|keep digging|digging)\b/;
+// (and any adjectives at all after an article: "beside the laughing iron furnace" had no landmark, and the room went anywhere)
+const DESC = "(?:the|that|this|those|my|our|your|a|an)\\s+(?:(?!(?:and|or|so|for|with|to|of|in|on|by|at|near|from|is|are|where|that|which|who|build|make|dig|put|place|need|want|we|i|you|they|please|then|can|could|clear|mine)\\b)[a-z'-]+\\s+){0,4}", ANCHOR2 = new RegExp(`\\b${PREP}\\s+${DESC}$`), BESIDE = new RegExp(`\\b(?:near|next to|beside|besides|by|around|round|alongside|along|behind|off|outside|close to|in front of|hugging|against)\\s+(?:${DESC}|${DET})$`);
+const DIG2 = /\b(dig|digs|mine|tunnel|excavate|carve|hollow|burrow|bore|drill|chisel|hack|smash|bash|break|knock|chip|cut|clear|open|pick(?:axe)?|scoop|shovel|demolish|remove|claw|scrape|gouge|punch|blast|chop|crack|plough|plow|widen|expand|enlarge|extend|quarry|hew|whack down|take (?:out|down)|bring down|level|work your way|get digging|start digging|keep digging|digging)\b/;
 const WAYWORD = /\b(tunnel|passage\w*|path|pathway|way|route|road|corridor|hallway|connection|link|opening|shortcut|short cut|burrow|doorway|access|entrance|hole)\b/;
 const GET = /\b(get|fetch|grab|collect|gather|bring|take|harvest|loot|nab|snatch|nick|pinch|extract|pull|pry|prise|chip|free|fish|haul|retrieve|scoop|secure|want|need|have|go for|go after|help yourself to|relieve)\b/;
 const GOLD2 = /\b(gold(?:en)?|veins?|seams?|glitter\w*|sparkl\w*|shin(?:y|ies)|glint\w*|gleam\w*|ore|nuggets?|glow(?:y|ing) (?:yellow|rocks?|stones?|bits?|squares?|cracks)|yellow (?:\w+ )?(?:rocks?|stones?|bits?|squares?|stuff|cracks|streaks|lines|veins?|patches)|lava|treasure)\b/;
 const BUILD2 = /\b(build|make|lay|put|place|set up|set (?:me |us )?up|create|claim|turn|want|need|give (?:me|us)|like|construct|sort (?:me |us )?out|rustle up|knock up|throw up|throw together|add|arrange|prepare|stick|whip up|fix up|got to have|have|get|furnish|erect|install|start|organi[sz]e|found|establish|pop|convert|designate|plonk|bung|chuck|carve|dig|require|deserve|could (?:do with|use)|designed|fit out|see to)\b/;
 // is somebody being asked? A verb at the head, "can you", "I want", "we need", "let's"... (and not "I dug", "you said you would")
 const HEAD = "^(?:(?:oi|hey|hi|hello|yo|ok(?:ay)?|right|now|so|and|well|good|great|nice|job|work|done|thanks|thank you|please|pls|plz|kindly|then|next|also|listen(?: up)?|quick(?:ly)?|hurry|you lot|you|lads?|boys|guys|team|everyone|everybody|all of you|kobolds?|my|dear|little|friend|friends|minions?|servants?|slaves?|diggers?|just|go(?: and)?|come on|get (?:to work|going|busy|moving|up)|start|chop|up|first|today|time|to|your|task|is|orders?|of|business|the|a|big|one)[\\s,.!:;-]+)*";
-const VERB = '(?:dig|mine|tunnel|excavate|carve|hollow|burrow|bore|drill|chisel|hack|smash|bash|break|knock|chip|cut|clear|open|scoop|shovel|remove|build|make|lay|put|place|set|create|claim|turn|give|construct|sort|rustle|throw|add|arrange|prepare|stick|whip|fix|furnish|erect|install|organi[sz]e|establish|pop|convert|plonk|bung|chuck|connect|link|join|get|fetch|grab|collect|gather|bring|take|harvest|loot|nab|snatch|extract|head|reach|find|work|push|punch|blast|run|let|expand|extend|widen|continue|carry on|keep|see|mark|start|begin|pry|prise|haul|free|pull|chop|crack|claw|crack on|go|fill|hang|locate|plough|plow|lead|force|gouge|scrape|pick|unblock|unseal|uncover|expose|bridge|shape|fashion|raise|craft|provide|supply|ready|designate|assemble|want|need|require)';
+const VERB = '(?:widen|expand|enlarge|extend|quarry|hew|whack|level|dig|mine|tunnel|excavate|carve|hollow|burrow|bore|drill|chisel|hack|smash|bash|break|knock|chip|cut|clear|open|scoop|shovel|remove|build|make|lay|put|place|set|create|claim|turn|give|construct|sort|rustle|throw|add|arrange|prepare|stick|whip|fix|furnish|erect|install|organi[sz]e|establish|pop|convert|plonk|bung|chuck|connect|link|join|get|fetch|grab|collect|gather|bring|take|harvest|loot|nab|snatch|extract|head|reach|find|work|push|punch|blast|run|let|expand|extend|widen|continue|carry on|keep|see|mark|start|begin|pry|prise|haul|free|pull|chop|crack|claw|crack on|go|fill|hang|locate|plough|plow|lead|force|gouge|scrape|pick|unblock|unseal|uncover|expose|bridge|shape|fashion|raise|craft|provide|supply|ready|designate|assemble|want|need|require)';
 const ASKS = new RegExp(`${HEAD}${VERB}\\b|\\b(?:can|could|would|will|wld|cud) (?:you|u|ya|one of you|somebody|someone|we)\\b|\\b(?:i|we|they|staff|everyone|everybody|(?:the|our|my) [\\w ]{2,24}|monsters|goblins|this (?:dungeon|place|lair)|you (?:lot|all|guys)?) ?(?:really |still |also |just |badly |do |will |would |shall |desperately )*(?:want|wants|need|needs|require|requires|demand|demands|command|order|wish|deserve|deserves|must|should|shall|'?d like|would like|'?d love|would love|could (?:really )?(?:do with|use)|ought to|have to|has to|gotta|got to|fancy)\\b|\\blet'?s\\b|\\blet us\\b|\\bplease\\b|\\bpls\\b|\\bplz\\b|\\bhow about\\b|\\bwhat about\\b|\\bwhy (?:don'?t|not)\\b|\\bi'?ll have\\b|\\b(?:time|wanna) (?:to|for)\\b|\\bit'?s time\\b|\\bi'?d like\\b|\\byour (?:job|task|orders?)\\b|\\bsee (?:if you can|to it|about)\\b|\\bmake sure\\b|\\bmind (?:if|digging|making|building)\\b|\\bany chance\\b|\\bbe (?:a dear|so kind)\\b|\\bget (?:me|us|to|on|that|the|some|going)\\b|\\bi need you\\b|\\bgo (?:and |on |ahead |dig|get|fetch|grab|through)\\b|\\bwe'?(?:re| are) (?:going to|gonna) (?:need|want)\\b`);
 // talk about work that asks for none: what was done, what was said, what a thing is
 const TELLS = /^(?:\W|so|well|ha|oh|hey|hi|haha|lol|wow)*(?:why (?!don'?t|not)|what(?!'?s needed| we need| i want| i need| about)|who|when(?! the| they| you| it)|where(?= (?:is|are|did|do|does|were|was)\b)|how (?!about)|is |are |was |were |did |do (?:you|the|they|we|i) |does |have you|has |i (?:heard|saw|think|thought|dreamt|dreamed|remember|love|like (?!a|some|to have)|hate|bet|know|was|am|used|once|never|always|wonder|hope|can'?t believe)|you(?:'?ve| have|'?re| are| did| said| told| dug| built| look| smell| seem| must be)|my (?:mother|mum|father|dad|uncle|aunt|brother|sister|cousin|gran\w*|back|feet|friend)|that(?:'?s| was| is)|this is|it(?:'?s| was| is)(?! time)|the \w+ (?:is|are|was|were|looks?|seems?|smells?)\b|those|there(?:'?s| is| are| was)(?! (?:to be|gold)))/;
@@ -126,10 +139,15 @@ function settle(all) {
 // a place or a room kind in an answer of a few words ("by the swirly thing", "a canteen")
 export const nearIn = (text, places) => { const m = settle(mentions(norm(text), places)).find(m => m.place || m.room && places.some(p => p.kind === m.room)); return m ? m.place || places.find(p => p.kind === m.room).id : null; };
 export const kindIn = text => settle(mentions(norm(text), [])).find(m => m.room)?.room || null;
+// the slips of a quick hand, and "more room by the stove": a space to dig
+const TYPOS = [[/\b(?:portl|protal|portla|potal|porta)\b/g, 'portal'], [/\b(?:tunel|tunnle|tunnell|tunl|tunne)\b/g, 'tunnel'], [/\b(?:furnce|furnance|furnase|furnac|funace)\b/g, 'furnace'], [/\bhart\b/g, 'heart'], [/\b(?:cavren|cavrn|caven|cavarn)\b/g, 'cavern'], [/\b(?:treasurey|tresury|treasary|tresure room)\b/g, 'treasury'], [/\b(?:libary|libray|librery)\b/g, 'library'], [/\b(?:dormatory|dormitry|dormitary|dormetory)\b/g, 'dormitory'], [/\b(?:cantean|canteeen|cantene|cateen)\b/g, 'canteen'], [/\b(?:biuld|buld|bulid|buidl)\b/g, 'build'],
+  [/\b(?:make|clear|open(?: up)?|give (?:me|us)|want|need)(?: (?:me|us|up))? (?:some |a bit |a |a lot )?(?:more|bigger|extra|free|larger)(?: (?:free|open))? (?:room|space|area)\b(?! for)/g, 'dig a space'], [/\b(?:the )?(rocks?|walls?|stone)\b(.{0,40}?)\bneeds? (?:clearing|digging(?: out)?|to go|removing|clearing out)\b/g, 'dig out the $1 $2'], [/\bloosen(?: up)?\b/g, 'dig out']];
 export function readOrder(text, { places = [] } = {}) {
+  text = TYPOS.reduce((t, [re, to]) => t.replace(re, to), norm(text));
+  if (/^\W*(?:your|his|her|their|that|this) [\w' -]{2,30} (?:is|are|looks?|was|were) (?!needed|wanted)[\w' -]+[.!]?$/.test(text) && !/\b(?:needs?|too small|full)\b/.test(text)) return { work: false, intent: null, sure: false, why: '' };   // ("your pickaxe is shiny")
   const none = { work: false, intent: null, sure: false, why: '' }, f = forbids(text);
-  let t = f.rest.replace(/[“”"]/g, ' ').replace(/\brock face\b/g, 'rock').replace(/\btrea?sury\b/g, 'treasury').replace(/\s+/g, ' ').trim(); if (!t) return none;
-  if (/\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t) && DIG2.test(t)) return { work: true, sure: true, intent: parseOrder(text, { places }), why: '' };
+  let t = f.rest.replace(/[“”"]/g, ' ').replace(/\b(?:rock|stone) face\b|\bbed ?rock\b(?=.*\b(?:near|next to|beside|by|around|behind)\b)/g, 'rock').replace(/\btrea?sury\b/g, 'treasury').replace(/\s+/g, ' ').trim(); if (!t) return none;
+  if (/\b(bed ?rock|(edge|end|border) of the (map|world))\b/.test(t) && DIG2.test(t) && !(/\bbed ?rock\b/.test(t) && /\b(?:near|next to|beside|by|around|behind) (?:the|that|our|my)\b/.test(t))) return { work: true, sure: true, intent: parseOrder(text, { places }), why: '' };
   // a place told by what is done there: "next to where we keep the gold", "beside the place they eat": the room's name then,
   // and when no purpose is known, a place nobody knows (asked about, not guessed: it costs gold)
   let vague = '';
@@ -138,6 +156,7 @@ export function readOrder(text, { places = [] } = {}) {
     const hit = Object.entries(PURPOSE).find(([, re]) => re.test(what)); if (hit) return `${prep} the ${ROOM_LABEL[hit[0]]}`;
     vague = `where ${what}`; return m; });
   // (sentence by sentence: "the goblins are yawning all day. give them somewhere to crash")
+  const anywhere = ANYWHERE.test(t); if (anywhere) t = t.replace(ANYWHERE, ' ').replace(/\s+/g, ' ').trim();   // ("put it wherever it fits")
   const parts = t.split(/[.!;:?]+\s+|,\s+|\s-+\s/).filter(x => x.trim());
   const wh = /^(?:\W|so|well|hey|and)*(?:what (?!about)|who|when|how (?!about)|why (?!don'?t|not)|is |are |do |did |does |have you)/.test(parts.at(-1) || '') && /\?\s*$/.test(t);
   // what is asked of their feet or eyes, not their picks: keeper-promise.js reads it
@@ -145,11 +164,12 @@ export function readOrder(text, { places = [] } = {}) {
   // an offer or small talk put as a question ("would you like some soup?", "can you smell the gold?") is no order
   if (/\b(?:can|could|would|will|do|did) (?:you|u|ya) (?:ever |really |still |even )?(?:like|love|care|fancy|enjoy|prefer|want|mind (?:if i|my)|tell|say|believe|see|hear|smell|remember|guess|explain|forgive|sing|eat|taste|share|imagine|feel|think|know|swim|read|count|cook|trust|keep a secret)\b/.test(t) && !/\b(?:build|make|mark|lay|put|set up|create|claim|construct|sort out|turn|get (?:me|us|it|the))\b/.test(t) && !DIG2.test(t)) return none;
   const asks = !wh && (ASKS.test(t) || parts.some(x => ASKS.test(x))), question = wh || /\?\s*$/.test(t) && !/\b(can|could|would|will|wld|cud) (you|u|ya|one of|someone|somebody|we)\b|\bhow about\b|\bwhat about\b|\bwhy (don'?t|not)\b|\bany chance\b|\bmind\b|\blet'?s\b|\bplease\b/.test(t), tells = parts.every(x => TELLS.test(x)) || parts.length < 3 && TELLS.test(t);
+  if (asks && !question && wild(t) && (DIG2.test(t) || BUILD2.test(t) || /\bfill\b/.test(t)) && ![...Object.values(ROOM_WORDS), ...Object.values(PURPOSE)].some(re => re.test(t))) return { ...none, work: true, sure: true, intent: wild(t) };
   let size = sizeOf(t); const noSize = t.replace(/\b\d{1,2}\s*(?:x|by|×|\*)\s*\d{1,2}\b/g, m => '#'.repeat(m.length));
   // two goes at what is named: first everything, to find the landmarks (after a preposition); then, with the landmarks' words
   // blanked out, what is to be made
   const first = settle(mentions(noSize, places));
-  const isAnchor = m => ANCHOR.test(noSize.slice(0, m.i)) && !(m.room && !m.place && /\b(?:to|for|and|into|as)\s+(?:(?:a|an|some|one|more)\s+)?$/.test(noSize.slice(0, m.i)));
+  const isAnchor = m => (ANCHOR.test(noSize.slice(0, m.i)) || ANCHOR2.test(noSize.slice(0, m.i)) && !first.some(x => x !== m && x.i < m.i && noSize.slice(x.i, m.i).split(' ').length < 4 && ANCHOR2.test(noSize.slice(0, x.i)))) && !(m.room && !m.place && /\b(?:to|for|and|into|as)\s+(?:(?:a|an|some|one|more)\s+)?$/.test(noSize.slice(0, m.i)));
   const anchors = first.filter(m => (m.place || m.room) && (!m.purpose) && isAnchor(m));
   let rest = noSize; for (const m of anchors) rest = rest.slice(0, m.i) + '_'.repeat(m.len) + rest.slice(m.i + m.len);
   const dig0 = DIG2.test(rest) && !ROOM_NOUN.test(rest);
@@ -184,7 +204,9 @@ export function readOrder(text, { places = [] } = {}) {
     return pool.find(m => !from(m) && !home(m)) || pool.find(m => !from(m)) || pool.find(m => !home(m)) || pool[0];
   })();
   const toward = /\b(?:to|into|towards?|through|reach|until|till|as far as|connect|link|join|open|unblock|unseal|with|access|lead|leads|between|uncover|expose|get (?:at|in)|let)\b/.test(rest);
-  if (way && toward && !(gold && !WAYWORD.test(rest)) && !(named.length && build && !/\b(?:tunnel|passage|path|way|route|corridor|connect|link)\b/.test(rest)) && !(roomWanted && roomNoun && !/\b(?:tunnel|passage|path|way|route|corridor|connect|link|join)\b/.test(rest))) {
+  // ("clear out the rocks next to the gate": room beside it, no way to it)
+  const beside = toM && BESIDE.test(noSize.slice(0, toM.i)) && dig && !/\b(?:tunnel|passage\w*|path\w*|way|route|road|corridor|connect|link|join|reach|through|access)\b/.test(rest);
+  if (way && toward && !beside && !(gold && !WAYWORD.test(rest)) && !(named.length && build && !/\b(?:tunnel|passage|path|way|route|corridor|connect|link)\b/.test(rest)) && !(roomWanted && roomNoun && !/\b(?:tunnel|passage|path|way|route|corridor|connect|link|join)\b/.test(rest))) {
     if (toM) { const sure = asks || dig || !tells && !question; return out({ act: 'tunnel', to: toM.place }, sure, sure ? '' : 'talk?', { known: { to: toM.place } }); }
     if (unknown) return out(null, false, 'to', { said: unknown });
     if (dig && !kinds.length) return out(null, false, 'to');
@@ -200,7 +222,7 @@ export function readOrder(text, { places = [] } = {}) {
     const at = near || any?.place || 'heart';
     return out({ act: 'gold', near: at, side }, !!(asks || dig), '');
   }
-  if (dig && /\b(dig|digs|mine|tunnel|excavate|carve|hollow|burrow|rock|rocks|wall|stone|space|hole|room|chamber|deeper|digging|shovel|scoop)\b/.test(rest)) {
+  if (dig && /\b(rubble|debris|dirt|earth|soil|granite|limestone|boulders?|pillars?|area|boundary|bounds|edges?|dig|digs|mine|tunnel|excavate|carve|hollow|burrow|rock|rocks|wall|stone|space|hole|room|chamber|deeper|digging|shovel|scoop)\b/.test(rest)) {
     const at = near || any?.place || null;
     if (missing || unknown) return out({ act: 'dig', near: at || 'heart', side, ...(size || { w: 3, h: 3 }) }, false, 'where', { said: unknown || roomWord(missing.room) });
     if (at || side || size) return out({ act: 'dig', near: at || 'heart', side, ...(size || { w: 3, h: 3 }) }, asks || !tells, '');
@@ -295,6 +317,22 @@ function tunnel(map, goals, bounds) {
 function boundsOf(map) { const b = map.bounds; if (b) return b; const xs = map.places.flatMap(p => [p.x0, p.x1]), zs = map.places.flatMap(p => [p.z0, p.z1]); return { x0: Math.min(...xs) - 20, x1: Math.max(...xs) + 20, z0: Math.min(...zs) - 20, z1: Math.max(...zs) + 20 }; }
 const sideName = s => ({ n: 'north', s: 'south', e: 'east', w: 'west' }[s] || '');
 
+// what the words ask for, or the nearest thing that can be kept: smaller, or on another side. `instead` says what could not be
+// done, and then nobody starts before a yes ("nine beds right below the vault" was two beds to the east, 2026-12-19)
+// (where a room with no landmark would stand: ", west of the furnace")
+function beside(cells, map) {
+  const c = cells.reduce((a, q) => ({ x: a.x + q.x / cells.length, z: a.z + q.z / cells.length }), { x: 0, z: 0 });
+  const [p, o] = map.places.filter(p => p.kind !== 'board').map(p => [p, centreOf(p)]).sort((a, b) => Math.hypot(a[1].x - c.x, a[1].z - c.z) - Math.hypot(b[1].x - c.x, b[1].z - c.z))[0] || []; if (!p) return '';
+  const dx = c.x - o.x, dz = c.z - o.z; return `, ${Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 'east' : 'west' : dz < 0 ? 'north' : 'south'} of the ${placeName(p.id, p.kind)}`;
+}
+export function planNear(intent, map) {
+  const r = plan(intent, map); if (intent?.act !== 'room' || intent.error || !r.error) return r;
+  const { w = 3, h = 3 } = intent, label = roomWord(intent.kind), smaller = [[4, 4], [4, 3], [3, 3]].filter(([a, b]) => a * b < w * h);
+  const at = intent.near && placeName(intent.near, map.places.find(p => p.id === intent.near)?.kind), where = at ? `${intent.side ? sideName(intent.side) + ' of' : 'by'} the ${at}` : 'there', size = intent.beds ? `${intent.beds} beds` : `a ${w}×${h} ${label}`;
+  const tries = [...smaller.map(([a, b]) => ({ w: a, h: b })), ...(intent.side ? [{ side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, side: null }))] : []), ...(intent.near ? [{ near: null, side: null }, ...smaller.map(([a, b]) => ({ w: a, h: b, near: null, side: null }))] : [])];
+  for (const t of tries) { const i = { ...intent, ...t }, q = plan(i, map); if (!q.error) return { ...q, text: q.text + (i.near ? '' : beside(q.room.cells, map)), instead: `there is no room for ${size} ${where}`, intent: i }; }
+  return r;
+}
 export function plan(intent, map) {
   if (!intent) return { dig: [], room: null, error: 'no order' };
   if (intent.error) return { dig: [], room: null, error: intent.error };
@@ -349,5 +387,5 @@ export function plan(intent, map) {
   const gap = r && a ? Math.max(0, Math.min(...r.cells.map(c => Math.max(a.p.x0 - c.x, c.x - a.p.x1, a.p.z0 - c.z, c.z - a.p.z1)))) : 0;
   if (!r || gap > 3) return { dig: [], room: null, error: `no room for a ${w}×${h} ${roomWord(intent.kind)} ${a ? `by the ${near}` : 'there'}, try a smaller one` };
   const dig = r.cells.filter(c => map.isRock(c.x, c.z));
-  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `a ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
+  return { dig, room: { kind: intent.kind, cells: r.cells }, text: `${w === 8 ? 'an' : 'a'} ${w}×${h} ${roomWord(intent.kind)}${a && intent.near ? `${intent.side ? ` ${sideName(intent.side)} of` : ' by'} the ${near}` : ''}${dig.length ? ` (${dig.length} squares to dig first)` : ''}` };
 }

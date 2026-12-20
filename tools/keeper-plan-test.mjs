@@ -58,5 +58,16 @@ for (const [a, b] of [['dig out the gold east of the furnace', 'dig out the gold
 }
 { const r = plan(parseModel('{"act":"room","kind":"lost property office","w":3,"h":3,"near":"the furnace","side":"west"}'), map); ok('a model answer in the new words', r.room?.kind === 'prison' && r.room.cells.length === 9, JSON.stringify(r).slice(0, 200)); }
 { const r = plan(parseModel('{"act":"room","kind":"lair","w":3,"h":3,"near":"heart","side":"west"}'), map); ok('  and in the old ones', r.room?.kind === 'lair' && /dormitory/.test(r.text) && /furnace/.test(r.text), r.text); }
+// what cannot be kept is said first (a second blind player, 2026-12-19)
+{ const { readOrder, planNear, ANYWHERE } = await import('../packages/keeper/keeper-plan.js'), R = t => readOrder(t, { places });
+  const b = R('nine beds right below the cavern please'); ok('nine beds, below', b.intent?.kind === 'lair' && b.intent.beds === 9 && b.intent.w * b.intent.h >= 40 && b.intent.side === 's' && b.intent.near === 'cavern', JSON.stringify(b));
+  const n = planNear({ act: 'room', kind: 'lair', w: 9, h: 9, beds: 18, near: 'hero_gate', side: 's' }, map); ok('  too many: says so, and what fits', /no room for 18 beds/.test(n.instead || '') && n.room.cells.length >= 9, n.instead + ' / ' + n.text);
+  const p = planNear({ act: 'room', kind: 'lair', w: 3, h: 3, near: 'cavern', side: null }, map); ok('  what fits is simply done', !p.instead && !p.error, p.text);
+  for (const t of ['put a canteen wherever it fits', 'build a canteen anywhere you like', 'a canteen please, you choose where']) { const r = R(t); ok('anywhere: ' + t, r.sure && r.intent?.kind === 'hatchery' && !r.intent.near, JSON.stringify(r)); }
+  ok('anywhere, as an answer', ['put it wherever it fits', 'anywhere', 'up to you', 'wherever you have space'].every(t => ANYWHERE.test(t)) && !ANYWHERE.test('by the portal'));
+  for (const t of ['dig a moat of custard around the furnace', 'build me a moat and fill it with custard', 'make a swimming pool by the portal', 'I want a tower']) { const r = R(t); ok('refused: ' + t, r.intent?.act === 'cannot' && r.intent.say.length > 30, r.intent?.say); }
+  for (const t of ['dig a tunnel to the portal', 'build a library by the furnace', 'there was a moat at my old school', 'do you like custard?']) ok('not refused: ' + t, R(t).intent?.act !== 'cannot'); }
+{ const { spoken } = await import('../packages/keeper/keeper-words.js'); const S = (a, b, n = 'rattle') => ok('spoken: ' + a.slice(0, 40), spoken(a, n) === b, spoken(a, n));
+  S('Rattle rattles his jaw slowly. I am fine, boss.', 'I am fine, boss.'); S('The skeleton sighs. "My knees are cold today," it says, rattling.', 'My knees are cold today,'); S('Yapping! "The old job was too boring!', 'The old job was too boring!'); S('I counted the gold twice.', 'I counted the gold twice.'); S('Rattle wants a hat.', 'Rattle wants a hat.'); S('"Yes, boss."', 'Yes, boss.'); }
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

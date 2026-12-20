@@ -83,20 +83,22 @@
     const pick = document.getElementById('chatTo');
     if (!pick) return;
     let shown = '';
+    // ("sir_pleasance1" is no name for a player; a game mode may know a better one: window.tablefolkNameOf)
+    const nameOf = id => window.TABLEFOLK_DEV ? id : window.tablefolkNameOf?.(id) || String(id).replace(/_/g, ' ');
     const update = () => {
       const w = window.tablefolk, ids = (w?.getAgents?.() || []).map(g => g.id), sel = w?.getSelectedAgent?.()?.id || '';
       const key = ids.join(',');
       if (key !== shown) {
         shown = key; pick.textContent = '';
         if (!ids.length) pick.add(new Option('no characters', ''));
-        for (const id of ids) pick.add(new Option(id, id));
+        for (const id of ids) pick.add(new Option(nameOf(id), id));
       }
       if (document.activeElement !== pick && sel && pick.value !== sel) pick.value = sel;
       // the player's view: no "to:" with one character to talk to, and the
       // box says who listens
       document.getElementById('chatTarget')?.classList.toggle('single', ids.length <= 1);
       const inp = document.getElementById('chatInput'), to = pick.value || ids[0];
-      const ph = window.TABLEFOLK_DEV ? 'Message (or @name message)...' : to ? `Talk to ${to}…` : 'Message…';
+      const ph = window.TABLEFOLK_DEV ? 'Message (or @name message)...' : to ? `Talk to ${nameOf(to)}…` : 'Message…';
       if (inp && inp.placeholder !== ph) inp.placeholder = ph;
     };
     pick.addEventListener('change', () => {

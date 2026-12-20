@@ -6,6 +6,7 @@
   "https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js": "babylonjs.loaders.min.js",
   "https://cdn.babylonjs.com/havok/HavokPhysics_umd.js": "HavokPhysics_umd.js",
   "https://cdn.babylonjs.com/havok/HavokPhysics.wasm": "HavokPhysics.wasm",
+  "https://cdn.babylonjs.com/meshopt_decoder.js": "meshopt_decoder.js",
   "https://assets.babylonjs.com/environments/studio.env": "studio.env",
   "https://cdn.jsdelivr.net/npm/pako@1.0.11/dist/pako_deflate.min.js": "pako_deflate.min.js",
   "https://cdn.jsdelivr.net/npm/upng-js@2.1.0/UPNG.js": "UPNG.js",

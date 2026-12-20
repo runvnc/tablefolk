@@ -1,5 +1,5 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
-import { calledIn } from './addressed.js?v=20261219d';
+import { calledIn } from './addressed.js?v=20261219e';
 import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261219e';
 import { localClient } from '../../libs/brain/engines/openai.js';
 import { installDevConsole } from './dev-console.js?v=20261219e';
@@ -1761,6 +1761,8 @@ async function main() {
       const who = calledIn(text, world.getAgents().filter(near).map(a => { const c = world.getBrainConfig(a.id) || {}; return { id: a.id, names: [a.id, a.id.replace(/_/g, ' '), c.name, c.displayName], hostile: !!c.hostile }; }));
       const a = who && world.getAgents().find(a => a.id === who); if (a && a !== world.getSelectedAgent?.()) world.selectCharacter(a);
     }
+    // (the one picked has left the world: the words went to nobody, with no sign of it, 2026-12-19. Whoever the box names hears them)
+    { const here = world.getAgents(), was = world.getSelectedAgent?.(); if (was && !here.includes(was)) { const to = document.getElementById('chatTo')?.value, a = here.find(x => x.id === to) || here[0]; if (a) world.selectCharacter(a); } }
     const g = world.getSelectedAgent?.();
     if (!g) { appendLog('no agent selected'); window.tablefolkToast?.('Pick someone to talk to first (click them, or start with @name)', { type: 'error' }); return; }
     // Listeners (scenario safety check) may add a note to this agent's prompt first; a game may claim the words

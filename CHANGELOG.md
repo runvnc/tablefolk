@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-19
 
+- The start-up hang is found and fixed: a world could wait for ever for its characters (about one load in five on a test machine). Babylon
+  closes its mesh-unpacking worker with jobs still waiting; bodies are now unpacked on the page (`app/meshopt.js`), from our own copy of the
+  unpacker. `tools/browser-test/load-loop-test.mjs`: 40 loads, none stuck.
 - The Dragon Comes at Midnight, after a second player who mostly typed: a request in your own words gets the job, or the true reason and
   the way round it, with or without a model (`dragon-mind.js`). Hodge can start the forge by himself once he has touched the egg; a yes
   is kept until there is a plan; a speech counts from the doorway of the Goose; every line typed shows something, and the same one
@@ -24,6 +27,22 @@ skill (internals); `git log` has every commit.
   - In a fight everyone has a button at the top: a hero's is a bucket of cold water, one of your own is healing.
   - Saved at once after an order, a payment, a hire, a promise, a room and the exam; marks given before a reload are no longer lost.
   - "You're free to go, and here's ten gold": the prisoner is paid and walks out by the front gate. The report card tells what happened.
+  - Orders that cannot be kept as asked are answered before anything is marked: what fits, where, how many beds, and Yes / No. "Wherever it
+    fits" is a place; a custard moat is refused; "go and tell Grub a joke" is done, and Grub answers. A building order given to the staff
+    reaches a kobold; landmarks are known in any adjectives, and common typing slips are read.
+  - Gold orders given to the staff reach a kobold as well, and so does an order for picks said to a prisoner; the Headmaster says what to do about
+    an empty purse in the term.
+  - Somebody shut in by furniture (a kobold stood among three beds for ten minutes) climbs out to the nearest open square.
+  - A dormitory holds the beds that were promised: where a bed lengthways would shut a way through, beds go across the room (a 4 by 3
+    one promised two and gave one, and nobody else could be hired).
+  - Cold water thrown at a hero, or at somebody frozen by the whistle, no longer makes the staff beside them unhappier (a fight played with
+    the buttons at the top could empty a whole department).
+  - In every world: a line may begin with part of a name ("Prudence, ..." for Prudence Pike), and words typed after the one you spoke to
+    has left go to somebody who is there (they went nowhere, with no sign of it).
+  - At an interview a question promises nothing (Grub's own name was "good food"), and "no promises" takes them back, with the price.
+  - An assembly holds its flag. A prisoner nobody collected, now a skeleton on the staff, is announced and remembers who they were.
+  - The interview card keeps clear of the talk, the Headmaster waits while Staff or the Notice is open, tall speech bubbles stay on the page
+    (in every world), the gate is lighter, and nobody is called "sir_pleasance1" in the chat's list.
 - In every world: a tool of the bar (Mark) is put away with its strip; it stayed armed under another panel and a drag marked squares.
 - Apprentice of Malice, after a first-time player's notes (saved games of it start again once: the kobolds have names now, Snag, Tibb and
   Mook, and the lessons changed):

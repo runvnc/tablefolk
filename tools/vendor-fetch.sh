@@ -25,6 +25,8 @@ FILES=(
   "https://cdn.jsdelivr.net/npm/pako@1.0.11/dist/pako_deflate.min.js pako_deflate.min.js"
   "https://cdn.jsdelivr.net/npm/upng-js@2.1.0/UPNG.js UPNG.js"
   "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js html2canvas.min.js"
+  # the mesh unpacker of the characters' bodies (app/meshopt.js; MIT, (c) Arseny Kapoulkine, the notice is in the file)
+  "https://cdn.babylonjs.com/meshopt_decoder.js meshopt_decoder.js"
   # the KTX2 decoder and Basis transcoders (buildings.js, the kit textures; Apache-2.0, ktx2/LICENSE.txt)
   "https://cdn.babylonjs.com/babylon.ktx2Decoder.js ktx2/babylon.ktx2Decoder.js"
   "https://cdn.babylonjs.com/ktx2Transcoders/1/msc_basis_transcoder.js ktx2/msc_basis_transcoder.js"

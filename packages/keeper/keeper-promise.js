@@ -191,6 +191,9 @@ export function createPromises({ api, game }) {
       const ours = r && (r.do === 'stop' && of(g).length || r.do === 'not' && r.act !== 'dig' || r.do === 'task' && !(r.tasks.some(t => t.item === 'gold')) && !/\b(dig|digs|mine|tunnel|excavate|carve|hollow|build|claim)\b/.test(low) || r.do === 'cannot' && !['dig', 'item'].includes(r.why) && !isOrder(text));
       if (!ours) { if (isOrder(text) && of(g).length && r?.do !== 'not') { let_go(g); badge(g, 'back to digging'); } if (!r) talk(g, text); return false; }
     }
+    // digging or building asked of one of the staff: passed on to a kobold ("a lost property office next to the canteen", said to
+    // Grub, was Grub waiting at the canteen; 2026-12-19)
+    if (!imp && (!r || r.do === 'unclear' || r.do === 'cannot' && ['dig', 'where', 'item'].includes(r.why) || r.do === 'task' && r.tasks.some(t => t.item === 'gold')) && game.isWork?.(text) && game.relay?.(g, text)) return true;
     // said sideways ("snik could do with a friend today"): the model says whether it asks for something; else it is talk
     if (!r && !imp && brainUsable() && mayAsk(text, ctx)) { sideways(g, text, ctx).catch(e => console.warn('[promise]', e)); return true; }
     if (!r) { talk(g, text); return false; }
@@ -365,6 +368,12 @@ export function createPromises({ api, game }) {
     else try { W.drop(g, false); } catch (e) { console.warn('[promise] drop', e); }
     next(g, t, o ? `Here, ${to}: ${item}.` : `${item.replace(/^./, c => c.toUpperCase())}, boss, as you asked.`); return { ms: 1800 };
   }
+  const TELL = {   // [what is said, what the other says back]
+    joke: [['Why did the hero cross the portal? To get to the other scythe.', 'Scythe. I see. I shall laugh on Friday, when there is time.'], ['What do you call a knight in a chest? Lost property.', 'Ha! Oh. I sat on one of those.'], ['My dad dug for forty years. Never found it.', 'Found what? ... Oh, that is sad. Is that the joke?'], ['How many goblins does it take to light a torch? Nobody knows. We are out of goblins.', 'I have cousins in that joke.'], ['What has four legs and no manners? The canteen table, after you.', 'That is fair. It is fair, and I am not laughing.'], ['Knock knock.', 'We have a portal. Nobody knocks. Is this a trap?']],
+    story: [['Once upon a time there was a rock. I dug it. The end.', 'I did not see that coming. Poor rock.'], ['A hero, a warlock and a bucket went into a dungeon. The bucket came out.', 'I like the ones with the bucket.']],
+    hello: [['The boss says hello.', 'Hello? Just hello? What have I done?']], sorry: [['The boss says sorry.', 'In writing?']], thanks: [['The boss says thank you.', 'Say it again, slower. I want to remember it.']],
+    nice: [['The boss says you are the best of us. I was standing right there.', 'Me? I must sit down.']], rude: [['The boss says you smell of soup. Old soup.', 'I have worked hard on this smell.']],
+  };
   async function run(g, s, t, raid) {
     const ctx = ctxFor(g);
     switch (t.act) {
@@ -380,6 +389,15 @@ export function createPromises({ api, game }) {
         if (t.when) return null;
         if (t.who || t.fought) { next(g, t, t.fought ? "That's the last of them, boss." : `I can't find ${t.who.replace(/_/g, ' ')}, boss.`); return { ms: 1500 }; }
         t.when = 'heroes'; return null;
+      }
+      case 'tell': {   // words carried to another: there, the words, and what the other makes of them
+        const o = byId(t.who), nm = t.who.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()); if (!o || o.defeated) { next(g, t, `${nm} is gone, boss.`); return { ms: 1500 }; }
+        doing(g, s, describe(t, ctx, 'ing'));
+        if (dist(posOf(g), posOf(o)) > 2) { if (!t.post || dist(t.post, bound(o)) > 2) t.post = postFor(g, { who: t.who }); if (!t.post) { if (++t.fails >= 5) giveUp(g, t, `I can find no way to ${nm}`); return { ms: 1800 }; } const w = await walk(g, s, t, t.post, nm, .6); return { ms: Math.min(900, w?.ms || 900) }; }
+        face(g, posOf(o)); const [a, b] = TELL[t.say] ? pick(TELL[t.say]) : [`The boss says: ${t.say.replace(/^\w/, c => c.toUpperCase())}.`, 'Did they? In those words? Right.'];
+        own(g, `${nm}! ${a}`); try { await kit().runLine(g, 'emote(wave)'); } catch {}
+        setTimeout(() => { if (!byId(t.who) || o.defeated) return; face(o, posOf(g)); own(o, b); if (R.get(o.id)) R.adjust(o.id, t.say === 'rude' ? -3 : 4, t.say === 'rude' ? 'insulted on your orders' : t.say === 'joke' ? 'heard a joke' : 'a kind word'); badge(o, t.say === 'rude' ? '😠' : '😄'); }, 3800);
+        next(g, t); return { ms: 5500 };
       }
       case 'hide': return raid.length ? flee(g, s) : null;
       case 'rest': {

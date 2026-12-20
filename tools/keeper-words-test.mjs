@@ -2,6 +2,8 @@
 //   node tools/keeper-words-test.mjs [heldout.json]      a JSON file { rooms, places, tunnels, chat } is scored instead of the list here
 // The sentences below were written to develop with; the set the result is reported on lives outside
 // (tools/browser-test/keeper-heldout.json: scored once, 2026-12-19, never tuned on; write new ones before claiming a better result).
+// tools/browser-test/keeper-dev2.json was such a set once (first score 28/35 rooms, 16/30 places, 29/30 tunnels, 40/40 talk); tuned on since.
+// keeper-dev3.json: the next one (first score, with Gemma 4 E2B: 33/35, 21/30, 28/30, 40/41); tuned on since.
 import fs from 'fs';
 import { readOrder } from '../packages/keeper/keeper-plan.js';
 export const PLACES = [{ id: 'furnace', kind: 'heart' }, { id: 'portal', kind: 'portal' }, { id: 'cavern', kind: 'cavern' }, { id: 'front_gate', kind: 'hero_gate' }, { id: 'notice_board', kind: 'board' }, { id: 'treasury', kind: 'treasury' }, { id: 'dormitory', kind: 'lair' }, { id: 'canteen', kind: 'hatchery' }];
@@ -27,6 +29,7 @@ DEV.places.push({ text: 'there is ore by the furnace, go and get it', act: 'gold
   ...R('library', 'portal', 'a library beside the glowing purple door please'), ...R('hatchery', 'board', 'canteen next to the sign'), ...R('workshop', 'cavern', 'put the workshop in that huge empty cave'), ...R('training', 'treasury', 'gym next to where we keep the gold'),
   ...R('lair', 'hatchery', 'dormitory beside the place they eat'), ...R('prison', 'lair', 'lost property office next to the beds'), ...R('treasury', 'heart', 'a treasury by the big pot with the teeth'));
 DEV.tunnels.push(...T('cavern', 'dig us a way into the big cave', 'connect the furnace room to the cavern'), ...T('portal', 'make a path to the glowing purple door', 'burrow over to the swirly purple thing', 'get us through to the portal'));
+DEV.places.push({ text: 'dig out every bit of gold you can find near the portal', act: 'gold', near: 'portal' }, { text: 'get me all of the gold by the cave', act: 'gold', near: 'cavern' });
 const same = (got, want) => { const p = PLACES.find(q => q.id === got); const k = p ? ({ hero_gate: 'gate' }[p.kind] || p.kind) : null; return want == null ? true : k === want; };
 export function judge(r, w) {   // 'right' | 'asks' (unsure, so it will be asked about) | 'wrong' (sure of something else) | 'missed' (taken for talk)
   const i = r.intent;

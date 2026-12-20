@@ -1100,7 +1100,7 @@
     text = String(text || '').replace(/^["']|["']$/g, '').trim();
     if (!text) return say(g, 'remember what?', false);
     addMemory(g, text, 2.5, 'note');
-    return say(g, `(${g.id.replace(/_/g, ' ')} makes a mental note: ${text})`, false);
+    return say(g, window.TABLEFOLK_DEV ? `(${g.id.replace(/_/g, ' ')} makes a mental note: ${text})` : '(makes a mental note)', false);
   }
   const FEELS = { joy: /happy|glad|joy|cheer|delight|pleased|content/, fear: /scared|afraid|fear|nervous|anxious|worried|terrified/, anger: /angry|annoyed|mad|furious|irritat|cross/, sadness: /sad|down|unhappy|gloomy|miserable|grief|lonely/ };
   function feel(g, word) {
