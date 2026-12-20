@@ -155,9 +155,9 @@ export function createRival(G) {
       if (strong() && tries < 4) {
         tries++; S.stats.asked++; const party = partyOf(nextSpec() || {}), T = W.TablefolkSchemes;
         const raw = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread() }), 5000, true, .8); let got = check(T.parse(raw), F, w); if (!mine()) return; if (!T.parse(raw)) got.errors = ['it was not one whole JSON object'], cut('raw', raw.slice(0, 200) || 'nothing: its thinking took all the room');
-        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const again = check(T.parse(await ask(prompt(F, w, { round: S.led + 1, party, letters: thread(), again: got.errors.join('; ') }), 1600, false, .6)), F, w);   // (without thinking: it has had its time)
+        if (!got.errors.length) S.stats.firstTry++; else { cut('errors', got.errors); const raw2 = await ask(prompt(F, w, { round: S.led + 1, party, letters: thread(), again: got.errors.join('; ') }), 2000, false, .6), again = check(T.parse(raw2), F, w); if (!T.parse(raw2)) cut('raw', raw2.slice(0, 90) + ' … ' + raw2.slice(-90)), again.errors = [...got.errors, 'again']; else if (!T.parse(raw)) got = { plan: {}, errors: Array(99) };   // (without thinking: it has had its time)
            if (!mine()) return; if (again.errors.length < got.errors.length) got = again; S.stats.dropped += got.errors.length; }
-        S.stats.untrue += got.plan.untrue.length; p = complete(got.plan, F, w); if (p.lines.arrive && honestMention(p)) delete p.lines.arrive;
+        if (got.plan.untrue && (got.plan.brings.length || got.plan.letter)) { S.stats.untrue += got.plan.untrue.length; p = complete(got.plan, F, w); if (p.lines.arrive && honestMention(p)) delete p.lines.arrive; }   // (no whole answer twice: the code's own plan)
       }
       p ||= complete(codePlan(F, w), F, w);
       S.plan = p; plan0 = true; tries = 0; cut('plan', { ...p }); const was = S.letter;

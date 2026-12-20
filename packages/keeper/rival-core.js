@@ -194,7 +194,7 @@ ${Object.entries(WEAK).map(([k, t]) => `  "${k}": ${t}`).join('\n')}
   (not one that a thing you bring protects you from)
 Staff you have met: ${(world.staff || []).map(s => `${niceName(s.id)} the ${s.kind}`).join(', ') || 'nobody'}.
 
-Answer with one JSON object and nothing else:
+Think it over briefly (a few hundred words at most), then answer with one JSON object and nothing else:
 {"learnt": "<one sentence: how you were beaten>", "because": [<numbers of the notes it rests on>], "counts_on": [{"what": "<one of: ${Object.entries(COUNTS).map(([k, t]) => `${k} (${t})`).join(', ')}>", "note": <number of the note that makes you think so>}, only what you truly believe; may be empty], "route": .., "brings": [..], "target": .., "weakness": .., "hopes": "<one sentence>",
  "letter": "<two to four sentences to the apprentice, at most 60 words, sent before you come. You may mislead them about the plan here, and only here. They need not answer>",
  "lines": {${Object.entries(EVENTS).map(([k, t]) => `"${k}": "<said when ${t}>"`).join(', ')}}}
