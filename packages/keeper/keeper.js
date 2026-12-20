@@ -2110,6 +2110,7 @@ If the order cannot be done or is not clear, "work": null, and say why or ask in
     // (an order in the same breath: read before anything goes, done after)
     const named = c.first?.kind || c.off.find(t => t.kind)?.kind, its = t => named ? t.replace(/\b(next to|beside|by|near|behind|opposite|(?:north|south|east|west|left|right) of) (?:it|that|them)\b/g, `$1 the ${ROOM[named].label}`) : t;
     const order = its([c.firstOrder, c.rest].filter(Boolean).join('. ')), L = order ? lineOf(order) : null, sure = (L?.orders || []).filter(o => o.sure && o.intent && !o.intent.error);
+    if (!sure.length && /\b(?:that|the same|its) (?:spot|place)\b/i.test(order) && (L?.orders || []).length === 1 && L.orders[0].intent?.act === 'room' && !L.orders[0].intent.error) sure.push(L.orders[0]);
     let gold = 0, names = []; const miss = [], spot = /\b(?:that|the same|its) (?:spot|place)\b|\bthere\b|\binstead\b/i.test(text) && c.off.find(t => t.what === 'room'), was = spot ? followUps.find(f => f.room.kind === spot.kind)?.room.cells || matching(spot)[0]?.cells.map(x => ({ x: x.x, z: x.z })) : null;
     const goldOnly = c.off.some(t => t.what === 'all') && (c.only?.what === 'gold' || sure.length === 1 && sure[0].intent.act === 'gold' && !sure[0].intent.side && (!sure[0].intent.near || sure[0].intent.near === 'heart')) ? matching({ what: 'gold' }) : [];
     if (goldOnly.length) { sure.length = 0; c.only = { what: 'gold' }; c.off = []; }
@@ -2242,7 +2243,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     const words = g && isImp(g) ? withoutName(g, d.text) : d.text;
     if (g && isImp(g) && !g.defeated) {
       const recent = orders.at(-1), regret = /^\W*(?:(?:hang on|wait|no|oh|actually|sorry),? )*(?:never ?mind|forget (?:it|that|about it)|scratch that|cancel)\b/i.test(words) && recent && performance.now() - recent.at < 60000;
-      if (UNDO.test(words) || regret || /^\W*(never ?mind|cancel)\b/i.test(words) && pending.has(g.id)) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
+      const meantFix = changeIn(words, g)?.fix; if (!(meantFix && !meantFix.other) && UNDO.test(words) || regret || /^\W*(never ?mind|cancel)\b/i.test(words) && pending.has(g.id)) { d.claimed = true; if (pending.has(g.id)) { talk.close(pending.get(g.id).line); pending.delete(g.id); tell(g, pick(NEVER_MIND)); } else undo(g); return; }
       const nm = words.toLowerCase().match(/\b(tibb|snag|mook|fidget|grot|scrap|wick)\b/); if (nm && !/^\W*(?:hey |oi |oh )?(?:tibb|snag|mook|fidget|grot|scrap|wick)\b/i.test(words)) { const k = kobolds().find(k => !k.defeated && k.id.startsWith(nm[1])); if (k) spokenOf = k.id; }
       const many = readHands(words, { places: planMap().places, struck: struckOff.length > 0 });
       if (many && handsMany(g, many)) { d.claimed = true; return; }
