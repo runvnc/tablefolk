@@ -57,8 +57,15 @@ export async function openWorld(page, name, { model = 'none', params = '', voice
 export const CAPTURE = () => {
   if (!window.GPUCanvasContext || window.__qaGpu) return;
   const g = window.__qaGpu = { tex: null, device: null, format: '' }, P = GPUCanvasContext.prototype, conf = P.configure, get = P.getCurrentTexture;
-  P.configure = function (c) { if (this.canvas.id === 'renderCanvas') { c = { ...c, usage: (c.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC }; g.device = c.device; g.format = c.format; } return conf.call(this, c); };
-  P.getCurrentTexture = function () { const t = get.call(this); if (this.canvas.id === 'renderCanvas') g.tex = t; return t; };
+  P.configure = function (c) { if (this.canvas.id === 'renderCanvas') { c = { ...c, usage: (c.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC }; g.device = c.device; g.format = c.format; g.conf = c; } return conf.call(this, c); };
+  // The world is drawn into a texture of our own, never into the canvas's: on the rented boxes every frame that Chrome shows from a
+  // WebGPU canvas leaks a file handle and about 1.5 memory mappings in its graphics process, which dies at 65,530 of them, some 20
+  // minutes after it started (2026-12-20; a page that only clears to one colour does it too: tools/qa/plain-webgpu.mjs).
+  P.getCurrentTexture = function () {
+    if (this.canvas.id !== 'renderCanvas' || !g.conf) return get.call(this); const c = this.canvas, o = g.own;
+    if (!o || o.width !== c.width || o.height !== c.height || g.ownOf !== g.conf) { o?.destroy(); g.ownOf = g.conf; g.own = g.conf.device.createTexture({ label: 'qa', size: [c.width, c.height], format: g.conf.format, usage: g.conf.usage | GPUTextureUsage.RENDER_ATTACHMENT, viewFormats: g.conf.viewFormats || [] }); }
+    return g.tex = g.own;
+  };
 };
 // After a reload: the scripts of `openWorld` live only as long as the connection that put them there, and drive.mjs opens one
 // for every command, so a page that reloaded itself had no capture and no mirror, and its pictures were black for as long as
