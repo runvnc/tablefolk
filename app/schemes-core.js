@@ -84,7 +84,9 @@ Answer with one JSON object and nothing else:
   // -> { steps (names made ids), bad: [{ i, act, why }], fixed: [what code put right] }
   function check(list, sc, verbs, { most = 5 } = {}) {
     const sim = { at: sc.at, hold: new Set(sc.holds || []), things: new Map(sc.things.map(t => [t.id, { ...t }])), answered: false, done: [] }, steps = [], bad = [], fixed = [];
-    for (const [i, raw] of (Array.isArray(list) ? list : []).entries()) {
+    // (a block {"act": "if", "yes": [..], "no": [..]}, as some models write it, laid flat)
+    const flat = (Array.isArray(list) ? list : []).flatMap(s => s && (Array.isArray(s.yes) || Array.isArray(s.no)) ? [...(s.act && s.act !== 'if' && verbs[plain(s.act).replace(/ /g, '_')] ? [{ ...s, yes: undefined, no: undefined }] : []), ...[].concat(s.yes || []).map(x => ({ ...x, if: 'yes' })), ...[].concat(s.no || []).map(x => ({ ...x, if: 'no' }))] : [s]);
+    for (const [i, raw] of flat.entries()) {
       if (steps.length >= most) { fixed.push('cut after ' + most); break; }
       const act = plain(raw?.act).replace(/ /g, '_'), v = verbs[act]; if (!v) { bad.push({ i, act: raw?.act, why: `there is no step "${raw?.act}"` }); continue; }
       const st = { act }; let why = '';
@@ -104,7 +106,7 @@ Answer with one JSON object and nothing else:
       if (!why) why = v.needs?.(st, sim) || '';
       if (!why && st.act === sim.done.at(-1)?.act && JSON.stringify({ ...st, say: 0 }) === JSON.stringify({ ...sim.done.at(-1), say: 0 })) { fixed.push('the same step twice'); continue; }
       // (what it uses was never taken: code takes it first, if it is there to take)
-      if (why === 'not held' ) { const t = st.thing && sim.things.get(st.thing); if (t && t.n !== 0 && steps.length < most && verbs.take) { const tk = { act: 'take', thing: st.thing }; steps.push(tk); sim.done.push(tk); verbs.take.after?.(tk, sim); fixed.push(`takes ${t.name} first`); why = v.needs?.(st, sim) || ''; } else why = `you do not have the ${st.thing || raw.thing || 'thing'}`; }
+      if (why === 'not held' ) { const t = st.thing && sim.things.get(st.thing); if (t && t.n !== 0 && steps.length < most && verbs.take) { const tk = { act: 'take', thing: st.thing, ...(st.if ? { if: st.if } : {}) }; steps.push(tk); sim.done.push(tk); verbs.take.after?.(tk, sim); fixed.push(`takes ${t.name} first`); why = v.needs?.(st, sim) || ''; } else why = `you do not have the ${st.thing || raw.thing || 'thing'}`; }
       if (why) { bad.push({ i, act, why }); continue; }
       v.after?.(st, sim); if (v.answers) sim.answered = true; sim.done.push(st); steps.push(st);
     }

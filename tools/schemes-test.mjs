@@ -17,6 +17,7 @@ ok(C.one('the pies', scene().things)?.id === 'pie', 'plural and article'); ok(C.
 ok(C.parse('```json\n{"a":1,}\n```')?.a === 1, 'fences and comma'); ok(C.parse('{"want":"x","steps":[{"act":"take"},{"act":"pu')?.steps.length === 1, 'cut off');
 { const r = C.check([{ act: 'put', thing: 'pie', at: 'the well' }, { act: 'fly' }, { act: 'put', thing: 'pie', at: 'moon' }, { act: 'show', if: 'no' }], scene(), verbs);
   ok(r.steps.map(s => s.act).join() === 'take,put,show', 'takes it first: ' + r.steps.map(s => s.act)); ok(r.bad.length === 2, 'two refused'); ok(!r.steps[2].if, 'an if with nothing asked'); }
+{ const r = C.check([{ act: 'ask', who: 'Odo' }, { act: 'if', yes: [{ act: 'show' }], no: [{ act: 'put', thing: 'key', at: 'well' }] }], scene(), verbs); ok(r.steps.map(s => s.act + (s.if || '')).join() === 'ask,showyes,takeno,putno', 'an if block: ' + r.steps.map(s => s.act + (s.if || ''))); }
 const plan = (steps, x = {}) => JSON.stringify({ because: 2, want: 'to teach them', steps, end: 'There.', ...x });
 { const S = make(); answers = [plan([{ act: 'take', thing: 'pie' }, { act: 'ask', who: 'Odo' }, { act: 'show', if: 'yes' }, { act: 'put', thing: 'pie', at: 'well', say: 'Ha.' }])]; S.tick(); await sleep(5);
   const p = S.of('ada'); ok(p && p.by === 'player' && S.stats.firstTry === 1, 'a plan, from the player\'s deed'); for (let i = 0; i < 6; i++) await S.turn('ada'); await sleep(20);
