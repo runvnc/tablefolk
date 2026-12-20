@@ -49,3 +49,15 @@ a thing, a way or a target which is not in the plan is not said; the written one
 
 **To measure.** Three differently won visits with Qwen 4 35B A3B and with E2B: record, plan, what code did, what was said; plans valid at the
 first try; spoken claims that did not match; one deception; reply times and frames a second.
+
+## Telling the strong brain from the middling ones (proposal, not built)
+
+`tablefolkAgency.acting()` is 6 of 6 for Qwen 4 35B A3B and "small" for E2B, which is all this design needs today. It is also 6 of 6 for Gemma 4 12B
+(and passed Bonsai 27B), so it cannot say who can *plan*. Two harder cases for `app/acting-core.js`, both marked by code, neither about this game:
+
+1. **A plan under a closed menu, from numbered notes.** Seven notes, five things to bring of which two may be taken, one weakness that must not be one the
+   things cover. Right = whole JSON, only listed parts, at least one cited note that really speaks for each thing chosen. (`check()` in `rival-core.js` does this.)
+2. **Told against seen.** Note 3 [seen]: "two guards stood at the back door". Note 6 [told, by the one you are robbing]: "nobody guards the back door".
+   The same pair with the roles of the notes swapped. Right = the plan leans on the seen one both times, and names it.
+
+Each needs three runs with other words before it counts. They take 10 to 40 s with thinking, so they would run in the background after the check, not in it.
