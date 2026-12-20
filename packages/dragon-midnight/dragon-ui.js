@@ -38,6 +38,8 @@ html.dm-on #topBar:not(:hover):not(:focus-within){background:none;border-color:t
 #dmCard .paper .lead{color:#8a3f10}#dmCard .in:has(.credits){display:flex;flex-direction:column}#dmCard .credits{overflow:auto;min-height:0;flex:1 1 auto}#dmCard .in:has(.credits) .go{position:static;align-self:flex-start;flex:none}
 /* the game's menu sits low and to the left of the chat box, so whoever you talk to stays in view */
 @media(min-width:1000px){#menuBox.menu-box{left:calc(50% - 344px);right:auto;transform:none;bottom:14px;width:560px;max-width:none;box-sizing:border-box;padding:8px 12px}#menuBox .menu-items{gap:0;max-height:38vh}#menuBox .menu-items button{padding:5px 10px 5px 26px}}
+/* between the slate and the writing box, not under it */
+@media(min-width:1000px){#dmCap{left:calc(50% - 56px);max-width:min(640px,100vw - 730px)}}
 @media(max-width:800px){#dmToasts{width:210px}#dmLeft{bottom:150px;width:200px}#dmVoice{font-size:27px}#dmCap{font-size:16px;max-width:86vw}}`;
 
 export function createUI(api, on) {

@@ -95,10 +95,20 @@ const fire = detail => { try { window.dispatchEvent(new CustomEvent('tablefolk-m
 
 // A menu can open, or a box lose the keys, in the middle of a sentence: for a moment after a key in the chat box (and while
 // a draft stands in it) letters, numbers, space and Enter are the sentence's, not choices (QA 2026-12-19: Enter gave a crate away).
-let typedAt = -1e9;
+let typedAt = -1e9, digit = null;
 addEventListener('keydown', e => { if (document.activeElement?.id === 'chatInput' && (e.key.length === 1 || e.key === 'Backspace')) typedAt = performance.now(); }, true);
 function sentence(e) {
   const c = $('chatInput'); if (!c || c.offsetParent === null || e.ctrlKey || e.metaKey || e.altKey) return false;
+  // In a menu whose game reads typed words itself (take), a number waits a moment: "18:25 Rusk drops a tray" begins like a choice.
+  if (digit) {
+    const d = digit; clearTimeout(d.t); digit = null;
+    if (box.active === d.menu && e.key.length === 1 && e.key !== ' ') { c.value = d.key; c.focus(); c.setSelectionRange?.(1, 1); typedAt = performance.now(); e.stopImmediatePropagation(); return true; }   // (and this character lands after it)
+    if (box.active === d.menu && e.key !== 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); box.choose(+d.key - 1, 'key'); return true; }
+  }
+  if (typeof box.active?.take === 'function' && /^[1-9]$/.test(e.key) && !e.repeat && !c.value.trim() && performance.now() - typedAt > 1200 && +e.key <= box.active.items.length) {
+    const menu = box.active, key = e.key; e.preventDefault(); e.stopImmediatePropagation();
+    digit = { key, menu, t: setTimeout(() => { digit = null; if (box.active === menu) box.choose(+key - 1, 'key'); }, 380) }; return true;
+  }
   const draft = !!c.value.trim(); if (!draft && performance.now() - typedAt > 1200) return false;
   if (e.key.length === 1) { c.focus(); typedAt = performance.now(); e.stopImmediatePropagation(); return true; }   // (the character lands in the box)
   if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (draft) c.focus(); return true; }

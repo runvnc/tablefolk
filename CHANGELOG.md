@@ -16,6 +16,10 @@ skill (internals); `git log` has every commit.
   twice is answered differently. People speak of what really happened the evening before. A line goes to whoever it names.
   On 450 unseen wordings: 397 read right with no model (`tools/qa/dragon-words.json`). A wide box to write in, no model names over the
   picture, a wider door, an ending with nothing over it, and the end cards blame what was really missing.
+  Found while playing it through: somebody on a walk was treated as already standing where the walk ends (up to thirty metres off), so you
+  could talk to people who were not there and go unheard by those beside you. Supper can be called early in any words.
+  "18:25 Rusk drops a tray" typed over a menu is a sentence, not choice 1; a walking key that went into the writing box no longer locks the
+  number keys. "Inside the forge fire." is an answer to WHERE?, and "somebody took it" is not.
 - A menu can hand typed words to its game first (`take` on a menu, `app/menus.js`).
 - Outside AI libraries (web-llm, Transformers.js, wllama) are fetched only when a model of their kind is chosen. They were imports of the
   characters' part, so one slow CDN left every character mute, the default model's too.

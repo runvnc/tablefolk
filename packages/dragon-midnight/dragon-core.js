@@ -151,15 +151,21 @@ export const PATIENCE = n => n === 1 ? 1 : 4;
 export function answer(text, { name = false } = {}) {
   const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9?' ]+/g, ' ') + ' ';
   if (/\bmar[iy]gold\b/.test(t)) return 'name';
+  // "I lost it, somebody took it" tells him nothing: only a name or a place does
+  const dunno = /\b(idk|dunno|(don'?t|do not|didn'?t) (even |really )?(know|have)|no (idea|clue)|(somebody|someone) (else )?(took|stole|must|has|moved)|i('ve)? lost it|(isn'?t|not) here)\b/.test(t) && !/\b(farthing|merchant|crate|back room|tent|bell tower|forge|coals|by the fire)\b/.test(t);
+  if (dunno) return /\b(please|sorry|mercy|spare)\b/.test(t) ? 'plea' : 'deny';
   if (/\b(farthing|merchant|thief|stole|took it|he has it|crate|back room|tent|bell tower|behind)\b/.test(t)) return 'tell';
-  if (/\b(here|in the (forge|fire|coals)|by the fire|take it|this is yours|your egg|i have it|i've got it|your (child|baby|little one)|brought)\b/.test(t)) return 'here';
+  const leave = /\b(get|go|stay|keep|far|away|out) (away |out )?(of |from )?here\b/.test(t), asks = /^ (but |so |um |uh |hey |sorry )*(what|who|why|where|how)\b/.test(t);
+  if (/\b(don'?t|not|stop) (burn|hurt|touch|eat|smash)\w* (the |our |his |my )?(forge|smithy|inn|village|chimney|houses?|home|us|me)\b/.test(t) && !/\b(here|egg|child|baby|little one|safe|warm)\b/.test(t)) return 'plea';
+  if (!leave && !asks && (/\b(here|take it|this is yours|your egg|i have it|i've got it|your (child|baby|little one)|brought|at my feet|beside me|next to me|in my (arms|hands))\b/.test(t)
+    || /\b(hearth|fireplace|furnace|chimney|forge|smithy|coals|by (the|our|my|this) (\w+ )?fire|in(side)? (the|our|my|this) (\w+ )?fire|(safe|warm)\w* (in|by|beside|at|near))\b/.test(t))) return 'here';
   if (/\b(please|sorry|mercy|spare|don'?t (burn|hurt|kill|eat))\b/.test(t)) return 'plea';
   if (/\b(kill|die|fight|leave or|get out|go away|beast|monster|stab)\b/.test(t)) return 'threat';
   if (/\?|\bwho\b|\bwhat\b|\bwhy\b/.test(t)) return 'question';
   return 'deny';
 }
 // which of the evening's events a sentence speaks of
-export const MENTION = { tray: /\b(tray|mugs?|crockery)\b/, cow: /\b(cow|bishop)\b/, rope: /\b(bell ?rope|rope (breaks|will)|bell (breaks|rings|will))\b/, forge: /\b(forge|fire) (goes|will go|is going) out\b|\bswearing\b/, plate: /\bplate\b.*\b(door|cat)\b|\bcat\b.*\bplate\b/ };
+export const MENTION = { tray: /\b(tray|mugs?|crockery|tankards?|cups?)\b/, cow: /\b(cow|bishop|bovine|heifer|cattle)\b/, rope: /\b(bell ?rope|rope (breaks|will)|bell (breaks|rings|will))\b/, forge: /\b(forge|fire) (goes|will go|is going) out\b|\bswearing\b/, plate: /\bplate\b.*\b(door|cat)\b|\bcat\b.*\bplate\b/ };
 export const mentions = text => { const t = String(text || '').toLowerCase(); return EVENTS.filter(e => MENTION[e.id].test(t)); };
 export const SOFTER = { name: 1, tell: 0, here: 0, threat: -2, question: 0, plea: 0, deny: -1 };
 
@@ -190,7 +196,7 @@ export function cause(L, v, K = null) {
   if (v.end === 'cold' && L.roadEnd) return 'He found Midge on the south road, holding it up in both arms. He burned nothing. It had been out in the cold for three hours, and it did not move.';
   if (v.end === 'cold' && L.thief) return 'Mr. Farthing ran for the road with it under his coat. He did not run fast enough, and it was cold.';
   if (v.end === 'cold' && K && K.reckonings?.some(r => r.end === 'cold')) return L.plan === 'fight' ? 'You gave it back while the village was getting ready to shoot him. He took it from you as if you were the only one there. It was cold.' : L.crate === 'open' || L.egg.where === 'given' ? 'He had it back, and it was cold again. He breathed on it, very carefully, and nothing in it moved. Nobody had lit it a fire.' : 'He opened the crate himself, and it was cold in there.';
-  if (v.end === 'cold') return 'You gave him what he came for. It was cold. He curled round it and waited for it to move, and it was still six o\'clock afterwards.';
+  if (v.end === 'cold') return 'You gave him what he came for. It was cold. He lay down beside it and waited for it to move, and it was still six o\'clock afterwards.';
   if (v.end === 'weapon') return 'He had his egg, and it was warm. But you had shot at him in the dark with it listening, and it was afraid.';
   if (v.end === 'late') return 'He had his egg, and it was warm. But the village was already burning, and it could hear.';
   if (v.end === 'killed') return 'The dragon is dead. Under the Goose\'s floorboards, under the cheering, something small was crying.';
@@ -217,7 +223,7 @@ export function lead(K, L, v = {}) {
     const asked = Object.keys(L.asked || {}).filter(i => /hatch|forge|bellows|coal/.test(L.asked[i]) && !L.crew[i]), N = { pike: 'Captain Pike', hodge: 'Hodge', rusk: 'Rusk', midge: 'Midge', farthing: 'Mr. Farthing' };
     if (L.plan === 'hatch' && !L.given?.forge && L.egg.where !== 'forge') return L.crew.hodge ? 'The fire was lit, and the egg was not in it. It is nailed up in that crate, and the tongs are on Hodge\'s bench.' : 'The plan was right. Hodge is the one who can light it, and Hodge had a reason not to. Ask him when he is alone.';
     if (L.plan !== 'hatch' && asked.length) return `You asked ${asked.map(i => N[i]).join(' and ')}, and it was the right thing to ask. ${asked.includes('hodge') && !L.key.hodge ? 'A no from Hodge is about his hands, not about the egg. Let him touch it, or be kind about them, alone.' : 'At eight they are all in one room. One of them standing up moves the others.'}`;
-    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? (L.given?.warm || L.egg.warm) > .75 ? 'It was so close. Half an hour sooner would do it. Pike can call supper early, if she believes you.' : 'Two on the bellows make it white. One only makes it orange.' : 'It was not in the fire for long.';
+    if (L.plan === 'hatch') return L.forge.lostCoal > 12 ? 'A white fire eats charcoal faster than you would think.' : !L.jobs.pike.gate ? 'It can hear. What was the loudest thing in the village tonight?' : L.egg.warm > .3 ? (L.given?.warm || L.egg.warm) > .75 ? ((L.forge.lostAir || 0) > 12 ? 'It was so close. Somebody on the bellows the whole evening would do it: Rusk, and you beside him.' : 'It was so close. Half an hour sooner would do it. Pike can call supper early, if she believes you.') : 'Two on the bellows make it white. One only makes it orange.' : 'It was not in the fire for long.';
     return K.facts.hands ? 'You know what it needs. You cannot do it on your own, and nobody has been asked.' : 'A smith\'s fire, the book says. There is a smith. Why is his forge always cold?';
   }
   if (f.egg && f.searching) return ends.includes('asleep') ? 'What fire is hotter than a kitchen\'s?' : f.coldGift || f.warm ? '"It is cold," he said. It need not be.' : 'You know what he is looking for, and you know where it is.';
