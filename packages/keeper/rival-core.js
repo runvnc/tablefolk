@@ -157,7 +157,9 @@ export function codePlan(F, world = {}, rand = Math.random) {
   if (last('talk')) want.push([2.5, 'coaching', last('talk')]);
   const sad = F.filter(f => keysOf(f).some(k => k.startsWith('sad.') && staff.some(s => 'sad.' + s.id === k)) && (f.how === 'seen' || !liar) && !lies.some(x => x.key === 'fooled.staff' && x.visit >= f.visit)).at(-1);
   if (sad) want.push([2.2, 'lunch', sad]);
+  if (F.some(f => f.visit >= 2)) for (const k of ['planks', 'coaching']) if (!want.some(w => w[1] === k)) want.push([.6, k, null]);
   want.push([1 + (last('caught') ? .8 : 0), 'nurse', last('caught')]);
+  for (const w of want) if (last('worked.' + w[1]) || last('failed.' + w[1])) w[0] -= 1.6;   // (it did not win the last visit either: something else, unless nothing else is wanted as much)
   want.sort((a, b) => b[0] + rand() * .4 - a[0] - rand() * .4);
   for (const [, item, f] of want.slice(0, 2)) { why(f); p.brings.push(item === 'lunch' ? { item, for: keysOf(f).find(k => k.startsWith('sad.')).slice(4) } : { item }); }
   const open = trust('portal.open'), burnt = lies.some(f => f.key === 'fooled.portal');
