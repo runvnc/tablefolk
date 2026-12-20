@@ -2548,6 +2548,10 @@ Percent of cases passed (96 answers a run; plan = passes of 42):
   `tablefolkAgency.acting()` is 'none' (no model), 'small' (under half, and before it is measured), 'middle' (half) or
   'strong' (four fifths). The line between small and middle is soft: E4B falls on either side. They are the seen cases;
   the held-out column is the test of them. The plan prompt got its worked example after one set of answers had been read.
+- **Planning from notes** (2026-12-20, `PLANS`; `acting-eval.mjs --plans`): the six questions above no longer part the brains that can plan from those that only
+  act, so there are two harder kinds: read what was seen of an enemy, one line of which is the enemy's own word and false, and choose two things, a way in
+  and a weakness. `menu` gives the whole list with what each thing does, `seen` asks for the one thing that answers what was seen. In the background,
+  every 20 s, only where acting is already `strong` (`tablefolkAgency.planning()`; `?plans=0` leaves them out). Nothing in a game depends on them.
 - The check's questions now go before the characters' own calls (priority 2): their thinking was in its times.
 - Beside a server on the same 10 GB card (`beside-test.mjs`, 1920x1080, high): with the server's own default memory the
   game lost its graphics device and drew nothing, at "60 frames a second" (so the test now says what is drawn). With
