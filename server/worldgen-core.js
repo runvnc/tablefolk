@@ -516,6 +516,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 #editor .ah-user{border-left:3px solid var(--accent)}#editor .ah-tool{opacity:.85}
 #editor .ah-think{margin:4px 0}#editor .ah-think>summary{font-size:.8rem;color:var(--muted);font-style:italic;cursor:pointer}#editor .ah-think pre{font-family:inherit;font-style:italic;color:var(--muted)}
 #editor .agentlog{margin:.5rem 0 0;padding-left:1.4rem;font-size:.86rem;line-height:1.4}#editor .agentlog li{margin:.35rem 0}#editor .agentlog li.done{color:var(--muted)}#editor .agentlog li.bad{color:#b5442e}#editor .agentlog li.warn b{color:#b5442e}
+#editor .survival{font-size:.86rem;line-height:1.45}#editor .survival>div{margin:.25rem 0}#editor .survival .warnline{color:#b5442e}#editor .survival .okline{color:#3d8a4f}
 #editor .agentshot{float:right;width:96px;margin:0 0 .3rem .6rem;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}#editor .agentshot.big{float:none;display:block;width:100%;max-width:900px;margin:.4rem 0;cursor:zoom-out}#editor .agentlog li::after{content:'';display:block;clear:both}
 #editor .paintbar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:.5rem .8rem;margin:0 0 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
 #tableView{position:fixed;inset:0;z-index:11;background:var(--bg);display:flex;flex-direction:column}#tableView[hidden]{display:none}
@@ -528,7 +529,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 @media (max-width:700px){main{padding:0 12px 40px}.prompt{flex-direction:column}.create{padding:16px}.acts{margin-left:0}}
 </style></head><body><main>
 ${view === 'loading' ? loadingBody : builderBody}
-</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261220a"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212e"></script><script src="/app/builder-assets.js?v=20261220a"></script><script src="/app/builder.js?v=20261220a"></script><script src="/app/worldgen-own.js?v=20261220a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212h"></script><script>
+</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261220a"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212e"></script><script src="/app/builder-assets.js?v=20261220a"></script><script src="/app/builder.js?v=20261220b"></script><script src="/app/worldgen-own.js?v=20261220a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212h"></script><script>
 const qs=new URLSearchParams(${JSON.stringify(qs.toString())}), f=document.getElementById('f'), view=${JSON.stringify(view)};
 const SAVED=${JSON.stringify(saved).replace(/</g, '\\u003c')};
 const $=id=>document.getElementById(id);

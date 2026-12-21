@@ -2595,5 +2595,5 @@ turns: 6`;
   function onReady() { refreshThings(); initPane(); hookEdges(); openFromUrl(); }
   if (window.TABLEFOLK_SCENE_READY) onReady(); else window.addEventListener('tablefolk-scene-ready', onReady, { once: true });
 
-  window.tablefolkScenario = { travel, here, agentDef, genericBody, genderOf, sections: sectionsMap, links: () => world.links.slice(), get section() { return world.id; }, get journey() { return journey; }, saveJourney, resetJourney, normLink, revealOf, parseTactics, runTactics, parseMapLine, layout, evalCond, encodeScenario, decodeScenario, playScenario, openWorld, expandGrid: s => expandGrid(normalizeScenario(s)), toAscii, exitScenario, exportCurrentWorld, freezeLayout, generateMapLines, EXAMPLES, get active() { return active; } };
+  window.tablefolkScenario = { MONSTER_HP, travel, here, agentDef, genericBody, genderOf, sections: sectionsMap, links: () => world.links.slice(), get section() { return world.id; }, get journey() { return journey; }, saveJourney, resetJourney, normLink, revealOf, parseTactics, runTactics, parseMapLine, layout, evalCond, encodeScenario, decodeScenario, playScenario, openWorld, expandGrid: s => expandGrid(normalizeScenario(s)), toAscii, exitScenario, exportCurrentWorld, freezeLayout, generateMapLines, EXAMPLES, get active() { return active; } };
 })();

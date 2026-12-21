@@ -365,5 +365,5 @@
     window.tablefolkThreats?.resetPackaged?.();
     window.tablefolkChatter?.reset?.();
   }
-  window.tablefolkPackages = { load, loadAll, reset, refUrl, trusted, untrust, allowedList, askTrust, api, useThing, playClip, uses, workflows, goals, ROOT, dataOnly, loaded };
+  window.tablefolkPackages = { spawnAt: spawnCharacterAt, load, loadAll, reset, refUrl, trusted, untrust, allowedList, askTrust, api, useThing, playClip, uses, workflows, goals, ROOT, dataOnly, loaded };
 })();
