@@ -21,7 +21,8 @@
  *                              what the window leaves, within the model's limit; 32768 when nothing says)
  *                              (this browser's localStorage, 'tablefolk_own_model')
  *     signIn()                 OpenRouter's sign-in (OAuth PKCE): back here with a key of your own
- *     finishSignIn()           on return (?code=...): trades the code for the key; true when it did
+ *     finishSignIn({share})    on return (?code=...): trades the code for the key; true when it did (share: the
+ *                              key only, the builder's provider stays)
  *     run(prompt, mode, emit, {agent, sections, shape})  build a world (agent: the tool-calling agent, worldgen-agent.js); emit like the server's stream: 'progress'
  *                              {stage, chars, thought, preview, model}, 'done' {scenario, code, link, ms, model}, 'failed' {error}
  *     revise(scenario, request, emit, {agent, review})   the same for "ask the AI for changes" (agent: the same
@@ -29,14 +30,33 @@
  *     critique(body, image, say)  one review round of the builder's agent: {text, sawImage, ms, model}
  *   }
  *
+ * The characters' model is kept apart from the builder's (2026-12-20): the
+ * builder's world-writing model ('models') and the characters' one ('play', per
+ * provider) never overwrite each other; the key and the local server's address
+ * are shared with the game's Settings ("The characters' AI", characters-ai.js).
+ *     playModel(p), setPlayModel(p, m)   the characters' model on a provider (OpenRouter: PLAY_MODEL until one is picked)
+ *     share({provider, apiKey, baseURL})  a key or address set in the game: the builder sees it (its own choice stays)
+ *     usePlay(p, {model, apiKey, baseURL})  the characters on that provider and model ('tablefolk_llm_endpoint', 'tablefolk_model')
+ *     PLAY_MODELS                         the short recommended list for the characters on OpenRouter (Qwen 4 first)
  * "Also for the characters" (useForPlay) points the game's endpoint brain
  * (agent-brain.js, 'tablefolk_llm_endpoint') at the same provider and key with
- * a quick model, and picks that brain in this browser.
+ * the characters' model on it (never the builder's), and picks that brain.
+ * Once per browser: a characters' model that is exactly the old automatic
+ * default (Gemma 4 26B A4B, written by the old "use OpenRouter (signed in)" and
+ * this checkbox, never picked) moves to Qwen 4 35B A3B ('playMoved' says so).
  */
 (function () {
   const KEY = 'tablefolk_own_model', VERIFIER = 'tablefolk_or_verifier';
   const OPENROUTER = 'https://openrouter.ai/api/v1';
-  const PLAY_MODEL = 'google/gemma-4-26b-a4b-it';   // the server's default characters' model: quick and cheap
+  const PLAY_MODEL = 'qwen/qwen4-35b-a3b';   // the characters' default on OpenRouter (2026-12-20; it was Gemma 4 26B A4B)
+  const OLD_PLAY_MODEL = 'google/gemma-4-26b-a4b-it';
+  // the characters' recommended models on OpenRouter, first the default (any id can still be typed)
+  const PLAY_MODELS = [
+    { id: PLAY_MODEL, label: 'Qwen 4 35B A3B (default)' },
+    { id: 'prism-ml/ternary-bonsai-2-27b', label: 'Bonsai 2 27B' },
+    { id: 'deepseek/deepseek-v4.1-flash-1017', label: 'DeepSeek V4.1 Flash' },
+    { id: OLD_PLAY_MODEL, label: 'Gemma 4 26B A4B' },
+  ];
   const CLIENT = '/libs/brain/engines/openai.js';
 
   // Kept per provider: the key and the model of each ('keys', 'models'); the
@@ -58,14 +78,60 @@
     const keys = { ...(old.keys || {}), [c.provider]: c.apiKey }, models = { ...(old.models || {}), [c.provider]: c.model };
     const baseURL = c.provider === 'custom' ? c.baseURL : String(old.baseURL || '');
     try { localStorage.setItem(KEY, JSON.stringify({ provider: c.provider, baseURL, apiKey: c.apiKey, model: c.model, keys, models, useForPlay: !!c.useForPlay, context: +c.context > 0 ? +c.context : null })); } catch {}
-    if (c.useForPlay && (c.apiKey || c.provider === 'custom')) {
-      try {
-        localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify({ baseURL: c.baseURL, apiKey: c.apiKey, model: c.provider === 'openrouter' ? PLAY_MODEL : c.model }));
-        localStorage.setItem('tablefolk_model', 'endpoint');
-      } catch {}
-    }
+    // "also for the characters": the same provider and key, with the characters' own model on it (never the builder's)
+    if (c.useForPlay && (c.apiKey || c.provider === 'custom')) writePlay(c.provider, { baseURL: c.baseURL, apiKey: c.apiKey, model: playModel(c.provider) || c.model });
     return c;
   }
+  // ---- the characters' model, per provider (kept apart from the builder's) ----
+  function playModel(provider) {
+    const c = raw(), m = c.play?.[provider];
+    if (m) return String(m);
+    if (provider === 'openrouter') return PLAY_MODEL;
+    return provider === 'custom' ? chosenModel(get('custom').baseURL) || '' : '';
+  }
+  function setPlayModel(provider, model) {
+    const c = raw(); c.play = { ...(c.play || {}), [provider]: String(model || '') };
+    try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
+  }
+  // a key or an address set in the game: shared with the builder, whose own provider and model stay as they are
+  function share({ provider, apiKey, baseURL } = {}) {
+    if (provider !== 'openrouter' && provider !== 'custom') return;
+    const c = raw(), cur = c.provider === 'openrouter' ? 'openrouter' : 'custom';
+    if (apiKey !== undefined) { c.keys = { ...(c.keys || {}), [provider]: String(apiKey || '') }; if (cur === provider) c.apiKey = String(apiKey || ''); }
+    if (provider === 'custom' && baseURL) c.baseURL = normURL(baseURL);
+    try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
+  }
+  function writePlay(provider, { baseURL, apiKey, model }) {
+    try {
+      localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify({ baseURL: provider === 'openrouter' ? OPENROUTER : String(baseURL || ''), apiKey: String(apiKey || ''), model: String(model || '') }));
+      localStorage.setItem('tablefolk_model', 'endpoint');
+    } catch {}
+  }
+  // the characters on this provider and model (the game's Settings): saved; the game then loads it (no reload here)
+  function usePlay(provider, { model, apiKey, baseURL } = {}) {
+    if (provider === 'openrouter' || provider === 'custom') {
+      share({ provider, apiKey, baseURL });
+      if (model) setPlayModel(provider, model);
+      // the builder's "also for the characters" stays on only while it names this provider
+      const c = raw(); c.useForPlay = !!c.useForPlay && (c.provider === 'openrouter' ? 'openrouter' : 'custom') === provider;
+      try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
+    }
+    writePlay(provider, { baseURL, apiKey, model });
+  }
+  // once per browser: the old automatic default (never picked) becomes the new one
+  (function migratePlay() {
+    const c = raw(); if (c.playMigrated) return;
+    let ep = {}; try { ep = JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}') || {}; } catch {}
+    // written by the old code only: the old "use OpenRouter (signed in)" and the builder's checkbox both set useForPlay and
+    // wrote PLAY_MODEL whatever was chosen; a model picked in the old endpoint box never set useForPlay
+    if (ep.model === OLD_PLAY_MODEL && /openrouter\.ai/.test(ep.baseURL || '') && c.useForPlay && !c.play?.openrouter) {
+      ep.model = PLAY_MODEL; c.playMoved = { from: OLD_PLAY_MODEL, to: PLAY_MODEL };
+      try { localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify(ep)); } catch {}
+    }
+    if (!Object.keys(c).length && !ep.model) return;   // nothing saved yet: nothing to move
+    c.playMigrated = 1;
+    try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
+  })();
   // forget one provider's key (the game's "forget the key" is OpenRouter's)
   function forgetKey(provider = 'openrouter') {
     const c = raw(); c.keys = { ...(c.keys || {}), [provider]: '' };
@@ -300,7 +366,8 @@
     const back = new URL(location.href); back.searchParams.delete('code');
     location.href = 'https://openrouter.ai/auth?' + new URLSearchParams({ callback_url: back.href, code_challenge: challenge, code_challenge_method: 'S256' });
   }
-  async function finishSignIn() {
+  // opts.share: keep the builder's own provider (the game's Settings signed in), only the key is shared
+  async function finishSignIn(opts = {}) {
     const u = new URL(location.href), code = u.searchParams.get('code');
     let verifier = null; try { verifier = sessionStorage.getItem(VERIFIER); } catch {}
     if (!code || !verifier) return false;
@@ -309,7 +376,7 @@
     const r = await fetch(OPENROUTER + '/auth/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.key) throw new Error('OpenRouter sign-in failed: ' + (d.error?.message || d.message || 'HTTP ' + r.status));
-    set({ provider: 'openrouter', apiKey: d.key });
+    if (opts.share) share({ provider: 'openrouter', apiKey: d.key }); else set({ provider: 'openrouter', apiKey: d.key });
     return true;
   }
 
@@ -498,6 +565,7 @@
   const run = (prompt, mode, emit, opts = {}) => opts.agent ? runAgent(prompt, mode, emit, null, null, opts) : runWith({ prompt, mode }, prompt, emit, opts);
   const revise = (scenario, request, emit, opts = {}) => opts.agent ? runAgent('', '', emit, scenario, request, opts) : runWith({ scenario, request }, 'change: ' + request, emit, opts);
 
-  window.tfOwnModel = { get, set, forgetKey, chooseModel, chosenModel, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL, LOCAL_URL,
+  window.tfOwnModel = { get, set, forgetKey, chooseModel, chosenModel, signIn, finishSignIn, run, revise, critique, parseJSON, modelInfo, PLAY_MODEL, PLAY_MODELS, OLD_PLAY_MODEL, LOCAL_URL,
+    playModel, setPlayModel, share, usePlay,
     isHosted, hostKind, access, watchAccess, probe, postAllowed, postBlocked, listModels, detect, why, corsHelp };
 })();

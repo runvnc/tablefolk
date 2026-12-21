@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tablefolk — Local Agent Toybox</title>
-  <link rel="stylesheet" href="style.css?v=20261220c" />
+  <link rel="stylesheet" href="style.css?v=20261220d" />
 </head>
 <body class="tablefolk-preflight-pending">
   <main id="compatibilityScreen" class="compatibility-screen" hidden role="alert" aria-live="assertive">
@@ -46,7 +46,7 @@
       <select id="modelSelect" class="topbar-model-select" title="Brain model">
         <option value="gemma4-e2b-litert">Gemma 4 E2B</option>
       </select>
-      <button id="endpointBtn" type="button" hidden title="server address, key and model for the OpenAI-compatible brain">⚙ endpoint</button>
+      <button id="endpointBtn" type="button" hidden title="the characters' AI: your server or OpenRouter, and its model (Settings)">⚙ endpoint</button>
       <button id="loadBrains" type="button">load Gemma 4 E2B</button>
       <button id="startBrains" class="dev-only" type="button" disabled>start</button>
       <button id="stepBrains" class="dev-only" type="button" disabled>step</button>
@@ -66,9 +66,6 @@
     <input id="ttsTopVolume" type="range" min="0" max="1" step=".05" value=".85" title="voice volume" aria-label="voice volume" />
   </header>
 
-  <div id="endpointPop" class="endpoint-pop" hidden role="dialog" aria-label="OpenAI-compatible endpoint">
-    <div class="endpoint-pop-head"><strong>OpenAI-compatible endpoint</strong><button id="endpointDone" type="button">done</button></div>
-  </div>
   <div id="hud">
     <div id="modelLoadNotice" class="model-load-notice" role="status" aria-live="polite">
       <div class="model-load-head">
@@ -140,31 +137,37 @@
       <div id="runningNow" class="running-now"></div>
       <div class="section-subtitle">How much do characters decide for themselves?</div>
       <div id="autonomyPick" class="autonomy-pick"></div>
-      <div class="section-subtitle">Characters' brain online</div>
-      <div id="onlineBrain" class="online-brain"></div>
-      <details id="llmEndpointBox" class="llm-endpoint">
-        <summary>Your own AI server or OpenRouter key (the "endpoint" brain)</summary>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
-          <button id="llmDetectBtn" type="button" title="Scan localhost ports for Strata, llama-server, Ollama, LM Studio, vLLM, or oMLX">Detect local server</button>
-          <button id="llmOpenRouterBtn" type="button" title="Sign in with OpenRouter OAuth2 PKCE (your own key/credits)">Sign in with OpenRouter</button>
+      <div class="section-subtitle">The characters' AI</div>
+      <div id="charAI" class="char-ai">
+        <p id="charAINow" class="char-ai-now" aria-live="polite"></p>
+        <div class="char-ai-seg" id="charAIProv" role="radiogroup" aria-label="where the characters' AI runs">
+          <button type="button" role="radio" data-p="browser">In this browser</button><button type="button" role="radio" data-p="custom">Local server</button><button type="button" role="radio" data-p="openrouter">OpenRouter</button><button type="button" role="radio" data-p="server" hidden>This Tablefolk server</button>
         </div>
-        <label>Preset <select id="llmPreset"><option value="">(choose one to fill the fields)</option>
-          <option value="/api/llm/v1|">This server's default</option>
-          <option value="https://openrouter.ai/api/v1|google/gemma-4-26b-a4b-it">Gemma 4 26B: OpenRouter with your own key</option>
-          <option value="https://openrouter.ai/api/v1|prism-ml/ternary-bonsai-2-27b">Bonsai 2 27B: OpenRouter with your own key</option>
-          <option value="https://openrouter.ai/api/v1|qwen/qwen4-35b-a3b">Qwen 4 35B A3B: OpenRouter with your own key</option>
-          <option value="/api/llm/v1|prism-ml/ternary-bonsai-2-27b">Bonsai 2 27B: OpenRouter through this server</option>
-        </select></label>
-        <label>Base URL <input id="llmBaseURL" type="text" placeholder="/api/llm/v1 (this server's default)" spellcheck="false" /></label>
-        <label>API key <input id="llmApiKey" type="password" placeholder="blank: the server's key / none" autocomplete="off" /></label>
-        <label>Model <input id="llmModel" type="text" list="llmModelList" placeholder="blank: the server's default" spellcheck="false" /></label>
-        <label>Server's models <select id="llmModelPick"><option value="">(not listed yet)</option></select> <button id="llmModelRefresh" type="button" title="ask the server which models it has (GET /models)">↻</button></label>
-        <datalist id="llmModelList"></datalist>
-        <div id="llmModelStatus" class="llm-endpoint-note"></div>
-        <div class="llm-endpoint-go"><button id="llmConnect" type="button" title="save these and ask the model once: the characters use it as soon as it answers">use these settings</button></div>
-        <label class="spawn-mode-toggle"><input id="agentVision" type="checkbox" /> vision: send each character a picture of what it sees (needs a model that takes images; slower)</label>
-        <div class="llm-endpoint-note">Have your own AI server or an OpenRouter key? Paste it here. Any OpenAI-compatible address works (it ends in <code>/v1</code>, e.g. <code>http://localhost:8080/v1</code>, and must allow this page's requests: CORS). The key stays in this browser; the OpenRouter presets use the key you signed in with on the world builder.</div>
-      </details>
+        <div id="charAIBrowser" class="char-ai-body">
+          <label class="char-ai-field"><span>Model</span><select id="charAIBrowserPick"></select></label>
+          <p class="char-ai-note">Runs on this device's graphics card: free, nothing leaves this browser (downloaded once).</p>
+        </div>
+        <div id="charAIOR" class="char-ai-body" hidden>
+          <div class="char-ai-row"><span id="charAISigned" class="char-ai-ok"></span><button type="button" id="charAISignIn" class="char-ai-primary" title="opens OpenRouter's page; it sends you back here with a key of your own">Sign in with OpenRouter</button><button type="button" id="charAIForget" class="char-ai-plain" hidden>forget the key</button></div>
+          <div class="char-ai-row"><input id="charAIKeyOR" type="password" placeholder="or paste an OpenRouter key (sk-or-…)" autocomplete="off" spellcheck="false" /><a href="https://openrouter.ai/keys" target="_blank" rel="noopener">get a key</a></div>
+          <p class="char-ai-note">Pay as you go on your own OpenRouter account; nothing goes through Tablefolk.</p>
+        </div>
+        <div id="charAICustom" class="char-ai-body" hidden>
+          <label class="char-ai-field"><span>Server address</span><input id="charAIURL" type="text" placeholder="http://localhost:8080/v1" spellcheck="false" /></label>
+          <div class="char-ai-row"><label class="char-ai-field grow"><span>Key (if it needs one)</span><input id="charAIKeyC" type="password" autocomplete="off" spellcheck="false" /></label><button type="button" id="charAIDetect" class="char-ai-plain" title="look for an OpenAI-compatible server already running on this computer">Detect</button></div>
+          <p id="charAIAccess" class="char-ai-access" hidden></p>
+          <div id="charAIFound" class="char-ai-found" hidden></div>
+          <p class="char-ai-note">An OpenAI-compatible server you already run (its address ends in <code>/v1</code>); it must allow requests from this page.</p>
+        </div>
+        <div id="charAIModelRow" class="char-ai-body" hidden>
+          <label class="char-ai-field"><span>Model</span><select id="charAIPick"></select></label>
+          <label class="char-ai-field" id="charAIModelBox" hidden><span>Model id</span><input id="charAIModel" type="text" spellcheck="false" placeholder="vendor/model-name" /></label>
+          <p id="charAIModelNote" class="char-ai-note" hidden></p>
+          <label class="char-ai-check"><input id="agentVision" type="checkbox" /> vision: send each character a picture of what it sees (a model that takes images; slower)</label>
+        </div>
+        <div class="char-ai-go"><button type="button" id="charAIUse" class="char-ai-primary">Use this for the characters</button><span id="charAIGoNote" class="char-ai-note"></span></div>
+        <p class="char-ai-note">Kept in this browser and sent only to the provider you chose. The world builder shares the key and the server address; the characters keep their own model.</p>
+      </div>
       <div class="section-subtitle">Sound and bubbles</div>
       <div class="settings-quick">
         <label>Sound effects <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".8" title="doors, blows, coins and the like (voices have their own slider)" /></label>
@@ -507,6 +510,6 @@
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
   <script src="diagnostics.js?v=20261220b"></script>
-  <script src="preflight.js?v=20261220z"></script>
+  <script src="preflight.js?v=20261220ab"></script>
 </body>
 </html>

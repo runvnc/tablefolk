@@ -10,7 +10,7 @@
 // Keep the key where you like (localStorage is the usual place); it goes only to OpenRouter.
 
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
-export const QUICK_MODEL = 'google/gemma-4-26b-a4b-it';   // quick and cheap; any OpenRouter model id works
+export const QUICK_MODEL = 'qwen/qwen4-35b-a3b';   // quick and cheap (2026-12-20; it was Gemma 4 26B A4B); any OpenRouter model id works
 const VERIFIER = 'tfOpenRouterVerifier';
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 

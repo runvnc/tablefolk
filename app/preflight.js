@@ -105,8 +105,8 @@
     ['orders.js?v=20261219a'],
     ['decider.js?v=20261210d'],
     ['speech-input.js?v=20261204b'],
-    ['worldgen-own.js?v=20261218c'],
-    ['online-brain.js?v=20261206a'],
+    ['worldgen-own.js?v=20261220a'],
+    ['characters-ai.js?v=20261220b'],
     ['menus.js?v=20261220d', 'module'],
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261212a'],
@@ -118,7 +118,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261220a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261220e', 'module'],
+    ['llm_js/world-integration.js?v=20261220f', 'module'],
   ];
 
   function browserSummary() {

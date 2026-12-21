@@ -62,22 +62,24 @@ try {
       await waitFor(() => !!document.getElementById('brainProblem'), 60000); await sleep(1000);
       await shot(tag + '-1-notice');
       await page.locator('#brainProblem [data-bp=open]').click(); await sleep(1500);
-      const where = await ev(() => { const b = document.getElementById('llmEndpointBox'), r = b?.getBoundingClientRect(); return { open: b?.open, inSettings: !!b?.closest('#pane-settings'), visible: !!r && r.top < innerHeight && r.bottom > 0, focused: document.activeElement?.id }; });
+      const where = await ev(() => { const b = document.getElementById('charAI'), r = b?.getBoundingClientRect(); return { tab: document.querySelector('#charAIProv [aria-checked=true]')?.dataset.p, inSettings: !!b?.closest('#pane-settings'), visible: !!r && r.top < innerHeight && r.bottom > 0, focused: document.activeElement?.id }; });
       say(`${tag}: from the notice: ${JSON.stringify(where)}`); await shot(tag + '-2-setting-from-notice');
-      await ev(() => { window.tablefolkTabs?.hide?.(); const b = document.getElementById('llmEndpointBox'); if (b) b.open = false; }); await sleep(400);
+      await ev(() => window.tablefolkTabs?.hide?.()); await sleep(400);
       await ev(() => window.tablefolkTabs?.show('settings')); await sleep(600); await ev(() => document.querySelector('#pane-settings')?.scrollTo?.(0, 0));
       await shot(tag + '-3-running-now-change');
       await page.locator('#runningNow [data-diag=endpoint]').first().click(); await sleep(1500);
-      const w2 = await ev(() => { const b = document.getElementById('llmEndpointBox'), r = b?.getBoundingClientRect(); return { open: b?.open, visible: !!r && r.top < innerHeight && r.bottom > 0 }; });
+      const w2 = await ev(() => { const b = document.getElementById('charAI'), r = b?.getBoundingClientRect(); return { tab: document.querySelector('#charAIProv [aria-checked=true]')?.dataset.p, visible: !!r && r.top < innerHeight && r.bottom > 0 }; });
       say(`${tag}: from Running now's change: ${JSON.stringify(w2)}`); await shot(tag + '-4-setting-from-running-now');
       // fixed in the setting: the Qwen 4 preset, the key typed, "use these settings" (only in the other world, with a key)
       if (tag === 'c-other' && KEY && only.includes('works')) {
-        await page.selectOption('#llmPreset', 'https://openrouter.ai/api/v1|' + MODEL);
-        await page.locator('#llmApiKey').fill(KEY); await page.locator('#llmApiKey').dispatchEvent('change');
+        // (Settings > The characters' AI, characters-ai.js: OpenRouter, the key pasted, Qwen 4 from the list)
+        await page.locator('#charAIProv button[data-p=openrouter]').click(); await sleep(500);
+        await page.locator('#charAIKeyOR').fill(KEY); await page.locator('#charAIKeyOR').dispatchEvent('change'); await sleep(500);
+        await page.selectOption('#charAIPick', MODEL);
         await shot(tag + '-5-preset-filled');
-        await page.locator('#llmConnect').click();
+        await page.locator('#charAIUse').click();
         const ok = await waitFor(() => !!window.tablefolk?.brainReady?.() && /ready/.test(document.getElementById('brainStatus')?.textContent || ''), 90000);
-        const s = await state(); say(`${tag}: after "use these settings": ready=${ok} status=${s.status} notice=${s.notice}`);
+        const s = await state(); say(`${tag}: after "Use this for the characters": ready=${ok} status=${s.status} notice=${s.notice}`);
         await ev(() => window.tablefolkTabs?.hide?.()); await sleep(600); await shot(tag + '-6-ready-after-fix');
       }
     }
