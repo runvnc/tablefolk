@@ -226,8 +226,34 @@ status line, and jumps ahead as tokens arrive. Every result is saved in
 The **Story** tab edits living (`live`: not living, *wait until you
 interact*, or *live on their own*), the start time, the day length,
 the temper, who monsters hunt, talk-only, and the threats (kind, body,
-count, when, every); the **Characters** tab each one's job (a list of the
+count, when, every, hit points each); the **Characters** tab each one's job (a list of the
 jobs), home, workplace and temper.
+
+**Survival** (Story → Threats & Rules):
+
+- **thirst & foraging (the Homestead package)**: *on* adds `"homestead"` to
+  `"packages"` (the world's other packages stay) and `"homestead_game": 3` to
+  the flags (a value already there is kept); *off* takes both out again. It
+  needs a living world: a world that was not living is switched to *live on
+  their own*, and the box says so. The box then lists the water the map has
+  (a well, spring or fountain, squares of water: a pond, a stream) and what
+  there is to forage; with none it warns, and **+ place a spring near the
+  start** / **+ place berry bushes and herbs near the start** put them on
+  the free squares nearest the player's start (move them on the map after).
+  What Homestead does: [homestead.md](homestead.md).
+- **harsh: going without food or water hurts** writes `"harsh": true`. In a
+  harsh world a character starving for 8 game hours (hungry, then weak), or
+  parched (with Homestead: about 13 game hours without a drink), loses 1 hit
+  point each game hour; at 0 it is defeated, which is death: it falls and
+  stays down (nothing in the game brings it back). Without "harsh", hunger
+  only makes it weak (slow, no work) and thirst only sends it to water.
+  Hunger and thirst grow only while the world lives on its own; the player
+  never starves or gets thirsty.
+
+The world agent and the checks keep these fields (`packages`, `flags`,
+`harsh` are world fields; a package's things such as `spring` and
+`berry_bush` are allowed when a package is loaded). **Play** opens the
+game with `?spawn=1`: the Spawn tool ([playing.md](playing.md#the-spawn-tool)).
 
 ## Editing a world you already have
 

@@ -186,6 +186,25 @@ adds the brain loop buttons, turn controls and the command box; the chat
 box keeps the chat name, gold, pace, view buttons and controls line as
 before.
 
+## The Spawn tool
+
+To watch what everyone does with a monster or an animal among them: a
+**Spawn** button (🐺) on the bar at the bottom, in any world, when the game
+was opened from the world builder's **Play** (`?spawn=1` in the address) or
+with Settings' **Spawn tool** ticked. It opens a strip: the body (the game's
+monsters and animals, the world's own and library bodies the world has
+loaded, people), **hit points** (blank: the body's usual, as a character of
+that body gets in a world), and whether it is **hostile** (its own way:
+mindless monsters fight, animals wander, people talk; or hostile: attacks;
+or peaceful). Each click on the ground puts one there (the nearest free
+square). They are real characters: hostile ones go for the player and the
+others, animals graze and wander, anyone can fight them, and they are
+defeated at 0. A world that was not living starts living on the first one,
+so they move (P pauses). The strip lists everyone spawned with their health
+(`12/15 hp`, `defeated`); a click on one removes it, **remove all** removes
+them all, **Done** or Esc stops the clicking. Spawned characters are never
+saved: not in the saved game, not in the world.
+
 ## Brains (the model menu)
 
 | choice | what |

@@ -6433,7 +6433,8 @@ function clearConversationHistory() {
 
 function worldStateData() {
     return {
-      characters: state.characters.map(g => ({
+      // (the Spawn tool's characters, spawn-tool.js g._spawned, are not part of the world: never saved)
+      characters: state.characters.filter(g => !g._spawned).map(g => ({
         id: g.id,
         x: g.root.position.x, y: g.root.position.y, z: g.root.position.z,
         dx: g.dir.x, dy: g.dir.y, dz: g.dir.z,
@@ -6451,7 +6452,7 @@ function worldStateData() {
         const mm = meta(m);
         return { type: mm?.type || 'wall', x: m.position.x, z: m.position.z, state: mm?.state || 'intact', health: mm?.health ?? 3, ...(mm?.rim ? {rim:true} : {}), ...(mm?.locked ? {locked:mm.locked} : {}) };
       }),
-      brainConfigs: Array.from(state.brainConfigs.entries()),
+      brainConfigs: Array.from(state.brainConfigs.entries()).filter(([id]) => !state.characters.some(g => g._spawned && g.id === id)),
       player: state.player, flags: state.flags || {}, ...(state.clock ? { clock: { ...state.clock } } : {}),   // clock.js
       playerAvatar: state.playerAvatar ? { model: state.playerAvatar.avatarModel, x: state.playerAvatar.logicalPos?.x ?? state.playerAvatar.root.position.x, z: state.playerAvatar.logicalPos?.z ?? state.playerAvatar.root.position.z, dx: state.playerAvatar.dir.x, dz: state.playerAvatar.dir.z } : null,
       paint: state.paint ? [...state.paint].map(([k,v])=>[...k.split(',').map(Number),v.mat,v.tint||null]) : [],

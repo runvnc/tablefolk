@@ -283,6 +283,76 @@
       </div></details>
     </fieldset>`;
   }
+  // ---- survival (Threats & Rules): the Homestead package (packages/homestead: thirst, water,
+  // foraging, planting, game animals) and "harsh" (starving or parched characters lose health)
+  // (the scenario skill's homestead.md; mind.js needsStep, homestead.js passTime)
+  const isHomestead = p => /(^|\/)homestead(\/tablefolk\.json)?\/?$/i.test(typeof p === 'string' ? p : String(p?.url || p?.id || p?.src || ''));
+  const hasHomestead = () => Array.isArray(scn.packages) && scn.packages.some(isHomestead);
+  const WATER_THINGS = new Set(['well', 'well_classic', 'spring', 'fountain', 'scrying_pool']), FORAGE_THINGS = new Set(['berry_bush', 'herb_patch', 'mushroom_patch']);
+  // what the map as laid out has (the map editor's layout: generated maps, grids, map lines, objects), else the JSON
+  function survivalMap() {
+    const L = ed?.layout, s = cur(), out = { water: [], forage: [] };
+    const add = (list, what) => { const o = list.find(x => x.what === what); if (o) o.n++; else list.push({ what, n: 1 }); };
+    if (L) {
+      for (const o of L.objects || []) { if (WATER_THINGS.has(o.type)) add(out.water, o.type.replace(/_classic$/, '').replace(/_/g, ' ')); if (FORAGE_THINGS.has(o.type)) add(out.forage, o.type.replace(/_/g, ' ')); }
+      let wet = 0; for (const m of L.floor?.values?.() || []) if (/^(water|sea)$/.test(m)) wet++;
+      if (wet) out.water.push({ what: 'square of water', n: wet });
+    } else {
+      for (const o of s.objects || []) { if (WATER_THINGS.has(o?.type)) add(out.water, o.type); if (FORAGE_THINGS.has(o?.type)) add(out.forage, o.type.replace(/_/g, ' ')); }
+      if ((s.paint || []).some(p => /^(water|sea)$/.test(p?.mat))) add(out.water, 'water');
+    }
+    // map lines the layout has not placed yet ("a pond in the south")
+    if (!out.water.length && (s.map || []).some(l => /\b(pond|lake|stream|river|well|spring|fountain|sea)\b/i.test(l))) out.water.push({ what: 'water in the map lines', n: 1 });
+    return out;
+  }
+  const countText = list => list.map(x => x.n > 1 ? `${x.n} × ${x.what}` : x.what).join(', ');
+  // things placed near where the player starts (the current section)
+  function placeNearStart(type, n) {
+    const s = cur(); if (!ed) return 0;
+    const start = ed.playerAt?.() || [0, 0]; let placed = 0;
+    for (let i = 0; i < n; i++) {
+      ed.refresh(s);
+      const c = ed.freeNear?.(start, 6 + i); if (!c) break;
+      (s.objects ||= []).push({ type, x: c[0], z: c[1] }); placed++;
+    }
+    ed.refresh(s); return placed;
+  }
+  function setHomestead(on) {
+    const notes = [];
+    const others = (Array.isArray(scn.packages) ? scn.packages : []).filter(p => !isHomestead(p));
+    if (on) {
+      scn.packages = [...others, 'homestead'];
+      scn.flags = { ...(scn.flags || {}) }; if (scn.flags.homestead_game == null) scn.flags.homestead_game = 3;
+      if (scn.flags.homestead_thirst === false) delete scn.flags.homestead_thirst;
+      // thirst, foraging jobs and game animals run on the living world's clock
+      if (!scn.live || scn.live === 'wait') { if (!scn.live) { scn.live = true; notes.push('Homestead needs a living world: "characters" is set to live on their own now.'); } }
+      if (scn.talk) { delete scn.talk; notes.push('It was a talk-only scene; that is off now (jobs and the clock run).'); }
+    } else {
+      if (others.length) scn.packages = others; else delete scn.packages;
+      if (scn.flags) { delete scn.flags.homestead_game; delete scn.flags.homestead_thirst; if (!Object.keys(scn.flags).length) delete scn.flags; }
+    }
+    return notes;
+  }
+  let survivalNote = '';
+  function survivalBox() {
+    const on = hasHomestead(), harsh = scn.harsh === true, m = on ? survivalMap() : null;
+    const living = !!scn.live && scn.live !== 'wait';
+    const lines = [];
+    if (on) {
+      lines.push(m.water.length ? `💧 Water here: ${esc(countText(m.water))}.` : `<b class="warnline">⚠ No water on this map (a well, a spring, a fountain, a pond or stream): thirsty characters will have nowhere to drink.</b> <button type="button" class="ghost small" data-act="placeSpring">+ place a spring near the start</button>`);
+      lines.push(m.forage.length ? `🫐 To forage: ${esc(countText(m.forage))}.` : `<span class="warnline">Nothing to forage yet (berry bushes, herb patches, mushroom patches).</span> <button type="button" class="ghost small" data-act="placeForage">+ place berry bushes and herbs near the start</button>`);
+      if (!living) lines.push(`<span class="warnline">⚠ Homestead needs a living world (Atmosphere &amp; Clock → characters: live on their own).</span>`);
+      if (scn.needs === false) lines.push(`<span class="warnline">"needs": false: hunger is off in this world (thirst still runs).</span>`);
+    }
+    if (harsh) lines.push(on ? 'Harsh: a character starving for 8 game hours, or parched (about 13 game hours without a drink), loses 1 hit point each game hour; at 0 it is defeated (dies: it falls and stays down).'
+      : 'Harsh: a character starving for 8 game hours loses 1 hit point each game hour; at 0 it is defeated (dies). Thirst only with Homestead on.');
+    if (harsh && !living) lines.push(`<span class="warnline">Hunger and thirst only grow while the world lives on its own.</span>`);
+    if (survivalNote) lines.push(`<span class="okline">${esc(survivalNote)}</span>`);
+    return `<label><span>thirst &amp; foraging (the Homestead package)</span><select data-path="__homestead" data-type="text"><option value=""${on ? '' : ' selected'}>off</option><option value="on"${on ? ' selected' : ''}>on: characters get thirsty and drink at water; berries, herbs and mushrooms to forage; planting; deer and foxes to hunt</option></select></label>
+      <label><span>harsh: going without food or water hurts</span><select data-path="harsh" data-type="bool3"><option value=""${harsh ? '' : ' selected'}>no: hunger and thirst only slow them down</option><option value="true"${harsh ? ' selected' : ''}>yes: starving or parched characters lose health and can die</option></select></label>
+      ${lines.length ? `<div class="wide survival muted">${lines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}`;
+  }
+
   function mapBox() {
     if (!scn.generate && !scn.grid?.length && (scn.objects?.length || 0) > 40) return `<p class="muted">Fixed layout: ${scn.objects.length} objects and ${scn.paint?.length || 0} floor tiles at exact positions (moved in the tabletop map). Move things there, or ask the AI for changes.${scn.places?.length ? ' Rooms: ' + esc(scn.places.map(p => p.id).join(', ')) + '.' : ''}</p>
       ${field('board size [columns, rows]', 'size', 'json', { rows: 1 })}`;
@@ -312,7 +382,7 @@
       ['assets', 'Assets & Packs', packItemCount],
       ['raw', 'JSON', null],
     ];
-    const hasRules = !!((scn.threats || []).length || scn.goal?.win || scn.goal?.lose || scn.talk);
+    const hasRules = !!((scn.threats || []).length || scn.goal?.win || scn.goal?.lose || scn.talk || scn.harsh || hasHomestead());
     const hasAI = !!(scn.defaultModel || scn.autonomy || scn.simple != null || scn.onlySpokenTo != null || scn.director || scn.systemPrompt);
     const charBar = agents.length ? `<div class="charbar">${agents.map((a, i) => `<button type="button" class="charpill${!showAllAgents && i === selectedAgent ? ' on' : ''}" data-pick-agent="${i}"><b>${esc(a.id || 'character ' + (i + 1))}</b><span>${esc(a.job || a.model || 'npc')}</span></button>`).join('')}<button type="button" class="charpill add" data-act="add">+ Add</button>${agents.length > 1 ? `<button type="button" class="charpill ghost" data-act="toggleAllAgents">${showAllAgents ? 'Focus one' : 'Show all (' + agents.length + ')'}</button>` : ''}</div>` : '';
     const shownAgents = !agents.length ? '<p class="muted">No characters yet: click "+ Add a character" or drag people and monsters onto the map.</p><button type="button" data-act="add">+ Add a character</button>'
@@ -340,8 +410,9 @@
         </div></details>
         <details class="subsec"${hasRules ? ' open' : ''}><summary>Threats &amp; Rules${(scn.threats || []).length ? ` (${scn.threats.length} threat${scn.threats.length === 1 ? '' : 's'})` : ''}</summary><div class="cols">
           ${field('temper (how fast insults anger them)', 'temper', 'select', { options: [['', '(normal)'], 'short', 'normal', 'long'] })}${field('monsters hunt', 'monsters', 'select', { options: [['', '(default: everyone in a living world)'], 'everyone', 'player'] })}
+          ${survivalBox()}
           <label><span>talk-only scene (no jobs or threats added)</span><select data-path="talk" data-type="bool3"><option value=""${scn.talk ? '' : ' selected'}>no</option><option value="true"${scn.talk ? ' selected' : ''}>yes</option></select></label>
-          <div class="wide"><span class="muted">threats (on the clock: raid attacks people, rats eat the stores, bandits steal gold)</span>${(scn.threats || []).map((t, i) => `<div class="cols" style="align-items:end;margin-top:6px">${field('kind', `threats.${i}.kind`, 'select', { options: [...new Set(['raid', 'rats', 'bandits', t.kind].filter(Boolean))] })}${field('who (a body)', `threats.${i}.who`, 'text', { ph: 'wolf' })}${field('count', `threats.${i}.count`, 'num', { ph: '2' })}${field('when', `threats.${i}.when`, 'select', { options: [['', '(the kind\'s)'], 'night', 'day', 'any'] })}${field('every (days)', `threats.${i}.every`, 'num', { ph: '1' })}<button type="button" class="ghost small" data-act="removeThreat" data-i="${i}">remove</button></div>`).join('')}<div style="margin-top:6px"><button type="button" class="ghost small" data-act="addThreat">+ add a threat</button></div></div>
+          <div class="wide"><span class="muted">threats (on the clock: raid attacks people, rats eat the stores, bandits steal gold)</span>${(scn.threats || []).map((t, i) => `<div class="cols" style="align-items:end;margin-top:6px">${field('kind', `threats.${i}.kind`, 'select', { options: [...new Set(['raid', 'rats', 'bandits', t.kind].filter(Boolean))] })}${field('who (a body)', `threats.${i}.who`, 'text', { ph: 'wolf' })}${field('count', `threats.${i}.count`, 'num', { ph: '2' })}${field('when', `threats.${i}.when`, 'select', { options: [['', '(the kind\'s)'], 'night', 'day', 'any'] })}${field('every (days)', `threats.${i}.every`, 'num', { ph: '1' })}${field('hit points each', `threats.${i}.hp`, 'num', { ph: 'the kind\'s' })}<button type="button" class="ghost small" data-act="removeThreat" data-i="${i}">remove</button></div>`).join('')}<div style="margin-top:6px"><button type="button" class="ghost small" data-act="addThreat">+ add a threat</button></div></div>
           ${field('win / lose rules (JSON: {"win": ..., "lose": ...})', '__rules', 'json', { wide: true, rows: 3 })}
         </div></details>
         <details class="subsec"${hasAI ? ' open' : ''}><summary>AI &amp; Autonomy</summary><div class="cols">
@@ -1456,6 +1527,8 @@
         remember(); const id = addMine(String(v).slice(3)); if (id) set(el.dataset.path, 'pack:' + id); render(); mapSoon(); return;
       }
       if (el.dataset.type === 'autonomy') { if ((el.type === 'radio' && !el.checked) || (el.tagName === 'SELECT' && e.type === 'input')) return; setAutonomy(el.dataset.path, v); msg(''); render(); mapSoon(); return; }
+      if (el.dataset.path === '__homestead') { const on = v === 'on'; if (on !== hasHomestead()) { remember(); survivalNote = setHomestead(on).join(' ') || (on ? 'Homestead added (with "homestead_game": 3 in the flags).' : 'Homestead removed.'); } render(); mapSoon(); return; }
+      if (el.dataset.path === 'harsh') { set('harsh', v === true ? true : undefined); survivalNote = ''; render(); mapSoon(); return; }
       if (el.dataset.path === '__rules') { scn.goal = { ...(scn.goal?.text ? { text: scn.goal.text } : {}), ...(v || {}) }; if (!Object.keys(scn.goal).length) delete scn.goal; }
       else set(el.dataset.path, v);
       // a body from the game's library: in the world's "bodies" hint, so checks that cannot fetch the library keep it
@@ -1510,7 +1583,8 @@
       // new tab must open within the click)
       const h = window.tfWorldgen?.held?.();
       if (h && confirm(`This builder tab still has ${h.key.replace(/-litert$/, '')} loaded, and the game will load its own copy in the new tab. Unload it here to free the memory? (It loads again if you build more.)`)) { window.tfWorldgen.release(); msg(`${h.key.replace(/-litert$/, '')} unloaded from the builder`); setTimeout(() => msg(''), 4000); }
-      window.open(handoff(await link(act === 'dev')), '_blank');
+      // ?spawn=1: the game's Spawn tool (spawn-tool.js) is on the bar for the builder's own world
+      window.open(handoff((await link(act === 'dev')).replace('/app/?', '/app/?spawn=1&')), '_blank');
     }
     else if (act === 'copy') {
       const l = location.origin + await link(false); await navigator.clipboard.writeText(l);
@@ -1523,6 +1597,12 @@
     else if (act === 'sharePic') { msg('drawing the picture…'); try { await mapLaidOut(); const shot = await ed?.snapshot?.({ maxSide: 1000 }), blob = await WF().toImage(scn, { picture: shot?.url }); WF().download(blob, WF().fileName(scn, 'png')); msg(`picture saved (${Math.round(blob.size / 1024)} KB): send the file itself; the game opens it when it is dropped on the page`); } catch (err) { msg('failed: ' + err.message); } }
     else if (act === 'zip') { try { const blob = await WF().toZip(scn); WF().download(blob, WF().fileName(scn, 'zip')); msg(`.zip saved (${Math.round(blob.size / 1024)} KB)`); } catch (err) { msg('failed: ' + err.message); } }
     else if (act === 'openFile') { try { openWorld(await WF().pick()); } catch (err) { msg(err.message); } }
+    else if (act === 'placeSpring' || act === 'placeForage') {
+      remember();
+      const n = act === 'placeSpring' ? placeNearStart('spring', 1) : placeNearStart('berry_bush', 2) + placeNearStart('herb_patch', 1) + placeNearStart('mushroom_patch', 1);
+      survivalNote = n ? (act === 'placeSpring' ? 'A spring is placed near the start: move it on the map if you like.' : `${n} things to forage placed near the start: move them on the map if you like.`) : 'No free square near the start: place them on the map (the palette lists spring, berry_bush, herb_patch, mushroom_patch).';
+      render(); formsSoon();
+    }
     else if (act === 'addThreat') { remember(); (scn.threats ||= []).push({ kind: 'raid', who: 'wolf', count: 2, when: 'night', every: 1 }); render(); mapSoon(); }
     else if (act === 'removeThreat') { remember(); scn.threats.splice(+b.dataset.i, 1); if (!scn.threats.length) delete scn.threats; render(); mapSoon(); }
     else if (act === 'add') { (scn.agents ||= []).push({ id: 'npc' + (scn.agents.length + 1), model: 'villager', style: 'villager', personality: '' }); selectedAgent = scn.agents.length - 1; showAllAgents = false; render(); mapSoon(); }

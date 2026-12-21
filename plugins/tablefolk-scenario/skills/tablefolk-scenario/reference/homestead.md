@@ -20,8 +20,12 @@ thirsty over the day: thirsty about six game hours after a drink, parched
 after ten. Nothing shows until then; after that the state card says so and
 where the nearest water is ("Nearest water: the spring, 10 steps east
 (walk("-18,9"), then drink_water())"); parched, it is the last line of the
-prompt. In a `"harsh": true` world a parched character loses a point of
-health each game hour.
+prompt. In a `"harsh": true` world a parched character (thirst past
+0.95, about 13 game hours after a drink) loses a point of health each game
+hour, and a character starving for 8 game hours does too (mind.js); at 0
+hit points it is defeated: it dies and stays down. The world builder sets
+both from Story → Threats & Rules ([world-builder.md](world-builder.md)),
+with a warning when the map has no water.
 
 - **Water**: a `well`, `well_classic`, `spring` (this package's), `fountain`
   or `scrying_pool`, and any square of `water` or `sea` floor (a pond, a
