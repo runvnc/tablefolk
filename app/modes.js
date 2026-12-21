@@ -536,6 +536,8 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
     // (a world whose marks are made at once, the Keeper's, goes on while the Mark tool is out: it stayed armed, the
     // world stood still, and the player's marks lit up with no kobold moving, 2026-12-14)
     if (t?.mark && window.tablefolkDesignate?.instant?.()) return '';
+    // (the Spawn tool is for watching: the world goes on while it is out, spawn-tool.js)
+    if (t?.spawn) return '';
     if (t) return t.power ? 'use a power' : t.mark ? 'mark work' : 'use a tool';
     const strip = document.getElementById('tfPickBar'); if (strip && !strip.hidden) return 'give an order';
     for (const [r] of holds) return r;

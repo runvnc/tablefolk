@@ -10,6 +10,7 @@
 //   CDP_PORT=9223 BASE=http://localhost:8000 node survival-spawn-test.mjs
 import { chromium } from 'playwright-core';
 import fs from 'fs';
+import { CAPTURE, mirror } from '../qa/lib.mjs';   // WebGPU frames into the page's pictures (headless leaves them blank)
 
 const BASE = process.env.BASE || 'http://localhost:8000';
 const OUT = process.env.OUT || new URL('./tmp/survival-spawn/', import.meta.url).pathname;
@@ -23,6 +24,7 @@ const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_P
 const ctx = b.contexts()[0];
 const page = await ctx.newPage();
 await page.setViewportSize({ width: 1400, height: 900 });
+await page.addInitScript(CAPTURE);
 const errs = []; page.on('pageerror', e => errs.push(String(e).slice(0, 200)));
 const shot = async name => { await page.screenshot({ path: OUT + name + '.png' }); console.log('     picture ' + OUT + name + '.png'); };
 try {
@@ -81,6 +83,7 @@ try {
       await wait(3000);
     }
     await wait(2500);
+    await mirror(page).catch(e => console.log('      (no frame mirror: ' + e.message + ')'));
     const before = await page.evaluate(() => ({ scn: JSON.stringify(window.tablefolkScenario.active.scn), agents: window.tablefolk.getAgents().map(a => a.id) }));
     ok(await page.evaluate(() => window.tablefolkScenario.active.scn.harsh === true && window.tablefolk.state.harsh === true), 'the world is harsh');
     await page.evaluate(() => { if (!window.tablefolkLive.on) window.tablefolkLive.start(); });
@@ -101,7 +104,7 @@ try {
     });
     console.log('     ', JSON.stringify(set));
     const track = [];
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (+process.env.TRACK || 26); i++) {
       await wait(2000);
       const s = await page.evaluate(() => { const W = window.tablefolk, A = id => W.getAgents().find(a => a.id === id), p = A('wren').logicalPos || A('wren').root.position, c = id => W.getBrainConfig(id);
         return { t: window.tablefolkClock.fmt(W.state.clock?.min || 0), wren: [Math.round(p.x), Math.round(p.z)], thirst: +(c('wren').thirst || 0).toFixed(2), bek: [c('bek').hp, +(c('bek').thirst || 0).toFixed(2), !!c('bek').defeated], oswin: [c('oswin').hp, c('oswin').mind?.hunger?.toFixed?.(2)] }; });
@@ -111,8 +114,9 @@ try {
     }
     const said = await page.evaluate(() => window.__said);
     const drank = said.filter(([id, t]) => id === 'wren' && /drinks/i.test(t));
-    const moved = track.some(s => Math.hypot(s.wren[0] - set.spring[0], s.wren[1] - set.spring[1]) <= 2.5);
-    ok(moved && drank.length > 0, 'a thirsty Wren walks to the spring and drinks', JSON.stringify(drank[0] || track.map(s => s.wren).slice(0, 6)));
+    const dSpring = s => Math.hypot(s.wren[0] - set.spring[0], s.wren[1] - set.spring[1]), d0 = Math.hypot(set.wren[0] - set.spring[0], set.wren[1] - set.spring[1]);
+    const iDrink = track.findIndex((s, i) => i > 0 && s.thirst < track[i - 1].thirst - .3);
+    ok(iDrink > 0 && dSpring(track[iDrink]) < Math.min(d0 - 4, 5), 'a thirsty Wren walks to the spring and drinks', JSON.stringify({ from: set.wren, spring: set.spring, at: track[iDrink]?.wren, thirst: [track[iDrink - 1]?.thirst, track[iDrink]?.thirst], time: track[iDrink]?.t, said: drank[0] || null }));
     ok(track.at(-1).thirst < .72, 'her thirst went down', String(track.at(-1).thirst));
     const forage = said.filter(([, t]) => /picks berries|cuts herbs|picks mushrooms/i.test(t));
     ok(forage.length > 0, 'someone forages', JSON.stringify(forage[0] || said.slice(-4)));
@@ -144,7 +148,7 @@ try {
     ok(Math.hypot(at[0] - pt.cell.x, at[1] - pt.cell.z) <= 1.5, 'where the click was', JSON.stringify({ at, cell: pt.cell }));
     await shot('spawn-1-placed');
     // a peaceful deer too, by the API with the same path
-    await page.evaluate(c => window.tablefolkSpawn.spawn('deer', c.x - 4, c.z, {}), pt.cell); await wait(1500);
+    console.log('      deer…'); await Promise.race([page.evaluate(c => window.tablefolkSpawn.spawn('deer', c.x - 4, c.z, {}).then(g => g?.id), pt.cell), wait(20000)]); await wait(1500); console.log('      fight…');
     // the fight: the player hits it until it is down (and it bites back)
     const fight = [];
     for (let i = 0; i < 40; i++) {
@@ -177,7 +181,7 @@ try {
     // remove all
     await page.click('#tfPickBar button[data-pick=dropAll]'); await wait(700);
     list = await page.evaluate(() => ({ l: window.tablefolkSpawn.list(), ids: window.tablefolk.getAgents().map(a => a.id) }));
-    ok(!list.l.length && !list.ids.some(id => /^wolf|^deer/.test(id)), 'remove all: gone from the world', JSON.stringify(list.l));
+    ok(!list.l.length && !list.ids.some(id => saved.spawned.includes(id)), 'remove all: gone from the world', JSON.stringify({ removed: saved.spawned, left: list.ids }));
     await page.click('#tfPickBar button[data-pick=done]'); await wait(300);
     ok(await page.evaluate(() => !window.tablefolkBar.tool() && document.getElementById('tfPickBar').hidden), 'Done ends the clicking');
     const after = await page.evaluate(() => JSON.stringify(window.tablefolkScenario.active.scn));

@@ -18,7 +18,7 @@
  * the world itself: nothing here writes the scenario.
  *
  *   window.tablefolkSpawn = { open(), close(), spawn(model, x, z, { hp, hostile }), remove(id), removeAll(), list(), enabled() }
- * Loaded after powers.js, threats.js and scenario.js; uses app.js globals (state, cellPassable,
+ * Loaded after powers.js, threats.js and orders.js (preflight.js); uses app.js globals (state, cellPassable,
  * occupantAt, disposeCharacter, refreshAgentSelect, getBrainConfig, FIGURES).
  */
 (function () {
@@ -138,7 +138,8 @@
   function toggle() { if (open && B()?.tool()?.spawn) close(); else openStrip(); }
 
   const mount = () => B()?.add({ id: 'spawn', label: 'Spawn', icon: '🐺', order: 60, title: 'Spawn monsters and animals: pick one, click the ground, watch what everyone does (Esc stops; the list removes them)', run: toggle, on: () => open, when: () => enabled() && !window.TABLEFOLK_TABLETOP });
-  if (B()) mount(); else addEventListener('load', mount);
+  // (powers.js may come later in the load: wait for the bar)
+  (function tryMount(n = 0) { if (B()) mount(); else if (n < 200) setTimeout(() => tryMount(n + 1), 100); })();
   // a new world: nothing of ours is left in it
   addEventListener('tablefolk-scenario-started', () => { alive(); if (open) close(); B()?.render(); });
 
