@@ -308,6 +308,23 @@ is the scenario skill's `server.md`; this is how it works inside.
     (agent greyed) and Bonsai (agent on, Look it over shown). `get_scenario`
     with a section key returns that section (DeepSeek asked for "cave").
 - Every result is saved in `generated/` (`recent` feeds the admin page).
+- **Everyone on a square** (`app/map-editor.js` `placeEveryone`, 2026-12-21):
+  mounted with `placeEveryone: true` (the builder), the editor's `load` and
+  `refresh` give every character and the player with no `at` one, written into
+  the scenario, then call `opts.onChange` (so the forms and the saved world have
+  it). Rules mirror the game's: `"in"` a place of `places` (scenario.js
+  `placeLinks` scoring: by a wall, not beside a door, near the place's middle,
+  away from others; a full place: the nearest free square beside it), else
+  near the middle facing it (layout's step 4), the player in front of the first
+  character. Blocked: walls, doors, water/lava/sea, things (but `STAND_ON`),
+  walk-in footprints, building models by `BUILDING_HALF` (a copy of
+  `server/worldgen-living.js`'s), the board's outer ring (an island's rim).
+  Skipped: `generate` (procgen places everyone), map lines without a grid (laid
+  out in 3D by `layOut`), characters a grid digit or a map line places. `"in"`
+  is kept (jobs.js reads it as home/workplace). Deterministic, no tile manifest
+  used. `whyUnplaced` gives the note over the chips. Test:
+  `node tools/builder-place-test.mjs`. The game's runtime placement stays for
+  hand-written and older worlds.
 - **Sections in the builder** (`app/builder.js`, `app/map-editor.js`): the
   section being edited is `secPath` (subworlds keys down from the top);
   `sectionBar()` switches, adds (`newSection`: at the top level, a

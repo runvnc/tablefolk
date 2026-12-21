@@ -306,6 +306,16 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   floor (or hold space) to pan, F to fit. Hover shows a tooltip. Walk-in buildings show their walls,
   door, floor and a ghost of their standard furniture, so things can be
   placed inside ([things.md](things.md)).
+  Every character is put on a square while you build, not when the game
+  starts: one the AI adds with `"in": "<place>"` or with no position gets an
+  `"at"` (and `"facing"`) at once, by the game's rules (a free square of that
+  place, by a wall and not beside a door; else near the middle, facing it;
+  the player in front of the first character). `"in"` is kept (it is also
+  the character's home or workplace); nobody who has a square moves, and the
+  same world gives the same squares. Left as they are: a generated map (it
+  places everyone itself), a grid digit, a map line naming the character.
+  One the builder cannot place (`"in"` a place the map has not got, or no
+  free square) is listed over the map with the reason, to drag in by hand.
 - **Sections**: the bar over the map picks the map being edited: the top
   map, each section and the sections inside them (a kept building's inside
   is one too). **+ add a section** makes one (a kind: dungeon, castle,

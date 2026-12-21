@@ -25,6 +25,10 @@
  * on a wall: removes), doors (click a wall; on a door: lock / unlock),
  * floor (drag, with a material), erase, and placing from the palette
  * (monsters, people, objects; drag one in, or click it and click the map).
+ * Characters with no square (opts.placeEveryone, the world builder): load
+ * and refresh give each one ("at", "facing" written; placeEveryone below)
+ * and tell opts.onChange; the ones that cannot be placed stay chips with the
+ * reason (whyUnplaced). tfMapEditor.placeEveryone(scn) does it on its own.
  * links (L: a world in sections, things.md "Sections"): the map's links are
  * drawn (a marker by kind on their square, a band on an edge, "in" links at
  * their place); the tool adds one on a square or a whole edge, to a section
@@ -247,6 +251,142 @@
     return scn;
   }
 
+  // ---------- everyone on a square (the world builder writes "at") ----------
+  // placeEveryone(scn): every character with no square gets one now ("at" and
+  // "facing" written into scn), by the game's own rules, so the map shows them
+  // and the saved world needs no placing at start: "in" a place of the map (a
+  // free square there, by a wall rather than in the middle, not beside a door),
+  // else near the middle facing it. The player too (in front of the first
+  // character, as the game does). "in" stays: it is also a character's home or
+  // workplace (jobs.js). Nothing that has a square moves; the same world gives
+  // the same squares. Left to the game: a generated map (procgen.js places
+  // everyone), "map" lines (the builder lays those out in 3D), a character a map
+  // line or a grid digit places. Returns { placed: [{id, at, facing, how}],
+  // missing: [{id, why}] } (missing: "in" a place this map has not got, or no
+  // free square: the map editor keeps them as chips with the reason).
+  const STAND_ON = new Set(['rug', 'light', 'tile', 'note', 'key', 'coin_pile', 'grass_tuft', 'tall_grass', 'heather', 'flower_patch', 'flowers', 'fern', 'lily_pad', 'wall_banner', 'picture', 'torch']);
+  // half the squares a building model covers, across and deep (server/worldgen-living.js BUILDING_HALF)
+  const BUILDING_HALF = { inn: [3, 4], blacksmith: [3, 3], barracks: [3, 2], stable: [3, 2], barn: [3, 4], big_barn: [3, 4], house: [2, 2], fantasy_house: [2, 2], tall_house: [2, 3], stone_house: [2, 2], mill_house: [2, 2], sawmill: [2, 2], open_barn: [2, 2], small_barn: [2, 2], silo_barn: [2, 2], windmill: [1, 1], stone_windmill: [1, 1], silo: [1, 1], chicken_coop: [1, 1], gazebo: [1, 1] };
+  const mapLineAgents = (s, ids) => new Set((Array.isArray(s.map) ? s.map : typeof s.map === 'string' ? s.map.split('\n') : [])
+    .map(l => String(l).trim().match(/^place\s+([A-Za-z0-9_-]+)/i)?.[1]?.toLowerCase()).filter(id => id && ids.includes(id)));
+  function facingFrom(c, toward) {   // scenario.js layout: screen right is -x
+    const dx = toward[0] - c[0], dz = toward[1] - c[1];
+    if (Math.abs(dx) < .01 && Math.abs(dz) < .01) return 's';
+    return Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? 'n' : 's') : (dx < 0 ? 'e' : 'w');
+  }
+  function findPlace(places, name) {
+    const w = String(name).trim().toLowerCase(), id = p => String(p.id || '').toLowerCase();
+    return places.find(p => id(p) === w) || places.find(p => String(p.kind || '').toLowerCase() === w) || places.find(p => id(p).startsWith(w + ' ')) || places.find(p => id(p).replace(/\s+\d+$/, '') === w.replace(/\s+\d+$/, '')) || null;
+  }
+  function placeEveryone(scn) {
+    const res = { placed: [], missing: [] };
+    if (!scn || typeof scn !== 'object' || scn.generate) return res;
+    const hasGrid = Array.isArray(scn.grid) ? scn.grid.length > 0 : !!scn.grid;
+    const lines = Array.isArray(scn.map) ? scn.map.length : typeof scn.map === 'string' ? scn.map.trim().length : 0;
+    if (lines && !hasGrid) return res;
+    const agents = Array.isArray(scn.agents) ? scn.agents.filter(a => a && a.id) : [];
+    const ids = agents.map(a => String(a.id).toLowerCase()), byLines = mapLineAgents(scn, [...ids, 'player']);
+    const L = layout(scn);
+    const x0 = Math.floor((L.cols - 1) / 2), z0 = Math.floor((L.rows - 1) / 2), k = (x, z) => x + ',' + z;
+    // the board less its outer ring (the game's edge), an island's rim too
+    const island = scn.base === 'island', hx = Math.max(1, x0 - 1), hz = Math.max(1, z0 - 1);
+    const onBoard = (x, z) => { const c = x0 - x, r = z + z0; return c >= 1 && c < L.cols - 1 && r >= 1 && r < L.rows - 1 && (!island || (x / hx) ** 2 + (z / hz) ** 2 <= .8); };
+    const blocked = new Set(), doors = new Set(), walls = new Set(), taken = new Set();
+    for (const [key, c] of L.cells) { blocked.add(key); (c.type === 'door' ? doors : walls).add(key); }
+    for (const [key, m] of L.floor) if (/^(water|lava|sea)$/.test(m)) blocked.add(key);
+    for (const o of L.objects) {
+      if (STAND_ON.has(o.type)) continue;
+      const x = +o.x, z = +o.z;
+      if (window.TablefolkProcgen?.WALK_IN?.[o.type]) {
+        const { Wd, D, cell } = window.TablefolkProcgen.walkInFootprint(o);
+        for (let i = 0; i < Wd; i++) for (let j = 0; j < D; j++) blocked.add(k(...cell(i, j)));
+        continue;
+      }
+      // a building model stands on more than its square; a wide thing between two squares on both
+      const [rx, rz] = BUILDING_HALF[o.type] || [0, 0];
+      for (const xx of new Set([Math.floor(x), Math.ceil(x)])) for (const zz of new Set([Math.floor(z), Math.ceil(z)]))
+        for (let dx = -rx; dx <= rx; dx++) for (let dz = -rz; dz <= rz; dz++) blocked.add(k(xx + dx, zz + dz));
+    }
+    for (const a of L.agents) if (Array.isArray(a.at)) taken.add(k(Math.round(a.at[0]), Math.round(a.at[1])));
+    if (Array.isArray(L.player.at)) taken.add(k(Math.round(L.player.at[0]), Math.round(L.player.at[1])));
+    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const free = (x, z) => onBoard(x, z) && !blocked.has(k(x, z)) && !taken.has(k(x, z));
+    const openSides = (x, z) => N4.filter(([dx, dz]) => free(x + dx, z + dz)).length;
+    const byDoor = (x, z) => N4.some(([dx, dz]) => doors.has(k(x + dx, z + dz)));
+    const crowd = (x, z) => N8.filter(([dx, dz]) => taken.has(k(x + dx, z + dz))).length;
+    const allCells = [];
+    for (let r = 1; r < L.rows - 1; r++) for (let c = 1; c < L.cols - 1; c++) allCells.push([x0 - c, r - z0]);
+    // the best free square by score (lower is better), ties by position: the same every time
+    const best = (cells, score) => {
+      let pick = null, ps = Infinity;
+      for (const [x, z] of cells) {
+        if (!free(x, z) || !openSides(x, z)) continue;
+        const s = score(x, z); if (s < ps - 1e-9) { ps = s; pick = [x, z]; }
+      }
+      return pick;
+    };
+    const centre = [0, 0];
+    const inPlace = p => {
+      const pc = Array.isArray(p.center) ? p.center : [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2], cells = [];
+      for (let x = Math.ceil(p.x0); x <= p.x1; x++) for (let z = Math.ceil(p.z0); z <= p.z1; z++) cells.push([x, z]);
+      // scenario.js placeLinks: by a wall, not beside a door, near the place's middle
+      const byWall = (x, z) => N4.some(([dx, dz]) => walls.has(k(x + dx, z + dz)) || blocked.has(k(x + dx, z + dz)));
+      let c = best(cells.filter(([x, z]) => !byDoor(x, z)), (x, z) => (byWall(x, z) ? 0 : 5) + Math.hypot(x - pc[0], z - pc[1]) * .3 + crowd(x, z) * 2);
+      let how = 'in ' + p.id;
+      // a full place: the nearest free square beside it
+      if (!c) { c = best(allCells, (x, z) => Math.hypot(x - pc[0], z - pc[1]) + (byDoor(x, z) ? 3 : 0)); how = 'beside ' + p.id + ' (no free square in it)'; }
+      return c && { at: c, facing: facingFrom(c, pc), how };
+    };
+    const middle = () => {
+      const c = best(allCells, (x, z) => Math.hypot(x - centre[0], z - centre[1]) + (byDoor(x, z) ? 3 : 0) + crowd(x, z) * 1.5 + (openSides(x, z) < 2 ? 2 : 0));
+      return c && { at: c, facing: facingFrom(c, centre), how: 'near the middle' };
+    };
+    const places = Array.isArray(L.places) ? L.places.filter(p => p && p.x0 != null) : [];
+    const resolve = (who, a) => {
+      if (a.in != null && String(a.in).trim()) {
+        const p = findPlace(places, a.in);
+        if (!p) { res.missing.push({ id: who, why: `no place "${a.in}" on this map${places.length ? ' (places: ' + places.map(q => q.id).join(', ') + ')' : ''}` }); return null; }
+        return inPlace(p);
+      }
+      return middle();
+    };
+    const drawn = new Map(L.agents.map(a => [a.id, a]));
+    for (const a of agents) {
+      if (Array.isArray(a.at) || byLines.has(String(a.id).toLowerCase()) || Array.isArray(drawn.get(a.id)?.at)) continue;
+      const r = resolve(a.id, a); if (!r) { if (!res.missing.some(m => m.id === a.id)) res.missing.push({ id: a.id, why: 'no free square on the map' }); continue; }
+      a.at = r.at; if (!a.facing) a.facing = r.facing;
+      taken.add(k(...r.at)); res.placed.push({ id: a.id, ...r });
+    }
+    // the player (unless it has no body): "in" a place, else in front of the first character, else the south side
+    // (no "player": the game's default one, scenario.js normalizeScenario)
+    const pl = scn.player && typeof scn.player === 'object' ? scn.player : { name: 'Traveller', gold: 0, items: [] };
+    if (pl.avatar !== false && !Array.isArray(pl.at) && !Array.isArray(L.player.at) && !byLines.has('player')) {
+      let r = null;
+      if (pl.in != null && String(pl.in).trim()) { const p = findPlace(places, pl.in); r = p ? inPlace(p) : null; }
+      const first = agents[0], fa = first && (Array.isArray(first.at) ? first.at : drawn.get(first.id)?.at);
+      if (!r && Array.isArray(fa)) {
+        const v = [centre[0] - fa[0], centre[1] - fa[1]], l = Math.hypot(v[0], v[1]), front = l < .5 ? [0, 1] : [v[0] / l, v[1] / l], near = [];
+        for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (dx || dz) near.push([fa[0] + dx, fa[1] + dz]);
+        const c = best(near, (x, z) => { const d = Math.hypot(x - fa[0], z - fa[1]), side = ((x - fa[0]) * front[0] + (z - fa[1]) * front[1]) / d; return d - side * 3 + (byDoor(x, z) ? 3 : 0); });
+        if (c) r = { at: c, facing: facingFrom(c, fa), how: 'in front of ' + first.id };
+      }
+      if (!r && !first) {
+        const c = best(allCells, (x, z) => Math.hypot(x, z - hz * .8));
+        if (c) r = { at: c, facing: 'n', how: 'at the south' };
+      }
+      if (r) { pl.at = r.at; if (!pl.facing) pl.facing = r.facing; scn.player = pl; taken.add(k(...r.at)); res.placed.push({ id: 'player', ...r }); }
+    }
+    return res;
+  }
+  // why a character the map shows without a square has none (the note over its chip)
+  function whyUnplaced(s, L, id) {
+    const a = L.agents.find(x => x.id === id) || {};
+    if (s.generate) return 'placed by the generated map';
+    if (mapLineAgents(s, [String(id).toLowerCase()]).size) return 'placed by a map line when the game starts';
+    if (a.in != null && String(a.in).trim() && !findPlace(L.places || [], a.in)) return `"in": "${a.in}" is not a place on this map`;
+    return 'no free square found';
+  }
+
   // ---------- drawing ----------
   const floorPattern = new Map();
   function floorFill(ctx, mat, x, y, s, c = 0, r = 0) {
@@ -444,7 +584,7 @@
             <label><span>Width</span><input data-board="cols" type="number" min="5" max="80" value="${L.cols}"></label>
             <label><span>Height</span><input data-board="rows" type="number" min="5" max="80" value="${L.rows}"></label>
           </div>
-          ${L.unplaced.length ? `<p class="tfme-note">Placed by the game when it starts: ${esc(L.unplaced.join(', '))}. Drag them in from here to fix their spot:</p><div class="tfme-chips">${L.unplaced.map(id => `<button type="button" class="tfme-chip" draggable="true" data-unplaced="${esc(id)}">${esc(id)}</button>`).join('')}</div>` : ''}
+          ${L.unplaced.length ? `<p class="tfme-note">⚠ No square yet (the game puts them near the middle when it starts): ${L.unplaced.map(id => `<b>${esc(id)}</b>: ${esc(whyUnplaced(L.src, L, id))}`).join('; ')}. Drag them in from here to choose their square:</p><div class="tfme-chips">${L.unplaced.map(id => `<button type="button" class="tfme-chip" draggable="true" data-unplaced="${esc(id)}">${esc(id)}</button>`).join('')}</div>` : ''}
           <p class="tfme-muted">Click something on the map to change it. Monsters fight on sight; people talk (their brief is what they know and want).</p>${linkList()}`;
         return;
       }
@@ -1021,14 +1161,22 @@
     });
     addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; cv.style.cursor = ''; } });
 
+    // opts.placeEveryone (the world builder): characters with no square get one on load and refresh,
+    // written into the scenario (placeEveryone), and opts.onChange hears of it
+    function placeNow(s) {
+      if (!opts.placeEveryone) return;
+      const r = placeEveryone(s);
+      if (r.placed.length) { status('placed on the map: ' + r.placed.map(p => `${p.id} ${p.how}`).join(', ')); opts.onChange?.(s); opts.onPlaced?.(r); }
+    }
+
     setTool('select'); renderPalette();
     const api = {
       load(s) {
-        scn = s; customTiles(s);
+        scn = s; customTiles(s); placeNow(s);
         L = layout(s); sel = null; renderPalette(); renderInspector(); requestAnimationFrame(fit); dirty = true; return L;
       },
       // the scenario changed elsewhere (forms, AI): redraw from it, keeping the view
-      refresh(s) { scn = s; customTiles(s); L = layout(s); if (sel) sel = null; renderInspector(); dirty = true; },
+      refresh(s) { scn = s; customTiles(s); placeNow(s); L = layout(s); if (sel) sel = null; renderInspector(); dirty = true; },
       fit, get layout() { return L; },
       // where the player starts on the map as drawn (a generated map places them itself), and the
       // nearest free square to a cell: no wall, door, thing or character, not water or lava (a book put "on the floor")
@@ -1084,7 +1232,7 @@
       const floors = [...new Set(L.floor.values())]; if (floors.length) out.push(`Floors: ${floors.join(', ')} (elsewhere ${L.base}).`);
       if (L.places?.length) out.push('Rooms: ' + L.places.filter(p => Array.isArray(p.center)).map(p => `${p.id} around [${p.center}]`).join('; ') + '.');
       out.push('Characters: ' + (folk.map((f, i) => `${f.me ? '@' : (i - (at(L.player) ? 1 : 0) + 1) % 10} ${f.me ? 'the player ' + f.id : f.id + ' (' + (f.a.model || 'critter') + (isHostile(f.a) ? ', hostile' : '') + ')'} at [${f.a.at}]`).join('; ') || 'none') + '.');
-      if (L.unplaced.length) out.push('Placed by the game at start (no square yet): ' + L.unplaced.join(', ') + '.');
+      if (L.unplaced.length) out.push('No square yet (placed by the game at start): ' + L.unplaced.map(id => `${id} (${whyUnplaced(L.src, L, id)})`).join(', ') + '.');
       if (L.links?.length) out.push('Ways to other sections: ' + L.links.map(l => `${l.edge ? 'the ' + l.edge + ' edge' : (l.kind || 'door') + (l.at ? ' at [' + l.at + ']' : ' in ' + l.in)} to ${l.name || linkTarget(l)}${l.key ? ' (locked: ' + l.key + ')' : ''}`).join('; ') + '.');
       const pics = L.objects.filter(isPicture);
       if (pics.length) out.push('Pictures: ' + pics.map(o => `${o.type}${o.style ? ' (' + o.style + ')' : ''} at [${o.x},${o.z}]${o.wall ? ' on the ' + o.wall + ' wall' : ''}: ${o.image ? 'painted' : o.prompt ? 'to be painted: "' + o.prompt + '"' : 'no picture yet'}`).join('; ') + '.');
@@ -1147,5 +1295,5 @@
     document.head.appendChild(st);
   }
 
-  window.tfMapEditor = { mount, layout, writeBack, tiles };
+  window.tfMapEditor = { mount, layout, writeBack, placeEveryone, tiles };
 })();
