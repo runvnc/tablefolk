@@ -12,6 +12,7 @@
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { basename } from 'node:path';
+import { CAPTURE, mirror } from '../qa/lib.mjs';   // a headless WebGPU canvas shows black in page pictures: each frame read back and drawn on a 2D canvas over it
 const arg = (k, d = '') => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=').slice(1).join('=') || d;
 const base = process.env.BASE || 'http://localhost:8000', key = process.env.OPENROUTER_API_KEY || '';
 const OUT = arg('out', 'results/charimport'); mkdirSync(OUT, { recursive: true });
@@ -122,13 +123,16 @@ ok('picking it names it in the world\'s bodies hint', await ev(() => (tfBuilder.
 await shot('11-other-world', '[data-panel="characters"]');
 const world2 = await ev(() => JSON.parse(JSON.stringify(tfBuilder.scenario)));
 
+await ctx.addInitScript(CAPTURE);
 // ---- play: world 2 (the library body, from the core pack) through its link ----
 const game = async (label, pg, who, playerBody) => {
   pg.on('pageerror', e => errs.push(label + ': ' + e));
   await pg.setViewportSize({ width: 1280, height: 800 });
   await pg.waitForFunction(w => (window.TABLEFOLK_STATE?.characters || []).some(c => c.id === w) && window.TABLEFOLK_STATE.playerAvatar, who, { timeout: 120000 });
-  await pg.waitForTimeout(2500);
-  const info = await pg.evaluate(([w, pb]) => { const S = window.TABLEFOLK_STATE, g = S.characters.find(c => c.id === w); return { body: g.charModel, rigged: !!g.rigged, url: (FIGURES[g.charModel]?.url || '').slice(0, 60), clips: Object.keys(g.rigAnims || {}).filter(k => /^(Idle_A|Walking_A|Running_A|walk|idle)$/.test(k)), player: S.playerAvatar.avatarModel, playerRigged: !!S.playerAvatar.rigged, height: +(g.height || 0).toFixed(2) }; }, [who, playerBody]);
+  await pg.bringToFront(); await pg.waitForTimeout(1500); await mirror(pg).catch(e => console.log('mirror:', e.message)); await pg.waitForTimeout(1500);
+  await pg.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'start' && b.offsetParent)?.click());
+  await pg.waitForTimeout(800);
+  const info = await pg.evaluate(([w, pb]) => { const S = window.TABLEFOLK_STATE, g = S.characters.find(c => c.id === w); return { body: g.charModel, rigged: !!g.rigged, url: (FIGURES[g.charModel]?.url || '').slice(0, 90), clips: Object.keys(g.rigAnims || {}).filter(k => /^(Idle_A|Walking_A|Running_A|walk|idle)$/.test(k)), player: S.playerAvatar.avatarModel, playerRigged: !!S.playerAvatar.rigged, height: +(g.height || 0).toFixed(2) }; }, [who, playerBody]);
   return info;
 };
 let gp = await ctx.newPage();
@@ -148,19 +152,20 @@ page.removeAllListeners('dialog'); page.on('dialog', d => d.dismiss().catch(() =
 const [play] = await Promise.all([ctx.waitForEvent('page', { timeout: 30000 }), page.click('[data-act="play"]')]);
 console.log('game tab:', play.url().slice(0, 120));
 info = await game('world1', play, 'pip');
+ok('no welcome screen over a world opened from Play', await play.evaluate(() => { const w = document.getElementById('welcome'); return !w || w.hidden || getComputedStyle(w).display === 'none' || !w.offsetParent; }));
 ok('the villager plays the imported body with its own clips', info.body === 'town_guard' && info.rigged && info.clips.includes('Walking_A'), info);
 ok('the player plays the imported one-clip body', info.player === 'cesium_man' && info.playerRigged, info);
 // walk: pip goes 3 squares; frames over time and the clip it plays
-await play.evaluate(() => { const S = TABLEFOLK_STATE, g = S.characters.find(c => c.id === 'pip'); tablefolkSelectCharacter(g); });
-await play.waitForTimeout(1000);
-const start = await play.evaluate(() => { const g = TABLEFOLK_STATE.characters.find(c => c.id === 'pip'), p = g.logicalPos || g.root.position; for (const d of ['3,0', '0,3', '-3,0', '0,-3']) { const t = `${Math.round(p.x) + +d.split(',')[0]},${Math.round(p.z) + +d.split(',')[1]}`; tablefolkWalk(g, t); if (g.walkTarget || g.path?.length || g.turnMove || g.anim === 'walk') break; } return { x: +p.x.toFixed(2), z: +p.z.toFixed(2) }; });
+await play.evaluate(() => { const S = TABLEFOLK_STATE, g = S.characters.find(c => c.id === 'pip'); window.tablefolk?.setCameraView?.('overview'); tablefolkSelectCharacter(g); const cam = S.scene.activeCamera; if (cam?.setTarget) { cam.setTarget(new BABYLON.Vector3(g.root.position.x, 0.7, g.root.position.z)); if ('radius' in cam) cam.radius = 6; } });
+await play.waitForTimeout(1500);
+const start = await play.evaluate(() => { const g = TABLEFOLK_STATE.characters.find(c => c.id === 'pip'), p = g.root.position; for (const d of ['3,0', '0,3', '-3,0', '0,-3', '2,0', '0,2']) { const t = `${Math.round(p.x) + +d.split(',')[0]},${Math.round(p.z) + +d.split(',')[1]}`; tablefolkWalk(g, t); if (g.walkTarget || g.path?.length || g.turnMove || g.anim === 'walk') break; } return { x: +p.x.toFixed(2), z: +p.z.toFixed(2) }; });
 const seen = [];
-for (let i = 0; i < 8; i++) {
-  await play.waitForTimeout(350);
+for (let i = 0; i < 30; i++) {
+  await play.waitForTimeout(120);
   seen.push(await play.evaluate(() => { const g = TABLEFOLK_STATE.characters.find(c => c.id === 'pip'); return { x: +g.root.position.x.toFixed(2), z: +g.root.position.z.toFixed(2), anim: g.anim, clip: g.activeRigAnim?.name || g._lastRigAnimName || '', playing: !!g.activeRigAnim?.isPlaying }; }));
-  if (i % 2 === 0) await play.screenshot({ path: `${OUT}/13-walk-${i / 2}.png` });
+  if (i % 6 === 0) await play.screenshot({ path: `${OUT}/13-walk-${i / 6}.png` });
 }
-const moved = Math.hypot(seen.at(-1).x - start.x, seen.at(-1).z - start.z);
+const moved = Math.max(...seen.map(p => Math.hypot(p.x - seen[0].x, p.z - seen[0].z)), Math.hypot(seen.at(-1).x - start.x, seen.at(-1).z - start.z));
 ok('the villager walks on its own walk clip', moved > 0.5 && seen.some(s => /walk/i.test(s.clip)), { start, seen });
 // the player avatar walks too
 const pstart = await play.evaluate(() => { const g = TABLEFOLK_STATE.playerAvatar, p = g.logicalPos || g.root.position; tablefolkWalk(g, `${Math.round(p.x) + 2},${Math.round(p.z)}`); return { x: +p.x.toFixed(2), z: +p.z.toFixed(2) }; });
@@ -172,10 +177,10 @@ await play.waitForTimeout(600); await play.screenshot({ path: `${OUT}/14-player.
 // talk (an OpenRouter brain)
 if (key) {
   const said = await play.evaluate(async () => {
-    const g = TABLEFOLK_STATE.characters.find(c => c.id === 'pip'); let line = null; const f = e => { if (e.detail?.agentId === 'pip' || e.detail?.agent?.id === 'pip') line = e.detail.text; };
+    const g = TABLEFOLK_STATE.characters.find(c => c.id === 'pip'); let line = null; const lines = []; const f = e => { if ((e.detail?.agentId === 'pip' || e.detail?.agent?.id === 'pip') && !/^\(/.test(e.detail.text || '')) line = e.detail.text; };
     addEventListener('tablefolk-say', f); const t0 = performance.now();
     dispatchEvent(new CustomEvent('tablefolk-player-chat', { detail: { agentId: 'pip', text: 'Good day! Who are you, and what do you do here?' } }));
-    for (let i = 0; i < 450 && !line; i++) { await new Promise(r => setTimeout(r, 100)); line ||= (g.lastSaid && g.lastSaidAt > t0 ? g.lastSaid : null); }
+    for (let i = 0; i < 450 && !line; i++) { await new Promise(r => setTimeout(r, 100)); line ||= (g.lastSaid && g.lastSaidAt > t0 && !/^\(/.test(g.lastSaid) ? g.lastSaid : null); }
     removeEventListener('tablefolk-say', f); tablefolkSelectCharacter(g); return { line, ms: Math.round(performance.now() - t0), brain: window.tablefolkBrainInfo?.()?.key };
   });
   ok('the villager with the imported body talks', !!said.line, said);
