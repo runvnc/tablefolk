@@ -56,6 +56,22 @@ while its scenario plays (`createFigure` loads it from there and
 `bodies.js mapClips` names its clips). `packages/nightwatch` has one (the
 dire wolf: the wolf GLB with its own height, clips and a howl emote).
 
+**Imported in the world builder** (2026-12-20): `builder-assets.js`
+`importCharacterFile` reads the GLB's JSON chunk (`glbInfo`: clip names as
+`app.js figClipName` gives them, skins, meshes, required extensions),
+`guessClips` maps them by name, `addBodyToScenario` puts the body into the
+world's `customPacks` entry `world_characters` (`items: {}`, so
+`normalizeScenario` keeps it) with the GLB as a data URL, and its id into
+`scn.bodies`. `createFigure` loads a `data:` body through `dataModelUrl` (a
+blob; its base64 has `/` in it). `lightPacks` hides the bodies from the AI,
+`heavyPacks` puts them back. `server/library.js saveLibraryBody` (POST
+`/api/library/body`, owner/admin) writes `assets/models/characters/made/` and
+the core pack's `"bodies"`; packs.js adds those for every world (queued in
+`window.__tfPendingBodies` until bodies.js has loaded), and the builder lists
+them from `/app/assets/pack.json`. A world over ~1.9 MB as a link opens from
+the builder's Play by `#handoff=<id>` (BroadcastChannel `tablefolk-handoff`,
+`scenario.js openFromUrl`). Test: `tools/browser-test/charimport-test.mjs`.
+
 ## Pipelines
 
 - **`wizard.glb` has a corrected face**: as supplied it had empty eye sockets and a nearly flat nose. `tools/fix-wizard-face.mjs` (gltf-transform, run on the original from commit b8eb3b1; usage in its header) moves the nose's wedge corners forward and adds eyes to the `Face` mesh with the one material (whites and pupils take their colour from a light and a black spot on the atlas), then re-quantizes and meshopt-compresses as the other files are. Blender can read the result only after decoding (no meshopt or AVIF), so the script stays in gltf-transform: a Blender round trip would risk the rig and clips.

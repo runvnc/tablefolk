@@ -121,7 +121,12 @@
     else set(path, v || undefined);
   }
   // + the bodies its packs and packages bring (the scenario's "bodies" hint, bodies.js)
-  const modelOptions = () => [['', '(critter)'], ...PEOPLE.map(m => [m, 'person: ' + m]), ...MONSTERS.map(m => [m, 'monster: ' + m]), ...ANIMALS.map(m => [m, 'animal: ' + m]), ...OLDER.filter(m => m !== 'critter').map(m => [m, 'chibi: ' + m]), ...(Array.isArray(scn?.bodies) ? scn.bodies.map(m => [String(m), 'package: ' + m]) : [])];
+  // the world's own characters (imported .glb, builder-assets.js) first, then the game's library's (assets/pack.json "bodies")
+  const modelOptions = () => {
+    const own = Object.keys(A()?.worldBodies?.(scn) || {}), lib = Object.keys(apState.libBodies || {}).filter(m => !own.includes(m));
+    return [['', '(critter)'], ...own.map(m => [m, '★ this world: ' + m]), ...PEOPLE.map(m => [m, 'person: ' + m]), ...MONSTERS.map(m => [m, 'monster: ' + m]), ...ANIMALS.map(m => [m, 'animal: ' + m]), ...OLDER.filter(m => m !== 'critter').map(m => [m, 'chibi: ' + m]),
+      ...lib.map(m => [m, '📚 library: ' + m]), ...(Array.isArray(scn?.bodies) ? scn.bodies.map(String).filter(m => !own.includes(m) && !lib.includes(m)).map(m => [m, 'package: ' + m]) : [])];
+  };
   // voices: the world's own first (Voices tab), then mine (this browser), the library, ZONOS3-Mini's and Pocket-TTS's built-in ones
   const about = v => v.gender || v.description ? ' (' + [v.gender, v.description].filter(Boolean).join(', ') + ')' : '';
   const voiceOptions = () => [['', '(fits the body)'],
@@ -612,7 +617,11 @@
     busy: false,
     lib: [],
     libLoaded: false,
+    body: null,        // a character being imported from a .glb (builder-assets.js importCharacterFile)
+    bodyStatus: '',
+    libBodies: null,   // the game's library's bodies (assets/pack.json), offered in every body select
   };
+  A()?.libraryBodies?.().then(b => { apState.libBodies = b; if (scn && Object.keys(b).length) render(); });
   // The Sculta generation's transcript: what the model was told, what it wrote, what Sculta
   // said back (errors, lint, the render it was shown), to see why a prop failed
   function transcriptHtml(t) {
@@ -694,7 +703,8 @@
   }
   function ensureCustomPack(preferredId) {
     scn.customPacks ||= [];
-    let p = preferredId ? scn.customPacks.find(x => x.id === preferredId) : scn.customPacks[0];
+    const props = scn.customPacks.filter(x => !A()?.isBodyPack?.(x));
+    let p = preferredId ? props.find(x => x.id === preferredId) : props[0];
     if (!p) {
       p = { id: 'custom_props', name: 'Custom Props', description: 'Generated and imported 3D props', version: '1.0.0', items: {} };
       scn.customPacks.push(p);
@@ -707,7 +717,7 @@
     return {
       ...s,
       customPacks: s.customPacks.map(p => ({
-        id: p.id, name: p.name, description: p.description,
+        id: p.id, name: p.name, description: p.description, ...(p.bodies ? { bodies: Object.fromEntries(Object.keys(p.bodies).map(k => [k, { hasGlb: true }])) } : {}),
         items: Object.fromEntries(Object.entries(p.items || {}).map(([k, it]) => [k, { w: it.w, h: it.h, d: it.d, static: it.static, hasGlb: !!it.file }])),
       })),
     };
@@ -716,10 +726,14 @@
   // the answer added (the agent's make_prop) keep their own; packs it dropped come back
   function heavyPacks(next, before) {
     if (!Array.isArray(before.customPacks) || !before.customPacks.length) return next;
+    // the world's own characters (bodies): kept as they were, their ids in its "bodies" hint
+    const own = Object.keys(A()?.worldBodies?.(before) || {});
+    if (own.length) next.bodies = [...new Set([...(Array.isArray(next.bodies) ? next.bodies : []), ...own])].slice(0, 32);
     if (!Array.isArray(next.customPacks)) { next.customPacks = before.customPacks; return next; }
     for (const q of before.customPacks) {
       const p = next.customPacks.find(x => x.id === q.id);
       if (!p) { next.customPacks.push(q); continue; }
+      if (q.bodies) p.bodies = q.bodies; else delete p.bodies;
       p.items ||= {};
       for (const [k, it] of Object.entries(q.items || {})) {
         const n = p.items[k];
@@ -739,8 +753,9 @@
     const libAuto = (() => { try { return localStorage.getItem('tablefolk.propsToLibrary') === '1'; } catch { return false; } })();
     const img3d = A()?.getImg3dConfig?.() || { baseURL: 'http://127.0.0.1:8082', apiKey: '' };
     const activePackId = apState.packId && cps.some(p => p.id === apState.packId) ? apState.packId : (cps[0]?.id || '');
-    const packOpts = cps.length
-      ? cps.map(p => `<option value="${esc(p.id)}"${p.id === activePackId ? ' selected' : ''}>${esc(p.name || p.id)} (${Object.keys(p.items || {}).length})</option>`).join('')
+    const propPacks = cps.filter(p => !A()?.isBodyPack?.(p));
+    const packOpts = propPacks.length
+      ? propPacks.map(p => `<option value="${esc(p.id)}"${p.id === activePackId ? ' selected' : ''}>${esc(p.name || p.id)} (${Object.keys(p.items || {}).length})</option>`).join('')
       : '<option value="">Custom Props (created on save)</option>';
     const kb = b => b ? (b / 1024).toFixed(1) + ' KB' : '';
     const pipeBtn = (id, lbl) => `<button type="button" class="${apState.pipeline === id ? 'go' : ''}" data-apact="pipe" data-v="${id}">${lbl}</button>`;
@@ -821,7 +836,8 @@
         <button type="button" data-apact="addExtPack">＋ Link external pack URL / npm: / gh:</button>
       </div>
       ${extPacks.length ? `<div style="display:grid;gap:4px">${extPacks.map((u, i) => `<div style="display:flex;gap:8px;align-items:center;font-size:.86rem"><code>${esc(u)}</code><button type="button" class="small" data-apact="rmExtPack" data-i="${i}">remove</button></div>`).join('')}</div>` : ''}
-      ${!cps.length ? '<p class="muted" style="margin:0">No custom asset packs in this world yet. Generate a prop above, import a <code>.pack.json</code>, or add one from My Saved Packs below.</p>' : cps.map((p, pi) => {
+      ${!propPacks.length ? '<p class="muted" style="margin:0">No custom asset packs in this world yet. Generate a prop above, import a <code>.pack.json</code>, or add one from My Saved Packs below.</p>' : cps.map((p, pi) => {
+        if (A()?.isBodyPack?.(p)) return '';   // the world's characters: their own section
         const entries = Object.entries(p.items || {});
         return `<div style="border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--card);display:grid;gap:8px">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -860,7 +876,41 @@
         </div>`).join('')}
     </div></details>`;
 
-    return genHtml + worldPacksHtml + libHtml;
+    return genHtml + charactersHtml() + worldPacksHtml + libHtml;
+  }
+  // ---- characters from a .glb (builder-assets.js importCharacterFile, bodies.js) ----
+  const mb = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const dataUrlBytes = u => Math.floor((String(u).length - String(u).indexOf(',') - 1) * 3 / 4);
+  function charactersHtml() {
+    const own = A()?.worldBodies?.(scn) || {}, lib = apState.libBodies || {}, b = apState.body;
+    const users = id => [...(scn.agents || []).filter(a => a.model === id).map(a => a.id), ...(scn.player?.model === id ? ['the player'] : [])];
+    const sel = (k, v) => `<label><span>${k}</span><select data-bodyclip="${k}"><option value="">(none${k === 'idle' ? ': rest pose' : k === 'walk' ? ': slides' : ''})</option>${b.names.map(n => `<option value="${esc(n)}"${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    const big = b && b.glbBytes > 1.5e6;
+    const form = b ? `<div style="border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--card);display:grid;gap:8px" id="bodyForm">
+      <div><b>${esc(b.name || b.id)}</b> <span class="muted">· ${mb(b.glbBytes)} · ${b.names.length} animation${b.names.length === 1 ? '' : 's'} · ${b.skins ? 'skeleton' : 'no skeleton'}</span></div>
+      ${b.warnings.length ? `<div style="display:grid;gap:3px">${b.warnings.map(w => `<div class="bodywarn" style="font-size:.85rem;color:var(--bad, #c62828)">⚠ ${esc(w)}</div>`).join('')}</div>` : '<div class="muted" style="font-size:.85rem">✓ It has a skeleton, an idle and a walk.</div>'}
+      ${big ? `<div class="muted" style="font-size:.85rem">At ${mb(b.glbBytes)} this world's link gets long (the model travels inside it): share it with "Share as a picture" or ".zip". Up to ${A().BODY_MAX / 1e6} MB fits.</div>` : ''}
+      <div class="cols">
+        <label><span>id (the body's name)</span><input id="bodyId" value="${esc(b.id)}" pattern="[a-z][a-z0-9_]*"></label>
+        <label><span>height (metres)</span><input id="bodyH" type="number" min="0.2" max="6" step="0.05" value="${esc(b.h ?? 1.3)}"></label>
+        <label><span>kind</span><select id="bodyKind">${[['person', 'person (talks)'], ['monster', 'monster (fights)'], ['animal', 'animal (no words)']].map(([k, t]) => `<option value="${k}"${k === (b.kind || 'person') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label><span>voice</span><select id="bodyGender">${[['n', 'any'], ['f', 'a woman\'s'], ['m', 'a man\'s']].map(([k, t]) => `<option value="${k}"${k === (b.gender || 'n') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      </div>
+      ${b.names.length ? `<div class="muted" style="font-size:.82rem">Which of its clips the game plays for each action (guessed from their names; change any):</div><div class="cols">${A().BODY_CLIPS.map(k => sel(k, b.clips[k] || '')).join('')}</div>` : ''}
+      <div class="toolbar" style="margin:0"><button type="button" class="go" data-apact="bodyAdd">＋ ${own[b.id] ? 'Update' : 'Add'} this character to the world</button><button type="button" data-apact="bodyCancel">Cancel</button></div>
+    </div>` : '';
+    const ownList = Object.entries(own).map(([id, d]) => { const u = users(id), n = Object.keys(d.clips || {}).length; return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)" data-body-row="${esc(id)}">
+      <b>★ ${esc(id)}</b> <span class="muted">${esc(d.kind || 'person')} · ${d.h || 1.3} m · ${mb(dataUrlBytes(d.model))} · ${n} clip${n === 1 ? '' : 's'}${d.clips?.walk ? '' : ' · no walk'}${u.length ? ' · used by ' + esc(u.join(', ')) : ' · not used yet: pick it in a character\'s body'}</span>
+      <div style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="small" data-apact="bodyEdit" data-k="${esc(id)}">Edit</button><button type="button" class="small" data-apact="bodyGlb" data-k="${esc(id)}">.glb</button>${apState.libOk ? `<button type="button" class="small" data-apact="bodyToLibrary" data-k="${esc(id)}" title="Save it into the game's own library on this server (assets/models/characters/made/, assets/pack.json): every world can use it">📚 Save to the game's library</button>` : ''}<button type="button" class="small" data-apact="bodyRm" data-k="${esc(id)}">×</button></div></div>`; }).join('');
+    const libIds = Object.keys(lib);
+    return `<details class="subsec" open id="charactersSec"><summary>Characters from .glb (${Object.keys(own).length} in this world${libIds.length ? ' · ' + libIds.length + ' in the game\'s library' : ''})</summary><div style="padding:12px 14px;display:grid;gap:10px">
+      <div class="toolbar" style="margin:0"><button type="button" class="go" data-apact="bodyImport">＋ Import character (.glb)</button>
+        <span class="muted" style="font-size:.85rem">A rigged model with its own animations (idle, walk…). It becomes a body you can pick for any character, or the player, in Characters and Player. It travels inside the world (up to ${(A()?.BODY_MAX || 6e6) / 1e6} MB).</span></div>
+      ${apState.bodyStatus ? `<div class="muted" id="bodyStatus" style="font-size:.86rem">${esc(apState.bodyStatus)}</div>` : ''}
+      ${form}
+      ${ownList ? `<div style="display:grid;gap:6px">${ownList}</div>` : ''}
+      ${libIds.length ? `<div class="muted" style="font-size:.85rem">In the game's library (offered in every world's body list as "📚 library"): ${libIds.map(esc).join(', ')}</div>` : ''}
+    </div></details>`;
   }
 
   document.addEventListener('input', e => {
@@ -872,6 +922,8 @@
     else if (id === 'apRounds') apState.rounds = Math.min(40, Math.max(1, Math.round(+e.target.value) || 10));
     else if (id === 'apTile') apState.tile = Math.min(4, Math.max(0.1, +e.target.value || 0.5));
     else if (id === 'apPropId') apState.propId = e.target.value;
+    else if (apState.body && /^body(Id|H|Kind|Gender)$/.test(id)) apState.body[{ bodyId: 'id', bodyH: 'h', bodyKind: 'kind', bodyGender: 'gender' }[id]] = id === 'bodyId' ? e.target.value.trim().toLowerCase() : id === 'bodyH' ? +e.target.value : e.target.value;
+    else if (apState.body && e.target?.dataset?.bodyclip) { const k = e.target.dataset.bodyclip; if (e.target.value) apState.body.clips[k] = e.target.value; else delete apState.body.clips[k]; }
     else if (id === 'apScultaCode') apState.scultaCode = e.target.value;
     else if (id === 'apBlenderCode') apState.blenderCode = e.target.value;
     else if (id === 'apPackSel') apState.packId = e.target.value;
@@ -893,7 +945,60 @@
       inp.onchange = () => { if (inp.files?.[0]) onFile(inp.files[0]); }; inp.click();
     };
     const dlDataUrl = (url, filename) => { const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); };
-    if (act === 'pipe') { syncFields(); apState.pipeline = b.dataset.v; render(); }
+    const bodyForm = () => {
+      const st = apState.body; if (!st) return null;
+      st.id = String($('bodyId')?.value || st.id).trim().toLowerCase(); st.h = +($('bodyH')?.value || st.h || 1.3);
+      st.kind = $('bodyKind')?.value || st.kind; st.gender = $('bodyGender')?.value || st.gender;
+      for (const el of document.querySelectorAll('[data-bodyclip]')) { if (el.value) st.clips[el.dataset.bodyclip] = el.value; else delete st.clips[el.dataset.bodyclip]; }
+      return st;
+    };
+    if (act === 'bodyImport') {
+      pickFile('.glb', async f => {
+        try { apState.body = await A().importCharacterFile(f); apState.bodyStatus = ''; }
+        catch (err) { apState.body = null; apState.bodyStatus = 'Not imported: ' + err.message; }
+        render(); document.getElementById('charactersSec')?.scrollIntoView({ block: 'start' });
+      });
+    }
+    else if (act === 'bodyCancel') { apState.body = null; render(); }
+    else if (act === 'bodyAdd') {
+      const st = bodyForm(); if (!st) return;
+      if (!/^[a-z][a-z0-9_]{0,31}$/.test(st.id)) { apState.bodyStatus = 'The id: lowercase letters, digits and _, starting with a letter (up to 32).'; render(); return; }
+      if ([...PEOPLE, ...MONSTERS, ...ANIMALS, ...OLDER, 'villager'].includes(st.id)) { apState.bodyStatus = `"${st.id}" is one of the game's own bodies: choose another id.`; render(); return; }
+      remember();
+      try { A().addBodyToScenario(scn, { id: st.id, glbDataUrl: st.glbDataUrl, h: st.h, kind: st.kind, gender: st.gender, clips: st.clips }); }
+      catch (err) { apState.bodyStatus = err.message; render(); return; }
+      apState.bodyStatus = `Added "${st.id}" (${mb(st.glbBytes)}). Pick "★ this world: ${st.id}" as a character's body (Characters) or the player's (Player).${st.clips.walk ? '' : ' It has no walk: it slides when it moves.'}`;
+      apState.body = null; render(); mapSoon();
+    }
+    else if (act === 'bodyEdit') {
+      const d = A().worldBodies(scn)[b.dataset.k]; if (!d) return;
+      let info; try { info = A().glbInfo(Uint8Array.from(atob(d.model.slice(d.model.indexOf(',') + 1)), c => c.charCodeAt(0))); } catch (err) { apState.bodyStatus = 'Cannot read it: ' + err.message; render(); return; }
+      apState.body = { ...info, id: b.dataset.k, name: b.dataset.k + '.glb', glbDataUrl: d.model, glbBytes: dataUrlBytes(d.model), h: d.h, kind: d.kind, gender: d.gender, clips: { ...(d.clips || {}) } };
+      render();
+    }
+    else if (act === 'bodyGlb') { const d = A().worldBodies(scn)[b.dataset.k]; if (d?.model) dlDataUrl(d.model, b.dataset.k + '.glb'); }
+    else if (act === 'bodyRm') {
+      const id = b.dataset.k, used = (scn.agents || []).filter(a => a.model === id).length + (scn.player?.model === id ? 1 : 0);
+      if (used && !confirm(`"${id}" is the body of ${used} character${used === 1 ? '' : 's'}: they become critters. Remove it?`)) return;
+      remember(); A().removeBodyFromScenario(scn, id);
+      for (const a of scn.agents || []) if (a.model === id) delete a.model;
+      if (scn.player?.model === id) delete scn.player.model;
+      render(); mapSoon();
+    }
+    else if (act === 'bodyToLibrary') {
+      const id = b.dataset.k, d = A().worldBodies(scn)[id]; if (!d) return;
+      const p = { id, glbDataUrl: d.model, h: d.h, kind: d.kind, gender: d.gender, clips: d.clips };
+      apState.bodyStatus = `Saving "${id}" to the game's library…`; render();
+      try {
+        let j;
+        try { j = await A().saveBodyToLibrary(p); }
+        catch (err) { if (!err.exists || !confirm(`"${id}" is already in the game's library. Replace it?`)) throw err; j = await A().saveBodyToLibrary({ ...p, replace: true }); }
+        apState.libBodies = await A().libraryBodies();
+        apState.bodyStatus = `Saved "${id}" to the game's library: ${j.file} (and the "bodies" of assets/pack.json). Every world on this server can use it now ("📚 library: ${id}"); commit those files to keep it in the game.`;
+      } catch (err) { apState.bodyStatus = `Not saved to the game's library: ${err.message}`; }
+      render();
+    }
+    else if (act === 'pipe') { syncFields(); apState.pipeline = b.dataset.v; render(); }
     else if (act === 'clearConcept') { apState.conceptImg = ''; render(); }
     else if (act === 'uploadConcept') {
       pickFile('image/*', f => { const r = new FileReader(); r.onload = () => { apState.conceptImg = String(r.result || ''); render(); }; r.readAsDataURL(f); });
@@ -1353,6 +1458,8 @@
       if (el.dataset.type === 'autonomy') { if ((el.type === 'radio' && !el.checked) || (el.tagName === 'SELECT' && e.type === 'input')) return; setAutonomy(el.dataset.path, v); msg(''); render(); mapSoon(); return; }
       if (el.dataset.path === '__rules') { scn.goal = { ...(scn.goal?.text ? { text: scn.goal.text } : {}), ...(v || {}) }; if (!Object.keys(scn.goal).length) delete scn.goal; }
       else set(el.dataset.path, v);
+      // a body from the game's library: in the world's "bodies" hint, so checks that cannot fetch the library keep it
+      if (/\.model$/.test(el.dataset.path) && v && apState.libBodies?.[v] && !(scn.bodies || []).includes(v)) scn.bodies = [...(scn.bodies || []), v].slice(0, 32);
       msg('');
     } catch (err) { msg(err.message); }
     if (el.tagName === 'SELECT' && /\.(model|hostile)$|^generate\.kind$/.test(el.dataset.path)) render();
@@ -1368,6 +1475,17 @@
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   // play: the player's view even in a browser that remembers dev mode
+  // A world too big for a link (over ~1.9 MB: an imported character's model travels inside it):
+  // the game's tab opens /app/#handoff=<id> and asks this tab for it (scenario.js openFromUrl)
+  function handoff(url) {
+    if (url.length < 1.9e6 || typeof BroadcastChannel !== 'function') return url;
+    const id = Math.random().toString(36).slice(2, 10), code = url.match(/#s=([A-Za-z0-9_-]+)/)?.[1];
+    if (!code) return url;
+    const bc = new BroadcastChannel('tablefolk-handoff');
+    bc.onmessage = e => { if (e.data?.want === id) bc.postMessage({ id, code }); };
+    setTimeout(() => bc.close(), 300000);
+    return url.replace('#s=' + code, '#handoff=' + id);
+  }
   async function link(dev) { const l = appLink('/app/#s=' + await encode(scn)), q = dev ? 'dev=1' : 'play=1'; return l.includes('/app/?') ? l.replace('/app/?', '/app/?' + q + '&') : l.replace('/app/#', '/app/?' + q + '#'); }
 
   document.addEventListener('input', e => { if (e.target.closest?.('#editor')) onInput(e); });
@@ -1392,12 +1510,13 @@
       // new tab must open within the click)
       const h = window.tfWorldgen?.held?.();
       if (h && confirm(`This builder tab still has ${h.key.replace(/-litert$/, '')} loaded, and the game will load its own copy in the new tab. Unload it here to free the memory? (It loads again if you build more.)`)) { window.tfWorldgen.release(); msg(`${h.key.replace(/-litert$/, '')} unloaded from the builder`); setTimeout(() => msg(''), 4000); }
-      window.open(await link(act === 'dev'), '_blank');
+      window.open(handoff(await link(act === 'dev')), '_blank');
     }
     else if (act === 'copy') {
       const l = location.origin + await link(false); await navigator.clipboard.writeText(l);
       // chat apps and some sites cut long links (links-and-testing.md): a big world (sections, voices, pictures) travels better as a file
-      if (l.length > 8000) { msg(`link copied, but it is long (${Math.round(l.length / 1024)} KB): chat apps may cut it; "Share as a picture" or ".zip" carry the whole world as a file`); setTimeout(() => msg(''), 9000); }
+      if (l.length > 2e6) { msg(`this world is too big for a link (${(l.length / 1e6).toFixed(1)} MB; a browser takes up to 2 MB: its imported characters travel inside it): share it with "Share as a picture" or ".zip"`); setTimeout(() => msg(''), 12000); }
+      else if (l.length > 8000) { msg(`link copied, but it is long (${Math.round(l.length / 1024)} KB): chat apps may cut it; "Share as a picture" or ".zip" carry the whole world as a file`); setTimeout(() => msg(''), 9000); }
       else { msg('link copied'); setTimeout(() => msg(''), 2500); }
     }
     else if (act === 'download') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(scn, null, 2)], { type: 'application/json' })); a.download = (scn.title || 'scenario').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json'; a.click(); }

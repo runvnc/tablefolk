@@ -58,7 +58,8 @@
       try { items[type] = cleanItem(type, it, packUrl, id); added.push(type); } catch (e) { console.warn(`[packs] ${id}: ${e.message}`); }
     }
     // bodies (bodies.js) and sounds (sfx.js) a pack.json brings (a package's go through packages.js)
-    if (pack.bodies && !pack._pkg) window.tablefolkBodies?.addAll(pack.bodies, packUrl, id);
+    // (bodies.js loads after app.js: the core pack's may come first and wait for it)
+    if (pack.bodies && !pack._pkg) { if (window.tablefolkBodies) window.tablefolkBodies.addAll(pack.bodies, packUrl, id); else (window.__tfPendingBodies ||= []).push([pack.bodies, packUrl, id]); }
     if (pack.sounds && !pack._pkg) window.tablefolkSfx?.registerAll?.(pack.sounds, packUrl, id);
     console.log(`[packs] ${id}: ${added.length} item types from ${packUrl}`);
     for (const fn of listeners) try { fn(added, id); } catch (e) { console.error(e); }

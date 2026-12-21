@@ -5736,8 +5736,10 @@ function standOnFeet(g,inner,flier=false){
 async function createFigure(id,pos,model,label){
   const F=FIGURES[model], sc=state.scene;
   // dir: another folder under characters/ (meshy: made with Meshy via fal.ai, tools/fal-monster.py)
-  // url: a body from a pack or package (bodies.js), any glTF/GLB
-  const res=F.url ? await BABYLON.SceneLoader.ImportMeshAsync('',F.url.slice(0,F.url.lastIndexOf('/')+1),F.url.slice(F.url.lastIndexOf('/')+1)+(F.url.includes('?')?'':'?v='+(F.v||'1')),sc)
+  // url: a body from a pack or package (bodies.js), any glTF/GLB; a data: URL (a world's own
+  // character, the builder's "Import character") loads as a blob (dataModelUrl: its base64 has '/' in it)
+  const res=F.url && /^data:/i.test(F.url) ? await BABYLON.SceneLoader.ImportMeshAsync('','',dataModelUrl(F.url),sc,null,'.glb')
+    : F.url ? await BABYLON.SceneLoader.ImportMeshAsync('',F.url.slice(0,F.url.lastIndexOf('/')+1),F.url.slice(F.url.lastIndexOf('/')+1)+(F.url.includes('?')?'':'?v='+(F.v||'1')),sc)
     : await BABYLON.SceneLoader.ImportMeshAsync('',F.dir?ASSET_BASE+'models/characters/'+F.dir+'/':FIG_ASSET,(F.file||model)+'.glb?v='+(F.v||'20261022a'),sc);
   const root=new BABYLON.TransformNode(id,sc); root.position.copyFrom(pos);
   const importedRoot=res.meshes.find(m=>m.name==='__root__') || res.meshes[0];
@@ -7415,7 +7417,7 @@ async function main(){ window.TABLEFOLK_STATE=state; window.TABLEFOLK_WORLD=WORL
   setupUI(); installWorldAPI();
   // A link's world replaces the saved one at once: not restored first (its bodies and
   // props were a second build under the loading cover), and no stand-in character.
-  const linkedWorld=/(?:^#|&)s(?:cenario)?=/.test(location.hash) || new URLSearchParams(location.search).has('scenario');
+  const linkedWorld=/(?:^#|&)(s(?:cenario)?|handoff)=/.test(location.hash) || new URLSearchParams(location.search).has('scenario');
   const restored=linkedWorld || await loadWorldState();
   if(!restored){
     const g=await createGeneratedCritter(scene,'folk1',new BABYLON.Vector3(0,.06,0));

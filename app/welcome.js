@@ -126,7 +126,7 @@
       const b = document.createElement('button'); b.id = 'worldsBtn'; b.type = 'button'; b.className = 'worlds-btn'; b.textContent = 'worlds'; b.title = 'pick another world';
       b.onclick = show; bar.querySelector('.brand')?.after(b);
     }
-    const linked = /(^|&)s(cenario)?=/.test(location.hash.replace(/^#/, '')) || q.has('scenario') || q.has('nowelcome');
+    const linked = /(^|&)(s(cenario)?|handoff)=/.test(location.hash.replace(/^#/, '')) || q.has('scenario') || q.has('nowelcome');
     if (!linked) show();
   }
   if (window.TABLEFOLK_SCENE_READY) start(); else addEventListener('tablefolk-scene-ready', start, { once: true });

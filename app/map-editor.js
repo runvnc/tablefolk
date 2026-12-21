@@ -411,7 +411,7 @@
       const rest = Object.keys(m.characters).filter(k => !MONSTERS.includes(k) && !PEOPLE.includes(k) && !ANIMALS.includes(k));
       // bodies the scenario's packs and packages bring (its "bodies" hint): a lettered token, no tile
       const pkg = (scn?.bodies || []).filter(b => !rest.includes(b) && !MONSTERS.includes(b));
-      return [['Monsters', MONSTERS.concat(rest).filter(match)], ['Animals', ANIMALS.filter(match)], ['From packages', pkg.filter(match)]].filter(g => g[1].length);
+      return [['Monsters', MONSTERS.concat(rest).filter(match)], ['Animals', ANIMALS.filter(match)], ['Imported & from packages', pkg.filter(match)]].filter(g => g[1].length);
     }
     function renderPalette() {
       const box = $('.tfme-items'); if (!box) return;

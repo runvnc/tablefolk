@@ -135,4 +135,7 @@
   }
 
   window.tablefolkBodies = { add, addAll, remove, get, list, isAnimal, isMindless, emotesOf, playClip, emote, mapClips, GAME, registry: REG };
+  // bodies of packs that loaded before this file (the core pack's: packs.js)
+  for (const [map, url, from] of window.__tfPendingBodies || []) addAll(map, url, from);
+  delete window.__tfPendingBodies;
 })();

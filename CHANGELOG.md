@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- World builder: **Import character (.glb)** (Assets & Packs). The file's clips are read and guessed onto the game's actions (idle, walk, run, attack, hit, death…, a select each
+  to change), with its id, height and kind; it says plainly when there is no walk, no animation or no skeleton, and how big the file is (up to 6 MB; over ~2 MB the world is shared as a
+  picture or .zip, and Play hands it to the game's tab directly). It becomes "★ this world: <id>" in every character's and the player's body list and travels inside the world.
+  **📚 Save to the game's library** (owner or admin) writes `assets/models/characters/made/<id>.glb` and the body into `assets/pack.json`, which every world then offers and the game loads.
 - Apprentice of Malice, after a first player's 78 minutes on E2B: a typed line goes to whoever the box names (soon after the Headmaster's box had closed it went to him); a line that begins with names
   of the staff reaches each of them; 90 s before the Inspector and the Headmistress; the word rules doubt only what could move a room (of 29 right orders in the 60 unseen ones 7 wait for
   a yes, 16 before; still 1 of 18 wrong ones goes ahead), "south of" means beside its own columns, a smaller room than usual waits for a yes, and every order the game suggests is tested; a button

@@ -21,7 +21,9 @@
  *                       addPropToScenario, runMakeProp, tileFromGlb (a prop's 2D map tile),
  *                       libraryAvailable, saveToLibrary (into the game's own pack: server/library.js), MAKE_PROP_TOOL (the world agent's make_prop),
  *                       generateFromImage3D, getImg3dConfig, setImg3dConfig,
- *                       library, exportPack, importGlbFile, slugId }
+ *                       library, exportPack, importGlbFile, slugId,
+ *                       characters from a .glb (bodies.js): importCharacterFile, glbInfo, guessClips,
+ *                       addBodyToScenario, removeBodyFromScenario, worldBodies, libraryBodies, saveBodyToLibrary }
  */
 (function () {
   const DB_NAME = 'tablefolk_asset_packs', STORE = 'packs';
@@ -530,7 +532,7 @@ Each turn reply with exactly one of these (think briefly; keep replies short):
   // "Custom Props"); its key is the object type the map and the game use
   function addPropToScenario(scenario, { id, glbDataUrl, size = [1, 1, 1], preview = '', code = '', packId = '' }) {
     scenario.customPacks ||= [];
-    let p = (packId && scenario.customPacks.find(x => x.id === packId)) || scenario.customPacks[0];
+    let p = (packId && scenario.customPacks.find(x => x.id === packId && x.id !== BODY_PACK)) || scenario.customPacks.find(x => x.id !== BODY_PACK);
     if (!p) { p = { id: 'custom_props', name: 'Custom Props', description: 'Generated and imported 3D props', version: '1.0.0', items: {} }; scenario.customPacks.push(p); }
     p.items ||= {};
     const [w, h, d] = size;
@@ -827,6 +829,112 @@ Start by clearing the default scene. Reply with ONLY a single Python code block.
     };
   }
 
+  // ---- characters from a .glb (bodies.js): the clips it brings, guessed onto the game's names ----
+  // A world's own characters live in one inline pack (BODY_PACK) of its customPacks, as
+  // "bodies" with the GLB as a data URL, and their ids in the world's "bodies" hint.
+  // The game cannot put its own animations on another skeleton: a body without a walk
+  // slides on its idle, one without a skeleton does not move at all.
+  const BODY_PACK = 'world_characters';
+  const BODY_MAX = 6e6;   // a world in a picture holds up to 8 MB (world-file.js); the GLB as text is a third bigger
+  const BODY_CLIPS = ['idle', 'walk', 'run', 'attack', 'hit', 'death', 'sit', 'sleep', 'work', 'talk', 'cast', 'pickup'];
+  // app.js figClipName: the name the game knows a clip by ("Armature|Walk|baselayer" -> "Walk")
+  const clipKey = n => { const seg = String(n).split('|').filter(x => x && !/Armature/.test(x)); return (seg[0] || n).replace(/^(Bat|Rat|Spider|Slime|Skeleton|Snake|Frog|Wasp)_/, ''); };
+  // best first; a name is lowercased with spaces, dots and dashes as _ ("Standard Run" -> standard_run)
+  const GUESS = {
+    idle: [/^idle$/, /^idle_?(a|0?1|neutral|loop|normal|breathing)$/, /^(standing|breathing|happy|neutral|unarmed|sword)_?idle$/, /^(idle|stand)/, /idle/],
+    walk: [/^walk(ing)?$/, /^walk(ing)?_?(a|0?1|forward|fwd|loop|cycle|normal)$/, /^(standard|normal|unarmed|female|male)_?walk(ing)?$/, /^walk/, /walk/],
+    run: [/^run(ning)?$/, /^run(ning)?_?(a|0?1|forward|fwd|loop|cycle)$/, /^(standard|fast|unarmed)_?run(ning)?$/, /^(run|jog|sprint|gallop)/, /run|jog|sprint|gallop/],
+    attack: [/^attack$/, /^attack_?(a|0?1)$/, /^(melee|sword|punch|slash|stab|chop|swing|strike|bite|kick)/, /attack|slash|stab|punch|swing|strike|melee|bite|kick/],
+    hit: [/^(hit|hit_?react(ion)?|hitrecieve|hit_?receive|re[ci]{2}eve_?hit|take_?damage|damage|hurt)$/, /^hit_?(a|0?1|react)/, /hit|damage|hurt|impact|re[ci]{2}eve/],
+    death: [/^(death|die|dying|dead)$/, /^(death|die|dying)_?(a|0?1)?/, /death|dying|die|dead/],
+    sit: [/^sit(ting)?(_?idle)?$/, /^sit(ting)?_?(chair|floor)_?idle$/, /sit(ting)?.*idle/, /^sit/],
+    sleep: [/^(sleep(ing)?|lie_?idle|lying(_?idle)?|laying)$/, /sleep|lie_?idle|lying|laying/],
+    work: [/^(work(ing)?|interact|use_?item|hammer(ing)?|chopping|crafting)$/, /^working_?(a|0?1)$/, /work|interact|hammer|chop|craft|use_?item/],
+    talk: [/^(talk(ing)?|wave|waving|gesture|yes)$/, /talk|wave|waving|gesture/],
+    cast: [/^(cast|spell_?cast(ing)?|spellcast_?shoot)$/, /spell/, /magic/, /cast/],
+    pickup: [/^(pick_?up|picking_?up|pickup|gather|loot)$/, /pick_?up|gather|loot/],
+  };
+  const NOT = { idle: /hit|sit|lie|sleep|crouch|fly|swim|combat|lying/, walk: /back|left|right|strafe|carry|crouch|injur|swim|turn/, run: /back|left|right|strafe|carry|crouch|swim|turn/, sit: /stand_?up|down$/, cast: /fish/ };
+  function guessClips(names) {
+    const norm = names.map(n => [n, String(n).toLowerCase().replace(/[\s.\-]+/g, '_')]);
+    const out = {};
+    for (const game of BODY_CLIPS) {
+      for (const re of GUESS[game]) {
+        const hits = norm.filter(([, k]) => re.test(k) && !(NOT[game] && NOT[game].test(k)));
+        if (!hits.length) continue;
+        hits.sort((a, b) => a[1].length - b[1].length);
+        // idle, walk and run each a clip of its own when the file has one
+        const free = hits.find(([n]) => !['idle', 'walk', 'run'].some(g => g !== game && out[g] === n));
+        if (free) { out[game] = free[0]; break; }
+      }
+    }
+    return out;
+  }
+  // what a GLB brings: its clips (by the names the game knows them), a skeleton, its size
+  function glbInfo(bytes) {
+    const { json } = parseGlb(bytes);
+    if (!json) throw new Error('no glTF JSON in it');
+    const raw = (json.animations || []).map((a, i) => clipKey(a.name || 'animation' + i));
+    const names = [...new Set(raw)], dup = raw.filter((n, i) => raw.indexOf(n) !== i);
+    const skins = (json.skins || []).length, meshes = (json.meshes || []).length;
+    const warnings = [];
+    if (!meshes) warnings.push('It has no mesh: nothing would show.');
+    if (!skins) warnings.push('It has no skeleton (no skin): it cannot be animated, it stands still and slides when it moves.');
+    if (!names.length) warnings.push('It has no animations: it will stand in its rest pose and slide when it moves.');
+    const clips = guessClips(names);
+    // one clip with a name that says nothing ("animation0", "mixamo.com"): most often a walk cycle
+    if (names.length === 1 && !Object.keys(clips).length) { clips.walk = names[0]; warnings.push(`It has one animation ("${names[0]}"): taken as its walk; it stands in its rest pose. Change it below if that is wrong.`); }
+    if (names.length && !clips.walk) warnings.push('No walk clip found: when it moves it will slide on its idle (pick one below if a clip is a walk under another name). The game cannot put its own walk on another skeleton.');
+    if (names.length && !clips.idle) warnings.push('No idle clip found: pick the clip it should stand in.');
+    if (dup.length) warnings.push(`Several clips share a name (${[...new Set(dup)].join(', ')}): only the first of each can be used; rename them in Blender.`);
+    const needs = (json.extensionsRequired || []).filter(e => !/^(KHR_|EXT_meshopt_compression|EXT_texture_webp|EXT_texture_avif|EXT_mesh_gpu_instancing)/.test(e));
+    if (needs.length) warnings.push('It needs extensions the game may not load: ' + needs.join(', ') + '.');
+    return { names, clips, skins, meshes, warnings };
+  }
+  async function importCharacterFile(file) {
+    if (!/\.glb$/i.test(file.name)) throw new Error('use a .glb file (a .gltf keeps its data in other files a world cannot carry)');
+    if (file.size > BODY_MAX) throw new Error(`${file.name} is ${(file.size / 1e6).toFixed(1)} MB: a world can carry a character of up to ${BODY_MAX / 1e6} MB (a world in a picture holds 8 MB, and a model as text is a third bigger). Make it smaller (gltf-transform, fewer polygons, smaller textures) or put it in the game's library on your own server.`);
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (new DataView(buf.buffer).getUint32(0, true) !== 0x46546C67) throw new Error(`${file.name} is not a GLB file`);
+    const info = glbInfo(buf);
+    let id = slugId(file.name.replace(/\.glb$/i, '')); if (!/^[a-z]/.test(id)) id = 'c_' + id;
+    return { id: id.slice(0, 32), glbDataUrl: bytesToDataUrl(buf, 'model/gltf-binary'), glbBytes: buf.length, name: file.name, ...info };
+  }
+  const isBodyPack = p => p?.id === BODY_PACK;
+  // the world's own characters: { id: def } (the inline pack's "bodies")
+  const worldBodies = scenario => Object.assign({}, ...(scenario?.customPacks || []).filter(p => p?.bodies && typeof p.bodies === 'object').map(p => p.bodies));
+  function addBodyToScenario(scenario, { id, glbDataUrl, h = 1.3, kind = 'person', gender = 'n', clips = {} }) {
+    if (!/^[a-z][a-z0-9_]{0,31}$/.test(id)) throw new Error('id: lowercase letters, digits and _ (up to 32), starting with a letter');
+    scenario.customPacks ||= [];
+    let p = scenario.customPacks.find(isBodyPack);
+    if (!p) { p = { id: BODY_PACK, name: "This world's characters", description: 'Characters imported from .glb files (bodies)', version: '1.0.0', items: {}, bodies: {} }; scenario.customPacks.push(p); }
+    p.items ||= {}; p.bodies ||= {};
+    const keep = Object.fromEntries(Object.entries(clips || {}).filter(([k, v]) => BODY_CLIPS.includes(k) && typeof v === 'string' && v));
+    p.bodies[id] = { model: glbDataUrl, h: Math.min(6, Math.max(0.2, +h || 1.3)), kind, gender, clips: keep };
+    scenario.bodies = [...new Set([...(Array.isArray(scenario.bodies) ? scenario.bodies : []), id])].slice(0, 32);
+    return id;
+  }
+  function removeBodyFromScenario(scenario, id) {
+    const p = (scenario.customPacks || []).find(isBodyPack); if (p?.bodies) delete p.bodies[id];
+    if (p && !Object.keys(p.bodies || {}).length && !Object.keys(p.items || {}).length) scenario.customPacks = scenario.customPacks.filter(x => x !== p);
+    if (scenario.customPacks && !scenario.customPacks.length) delete scenario.customPacks;
+    if (Array.isArray(scenario.bodies)) { scenario.bodies = scenario.bodies.filter(b => b !== id); if (!scenario.bodies.length) delete scenario.bodies; }
+  }
+  // the game's library (the core pack's "bodies", assets/pack.json): offered in every world
+  let libBodiesP = null;
+  function libraryBodies(fresh = false) {
+    if (fresh) libBodiesP = null;
+    return libBodiesP ||= fetch('/app/assets/pack.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => (j.bodies && typeof j.bodies === 'object' ? j.bodies : {})).catch(() => ({}));
+  }
+  async function saveBodyToLibrary({ id, glbDataUrl, h, kind, gender, clips, replace = false }) {
+    const r = await fetch('/api/library/body', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, glb: glbDataUrl, h, kind, gender, clips, replace }) });
+    const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
+    if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.exists = !!j.exists; throw e; }
+    libraryBodies(true);
+    return j;
+  }
+
   window.tfAssets = {
     evalSculta,
     generateWithSculta,
@@ -843,5 +951,6 @@ Start by clearing the default scene. Reply with ONLY a single Python code block.
     exportPack,
     importGlbFile,
     slugId,
+    BODY_PACK, BODY_CLIPS, BODY_MAX, isBodyPack, guessClips, glbInfo, importCharacterFile, worldBodies, addBodyToScenario, removeBodyFromScenario, libraryBodies, saveBodyToLibrary,
   };
 })();
