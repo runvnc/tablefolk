@@ -302,9 +302,12 @@
     const hw = window.tablefolkDevice?.hw || {}, card = String(hw.gpu || hw.renderer || hw.name || hw.vendor || '').replace(/\s+/g, ' ').slice(0, 60);
     return `tablefolkProbe:v${PROBE_V}:${brainKey()}:${card}`;
   }
+  const unanswered = r => !(r.tokS > 0) && Object.values(r.tasks || {}).every(t => !t.out || /^ERROR\b/.test(t.out));   // ("ERROR ..." passed the in-character item: the 1/10)
   const probe = {
     running: false,
-    result() { try { const r = JSON.parse(localStorage.getItem(probeKey()) || 'null'); return r && r.v === PROBE_V ? { ...r, ...fromCheck(r) } : null; } catch { return null; } },
+    // (a check whose every answer was an error measured nothing: one kept from before 2026-12-20, when an endpoint
+    // with no address scored 1/10 at 0 tokens/s and held the brain on rails for good, is not a result)
+    result() { try { const r = JSON.parse(localStorage.getItem(probeKey()) || 'null'); return r && r.v === PROBE_V && !unanswered(r) ? { ...r, ...fromCheck(r) } : null; } catch { return null; } },
     async run({ force = false } = {}) {
       if (!force) { const c = probe.result(); if (c) return c; }
       if (probe.running || !window.tablefolkLLM) return null;
@@ -323,6 +326,11 @@
         try { const r = await window.tablefolkLLM.chat.completions.create({ messages: SPEED.msgs, max_tokens: SPEED.max, temperature: 0, agentId: 'probe', priority: 2 }); so = clean(r?.choices?.[0]?.message?.content); } catch {}
         const sec = Math.max(.05, (performance.now() - s0) / 1000), tokS = +(so.length / 4.2 / sec).toFixed(1);
         const score = Object.values(tasks).filter(t => t.ok).length;
+        // the brain did not answer at all: not a measurement, nothing kept; its own notice says why (endpoint-check.js)
+        if (unanswered({ tasks, tokS })) {
+          window.tablefolkDiag?.note('brain', `capability check not counted: the brain did not answer (${clip(Object.values(tasks)[0]?.out || 'nothing', 120)})`);
+          return null;
+        }
         // can it act: say yes only with the steps that do it (acting-core.js). Beside the score, not in it: the score's
         // levels are calibrated on villages' days, and it cannot tell a brain that keeps a promise from one that says so
         const A = window.TablefolkActing, acting = { passed: 0, of: A?.ITEMS.length || 0, ms: 0, missed: [] }, took = [];

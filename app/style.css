@@ -695,6 +695,8 @@ body.user-mode #playerHp { font-size:11px; }
 .diag-row.ok { border-left-color:#5cc98a; } .diag-row.busy { border-left-color:#e2b65a; } .diag-row.bad { border-left-color:#e0705a; }
 .diag-offer, .diag-copy { margin-top:6px; width:100%; padding:7px 10px; border-radius:9px; border:1px solid rgba(159,232,200,.45); background:rgba(159,232,200,.12); color:inherit; cursor:pointer; font-size:.86em; text-align:left; }
 .diag-offer:hover, .diag-copy:hover { background:rgba(159,232,200,.24); }
+.diag-change { margin-left:6px; padding:0 7px; border-radius:6px; border:1px solid rgba(159,232,200,.45); background:none; color:inherit; cursor:pointer; font-size:.85em; }
+.llm-endpoint-go { margin:8px 0 4px; } .llm-endpoint-go button { padding:4px 12px; }
 .diag-vram { padding:2px 9px; border-radius:7px; border:1px solid rgba(159,232,200,.45); background:transparent; color:inherit; cursor:pointer; }
 .diag-vram.on { background:rgba(159,232,200,.3); }
 .diag-table { width:100%; border-collapse:collapse; font-size:.84em; margin-bottom:6px; }

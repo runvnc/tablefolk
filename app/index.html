@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tablefolk — Local Agent Toybox</title>
-  <link rel="stylesheet" href="style.css?v=20261220b" />
+  <link rel="stylesheet" href="style.css?v=20261220c" />
 </head>
 <body class="tablefolk-preflight-pending">
   <main id="compatibilityScreen" class="compatibility-screen" hidden role="alert" aria-live="assertive">
@@ -142,6 +142,29 @@
       <div id="autonomyPick" class="autonomy-pick"></div>
       <div class="section-subtitle">Characters' brain online</div>
       <div id="onlineBrain" class="online-brain"></div>
+      <details id="llmEndpointBox" class="llm-endpoint">
+        <summary>Your own AI server or OpenRouter key (the "endpoint" brain)</summary>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+          <button id="llmDetectBtn" type="button" title="Scan localhost ports for Strata, llama-server, Ollama, LM Studio, vLLM, or oMLX">Detect local server</button>
+          <button id="llmOpenRouterBtn" type="button" title="Sign in with OpenRouter OAuth2 PKCE (your own key/credits)">Sign in with OpenRouter</button>
+        </div>
+        <label>Preset <select id="llmPreset"><option value="">(choose one to fill the fields)</option>
+          <option value="/api/llm/v1|">This server's default</option>
+          <option value="https://openrouter.ai/api/v1|google/gemma-4-26b-a4b-it">Gemma 4 26B: OpenRouter with your own key</option>
+          <option value="https://openrouter.ai/api/v1|prism-ml/ternary-bonsai-2-27b">Bonsai 2 27B: OpenRouter with your own key</option>
+          <option value="https://openrouter.ai/api/v1|qwen/qwen4-35b-a3b">Qwen 4 35B A3B: OpenRouter with your own key</option>
+          <option value="/api/llm/v1|prism-ml/ternary-bonsai-2-27b">Bonsai 2 27B: OpenRouter through this server</option>
+        </select></label>
+        <label>Base URL <input id="llmBaseURL" type="text" placeholder="/api/llm/v1 (this server's default)" spellcheck="false" /></label>
+        <label>API key <input id="llmApiKey" type="password" placeholder="blank: the server's key / none" autocomplete="off" /></label>
+        <label>Model <input id="llmModel" type="text" list="llmModelList" placeholder="blank: the server's default" spellcheck="false" /></label>
+        <label>Server's models <select id="llmModelPick"><option value="">(not listed yet)</option></select> <button id="llmModelRefresh" type="button" title="ask the server which models it has (GET /models)">↻</button></label>
+        <datalist id="llmModelList"></datalist>
+        <div id="llmModelStatus" class="llm-endpoint-note"></div>
+        <div class="llm-endpoint-go"><button id="llmConnect" type="button" title="save these and ask the model once: the characters use it as soon as it answers">use these settings</button></div>
+        <label class="spawn-mode-toggle"><input id="agentVision" type="checkbox" /> vision: send each character a picture of what it sees (needs a model that takes images; slower)</label>
+        <div class="llm-endpoint-note">Have your own AI server or an OpenRouter key? Paste it here. Any OpenAI-compatible address works (it ends in <code>/v1</code>, e.g. <code>http://localhost:8080/v1</code>, and must allow this page's requests: CORS). The key stays in this browser; the OpenRouter presets use the key you signed in with on the world builder.</div>
+      </details>
       <div class="section-subtitle">Sound and bubbles</div>
       <div class="settings-quick">
         <label>Sound effects <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".8" title="doors, blows, coins and the like (voices have their own slider)" /></label>
@@ -428,27 +451,6 @@
         <span id="recordingStatus">ready</span>
       </div>
       <div class="section-subtitle">Brain options</div>
-      <details id="llmEndpointBox" class="llm-endpoint">
-        <summary>Your own AI server or OpenRouter key (the "endpoint" brain)</summary>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
-          <button id="llmDetectBtn" type="button" title="Scan localhost ports for Strata, llama-server, Ollama, LM Studio, vLLM, or oMLX">Detect local server</button>
-          <button id="llmOpenRouterBtn" type="button" title="Sign in with OpenRouter OAuth2 PKCE (your own key/credits)">Sign in with OpenRouter</button>
-        </div>
-        <label>Preset <select id="llmPreset"><option value="">(choose one to fill the fields)</option>
-          <option value="/api/llm/v1|">This server's default</option>
-          <option value="https://openrouter.ai/api/v1|google/gemma-4-26b-a4b-it">Gemma 4 26B: OpenRouter with your own key</option>
-          <option value="https://openrouter.ai/api/v1|prism-ml/ternary-bonsai-2-27b">Bonsai 2 27B: OpenRouter with your own key</option>
-          <option value="/api/llm/v1|prism-ml/ternary-bonsai-2-27b">Bonsai 2 27B: OpenRouter through this server</option>
-        </select></label>
-        <label>Base URL <input id="llmBaseURL" type="text" placeholder="/api/llm/v1 (this server's default)" spellcheck="false" /></label>
-        <label>API key <input id="llmApiKey" type="password" placeholder="blank: the server's key / none" autocomplete="off" /></label>
-        <label>Model <input id="llmModel" type="text" list="llmModelList" placeholder="blank: the server's default" spellcheck="false" /></label>
-        <label>Server's models <select id="llmModelPick"><option value="">(not listed yet)</option></select> <button id="llmModelRefresh" type="button" title="ask the server which models it has (GET /models)">↻</button></label>
-        <datalist id="llmModelList"></datalist>
-        <div id="llmModelStatus" class="llm-endpoint-note"></div>
-        <label class="spawn-mode-toggle"><input id="agentVision" type="checkbox" /> vision: send each character a picture of what it sees (needs a model that takes images; slower)</label>
-        <div class="llm-endpoint-note">Have your own AI server or an OpenRouter key? Paste it here. Any OpenAI-compatible address works (it ends in <code>/v1</code>, e.g. <code>http://localhost:8080/v1</code>, and must allow this page's requests: CORS). The key stays in this browser; the OpenRouter presets use the key you signed in with on the world builder.</div>
-      </details>
       <label class="spawn-mode-toggle" title="Loads Qwen's vision projector beside Bonsai 2 9B or Bonsai 2.5 27B: look() and map() show it the picture itself. About 0.9 GB more to download and on the graphics card; takes effect when Bonsai loads next."><input id="bonsaiSight" type="checkbox" /> Bonsai sees: load its vision part too (+0.9 GB)</label>
       <label class="spawn-mode-toggle"><input id="chatTestMode" type="checkbox" /> chat test mode (bare conversation, no perception)</label>
       <label class="spawn-mode-toggle"><input id="antiEcho" type="checkbox" /> anti-echo instructions (off by default - small models can confuse negative prompts)</label>
@@ -504,7 +506,7 @@
   </div>
   <div id="hint" class="dev-only">Pick a character (Character panel) to shape its mind, chat below, then start the local brain from the top bar.</div>
   <script src="browser-check.js?v=20261121a"></script>
-  <script src="diagnostics.js?v=20261211a"></script>
-  <script src="preflight.js?v=20261220v"></script>
+  <script src="diagnostics.js?v=20261220a"></script>
+  <script src="preflight.js?v=20261220w"></script>
 </body>
 </html>

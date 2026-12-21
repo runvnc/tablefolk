@@ -94,7 +94,7 @@
     ['autonomy-profile.js?v=20261127c'],
     ['acting-core.js?v=20261220b'],
     ['schemes-core.js?v=20261219g'],
-    ['agency.js?v=20261220c'],
+    ['agency.js?v=20261220d'],
     ['modes-core.js?v=20261219c'],
     ['modes.js?v=20261219a'],
     ['plan-core.js?v=20261127f'],
@@ -118,7 +118,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261220a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261219q', 'module'],
+    ['llm_js/world-integration.js?v=20261220b', 'module'],
   ];
 
   function browserSummary() {

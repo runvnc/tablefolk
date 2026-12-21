@@ -40,8 +40,9 @@
   function rows() {
     const out = [];
     // the characters' brain
-    const b = window.tablefolkBrainInfo?.(), st = brainStatus();
-    out.push(['Characters', b ? b.label : 'none yet', st || '', /fail|error/i.test(st) ? 'bad' : /ready/i.test(st) ? 'ok' : 'busy', window.tablefolkBrainWhy || '']);
+    // (an endpoint that did not answer: endpoint-check.js's words, the same as the top bar's and the notice's)
+    const b = window.tablefolkBrainInfo?.(), bp = window.tablefolkBrainProblem, st = bp?.active ? bp.text : brainStatus();
+    out.push(['Characters', b ? b.label : 'none yet', st || '', bp?.active || /fail|error/i.test(st) ? 'bad' : /ready/i.test(st) ? 'ok' : 'busy', window.tablefolkBrainWhy || '', 'endpoint']);
     // how much the game helps the characters (mind.js tiers)
     const tier = window.tablefolkMind?.tier?.(null);
     if (tier && b) out.push(['Character help', tier, { basic: 'the game fights back, drinks potions and eats for them in a pinch; short memory', capable: 'they choose from concrete options in danger; the game steps in at the brink; they plan, reflect and glance', ambitious: 'no reflexes; longer memory and conversation' }[tier], 'ok', 'by the brain\'s size; a world can set "expect"']);
@@ -71,7 +72,8 @@
     const box = document.getElementById('runningNow'); if (!box) return;
     const tts = window.tablefolkTTS;
     const offer = tts?.canOfferBreeze?.() ? `<button type="button" class="diag-offer" data-diag="breeze">Get the better voice: ${esc(tts.offerLabel?.() || 'Breeze TTS 2 (2.5 GB, runs on this graphics card)')}</button>` : '';
-    box.innerHTML = rows().map(([what, val, st, cls, why]) => `<div class="diag-row ${cls}"><b>${esc(what)}</b><span>${esc(val)}</span><small>${esc(st)}${why ? ` · <i>${esc(why)}</i>` : ''}</small></div>`).join('') + offer;
+    // the characters' row: "change" opens Settings > "Your own AI server or OpenRouter key" (world-integration.js)
+    box.innerHTML = rows().map(([what, val, st, cls, why, change]) => `<div class="diag-row ${cls}"><b>${esc(what)}</b><span>${esc(val)}${change && window.tablefolkOpenEndpoint ? ` <button type="button" class="diag-change" data-diag="${change}" title="your own AI server or OpenRouter key">change</button>` : ''}</span><small>${esc(st)}${why ? ` · <i>${esc(why)}</i>` : ''}</small></div>`).join('') + offer;
   }
   const gb = n => n == null ? '?' : (Math.round(n * 10) / 10) + ' GB';
   let storage = null;
@@ -166,6 +168,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-diag]'); if (!b) return;
     if (b.dataset.diag === 'breeze') window.tablefolkTTS?.upgradeToBreezeWeb?.();
+    if (b.dataset.diag === 'endpoint') window.tablefolkOpenEndpoint?.();
     if (b.dataset.diag === 'vram') window.tablefolkSetCardMemory?.(+b.dataset.gb);
     if (b.dataset.diag === 'decider') { window.tablefolkDecision?.set?.(b.dataset.v); render(); }
     if (b.dataset.diag === 'copy') navigator.clipboard?.writeText(text()).then(() => window.tablefolkToast?.('report copied'), () => {});

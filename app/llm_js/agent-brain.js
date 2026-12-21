@@ -1,4 +1,5 @@
 import { askWithRoom } from './thinks-anyway.js?v=20261219a';
+import { resolveBaseURL, learnServerAI, checkEndpoint, failureText, thinkingOff, placeOf, problem as endpointProblem, reasonOf, CHECK_MESSAGES } from './endpoint-check.js?v=20261220b';
 import { loadModel as loadModelWebLLM, getCapabilityInfo as getCapWebLLM } from './model-loader.js?v=20261219a';
 import { generate as generateWebLLM } from './gpt-runner.js?v=20261018a';
 import { loadModel as loadModelTJS, getCapabilityInfo as getCapTJS } from './model-loader-tjs-v2.js?v=20261219a';
@@ -103,14 +104,18 @@ const SUPPORTED_MODELS = {
 };
 
 // The endpoint brain's settings: ?llm=<baseURL>&llmModel=<model> override,
-// else what was saved in this browser, else this server's proxy.
+// else what was saved in this browser, else this server's proxy where the server
+// runs the characters' AI (endpoint-check.js; never on tablefolk.world, whose Worker
+// has none): otherwise baseURL is '' (not set) and the brain asks for one.
 export function getEndpointConfig() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}') || {}; } catch {}
   const qs = new URLSearchParams(location.search);
-  const baseURL = qs.get('llm') || saved.baseURL || '/api/llm/v1';
-  return { baseURL: new URL(baseURL, location.href).href.replace(/\/+$/, ''), apiKey: saved.apiKey || '', model: qs.get('llmModel') || saved.model || '' };
+  const baseURL = resolveBaseURL({ fromLink: qs.get('llm'), saved: saved.baseURL });
+  return { baseURL: baseURL ? new URL(baseURL, location.href).href.replace(/\/+$/, '') : '', apiKey: saved.apiKey || '', model: qs.get('llmModel') || saved.model || '' };
 }
+// the top bar's words for a working endpoint: where it is and which model, not only "endpoint ready"
+export function endpointReadyText() { const c = getEndpointConfig(); return `endpoint ready: ${placeOf(c.baseURL)}${c.model ? ' (' + c.model + ')' : ''}`; }
 export function setEndpointConfig(cfg) {
   try { localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify({ baseURL: cfg.baseURL || '', apiKey: cfg.apiKey || '', model: cfg.model || '' })); } catch {}
 }
@@ -137,18 +142,20 @@ async function generateEndpoint(engine, _prompt, opts = {}) {
   // take chat_template_kwargs.enable_thinking; OpenRouter takes reasoning.enabled; strict api.openai.com rejects unknown fields.
   const isStrictOpenAI = /api\.openai\.com/i.test(fresh.baseURL || '');
   const isOpenRouter = /openrouter\.ai/i.test(fresh.baseURL || '') || /\//.test(fresh.model || '');
-  if (!opts.enableThinking) {
-    if (isOpenRouter) body.reasoning = { enabled: false };
-    else if (!isStrictOpenAI) body.chat_template_kwargs = { enable_thinking: false };
-  }
+  if (!opts.enableThinking) thinkingOff(body, fresh);
   if (opts.dryRun) return '';
+  if (!fresh.baseURL) { const e = Object.assign(new Error(failureText(fresh, { code: 'unset' })), { endpoint: true }); endpointProblem.report(e.message); throw e; }
   // token counts in the last chunk (llama.cpp, vLLM, OpenRouter)
   if (samplingFor(fresh.model)) body.stream_options = { include_usage: true };
   const started = performance.now();
   let thought = 0, thoughtTail = '';
   const send = async b => { thought = 0; thoughtTail = ''; const r = await collect(await engine.client.chat.completions.create(b), opts.onToken ? text => opts.onToken(text, true) : null, (n, tail) => { thought = n; thoughtTail = tail; }); return { ...r, thought }; };
   // (a model that reasons whatever it is told gets room for it: short answers came back empty)
-  const out = await askWithRoom(send, body, { key: `${fresh.baseURL}|${fresh.model}`, wantsThinking: !!opts.enableThinking, openRouter: isOpenRouter, strict: isStrictOpenAI });
+  // (a turn that fails says so on screen, in words, with the way to the setting: endpoint-check.js; the check at load passes report: false)
+  let out;
+  try { out = await askWithRoom(send, body, { key: `${fresh.baseURL}|${fresh.model}`, wantsThinking: !!opts.enableThinking, openRouter: isOpenRouter, strict: isStrictOpenAI }); }
+  catch (e) { if (opts.report !== false && !opts.signal?.aborted) endpointProblem.report(failureText(fresh, reasonOf(e, fresh.apiKey))); throw e; }
+  if (opts.report !== false) endpointProblem.clear(`endpoint ready: ${placeOf(fresh.baseURL)}${fresh.model ? ' (' + fresh.model + ')' : ''}`);
   const ms = Math.round(performance.now() - started);
   opts.debugLog?.('endpoint finished', { ms, finish: out.finish_reason, usage: out.usage });
   // Per-turn numbers for sizing the thinking budget (evals read these): a turn
@@ -290,9 +297,19 @@ export function createAgentBrainManager(config = {}) {
       return engine;
     }
     if (getEngineType() === 'openai') {
-      engine = createEndpointEngine();
-      loaded = true;
-      onStatus(`endpoint ready: ${engine.client.baseURL}${engine.model ? ' (' + engine.model + ')' : ''}`);
+      // ready only once it has answered (endpoint-check.js): a short real request through the same path as a turn
+      await learnServerAI();
+      const cfg = getEndpointConfig(), place = placeOf(cfg.baseURL), named = place + (cfg.model ? ' (' + cfg.model + ')' : '');
+      const fail = r => { const e = Object.assign(new Error(failureText(cfg, r)), { endpoint: true, reason: r }); endpointProblem.report(e.message, { status: false }); return e; };
+      if (!cfg.baseURL) throw fail({ code: 'unset' });
+      const eng = createEndpointEngine();
+      onStatus('checking ' + named + '…');
+      const r = await checkEndpoint(() => generateEndpoint(eng, '', { messages: CHECK_MESSAGES, maxTokens: 16, temperature: 0, report: false }), { key: cfg.apiKey });
+      if (!r.ok) throw fail(r);
+      engine = eng; loaded = true;
+      endpointProblem.clear();
+      window.tablefolkDiag?.note('brain', `endpoint answered in ${(r.ms / 1000).toFixed(1)} s: ${named}`);
+      onStatus(`endpoint ready: ${named}`);
       return engine;
     }
     onStatus('checking WebGPU...');
