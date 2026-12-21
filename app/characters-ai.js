@@ -205,7 +205,7 @@
   function goButton() {
     const b = $('charAIUse'); if (!b) return;
     const w = want(), n = now();
-    b.textContent = same(w, n) ? (window.tablefolkBrainProblem?.active ? 'Ask it again' : 'In use ✓ (ask it again)') : `Use ${PNAME[w.provider]}${w.provider === 'browser' ? ' · ' + w.label : w.model ? ' · ' + w.model : ''} for the characters`;
+    b.textContent = same(w, n) ? (w.provider === 'browser' ? 'In use ✓' : window.tablefolkBrainProblem?.active ? 'Ask it again' : 'In use ✓ (ask it again)') : `Use ${PNAME[w.provider]}${w.provider === 'browser' ? ' · ' + w.label : w.model ? ' · ' + w.model : ''} for the characters`;
   }
 
   // ---- applying it
@@ -311,10 +311,10 @@
 
   // ---- open the panel (the notice when the endpoint fails, Running now's "change", the ⚙ endpoint button)
   function open(provider) {
-    window.tablefolkTabs?.show?.('settings');
+    window.tablefolkTabs?.show?.('settings', { force: true });   // (without force, an open Settings would close)
     const n = now(); draft = provider || (n.provider === 'server' && !serverAI ? 'custom' : n.provider); render();
     setTimeout(() => {
-      $('charAI')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      ($('charAI')?.previousElementSibling || $('charAI'))?.scrollIntoView({ block: 'start', behavior: 'smooth' });   // (its heading too)
       const first = draft === 'custom' && !M()?.get('custom').baseURL ? $('charAIURL') : draft === 'openrouter' && !M()?.get('openrouter').apiKey ? $('charAIKeyOR') : null;
       first?.focus({ preventScroll: true });
     }, 120);
@@ -355,7 +355,7 @@
   const init = () => {
     render(); finish(); watchFailure();
     // again when Settings opens (the key or address may have changed in the world builder) and when the top bar's list fills
-    document.addEventListener('click', e => { if (e.target.closest?.('[data-pane="settings"], [data-open="settings"]')) setTimeout(() => { draft = null; render(); }, 0); });
+    document.addEventListener('click', e => { if (e.target.closest?.('[data-tab="settings"], [data-open="settings"]')) setTimeout(() => { draft = null; render(); }, 0); });
     const sel = $('modelSelect'); if (sel) { new MutationObserver(() => { if (draft === 'browser') fillBrowser(); renderNow(); }).observe(sel, { childList: true }); sel.addEventListener('change', () => setTimeout(() => { draft = null; render(); }, 0)); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

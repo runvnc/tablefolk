@@ -6,13 +6,14 @@
 //          Qwen 4 chosen from the list, used live (no reload), a character answering from it
 // local:   the fake server (tools/qa/fake-openai.mjs, started on the box at :8080 beforehand) found by Detect, its second
 //          model chosen, used live, a character answering; then the other model, live again; then back to the browser
+// links:   Settings' links (Voice and speech, Graphics, This device, Messages) open their panes, and a setting in each changes
 // builder: the world builder sees the shared key and server address, with its own model; one small world built on OpenRouter
 // Every page load after the world opened counts as a reload, and is reported.
 import fs from 'node:fs';
 import path from 'node:path';
 import { HERE, ROOT, BASE, arg, connect, openWorld, sleep } from './lib.mjs';
 const DIR = path.join(HERE, 'work', String(arg('run', 'characters-ai'))); fs.mkdirSync(DIR, { recursive: true });
-const only = arg('only') ? String(arg('only')).split(',') : ['panel', 'gemma', 'or', 'local', 'builder'];
+const only = arg('only') ? String(arg('only')).split(',') : ['panel', 'links', 'gemma', 'or', 'local', 'builder'];
 const OTHER = String(arg('other', 'free-two-by-the-hearth'));
 let KEY = '';
 const scrub = s => KEY ? String(s).split(KEY).join('[key]') : String(s);
@@ -31,7 +32,7 @@ async function open(world, seed = null, model = 'none') {
 // the panel in view: Settings open, scrolled to it
 async function panel(provider) {
   await ev(p => window.tablefolkCharAI.open(p), provider); await sleep(900);
-  await ev(() => document.getElementById('charAI').scrollIntoView({ block: 'start' })); await sleep(300);
+  await ev(() => document.getElementById('charAI').previousElementSibling.scrollIntoView({ block: 'start' })); await sleep(300);
 }
 const tab = p => page.locator(`#charAIProv button[data-p=${p}]`).click().then(() => sleep(700));
 const now = () => ev(() => ({ line: document.getElementById('charAINow')?.innerText.replace(/\s+/g, ' '), button: document.getElementById('charAIUse')?.textContent, note: document.getElementById('charAIGoNote')?.textContent, status: document.getElementById('brainStatus')?.textContent.trim(), ep: JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}'), model: localStorage.getItem('tablefolk_model') }))
@@ -64,6 +65,27 @@ try {
     say(`  OpenRouter's list: ${opts.join(' | ')}; chosen ${await ev(() => document.getElementById('charAIPick').value)}`);
     await tab('custom'); await sleep(1500); await shot(tag + '-3-local');
     await tab('browser'); await shot(tag + '-4-browser');
+  }
+
+  if (only.includes('links')) for (const world of ['dragon-midnight', OTHER]) {
+    const tag = 'f-links-' + (world === 'dragon-midnight' ? 'dragon' : 'other');
+    await open(world);
+    await ev(() => window.tablefolkTabs.show('settings')); await sleep(600);
+    await ev(() => document.querySelector('#rail .rail-btn[data-tab=settings]')?.scrollIntoView()); await shot(tag + '-0-settings-cog');
+    for (const [open, change] of [['voice', '#ttsVolume'], ['graphics', '#gfxThinkFps'], ['device', '#modelSource'], ['messages', '']]) {
+      await ev(() => { window.tablefolkTabs.show('settings'); document.querySelector('.settings-links')?.scrollIntoView({ block: 'center' }); }); await sleep(500);
+      await page.locator(`.settings-links button[data-open=${open}]`).click(); await sleep(800);
+      const active = await ev(() => document.querySelector('#sidePanel .pane.active')?.id);
+      let changed = '';
+      if (change) changed = await ev(sel => { const e = document.querySelector(sel); if (!e) return 'no ' + sel; const was = e.value;
+        if (e.tagName === 'SELECT') { const o = [...e.options].find(o => o.value !== was && !o.disabled); e.value = o.value; } else e.value = String(Math.max(0, +was - .3).toFixed(2));
+        e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
+        e.scrollIntoView({ block: 'center' }); return `${sel}: ${was} -> ${e.value}`; }, change);
+      await sleep(600);
+      say(`${tag}: ${open} -> active pane ${active}${changed ? '; ' + changed : ''}`); await shot(`${tag}-${open}`);
+      if (change) await ev(([sel]) => { const e = document.querySelector(sel); return e?.value; }, [change]).then(v => say('  kept: ' + v));
+    }
+    await ev(() => localStorage.removeItem('tablefolkTtsVolume'));
   }
 
   if (only.includes('gemma')) {
@@ -123,7 +145,11 @@ try {
   }
 
   if (only.includes('builder')) {
-    // the key and the server address from the game's panel, seen in the builder; its own model
+    // the key and the server address set in the game's panel, then seen in the builder; its own model
+    await open(OTHER); await panel(); await tab('custom');
+    await page.locator('#charAIURL').fill('http://localhost:8080/v1'); await page.locator('#charAIURL').dispatchEvent('change'); await sleep(1500);
+    if (KEY) { await tab('openrouter'); await page.locator('#charAIKeyOR').fill(KEY); await page.locator('#charAIKeyOR').dispatchEvent('change'); await sleep(500); }
+    await shot('e-builder-0-set-in-game');
     await page.goto(BASE + '/builder'); await sleep(4000);
     await ev(() => { document.getElementById('ownBox').hidden = false; document.getElementById('ownBox').open = true; });
     await page.locator('#where button[data-w=own]').click().catch(e => say('  (no "own" choice: ' + e.message.slice(0, 80) + ')')); await sleep(800);

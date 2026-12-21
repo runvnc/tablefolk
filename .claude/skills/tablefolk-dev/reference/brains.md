@@ -169,18 +169,14 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
   and the notice show the same words; `scrub()` keeps the key out of all of them. The
   capability check (agency.js) keeps no result whose every answer was an error ("ERROR
   ..." passed the in-character item: the 1/10, 0 tokens/s that held a brain on rails),
-  and ignores one kept from before. The fields (`#llmEndpointBox`) live in Settings under
-  "Characters' brain online" (they were in the Debug pane, out of players' reach).
-  Test: `tools/endpoint-check-test.mjs`; on the box: `tools/qa/endpoint-notice.mjs`.
-  Picking it in the top bar opens `#endpointPop` with the Brain options'
-  endpoint fields moved into it (`⚙ endpoint` reopens it); it loads on
-  "done", not on the pick (a pick used to start turns through the proxy at
-  once). `listModels()` asks `<baseURL>/models` (with the key) when the
-  panel opens and when the address or key changes, and fills
-  `#llmModelPick` and the model field's datalist; this server's proxy passes
-  `/models` through (OpenRouter: about 400). With
-  Brain options > vision, each turn's newest message carries the character's
-  view as an `image_url`. `window.tablefolkLLM` exposes the active brain as
+  and ignores one kept from before. The setting is Settings > **The characters' AI**
+  (`#charAI`, `app/characters-ai.js`, 2026-12-20; it replaced "Characters' brain online"
+  and the `#llmEndpointBox` fields, and the top bar's `#endpointPop`): see "For players"
+  below. `⚙ endpoint` in the top bar and picking "OpenAI-compatible endpoint" there with
+  no address saved open that panel. With
+  vision (the panel's `#agentVision`), each turn's newest message carries the character's
+  view as an `image_url`. Test: `tools/endpoint-check-test.mjs`; on the box:
+  `tools/qa/endpoint-notice.mjs` and `tools/qa/characters-ai.mjs`. `window.tablefolkLLM` exposes the active brain as
   an OpenAI-style client.
   - **Sight without the checkbox (2026-12-12)**: `app/model-sight.js`
     (`modelSees({baseURL, apiKey, model})`, ES module, no game globals)
@@ -244,17 +240,47 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
   - **Next for sight in the browser**: run Bonsai 2.5 27B with its projector
     on a 16 GB card (rented) through `bonsai-sight-test.mjs 27B` and the map
     questions.
-  - **For players: Settings > "Characters' brain online"** (`online-brain.js`,
-    2026-11-12): "sign in with OpenRouter" (OAuth PKCE through
-    `worldgen-own.js`, the world builder's own sign-in: OpenRouter returns
-    to the page with `?code=`, traded for a key of the player's) or a pasted
-    key; then `tablefolk_model` = `endpoint` and `tablefolk_llm_endpoint` =
-    OpenRouter, the key and `PLAY_MODEL` (Gemma 4 26B A4B, editable there),
-    and the page reloads. "back to the in-browser model" clears both (the
-    device's pick again); "forget the key" also drops the key. When
-    `#brainStatus` shows a failure (no WebGPU, a load error), a toast offers
-    it once a session. The key is in localStorage and goes only to
-    OpenRouter.
+  - **For players: Settings > "The characters' AI"** (`#charAI`,
+    `app/characters-ai.js`, 2026-12-20), laid out like the world builder's
+    picker (`server/worldgen-core.js` `#ownBox`): a segmented choice **In this
+    browser** (the top bar's in-browser models, through `#modelSelect` and its
+    load flow) | **Local server** (address, default `http://localhost:8080/v1`,
+    optional key, **Detect** = `tfOwnModel.detect` with the browser's
+    local-network permission notes, the server's models in a select) |
+    **OpenRouter** (sign in, OAuth PKCE, or paste a key; the model from a
+    select: "Recommended" = `tfOwnModel.PLAY_MODELS`, Qwen 4 35B A3B first and
+    the default, then OpenRouter's public list newest first, then "another
+    model…" for any id) | **This Tablefolk server** (only where `/api/status`
+    says the server runs the characters' AI). The top line says what is in
+    use now and the top bar's status; the tabs only prepare; **Use this for
+    the characters** applies it **live**: an endpoint through
+    `tfOwnModel.usePlay` (writes `tablefolk_llm_endpoint`, `tablefolk_model` =
+    `endpoint`) and `tablefolkRetryEndpoint` (the old client dropped, the
+    check of `endpoint-check.js` again: ready only once it answers; the
+    capability check runs again because its key holds the endpoint's model),
+    an in-browser model through `#modelSelect`'s change (`setModel` unloads
+    the endpoint). A reload happens only when the game's brain script is not
+    running on the page (it failed or is still starting), and only after a
+    confirm dialog. "Sign in with OpenRouter" leaves for OpenRouter's page
+    (it says so); back with `?code=`, `finishSignIn({share: true})` keeps the
+    builder's provider, and the characters switch to OpenRouter with the
+    model chosen before signing in (a toast says so).
+    **Shared with the builder, apart where it matters** (`worldgen-own.js`):
+    the keys per provider and the local server's address are one setting
+    (`share()`), the characters' model is its own (`play[provider]`,
+    `playModel` / `setPlayModel`), never the builder's world-writing model,
+    and a model the player picked is never replaced. The builder's "also for
+    the characters when I play" uses the characters' model too (before, it
+    and the old "use OpenRouter (signed in)" wrote `PLAY_MODEL`, Gemma 4 26B
+    A4B, over any choice). Once per browser (`playMigrated`): a saved
+    characters' model that is exactly that old automatic default, with
+    `useForPlay` on and no characters' model saved (only the old code wrote
+    that combination; a Gemma picked in the old endpoint box never set
+    `useForPlay`), moves to Qwen 4 and the panel says so (`playMoved`).
+    When `#brainStatus` shows that the in-browser model failed, a toast
+    offers the panel once a session. Keys stay in localStorage and go only to
+    the provider. Test on the box: `tools/qa/characters-ai.mjs` (with
+    `tools/qa/fake-openai.mjs`, a stand-in local server).
 - **Strands Decider in the game** (2026-11-27, `app/decider.js`): loaded
   beside a brain that runs in this browser, after the brain is ready, never
   under `?art=1`, the tabletop, `"brain": "none"` or an endpoint. The

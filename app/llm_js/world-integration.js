@@ -935,6 +935,7 @@ async function main() {
       if (!isEndpoint()) { manager.setModel('endpoint', true); if (modelSelect) modelSelect.value = 'endpoint'; }
       else if (manager.isLoaded()) manager.setModel('none', false), manager.setModel('endpoint', false);   // drop the old client: asked afresh
       syncEndpointUi();
+      const lb = el('loadBrains'); if (lb) lb.textContent = 'load ' + (manager.getSupportedModels().find(m => m.key === 'endpoint')?.label || 'endpoint');
       el('loadBrains').disabled = false; el('loadBrains')?.click();
     };
     el('modelSelect')?.addEventListener('change', syncEndpointUi);

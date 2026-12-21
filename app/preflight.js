@@ -35,7 +35,7 @@
     ['toast.js?v=20261018a'],
     ['sfx.js?v=20261122b'],
     ['ui-polish.js?v=20261220a'],
-    ['tabs.js?v=20261219a'],
+    ['tabs.js?v=20261220a'],
     ['library.js?v=20261018a'],
     ['packs.js?v=20261220a'],
     ['https://cdn.babylonjs.com/babylon.js'],
@@ -106,7 +106,7 @@
     ['decider.js?v=20261210d'],
     ['speech-input.js?v=20261204b'],
     ['worldgen-own.js?v=20261220a'],
-    ['characters-ai.js?v=20261220b'],
+    ['characters-ai.js?v=20261220e'],
     ['menus.js?v=20261220d', 'module'],
     ['story.js?v=20261127a', 'module'],
     ['skills.js?v=20261212a'],
@@ -118,7 +118,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261220a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261220f', 'module'],
+    ['llm_js/world-integration.js?v=20261220g', 'module'],
   ];
 
   function browserSummary() {

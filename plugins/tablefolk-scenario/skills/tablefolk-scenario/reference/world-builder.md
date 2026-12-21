@@ -117,8 +117,10 @@ double-height.
   `?hosted=1`, `?lna=prompt|granted|denied`, `?safari=1`. Type any model the provider has (presets for OpenRouter); a
   reasoning model like DeepSeek V4.1 Flash writes the best worlds. Tick
   "also for the characters when I play" to have the game's characters use
-  the same key (with Gemma 4 26B, quick and cheap). The game's Brain options
-  have OpenRouter presets that use this key too.
+  the same key, with the characters' own model (Qwen 4 35B A3B unless one
+  was chosen in the game). The game's Settings, **The characters' AI**,
+  shares the key and the local server's address with the builder; the
+  builder's model and the characters' model stay separate.
 - *on this server*: a local model the server's operator runs beside it
   (`litert-lm serve`, Gemma 4 E4B; ~22 s on an RTX 2060), when there is one.
 - *cloud*: the generator endpoint (OpenRouter by default, model
