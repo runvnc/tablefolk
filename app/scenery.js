@@ -197,7 +197,9 @@
       const cap = BABYLON.MeshBuilder.CreateCylinder('lantern_cage', { height: .09, diameterTop: 0, diameterBottom: .22, tessellation: 6 }, sc); cap.position.set(x, y + .18, z); cap.material = iron; cap.parent = r; parts.push(cap);
       const bulb = BABYLON.MeshBuilder.CreateSphere('lantern_bulb', { diameter: .13, segments: 7 }, sc); bulb.position.set(x, y, z); bulb.material = glow; bulb.parent = r; bulbs.push(bulb); L.position.set(x, y, z); };
     if (!indoor) {
-      const wood = window.tablefolkWalls?.timber?.() || mat('darkwood', C3(.115, .072, .042), { rough: .92 });
+      // its own wood, not the walls' timber: cutaway.js cuts that material to a stub wherever walls stand between the camera and the
+      // player, and a post cut so left its lantern hanging in the air (the dragon game, 2026-12-20)
+      const wood = mat('lantern_wood', C3(.115, .072, .042), { rough: .92 });
       box('lantern_post', .14, 2.2, .14, 0, 1.1, 0, wood); box('lantern_post', .24, .12, .24, 0, .06, 0, wood);
       box('lantern_arm', .5, .045, .045, .25, 2.0, 0, iron); box('lantern_arm', .32, .035, .035, .14, 1.88, 0, iron, .65);
       cage(.45, 1.76, 0);

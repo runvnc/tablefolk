@@ -58,7 +58,7 @@
     ['sentence-keys.js?v=20261220f', 'module'],   // before every other listener for keys
     ['app.js?v=20261220i'],
     ['bodies.js?v=20261220a'],
-    ['scenery.js?v=20261121a'],
+    ['scenery.js?v=20261220a'],
     ['combat.js?v=20261213a'],
     ['spells.js?v=20261127a'],
     ['reactions.js?v=20261115b'],
