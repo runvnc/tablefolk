@@ -52,7 +52,8 @@
  * beside it (living, the default, leaves it out).
  *
  * The map editor and the forms change the same scenario: an edit in one
- * redraws the other. A layout written as "map" lines is placed by the app,
+ * redraws the other. The editor gives every character with no square one
+ * (placeEveryone: true; map-editor.js), so nobody is left to the game's start. A layout written as "map" lines is placed by the app,
  * so the editor has it laid out once by the tabletop page in a hidden frame
  * (?tabletop=1&freeze=1) before it can be edited.
  */
@@ -1457,6 +1458,8 @@
   function mapEditor() {
     if (ed || !window.tfMapEditor || !$('mapEditor')) return ed;
     ed = window.tfMapEditor.mount($('mapEditor'), {
+      // every character gets a square while building (map-editor.js placeEveryone), not at the game's start
+      placeEveryone: true,
       onChange(s) { putSection(secPath, s); formsSoon(); },
       // a book, character, or the player clicked on the map: jump to that tab and card
       onSelect(info) {
