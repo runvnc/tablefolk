@@ -16,7 +16,7 @@ fill(-20, 20, -15, 15, ',')
 fill(-2, 2, 6, 15, ':')                       # the south road, five squares wide
 fill(-1, 1, -9, 5, ':'); fill(2, 8, 3, 4, ':'); fill(-2, -9, 4, 5, ':')
 # the Patient Goose: the taproom, and the back room behind it
-room(9, 18, -7, 7, '='); fill(10, 17, -3, -3, '#'); put(15, -3, '+'); put(9, 4, '+'); put(9, 5, '=')   # (the door, and a square more beside it: players hung on the post for an hour)
+room(9, 18, -7, 7, '='); fill(10, 17, -3, -3, '#'); put(15, -3, '+'); put(9, 4, '+'); put(9, 5, '+')   # (a double door: players hung on the post of a single one for an hour; an open square beside it looked like a hole in the wall, 2026-12-20)
 fill(9, 9, -1, 1, '=')                       # the Goose's big front window: three squares open over a low sill (he looks in here)
 # Hodge's smithy (open to the green: he looks in there)
 room(-17, -10, 0, 8, '^'); fill(-10, -10, 3, 5, '^')

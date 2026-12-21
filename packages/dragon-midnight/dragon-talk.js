@@ -22,9 +22,10 @@ export function opening(id, G) {
   if (id === 'midge') return awake ? pick(["You're late. You're not late, you're exactly the same. That's what I mean.", "I've been keeping a list. Nobody else has a yesterday. I checked."], n) : pick(["I'm not here.", "When grown-ups say 'in a minute', which minute?", 'I counted his teeth. The dog\'s. I stopped because I was busy.'], n);
   if (id === 'farthing') {
     if (L.crate === 'open') return K.facts.farthing ? 'You have it out of the box. Good. I never dared to look at it for long.' : 'You\'ve *opened* it. (He sits down, although there is no chair.) Is it... does it seem cold to you?';
-    if (n <= 2) return L.crate === 'player' ? 'Ah! My... (He stops. He looks at you for too long.) My cheese. Yes. Capital. Three gold, wasn\'t it. Wasn\'t it?' : 'My dear friend. Have we met? ...No. No, of course we haven\'t.';
+    if (n <= 2) return L.crate === 'player' ? 'Ah! My... (He stops. He looks at the crate on your back for too long.) My cheese. Yes. Capital. Set it down here and it\'s three gold, wasn\'t it. Wasn\'t it?' : 'My dear friend. Have we met? ...No. No, of course we haven\'t.';
+    if (L.crate === 'player' && n >= 4 && !K.facts.farthing) return 'You again. The crate, if you please. Hand it over and we need never speak of it.';
     if (K.facts.farthing && n >= 4) return 'You as well, then. Sit down. I\'ve had the goose every night for a week and I\'ll tell you something terrible. It\'s still good.';
-    return n === 3 ? (L.crate === 'player' ? 'My cheese. Quickly, please. I shan\'t be staying.' : 'My cheese. Thank you. I shan\'t be staying. Do enjoy the goose.') : 'You again. I mean: good evening. I mean: what a charming stranger.';
+    return n === 3 ? (L.crate === 'player' ? 'My cheese. The crate, porter: hand it over, quickly, please. I shan\'t be staying.' : 'My cheese. Thank you. I shan\'t be staying. Do enjoy the goose.') : 'You again. I mean: good evening. I mean: what a charming stranger.';
   }
   return '...';
 }

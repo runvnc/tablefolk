@@ -56,6 +56,12 @@ skill (internals); `git log` has every commit.
   is not knowledge and nobody is named before you have heard of them; opening the crate is a moment; everything said stays readable above the chat box.
 - **A menu waits while somebody is writing** (`app/menus.js`), and a sentence begun before it opened is sent as a sentence, never taken as its answer.
 - **Speech bubbles step aside from a game's own panels** (`window.tablefolkBubbleAvoid`, a list of rectangles).
+- **The dragon game after the owner's evening on Qwen 4** (2026-12-20). Mr. Farthing says, now and then, that the crate on your back
+  is his and to hand it over, and his greeting says so too. With a brain that can carry its own answers, words the reader cannot place
+  go to the model in character, never to a prepared "I followed every word... and arrived nowhere" or "Afraid? I?". Lantern posts have
+  their own wood: the walls' timber was cut away in front of the player and took the posts with it, leaving lanterns in the air. Bare
+  hands strike with a shove where a body's only attack clip is a sword's swing. The bell tower is 1.7 times bigger, the Goose has a
+  double door where there was a door and a hole, and a key held as the chat box takes the cursor no longer repeats into it.
 - **The dragon game after its fifth player** (E2B, hatched on evening four in 51 minutes). What the line under the clock asks for comes before
   whoever stands beside you, and the second thing you could do is on the screen too (Q); Mr. Farthing strolls after the crate at a distance.
   A name at the start of a line decides who hears it, and the cow is not given speeches meant for people. The dragon answers ideas of your own

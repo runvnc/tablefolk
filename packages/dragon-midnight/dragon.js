@@ -294,6 +294,8 @@ export default function (api) {
   }
   function crateWork(dt) {
     const f = byId('farthing');
+    // he walks after his crate: he says so, now and then, and what he wants done with it (players followed by him never learned it)
+    if (L.phase === 'evening' && L.crate === 'player' && !L.crateKept && f && !f._gone && !ui.talkingTo && !W.tablefolkMenu?.active && !writing() && dist(posOf(f), playerPos()) < 5 && performance.now() > (L.nagAt ||= performance.now() + 9000)) { L.nagAt = performance.now() + 40000; const k = (L.nags = (L.nags || 0) + 1); say(f, L.n <= 2 ? ['(He looks at the crate on your back.) My cheese, I think? Do set it down for me. Talk to me and say so. I pay on delivery.', '(Still the crate.) Whenever you are ready, porter. Just hand it over. Three gold.', 'The crate. Please.'][Math.min(k, 3) - 1] : ['My crate, porter. Hand it over, and you are paid and free.', 'The crate. Please. Before somebody looks inside.'][Math.min(k, 2) - 1]); }
     if (L.crate === 'farthing' && f && !f.turnMove && dist(posOf(f), C.HIDES[C.hideFor(L.n)]) < 1.7) { L.crate = 'hidden'; things.hideAt(C.hideFor(L.n)); note('hidden', C.hideFor(L.n)); }
     // where you stop with the crate on your back, he will stop
     if (L.crate === 'player' && L.phase === 'evening') { const p = playerPos(), s = L._stop ||= { x: p.x, z: p.z, t: 0 }; if (dist(p, s) < .6) { s.t += dt; if (s.t > 3 && !s.kept && p.z < 11) { s.kept = true; L.stops.push({ x: p.x, z: p.z }); } } else L._stop = { x: p.x, z: p.z, t: 0 }; }
@@ -371,6 +373,9 @@ export default function (api) {
   }
 
   // ---------------------------------------------------------------- speech
+  // a brain that can carry a character's own answers (agency 'middle' or 'strong'): what code cannot place goes to it, in character,
+  // with what that person knows, and no prepared "say that again" (the owner, Qwen 4 on OpenRouter, 2026-12-20)
+  const capable = () => brain() && /^(middle|strong)$/.test(own.level());
   const brain = () => { try { return !!W.tablefolk?.brainReady?.() && W.tablefolkBrainInfo?.()?.engine !== 'none' && !new URLSearchParams(location.search).has('art') && !!W.tablefolkLLM; } catch { return false; } };
   const clean = t => String(t).replace(/\*/g, '');
   const aloud = t => clean(t).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();   // "(He looks round.)" is shown, not spoken
@@ -586,8 +591,8 @@ export default function (api) {
       } else { const it = await matchTyped('dm_' + id, list.filter(i => !OWN.test(i.id)), text); if (L !== was) return; if (it) return doIt(it); }
       const warn = list.find(i => /^(warn|truth)$/.test(i.id)); if (warn && /\b(dragon|burn(s|ed)?)\b/i.test(text) && !r.q) return doIt(warn);
       if (G.player.egg && !L.touched?.[id] && id !== 'farthing' && !r.q && M.concerns(text)) { note('understood', id, 'touch', 'by the moment'); return answer(G.touch(id)); }   // you are holding it out and talking about it
-      if (L.asked?.[id] && (!brain() || M.concerns(text)) && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
-      if (M.concerns(text) && !r.q) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
+      if (L.asked?.[id] && !capable() && (!brain() || M.concerns(text)) && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
+      if (M.concerns(text) && !r.q && !capable()) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
       answer(await freeTalk(id, text, true));
     } catch (e) { console.warn('[dragon] hear', e); answer((T.SHRUG[id] || ['...'])[0]); } finally { clearTimeout(thinks); waiting--; if (hearing === id) hearing = null; }
   }
@@ -695,6 +700,9 @@ export default function (api) {
     if (ui.covered) { if (/^[^ej]$/.test(k) && k !== ' ' || e.repeat) keyedAt = performance.now(); if (/^(enter|e| |escape|j)$/.test(k) || WALK.test(k)) { if (WALK.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); KEYS.delete(k); return; } e.preventDefault(); e.stopImmediatePropagation(); if (!writing() && performance.now() - ui.cardAt > 700) ui.next(); } return; }
     const c = chat();
     if (document.activeElement === c && c) {
+      // a key that was already down when the box took the cursor (walking, or the first letter of a sentence) repeats into it on its
+      // own: "wasssssssswwww", "ffffffff" (the owner, 2026-12-20). Only a key pressed in the box may repeat there
+      if (e.repeat && !((downAt[k] ?? -1e9) > chatAt)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       if (e.repeat && /^[wasd]$/.test(k) && c.value.trim().toLowerCase() === k) { e.preventDefault(); c.value = ''; keyedAt = -1e9; W.tablefolkMenu?.close?.(); c.blur(); return; }   // a walking key held down was never a sentence: he walks off
       // a menu opened under a walking hand, and the step went into the box: "w" and then "1" is a choice, not the sentence "w1"
       if (!e.repeat && /^[1-9]$/.test(k) && /^[wasd]{1,3}$/i.test(c.value) && +k <= (W.tablefolkMenu?.active?.items?.length || 0)) { e.preventDefault(); e.stopImmediatePropagation(); c.value = ''; keyedAt = -1e9; draftTo = null; c.blur(); W.tablefolkMenu.offer(k); return; }
@@ -730,7 +738,8 @@ export default function (api) {
     if (!holding) return; clearTimeout(holding); holding = 0; ui.holding(0);
   }
   const onUp = e => { const k = (e.key || '').toLowerCase(), now = performance.now(); if (k.length === 1) hand.up(k, now); if (k === 't' && holding) { holdT(false); if (hand.alone(now)) setTimeout(() => { if (started && !writing() && !ui.covered && now - toldT > 6000) { toldT = now; ui.toast('Hold T down to let time pass.'); } }, 450); } };
-  let toldT = -1e9; const onDown = e => { const k = (e.key || '').toLowerCase(); if (!e.repeat) downAt[k] = performance.now(); };
+  let toldT = -1e9, chatAt = -1e9; const onFocus = e => { if (e.target?.id === 'chatInput') chatAt = performance.now(); }; W.addEventListener('focusin', onFocus, true);
+  const onDown = e => { const k = (e.key || '').toLowerCase(); if (!e.repeat) downAt[k] = performance.now(); };
   W.tablefolkOwnLetters = true;   // (app/sentence-keys.js leaves the letters to onKey)
   W.addEventListener('keydown', onDown, true); W.addEventListener('keydown', onKey, true); W.addEventListener('keyup', onUp, true);
   // said: what stood on the screen when the key went down. Somebody who walks by in the moment after does not take its place
@@ -992,6 +1001,13 @@ export default function (api) {
     begin(); await ui.white(false);
   }
   // Put the same world back: people, what they remember, things, fire, light. Returns nothing; timed by its caller.
+  // the bell tower is a toy beside the Goose (the owner, 2026-12-20): 1.7 times the kit's, for as long as this game runs. (Its door is
+  // painted on: it is a closed model, as in every world.) Remade at the size, also when his fire has had it
+  let bellWas = null;
+  function bigBell() {
+    try { const e = (W.ITEM_CATALOG || W.tablefolk?.ITEM_CATALOG)?.bell_tower, b = api.things().find(o => o.type === 'bell_tower' && o.mesh); if (!e || !b || bellWas) return; bellWas = e[1]; const k = 1.7;
+      e[1] = { ...bellWas, w: bellWas.w * k, h: bellWas.h * k, d: bellWas.d * k }; const opts = { ...(W.meta(b.mesh)?.opts || {}) }; W.disposeWorldObject(b.mesh); W.makeObject('bell_tower', b.x, b.z, opts); api.state.props = api.state.props.filter(x => !x.isDisposed?.());
+    } catch (e) { console.warn('[dragon] bell tower', e); } }
   function resetWorld() {
     toggleWait(false); W.tablefolkMenu?.close?.(); things.reset(); drake.reset(); for (const k of Object.keys(held)) delete held[k]; for (const k of Object.keys(talkAt)) delete talkAt[k];
     L = C.newLoop(K.n, K); countOf = {}; for (const k of Object.keys(loads)) delete loads[k]; pumpedAt = -1e9; pumping = null; hatchling(null); things.wet(L.wet); things.ambience(true); things.lantern(false); ui.talkingTo = null; ui.slate(L, C, K);
@@ -1046,7 +1062,7 @@ export default function (api) {
   // ---------------------------------------------------------------- start
   api.on('tablefolk-scenario-started', async () => {
     load(); K.stats ||= {}; drake.hide(); hatchling(null); for (let i = 0; i < 260 && (/world-loading|cover-up/.test(document.documentElement.className) || !me()); i++) await sleep(150);
-    things.build(); baseline = api.things().filter(o => o.mesh && !['tile', 'light', 'wall', 'door'].includes(o.type)).map(o => ({ type: o.type, x: o.x, z: o.z, mesh: o.mesh, state: W.meta(o.mesh)?.state, opts: { ...(W.meta(o.mesh)?.opts || {}) } }));
+    bigBell(); things.build(); baseline = api.things().filter(o => o.mesh && !['tile', 'light', 'wall', 'door'].includes(o.type)).map(o => ({ type: o.type, x: o.x, z: o.z, mesh: o.mesh, state: W.meta(o.mesh)?.state, opts: { ...(W.meta(o.mesh)?.opts || {}) } }));
     let was = null; try { was = JSON.parse(localStorage.getItem(NOW) || 'null'); } catch {}   // read before the clock starts: it writes the same key
     ended = K.n > 1; ui.mount(); started = true; last = performance.now();
     if (K.n > 1) { await ui.white(true); resetWorld();
@@ -1055,5 +1071,5 @@ export default function (api) {
   });
   document.body.classList.add('dm-game'); api.every(200, tick);
   W.tablefolkDragon = { round, own, apiFlag: (k, v) => api.flag(k, v), get L() { return L; }, get K() { return K; }, C, skipTo(m) { L.min = m; }, get resetMs() { return resetMs; }, get log() { return log; }, drake, things, talkTo, act, actions, resetWorld, startAt(keep) { run++; ui.next(); K = known({ ...C.newKeep(), ...keep }); save(); ui.white(false); resetWorld(); begin(); }, get ended() { return ended; } };
-  return { dispose() { run++; started = false; W.tablefolkOwnLetters = false; later(null); holdT(false); W.removeEventListener('keydown', onDown, true); W.removeEventListener('keyup', onUp, true); W.removeEventListener('keydown', onKey, true); W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); W.removeEventListener('change', onPick, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
+  return { dispose() { run++; started = false; W.tablefolkOwnLetters = false; later(null); holdT(false); W.removeEventListener('keydown', onDown, true); W.removeEventListener('keyup', onUp, true); W.removeEventListener('keydown', onKey, true); W.removeEventListener('focusin', onFocus, true); try { if (bellWas) (W.ITEM_CATALOG || W.tablefolk?.ITEM_CATALOG).bell_tower[1] = bellWas; } catch {} W.removeEventListener('keydown', keyDown, true); W.removeEventListener('keyup', keyUp, true); W.removeEventListener('blur', keysOff); W.removeEventListener('pointermove', onDrag, true); W.removeEventListener('change', onPick, true); api.scene.onBeforeRenderObservable.remove(watch); api.scene.onBeforeRenderObservable.remove(eyeObs); api.state.followOffset = null; ui.dispose(); document.body.classList.remove('dm-game', 'dm-eye'); things.dispose(); drake.dispose(); delete W.tablefolkDragon; } };
 }
