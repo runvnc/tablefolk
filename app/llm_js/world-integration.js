@@ -807,7 +807,8 @@ async function main() {
       if (ep.baseURL) return ep;
       const own = JSON.parse(localStorage.getItem('tablefolk_own_model') || '{}') || {};
       if (own.baseURL) {
-        const synced = { baseURL: own.baseURL, apiKey: own.apiKey || '', model: own.model || '' };
+        // the characters' model on that server (worldgen-own.js playModel), not the builder's
+        const synced = { baseURL: own.baseURL, apiKey: own.keys?.custom ?? own.apiKey ?? '', model: window.tfOwnModel?.playModel?.('custom') || own.model || '' };
         localStorage.setItem('tablefolk_llm_endpoint', JSON.stringify(synced));
         try { setEndpointConfig(synced); } catch {}
         return synced;
@@ -912,159 +913,33 @@ async function main() {
       // the notice read as "loading" and showed as an endless busy bar while
       // nothing was happening.
       // The endpoint brain waits for its settings (the panel opens; "done" loads it).
-      if (manager.getSupportedModels().find(m => m.key === newKey)?.engine === 'openai') { el('brainStatus') && (el('brainStatus').textContent = 'set the endpoint, then press done'); return; }
+      // The endpoint brain with nothing saved yet: Settings' panel (characters-ai.js) to choose a server or OpenRouter
+      if (manager.getSupportedModels().find(m => m.key === newKey)?.engine === 'openai' && !getEndpointConfig().baseURL) { el('brainStatus') && (el('brainStatus').textContent = 'choose your server or OpenRouter in Settings'); window.tablefolkOpenEndpoint?.(); return; }
       el('brainStatus') && (el('brainStatus').textContent = 'switching to ' + (manager.getSupportedModels().find(m => m.key === newKey)?.label || newKey) + '…');
       el('loadBrains').click();
     });
   }
-  // Endpoint brain settings (saved in this browser).
+  // The endpoint brain's settings live in Settings, "The characters' AI" (app/characters-ai.js, 2026-12-20): in this
+  // browser, a local server or OpenRouter, laid out like the world builder's picker and sharing its key and server
+  // address (worldgen-own.js), with the characters' own model. Here: the way there, and "ask it again".
   {
-    const saved = (() => { try { return JSON.parse(localStorage.getItem('tablefolk_llm_endpoint') || '{}') || {}; } catch { return {}; } })();
-    const f = { baseURL: el('llmBaseURL'), apiKey: el('llmApiKey'), model: el('llmModel') };
-    for (const [k, node] of Object.entries(f)) if (node) {
-      node.value = saved[k] || '';
-      node.addEventListener('change', () => {
-        setEndpointConfig({ baseURL: f.baseURL?.value.trim(), apiKey: f.apiKey?.value.trim(), model: f.model?.value.trim() });
-        appendLog('endpoint settings saved: ' + getEndpointConfig().baseURL);
-      });
-    }
-    // The server's own list (OpenAI's GET /models: { data: [{ id }] }; this
-    // server's proxy passes it through) fills a picker and the model field's
-    // suggestions. Asked when the panel opens and when the address or key changes.
-    let listedFor = '';
-    async function listModels(force = false) {
-      const cfg = getEndpointConfig(), key = cfg.baseURL + '|' + cfg.apiKey, status = el('llmModelStatus'), pick = el('llmModelPick');
-      if (!pick || (!force && key === listedFor)) return; listedFor = key;
-      // no address yet (tablefolk.world runs no AI of its own): nothing to ask, and the page's own /models is not a list
-      if (!cfg.baseURL) { pick.textContent = ''; const o = document.createElement('option'); o.value = ''; o.textContent = '(no address yet)'; pick.appendChild(o); if (status) status.textContent = 'Paste your server\'s address or pick a preset; the model\'s name can be typed.'; return; }
-      if (status) status.textContent = 'asking ' + cfg.baseURL + '/models…';
-      try {
-        const r = await fetch(cfg.baseURL + '/models', { headers: cfg.apiKey ? { Authorization: 'Bearer ' + cfg.apiKey } : {}, signal: AbortSignal.timeout(10000) });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json(), list = (j.data || j.models || []).map(m => ({ id: m.id || m.name, name: m.name && m.name !== m.id ? m.name : '' })).filter(m => m.id).sort((a, b) => a.id.localeCompare(b.id));
-        pick.textContent = ''; const none = document.createElement('option'); none.value = ''; none.textContent = list.length ? `(${list.length} models: choose one)` : '(the server lists none)'; pick.appendChild(none);
-        const dl = el('llmModelList'); if (dl) dl.textContent = '';
-        for (const m of list) {
-          const o = document.createElement('option'); o.value = m.id; o.textContent = m.id; if (m.name) o.title = m.name; pick.appendChild(o);
-          if (dl) { const d = document.createElement('option'); d.value = m.id; if (m.name) d.label = m.name; dl.appendChild(d); }
-        }
-        pick.value = list.some(m => m.id === f.model?.value.trim()) ? f.model.value.trim() : '';
-        if (status) status.textContent = list.length ? `${list.length} models on this server (type in the model box to search)` : '';
-      } catch (e) {
-        listedFor = ''; pick.textContent = ''; const o = document.createElement('option'); o.value = ''; o.textContent = '(could not list models)'; pick.appendChild(o);
-        if (status) status.textContent = 'could not list models: ' + (e.name === 'TimeoutError' ? 'no answer' : e.message) + ' (the model name can still be typed)';
-      }
-    }
-    el('llmModelPick')?.addEventListener('change', e => {
-      if (!e.target.value || !f.model) return;
-      f.model.value = e.target.value;
-      setEndpointConfig({ baseURL: f.baseURL?.value.trim(), apiKey: f.apiKey?.value.trim(), model: f.model.value.trim() });
-      appendLog('endpoint model: ' + f.model.value);
-    });
-    el('llmModelRefresh')?.addEventListener('click', () => listModels(true));
-    el('llmDetectBtn')?.addEventListener('click', async () => {
-      const M = window.tfOwnModel, status = el('llmModelStatus'), b = el('llmDetectBtn');
-      if (!M?.detect) { if (status) status.textContent = 'detector script not loaded yet'; return; }
-      if (b) { b.disabled = true; b.textContent = 'Detecting…'; }
-      if (status) status.textContent = 'Scanning local ports (Strata, llama-server, Ollama, LM Studio, vLLM, oMLX)…';
-      try {
-        const out = await M.detect({
-          url: f.baseURL?.value.trim() || '',
-          key: f.apiKey?.value.trim() || '',
-          onAsk: () => { if (status) status.textContent = 'Allow local network access in the browser prompt…'; },
-        });
-        const results = Array.isArray(out?.results) ? out.results : [];
-        const ok = results.find(r => r.status === 'ok');
-        if (ok) {
-          if (f.baseURL) f.baseURL.value = ok.base;
-          const pickModel = (f.model?.value.trim() && ok.models?.includes(f.model.value.trim())) ? f.model.value.trim() : (ok.models?.[0] || '');
-          if (f.model && pickModel) f.model.value = pickModel;
-          setEndpointConfig({ baseURL: ok.base, apiKey: f.apiKey?.value.trim() || '', model: f.model?.value.trim() || '' });
-          M.set({ provider: 'custom', baseURL: ok.base, apiKey: f.apiKey?.value.trim() || '', model: f.model?.value.trim() || '', useForPlay: true });
-          if (modelSelect && modelSelect.value !== 'endpoint') { modelSelect.value = 'endpoint'; modelSelect.dispatchEvent(new Event('change')); }
-          listedFor = '';
-          await listModels(true);
-          if (status) status.textContent = `Found ${ok.kind || 'OpenAI-compatible server'} at ${ok.base}${pickModel ? ' (' + pickModel + ')' : ''}`;
-          appendLog(`detected ${ok.kind || 'server'} at ${ok.base}`);
-        } else {
-          const hit = results.find(r => r.status && r.status !== 'none');
-          if (status) status.textContent = hit && M.why ? M.why(hit) : 'No local AI server answered on standard ports (8080, 8791, 8000, 1234, 11434, …).';
-        }
-      } catch (e) {
-        if (status) status.textContent = 'Detect failed: ' + (e?.message || e);
-      } finally {
-        if (b) { b.disabled = false; b.textContent = 'Detect local server'; }
-      }
-    });
-    el('llmOpenRouterBtn')?.addEventListener('click', () => {
-      const M = window.tfOwnModel;
-      if (!M?.signInOpenRouter) return;
-      const savedOR = M.get('openrouter');
-      if (savedOR?.apiKey) {
-        if (f.baseURL) f.baseURL.value = 'https://openrouter.ai/api/v1';
-        if (f.apiKey) f.apiKey.value = savedOR.apiKey;
-        if (f.model && !f.model.value.trim()) f.model.value = savedOR.model || M.PLAY_MODEL || '';
-        setEndpointConfig({ baseURL: 'https://openrouter.ai/api/v1', apiKey: savedOR.apiKey, model: f.model?.value.trim() || '' });
-        if (modelSelect && modelSelect.value !== 'endpoint') { modelSelect.value = 'endpoint'; modelSelect.dispatchEvent(new Event('change')); }
-        listModels(true);
-      } else {
-        M.signInOpenRouter();
-      }
-    });
-    f.baseURL?.addEventListener('change', () => listModels());
-    f.apiKey?.addEventListener('change', () => listModels());
-    el('llmEndpointBox')?.addEventListener('toggle', e => { if (e.target.open) listModels(); });
-    // presets: "base URL|model" fills the fields and saves them
-    el('llmPreset')?.addEventListener('change', e => {
-      const [url, model] = String(e.target.value || '').split('|'); if (!url) return;
-      if (f.baseURL) f.baseURL.value = url === '/api/llm/v1' ? '' : url; if (f.model) f.model.value = model || '';
-      // OpenRouter with your own key: the one signed in with on the world builder (worldgen-own.js), when the field is empty
-      if (/openrouter\.ai/.test(url) && f.apiKey && !f.apiKey.value.trim()) { try { const own = JSON.parse(localStorage.getItem('tablefolk_own_model') || '{}'); const k = own.keys?.openrouter || (own.provider === 'openrouter' && own.apiKey); if (k) f.apiKey.value = k; } catch {} }
-      setEndpointConfig({ baseURL: f.baseURL?.value.trim(), apiKey: f.apiKey?.value.trim(), model: f.model?.value.trim() });
-      appendLog('endpoint preset: ' + getEndpointConfig().baseURL + ' ' + (model || ''));
-      listModels();
-    });
-    // The fields live in a panel under the top bar while the endpoint brain is
-    // picked (the ⚙ endpoint button), and in the Debug pane otherwise.
-    const box = el('llmEndpointBox'), pop = el('endpointPop'), btn = el('endpointBtn'), home = box?.parentNode, next = box?.nextSibling;
     const isEndpoint = () => manager.getSupportedModels().find(m => m.key === manager.getModelKey())?.engine === 'openai';
-    const showPop = on => {
-      if (!box || !pop) return;
-      if (on) { pop.appendChild(box); box.setAttribute('open', ''); listModels(); } else if (box.parentNode === pop) home?.insertBefore(box, next);
-      pop.hidden = !on;
-    };
-    const syncEndpointUi = (open = false) => { if (btn) btn.hidden = !isEndpoint(); if (!isEndpoint()) showPop(false); else if (open) showPop(true); };
-    btn?.addEventListener('click', () => showPop(pop.hidden));
-    el('endpointDone')?.addEventListener('click', () => { showPop(false); if (isEndpoint() && !manager.isLoaded()) el('loadBrains')?.click(); });
-    el('modelSelect')?.addEventListener('change', () => syncEndpointUi(true));
-    syncEndpointUi(false);
-    if (isEndpoint()) box?.setAttribute('open', '');
-    // The way to the setting, from the notice when the endpoint fails (endpoint-check.js) and from Settings >
-    // Running now ("change"): Settings, the box open and in view, the address field first when it is empty.
-    window.tablefolkOpenEndpoint = () => {
-      showPop(false);
-      window.tablefolkTabs?.show?.('settings');
-      if (box) { box.setAttribute('open', ''); listModels(); }
-      setTimeout(() => { box?.scrollIntoView({ block: 'start', behavior: 'smooth' }); const first = !f.baseURL?.value.trim() ? f.baseURL : !f.model?.value.trim() ? f.model : null; first?.focus({ preventScroll: true }); }, 120);
-    };
-    // "use these settings": saved, the endpoint brain picked, and asked again (ready only once it answers)
+    const btn = el('endpointBtn');
+    const syncEndpointUi = () => { if (btn) btn.hidden = !isEndpoint(); };
+    // The way to the setting, from the notice when the endpoint fails (endpoint-check.js), Settings > Running now
+    // ("change") and the top bar's ⚙ endpoint: Settings, the panel in view on the provider in use
+    window.tablefolkOpenEndpoint = provider => window.tablefolkCharAI?.open(provider) ?? window.tablefolkTabs?.show?.('settings');
+    btn?.addEventListener('click', () => window.tablefolkOpenEndpoint());
+    // the endpoint as saved: picked, and asked again (ready only once it answers); no reload
     window.tablefolkRetryEndpoint = () => {
-      if (!isEndpoint()) { manager.setModel('endpoint', true); if (modelSelect) modelSelect.value = 'endpoint'; syncEndpointUi(false); }
-      if (manager.isLoaded()) manager.setModel('none', false), manager.setModel('endpoint', false);   // drop the old client: asked afresh
+      if (!isEndpoint()) { manager.setModel('endpoint', true); if (modelSelect) modelSelect.value = 'endpoint'; }
+      else if (manager.isLoaded()) manager.setModel('none', false), manager.setModel('endpoint', false);   // drop the old client: asked afresh
+      syncEndpointUi();
+      const lb = el('loadBrains'); if (lb) lb.textContent = 'load ' + (manager.getSupportedModels().find(m => m.key === 'endpoint')?.label || 'endpoint');
       el('loadBrains').disabled = false; el('loadBrains')?.click();
     };
-    el('llmConnect')?.addEventListener('click', () => {
-      setEndpointConfig({ baseURL: f.baseURL?.value.trim(), apiKey: f.apiKey?.value.trim(), model: f.model?.value.trim() });
-      appendLog('endpoint settings saved: ' + (getEndpointConfig().baseURL || '(no address)'));
-      window.tablefolkRetryEndpoint();
-    });
-    // This site's server runs no AI (tablefolk.world): its presets are not offered, and a blank address means none
-    learnServerAI().then(has => {
-      for (const o of el('llmPreset')?.options || []) if (o.value.startsWith('/api/llm/')) { o.disabled = !has; o.hidden = !has; }
-      if (f.baseURL) f.baseURL.placeholder = has ? '/api/llm/v1 (this server\'s default)' : 'e.g. https://openrouter.ai/api/v1 or http://localhost:8080/v1';
-      if (f.apiKey && !has) f.apiKey.placeholder = 'your key (OpenRouter: sk-or-...); blank for a server that needs none';
-      if (f.model && !has) f.model.placeholder = 'the model\'s name on that server';
-    });
+    el('modelSelect')?.addEventListener('change', syncEndpointUi);
+    syncEndpointUi();
   }
   // Initialize cache backend selector
   const backendSelect = el('cacheBackend');

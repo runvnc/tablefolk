@@ -6,6 +6,15 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- Settings, every world: **Voice and speech, Graphics and Messages open again** from Settings' links (since 2026-12-19 they did nothing for players: a pane whose rail button was
+  hidden was refused, and those three are off the rail on purpose in player mode). The Settings button shows a **cog** (it was a sun, read as brightness).
+- **The characters' AI** (Settings, every world): one place, laid out like the world builder's: **In this browser** | **Local server** (address, key, **Detect**, the server's models
+  in a list) | **OpenRouter** (sign in or paste a key, then the model from a list: a recommended group first, then all of OpenRouter's, or any id typed). It replaces "Characters' brain
+  online" and the endpoint fields, and the panel under the top bar. The top line says what is in use now; **Use this for the characters** switches **without reloading the page**
+  (an endpoint is asked once and used when it answers; the capability check runs again for the new model). A reload is only offered, with a question first, when the game's brain is not
+  running on the page. A model the player chose is never overwritten: signing in or pressing "use" kept writing Gemma 4 26B A4B over it, and the builder's "also for the characters"
+  did the same. The default on OpenRouter is now **Qwen 4 35B A3B** (Gemma 4 26B stays in the list); a browser holding the old automatic Gemma default (never picked) moves to Qwen 4 once,
+  and the panel says so. The key and the local server's address are shared with the world builder; the characters' model and the builder's world-writing model are kept apart.
 - Your own AI server or OpenRouter key (the endpoint brain), every world: it is called **ready only once the model has answered** a short request. When it does not, a notice says why in
   plain words with the real reason ("Your AI server at <address> did not answer (404). The characters are using their prepared lines.", a refused key, nothing there, an empty answer, no
   address) and buttons to **change the AI setting** and **try again**; the top bar, Settings > Running now (now with a **change** link) and the notice agree, and no key appears in any of them.
