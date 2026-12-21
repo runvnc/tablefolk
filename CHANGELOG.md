@@ -6,6 +6,13 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- World builder, Story → Threats & Rules: **survival**. *Thirst & foraging (the Homestead package)* adds or removes the package and its `homestead_game` flag (other packages
+  kept), switches a world that was not living to living with a note, lists the map's water and things to forage, warns when there is none and places a spring or berry bushes and
+  herbs near the start. *Harsh: going without food or water hurts* writes `"harsh": true` (starving 8 game hours or parched: 1 hit point a game hour; at 0 defeated, which is death).
+  Threats get a *hit points each* field.
+- The game: a **Spawn tool** (🐺 on the bar at the bottom; with the builder's Play, `?spawn=1`, or Settings' "Spawn tool"): pick a monster, an animal or a person, its hit points and
+  whether it is hostile, click the ground to put it there, watch; the strip lists them with their health, removes one or all. They are real characters (fights, health, defeat), set
+  the world living, and are never saved (app.js worldStateData leaves them out; the scenario is not touched).
 - Settings, every world: **Voice and speech, Graphics and Messages open again** from Settings' links (since 2026-12-19 they did nothing for players: a pane whose rail button was
   hidden was refused, and those three are off the rail on purpose in player mode). The Settings button shows a **cog** (it was a sun, read as brightness).
 - **The characters' AI** (Settings, every world): one place, laid out like the world builder's: **In this browser** | **Local server** (address, key, **Detect**, the server's models
