@@ -276,7 +276,8 @@
   }
   function findPlace(places, name) {
     const w = String(name).trim().toLowerCase(), id = p => String(p.id || '').toLowerCase();
-    return places.find(p => id(p) === w) || places.find(p => String(p.kind || '').toLowerCase() === w) || places.find(p => id(p).startsWith(w + ' ')) || places.find(p => id(p).replace(/\s+\d+$/, '') === w.replace(/\s+\d+$/, '')) || null;
+    return places.find(p => id(p) === w) || places.find(p => String(p.kind || '').toLowerCase() === w) || places.find(p => id(p).startsWith(w + ' ')) || places.find(p => id(p).replace(/\s+\d+$/, '') === w.replace(/\s+\d+$/, ''))
+      || places.find(p => p.cells && String(p.name || '').split(' ').includes(w.replace(/\s+\d+$/, ''))) || null;
   }
   function placeEveryone(scn) {
     const res = { placed: [], missing: [] };
@@ -291,15 +292,24 @@
     // the board less its outer ring (the game's edge), an island's rim too
     const island = scn.base === 'island', hx = Math.max(1, x0 - 1), hz = Math.max(1, z0 - 1);
     const onBoard = (x, z) => { const c = x0 - x, r = z + z0; return c >= 1 && c < L.cols - 1 && r >= 1 && r < L.rows - 1 && (!island || (x / hx) ** 2 + (z / hz) ** 2 <= .8); };
-    const blocked = new Set(), doors = new Set(), walls = new Set(), taken = new Set();
+    const blocked = new Set(), doors = new Set(), walls = new Set(), taken = new Set(), houses = new Set(), walkIns = [];
     for (const [key, c] of L.cells) { blocked.add(key); (c.type === 'door' ? doors : walls).add(key); }
     for (const [key, m] of L.floor) if (/^(water|lava|sea)$/.test(m)) blocked.add(key);
     for (const o of L.objects) {
       if (STAND_ON.has(o.type)) continue;
       const x = +o.x, z = +o.z;
       if (window.TablefolkProcgen?.WALK_IN?.[o.type]) {
-        const { Wd, D, cell } = window.TablefolkProcgen.walkInFootprint(o);
-        for (let i = 0; i < Wd; i++) for (let j = 0; j < D; j++) blocked.add(k(...cell(i, j)));
+        // a walk-in building: its squares are its walls and its room (scenario.js expandBuildings); its
+        // floor squares with no standard furniture are a place of its own ("in": "house", "house 2")
+        const { spec, Wd, D, cell } = window.TablefolkProcgen.walkInFootprint(o), room = [];
+        for (let i = 0; i < Wd; i++) for (let j = 0; j < D; j++) {
+          houses.add(k(...cell(i, j)));
+          if (i && j && i < Wd - 1 && j < D - 1 && (spec.inside[j - 1]?.[i - 1] || '.') === '.') room.push(cell(i, j));
+        }
+        if (o.enter !== false && !o.keep && room.length) {
+          const n = walkIns.filter(w => w.kind === o.type).length + 1;
+          walkIns.push({ id: `${spec.name} ${n}`, kind: o.type, name: spec.name, cells: room, center: cell(Math.floor((Wd - 1) / 2), Math.floor((D - 1) / 2)) });
+        }
         continue;
       }
       // a building model stands on more than its square; a wide thing between two squares on both
@@ -310,7 +320,8 @@
     for (const a of L.agents) if (Array.isArray(a.at)) taken.add(k(Math.round(a.at[0]), Math.round(a.at[1])));
     if (Array.isArray(L.player.at)) taken.add(k(Math.round(L.player.at[0]), Math.round(L.player.at[1])));
     const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
-    const free = (x, z) => onBoard(x, z) && !blocked.has(k(x, z)) && !taken.has(k(x, z));
+    let room = null;   // the walk-in room being filled: its squares are free there
+    const free = (x, z) => onBoard(x, z) && !blocked.has(k(x, z)) && !taken.has(k(x, z)) && (!houses.has(k(x, z)) || !!room?.has(k(x, z)));
     const openSides = (x, z) => N4.filter(([dx, dz]) => free(x + dx, z + dz)).length;
     const byDoor = (x, z) => N4.some(([dx, dz]) => doors.has(k(x + dx, z + dz)));
     const crowd = (x, z) => N8.filter(([dx, dz]) => taken.has(k(x + dx, z + dz))).length;
@@ -327,21 +338,25 @@
     };
     const centre = [0, 0];
     const inPlace = p => {
-      const pc = Array.isArray(p.center) ? p.center : [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2], cells = [];
-      for (let x = Math.ceil(p.x0); x <= p.x1; x++) for (let z = Math.ceil(p.z0); z <= p.z1; z++) cells.push([x, z]);
+      const pc = Array.isArray(p.center) ? p.center : [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2], cells = p.cells ? [...p.cells] : [];
+      if (!p.cells) for (let x = Math.ceil(p.x0); x <= p.x1; x++) for (let z = Math.ceil(p.z0); z <= p.z1; z++) cells.push([x, z]);
+      room = p.cells ? new Set(p.cells.map(c => k(...c))) : null;
+      try { return inPlaceCells(p, pc, cells); } finally { room = null; }
+    };
+    const inPlaceCells = (p, pc, cells) => {
       // scenario.js placeLinks: by a wall, not beside a door, near the place's middle
-      const byWall = (x, z) => N4.some(([dx, dz]) => walls.has(k(x + dx, z + dz)) || blocked.has(k(x + dx, z + dz)));
+      const byWall = (x, z) => N4.some(([dx, dz]) => walls.has(k(x + dx, z + dz)) || blocked.has(k(x + dx, z + dz)) || (houses.has(k(x + dx, z + dz)) && !room?.has(k(x + dx, z + dz))));
       let c = best(cells.filter(([x, z]) => !byDoor(x, z)), (x, z) => (byWall(x, z) ? 0 : 5) + Math.hypot(x - pc[0], z - pc[1]) * .3 + crowd(x, z) * 2);
       let how = 'in ' + p.id;
       // a full place: the nearest free square beside it
-      if (!c) { c = best(allCells, (x, z) => Math.hypot(x - pc[0], z - pc[1]) + (byDoor(x, z) ? 3 : 0)); how = 'beside ' + p.id + ' (no free square in it)'; }
+      if (!c) { room = null; c = best(allCells, (x, z) => Math.hypot(x - pc[0], z - pc[1]) + (byDoor(x, z) ? 3 : 0)); how = 'beside ' + p.id + ' (no free square in it)'; }
       return c && { at: c, facing: facingFrom(c, pc), how };
     };
     const middle = () => {
       const c = best(allCells, (x, z) => Math.hypot(x - centre[0], z - centre[1]) + (byDoor(x, z) ? 3 : 0) + crowd(x, z) * 1.5 + (openSides(x, z) < 2 ? 2 : 0));
       return c && { at: c, facing: facingFrom(c, centre), how: 'near the middle' };
     };
-    const places = Array.isArray(L.places) ? L.places.filter(p => p && p.x0 != null) : [];
+    const places = [...(Array.isArray(L.places) ? L.places.filter(p => p && p.x0 != null) : []), ...walkIns];
     const resolve = (who, a) => {
       if (a.in != null && String(a.in).trim()) {
         const p = findPlace(places, a.in);

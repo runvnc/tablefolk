@@ -309,7 +309,8 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   Every character is put on a square while you build, not when the game
   starts: one the AI adds with `"in": "<place>"` or with no position gets an
   `"at"` (and `"facing"`) at once, by the game's rules (a free square of that
-  place, by a wall and not beside a door; else near the middle, facing it;
+  place, by a wall and not beside a door; `"in": "house"` or `"house 2"` is a
+  walk-in house's free floor; else near the middle, facing it;
   the player in front of the first character). `"in"` is kept (it is also
   the character's home or workplace); nobody who has a square moves, and the
   same world gives the same squares. Left as they are: a generated map (it

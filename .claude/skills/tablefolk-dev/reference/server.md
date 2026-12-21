@@ -316,7 +316,9 @@ is the scenario skill's `server.md`; this is how it works inside.
   `placeLinks` scoring: by a wall, not beside a door, near the place's middle,
   away from others; a full place: the nearest free square beside it), else
   near the middle facing it (layout's step 4), the player in front of the first
-  character. Blocked: walls, doors, water/lava/sea, things (but `STAND_ON`),
+  character. Walk-in buildings (procgen `WALK_IN`, not `keep`/`enter: false`)
+  are places too, by their spec's name ("house", "house 2", "timber house"):
+  their floor squares with no standard furniture. Blocked: walls, doors, water/lava/sea, things (but `STAND_ON`),
   walk-in footprints, building models by `BUILDING_HALF` (a copy of
   `server/worldgen-living.js`'s), the board's outer ring (an island's rim).
   Skipped: `generate` (procgen places everyone), map lines without a grid (laid

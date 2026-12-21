@@ -25,7 +25,8 @@ function board(scn) {
   for (const [k, c] of L.cells) bad.set(k, c.type);
   for (const [k, m] of L.floor) if (/^(water|lava|sea)$/.test(m)) bad.set(k, m);
   for (const o of L.objects) if (!STAND_ON.has(o.type)) for (const x of new Set([Math.floor(o.x), Math.ceil(o.x)])) for (const z of new Set([Math.floor(o.z), Math.ceil(o.z)])) bad.set(x + ',' + z, o.type);
-  for (const o of L.objects) if (P.WALK_IN[o.type]) { const { Wd, D, cell } = P.walkInFootprint(o); for (let i = 0; i < Wd; i++) for (let j = 0; j < D; j++) bad.set(cell(i, j).join(','), o.type); }
+  // a walk-in building: its walls and its standard furniture (its free floor is a room to stand in)
+  for (const o of L.objects) if (P.WALK_IN[o.type]) { const { spec, Wd, D, cell } = P.walkInFootprint(o); for (let i = 0; i < Wd; i++) for (let j = 0; j < D; j++) { const inner = i && j && i < Wd - 1 && j < D - 1; if (!inner || (spec.inside[j - 1]?.[i - 1] || '.') !== '.') bad.set(cell(i, j).join(','), o.type + (inner ? ' furniture' : ' wall')); else if (bad.get(cell(i, j).join(',')) === o.type) bad.delete(cell(i, j).join(',')); } }
   return { L, bad, x0: Math.floor((L.cols - 1) / 2), z0: Math.floor((L.rows - 1) / 2) };
 }
 function checkAll(scn, { expectAll = true } = {}) {
@@ -77,6 +78,16 @@ t('the same world gives the same squares', () => {
   ME.placeEveryone(again); assert.deepEqual(again.agents, added.agents);
 });
 t('the map editor draws nobody unplaced', () => assert.deepEqual(ME.layout(added).unplaced, []));
+
+t('"in": "house" in a frozen village: inside a walk-in house, on its free floor', () => {
+  const houses = frozen.objects.filter(o => P.WALK_IN[o.type] && o.type === 'house');
+  assert.ok(houses.length >= 2, 'the village has walk-in houses: ' + houses.length);
+  const f = clone(frozen); f.agents.push({ id: 'h1', personality: 'x', in: 'house' }, { id: 'h2', personality: 'x', in: 'house 2' }, { id: 'h3', personality: 'x', in: 'house' });
+  const r = ME.placeEveryone(f); assert.equal(r.placed.length, 3, JSON.stringify(r)); checkAll(f); stable(f);
+  const inside = (a, h) => { const { Wd, D, cell } = P.walkInFootprint(h); for (let i = 1; i < Wd - 1; i++) for (let j = 1; j < D - 1; j++) if (cell(i, j).join() === a.at.join()) return true; return false; };
+  const [h1, h2, h3] = f.agents.slice(-3);
+  assert.ok(inside(h1, houses[0]), `h1 ${h1.at} in the first house`); assert.ok(inside(h2, houses[1]), `h2 ${h2.at} in the second house`); assert.ok(inside(h3, houses[0]), `h3 ${h3.at} in the first house too`);
+});
 
 // 2. a grid world: digits are characters in order; the ones past them get a square
 const grid = { title: 'g', grid: ['###########', '#.........#', '#..1..h...#', '#....~~...#', '#....~~...#', '#.........#', '#####+#####'], agents: [{ id: 'a1', personality: 'x' }, { id: 'a2', personality: 'x' }, { id: 'a3', personality: 'x' }] };
