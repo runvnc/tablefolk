@@ -6353,7 +6353,9 @@ function keepEyeOut(cam,dt){
   const want=cam.radius, a=cam.alpha, b=cam.beta, dir=new BABYLON.Vector3(Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b));
   const free=window.tablefolkBuildings.eye(cam.target,dir,want), prev=state._eyeSet??want, pulled=state._eyePulled;
   // in at once (never inside a wall for a frame); out again eased after a pull, at once otherwise (the wheel)
-  const d=free<=prev||!pulled?free:prev+(free-prev)*Math.min(1,(dt||.016)*4);
+  let d=free<=prev||!pulled?free:prev+(free-prev)*Math.min(1,(dt||.016)*4);
+  // (easing out may cross a house that stands between: the eye never stops inside it, it goes straight past)
+  if(d<free-1e-4 && window.tablefolkBuildings.eye(cam.target,dir,d)<d-1e-4) d=free;
   state._eyePulled=d<want-1e-3;
   cam.radius=d; state._eyeSet=d; state._eyeWant=want;
   if(d<want-1e-3 && cam.lowerRadiusLimit!=null) cam.minZ=clamp(d*.08,.04,.5);

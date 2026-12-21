@@ -6,6 +6,7 @@
 //   eye   the camera's eye is inside the house (within 12 cm of its walls' outer faces, or under its roof)
 //   cut   one of its wall squares is cut down by the cutaway
 //   roof  its room shows (its floors drawn: the roof faded, its contents not hidden) with no door of it within 3.3 m
+//         and every door of it shut
 // Run on the box: CDP_PORT=9471 node tools/qa/peek-sweep.mjs dragon-midnight --run=peek-before [--houses=3] [--shots=6]
 // Writes work/<run>/peek.json (counts, every bad view) and bad-<n>.jpg for the first bad views of each kind.
 import fs from 'node:fs';
@@ -19,6 +20,8 @@ const ev = (f, a) => page.evaluate(f, a);
 // the world's own opening card ("Begin") answered, the interface hidden for the pictures
 await ev(() => { document.querySelector('#welcome')?.remove(); document.querySelectorAll('.scn-intro, #scenarioIntro').forEach(e => e.remove());
   for (const b of document.querySelectorAll('button')) if (/^\s*(Begin|Start|Play)\s*$/i.test(b.innerText) && b.offsetParent) b.click(); });
+await sleep(800);
+await ev(() => tablefolkLive?.stop?.());   // (nobody walks about and opens doors while the views are judged)
 await sleep(800);
 await ev(() => { let s = document.getElementById('qaHideHud'); if (!s) { s = document.createElement('style'); s.id = 'qaHideHud'; s.textContent = 'body > *:not(#renderCanvas):not(#qaMirror):not(:has(#renderCanvas)), #renderCanvas ~ *:not(#qaMirror) { visibility: hidden !important }'; document.head.append(s); } });
 
@@ -43,7 +46,9 @@ const sweep = replay ? { ...replay, list: replay.list.filter(b => !arg('kind') |
       const b = h.box;
       if (e.x > b.x0 && e.x < b.x1 && e.z > b.z0 && e.z < b.z1 && e.y > b.y0 && e.y < b.y1) why.push(['eye', h.key]);
       if (!state.firstPerson && C?.cutAt && h.walls.some(k => { const [x, z] = k.split(',').map(Number); return C.cutAt(x, z); })) why.push(['cut', h.key]);
-      if (floorsOf(h) && !h.D.some(([x, z]) => Math.hypot(me.x - x, me.z - z) < 3.3)) why.push(['roof', h.key]);
+      // (an open door is a real opening: its room may show through it)
+      const open = h.D.some(([x, z]) => (state.doorLeaves || []).some(l => l.x === x && l.z === z && Math.abs(l.angle || 0) > .02));
+      if (floorsOf(h) && !open && !h.D.some(([x, z]) => Math.hypot(me.x - x, me.z - z) < 3.3)) why.push(['roof', h.key]);
     }
     out.views++; out.byMode[view.mode]++;
     if (why.length) { out.badViews++; out.badByMode[view.mode]++; for (const [k] of why) out.bad[k]++; if (out.list.length < 4000) out.list.push({ spot, view, why, eye: [e.x, e.y, e.z].map(v => +v.toFixed(2)), cam: { r: +(cam.radius ?? 0).toFixed(2) } }); }

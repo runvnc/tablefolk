@@ -61,7 +61,9 @@ report.samePlane = await ev(() => {
 });
 console.log('same plane:', report.samePlane.tris, 'triangles;', report.samePlane.hits.slice(0, 12).map(h => h.pair + ' ' + h.spots).join('; '));
 
-// ---- flicker: a free camera, moved 2 mm a frame across a window or a door, near and far
+// ---- flicker: a free camera, moved 2 mm a frame across a window or a door, near and far. The game's free view
+// meanwhile: with the follow view on, a house between our camera and the player is ghosted (buildings.js ghost)
+await ev(() => tablefolk.setCameraView?.('overview'));
 const cam = (eye, at) => ev(([e, a]) => { const sc = state.scene, B = BABYLON;
   if (!window.__qaCam) { window.__qaCam = new B.FreeCamera('qaCam', new B.Vector3(0, 5, 5), sc); __qaCam.minZ = .05; __qaCam.maxZ = 600; }
   if (sc.activeCamera !== __qaCam) { window.__qaPrev = sc.activeCamera; __qaCam.fov = .8; sc.activeCamera = __qaCam; }
