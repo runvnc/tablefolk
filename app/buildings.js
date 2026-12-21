@@ -37,6 +37,10 @@
  *                               merged village-wide, a building's index per vertex / per instance picks its alpha)
  *     roofBox(key)              its roof's box ({lo, hi}), for roofs.js's camera ray
  *     clip(key | 'all' | null)  the storey above the ground floor clipped (the player is inside)
+ *     setHere(key), here        roofs.js: the house the player is in (the cutaway cuts only its walls)
+ *     ghost(rays, dt)           roofs.js: houses but `here` crossed by the follow camera's lines to the player
+ *                               dithered whole (fade texture G), contents hidden (2026-12-20)
+ *     eye(target, dir, dist)    app.js: the camera distance that keeps its eye out of every house but `here`
  *     list(), stats()           for tests
  *   }
  * Loaded after app.js (state, meta, wallH, doorAxisOf, addShadow, ensureDoorAnimator), before walls.js.
@@ -236,10 +240,18 @@
         addFace(B, q, matSide, q.map(p => uvWorld(p, n, matSide)));
       }
     }
+    // Timber stands proud of what it meets (2026-12-20; the owner: "z-fighting in window frames and door frames"):
+    // a sill's top lay in the plane of the plaster under the window, a lintel's underside in the head's, the top
+    // plate's top in the wall's, a sill or lintel's end in its jamb post's side, two top plates' tops at a corner.
+    // Two faces in one plane flicker as the camera moves. Each beam's cross-section grows by a few millimetres by
+    // the way it runs (along x, along y, upright, rising or falling), so no two members of different directions,
+    // and no member and a wall panel, share a plane (tools/kit/coplanar-test.mjs checks every style).
+    const PROUD = ax => Math.abs(ax[2]) > .999 ? .0065 : Math.abs(ax[0]) > .999 ? .002 : Math.abs(ax[1]) > .999 ? .0035
+      : (ax[2] * (Math.abs(ax[0]) > Math.abs(ax[1]) ? ax[0] : ax[1]) > 0 ? .0045 : .0055);
     function beam(B, p0, p1, nr, w, d, jit = null, m = 'timber') {
       let ax = sub(p1, p0); const L = len(ax); if (L < 1e-5) return; ax = mul(ax, 1 / L);
-      const az = nrm(nr), ay = nrm(cross(az, ax));
-      box(B, mul(add(p0, p1), .5), ax, ay, az, L / 2, w / 2, d / 2, () => m, 'local', jit || RNG.uniform(.82, 1.1), [], [RNG(), RNG()]);
+      const az = nrm(nr), ay = nrm(cross(az, ax)), e = PROUD(ax);
+      box(B, mul(add(p0, p1), .5), ax, ay, az, L / 2, w / 2 + e, d / 2 + e, () => m, 'local', jit || RNG.uniform(.82, 1.1), [], [RNG(), RNG()]);
     }
     function cyl(B, p0, p1, r, m, sides = 10, squash = 1, jit = 1) {
       let ax = sub(p1, p0); const L = len(ax); ax = mul(ax, 1 / L);
@@ -377,7 +389,10 @@
       const [outer, inner, framed] = look(k), z0 = k * H;
       for (const run of runs) {
         const [f, s0, s1] = jettied(run, k), [O, A, N] = frameOf(run, f);
-        const e0 = s0 - T / 2, e1 = s1 + T / 2;
+        // at a corner the two runs' panels overlap: a run along x ends 2 mm past the other's outer face and is 2 mm
+        // thicker, a run along y stops 2 mm short, so their faces there are never in one plane (2026-12-20)
+        const XR = run.axis === 'x', EX = XR ? .002 : -.002, TH = XR ? T / 2 + .001 : T / 2;
+        const e0 = s0 - T / 2 - EX, e1 = s1 + T / 2 + EX;
         const ops = openings(run, k).sort((a, b) => a.s - b.s);
         if (k === 0) runOps0.set(run, ops);
         const mo = run.kind === 'outer' ? outer : inner;
@@ -385,8 +400,11 @@
         const plaster = mo === 'plaster' || inner === 'plaster';
         const wbox1 = (sa, sb, za, zb, jit) => {
           if (sb - sa < 1e-4 || zb - za < 1e-4) return;
+          // (a run along x also reaches 1 mm past the storey's top and bottom: the corner's two panel tops apart)
+          if (XR && zb > H - 1e-6) zb += .001;
+          if (XR && za < 1e-6) za -= .001;
           const c = at(O, A, (sa + sb) / 2, UPZ, z0 + (za + zb) / 2);
-          box(S, c, A, N, UPZ, (sb - sa) / 2, T / 2, (zb - za) / 2, matf, 'world', jit, (k === 0 && za < .4 && .4 < zb) ? [.4 - (za + zb) / 2] : []);
+          box(S, c, A, N, UPZ, (sb - sa) / 2, TH, (zb - za) / 2, matf, 'world', jit, (k === 0 && za < .4 && .4 < zb) ? [.4 - (za + zb) / 2] : []);
         };
         // plaster: split at the square edges (where posts stand), each panel its own tint (the concepts' ochre infill)
         const wbox = (sa, sb, za, zb) => {
@@ -407,9 +425,11 @@
         if (k === 0 && run.kind === 'outer' && outer !== 'fieldstone') {   // plinth, broken at doors
           const pd = T / 2 + .07; let c0 = e0 - .05;
           for (const o of [...ops.filter(o => o.kind === 'door'), { s: e1 + 10, w: 0 }]) {
-            const end = Math.min(o.s - o.w / 2, e1 + .05);
-            if (end > c0) box(S, at(O, A, (c0 + end) / 2, N, pd / 2, UPZ, PLINTH / 2), A, N, UPZ, (end - c0) / 2, pd / 2, PLINTH / 2, () => 'fieldstone');
-            c0 = o.s + o.w / 2;
+            const end = Math.min(o.s - o.w / 2 - .003, e1 + .05);   // (3 mm short of the door's reveal: not in its plane)
+            // (the plinths of two runs overlap at a corner: the one along y is 3 mm lower, their tops apart)
+            const ph = XR ? PLINTH : PLINTH - .003;
+            if (end > c0) box(S, at(O, A, (c0 + end) / 2, N, pd / 2, UPZ, ph / 2), A, N, UPZ, (end - c0) / 2, pd / 2, ph / 2, () => 'fieldstone');
+            c0 = o.s + o.w / 2 + .003;
           }
         }
         for (const o of ops) {
@@ -484,7 +504,8 @@
             while (z < z0 + H - .05) {
               const hq = Math.min(.26, z0 + H - z), lq = i % 2 === 0 ? .42 : .26;
               // on the outer face only (through the wall they showed inside the room)
-              box(S, at(O, A, e + sg * lq / 2, N, T / 4 + .011, UPZ, z + hq / 2), A, N, UPZ, lq / 2 + .012, T / 4 + .011, hq / 2 - .006, () => 'quoin', 'world', RNG.uniform(.85, 1.08));
+              // (the quoins of the two runs at a corner overlap there: those along y 1 mm shorter top and bottom)
+              box(S, at(O, A, e + sg * lq / 2, N, T / 4 + .011, UPZ, z + hq / 2), A, N, UPZ, lq / 2 + .012, T / 4 + .011, hq / 2 - (XR ? .006 : .007), () => 'quoin', 'world', RNG.uniform(.85, 1.08));
               z += hq; i++;
             }
           }
@@ -501,9 +522,10 @@
       let k = 0, s = -firstOver;
       while (s < L - .04) {
         const lo = s, hi = Math.min(s + cs * 1.65, L + .06);
-        let u = ul;
-        while (u < uh - 1e-3) {
-          let ln = Math.min(uh - u, CRNG.uniform(.7, 2.2)); if (uh - u - ln < .35) ln = uh - u;
+        // (each course overlaps the next: their ends at the verge alternate 2 mm apart, not in one plane)
+        let u = ul - (k % 2) * .002; const uE = uh + (k % 2) * .002;
+        while (u < uE - 1e-3) {
+          let ln = Math.min(uE - u, CRNG.uniform(.7, 2.2)); if (uE - u - ln < .35) ln = uE - u;
           const tilt = CRNG.uniform(3, 6) * Math.PI / 180, lift = CRNG.uniform(-.006, .01);
           const sdir = nrm(sub(mul(up, Math.cos(tilt)), mul(nr, Math.sin(tilt))));
           let nn = nrm(cross(U, sdir)); if (dot(nn, nr) < 0) nn = neg(nn);
@@ -878,8 +900,10 @@
     m.albedoColor = new BABYLON.Color3(...({ shingle: [.86, .84, .82], thatch: [.95, .92, .88], plaster: [.97, .95, .9] }[name] || [1, 1, 1]));
     m.environmentIntensity = .45; m.maxSimultaneousLights = 8; m._tfMatte = true;
     m.backFaceCulling = false;   // the cutaway draws a back face seen through a cut as a dark section
-    if (!roofSet) { storeyPlugin(m); window.tablefolkCutaway?.attach?.(m, false, true); }
-    else { fadePlugin(m); window.tablefolkCutaway?.seeThrough?.(m); }   // (see-through: a closed building's roof between the follow camera and the player)
+    // (2026-12-20: the roof set no longer has the see-through cylinder: it opened a house's roof round the line to
+    // the player and showed its room from outside; a house in the way is ghosted whole instead, ghost())
+    if (!roofSet) { storeyPlugin(m); fadePlugin(m); window.tablefolkCutaway?.attach?.(m, false, true); }
+    else fadePlugin(m);
     state.sharedAssetMats ||= new Set(); state.sharedAssetMats.add(m);
     return m;
   }
@@ -925,7 +949,12 @@ if (tfStoreyY.y > 0.5) { vec3 sp = vPositionW;
   }
 
   // ---- the roof fade: a building's index (vertex or instance attribute tfRid, 0 = never fades) looks up its alpha
-  // in a 256 x 1 texture; below it the fragment is dithered away (screen-door: no blending, no sorting)
+  // in a 256 x 1 texture; below it the fragment is dithered away (screen-door: no blending, no sorting).
+  // R is the roof's alpha (roofs.js: away while you are inside), G the whole building's (ghost(): a house you are
+  // NOT in, between the follow camera and you, 2026-12-20). Walls and wall pieces carry index + 256 and read G
+  // only; roofs and roof pieces read min(R, G). The dither's threshold depends on the pixel alone, so at any pixel
+  // every surface of a ghosted house is kept or all are dropped: you see its outside or what is behind it, never
+  // its inner faces (its floors, things and folk stay hidden: roofs.js kitHide).
   const fadeData = new Uint8Array(256 * 4).fill(255);
   let fadeTex = null, fadeDirty = true;
   function fadeTexture() {
@@ -953,7 +982,9 @@ if (tfStoreyY.y > 0.5) { vec3 sp = vPositionW;
             if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: '#ifdef TFROOF\nattribute tfRid: f32;\nvarying vTfRid: f32;\n#endif\n', CUSTOM_VERTEX_MAIN_END: '#ifdef TFROOF\nvertexOutputs.vTfRid = vertexInputs.tfRid;\n#endif\n' };
             return { CUSTOM_FRAGMENT_DEFINITIONS: 'var tfRoofSamplerSampler: sampler; var tfRoofSampler: texture_2d<f32>;\n#ifdef TFROOF\nvarying vTfRid: f32;\n#endif\n', CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #ifdef TFROOF
-{ let ra = textureSample(tfRoofSampler, tfRoofSamplerSampler, vec2f((floor(fragmentInputs.vTfRid + 0.5) + 0.5) / 256.0, 0.5)).r;
+{ let rid = floor(fragmentInputs.vTfRid + 0.5); let rw = rid > 255.5;
+  let rs = textureSample(tfRoofSampler, tfRoofSamplerSampler, vec2f((select(rid, rid - 256.0, rw) + 0.5) / 256.0, 0.5));
+  let ra = select(min(rs.r, rs.g), rs.g, rw);
   let rn = fract(52.9829189 * fract(dot(fragmentInputs.position.xy, vec2f(0.06711056, 0.00583715))));
   if (ra < 0.998 && ra < rn) { discard; } }
 #endif
@@ -962,7 +993,9 @@ if (tfStoreyY.y > 0.5) { vec3 sp = vPositionW;
           if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: '#ifdef TFROOF\nattribute float tfRid;\nvarying float vTfRid;\n#endif\n', CUSTOM_VERTEX_MAIN_END: '#ifdef TFROOF\nvTfRid = tfRid;\n#endif\n' };
           return { CUSTOM_FRAGMENT_DEFINITIONS: 'uniform sampler2D tfRoofSampler;\n#ifdef TFROOF\nvarying float vTfRid;\n#endif\n', CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #ifdef TFROOF
-{ float ra = texture(tfRoofSampler, vec2((floor(vTfRid + 0.5) + 0.5) / 256.0, 0.5)).r;
+{ float rid = floor(vTfRid + 0.5); bool rw = rid > 255.5;
+  vec4 rs = texture(tfRoofSampler, vec2(((rw ? rid - 256.0 : rid) + 0.5) / 256.0, 0.5));
+  float ra = rw ? rs.g : min(rs.r, rs.g);
   float rn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (ra < 0.998 && ra < rn) discard; }
 #endif
@@ -1166,7 +1199,7 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
   // ---------------------------------------------------------------- the scene side
   let list = [];               // the built buildings
   const byKey = new Map();
-  let builtTok = 0, lastStats = null, claimedCells = new Set();
+  let builtTok = 0, lastStats = null, claimedCells = new Set(), closedRid = 0;
   const solidCells = new Set();   // squares an outside stair stands on (app.js isBlocked asks solidAt)
   const STAIR_P = .4;             // the share of two-storey walk-in houses with an outside stair
   function meshOf(name, bk, mat, top, rid = null) {
@@ -1199,7 +1232,7 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
   }
   function makeBuilding(b, A, top, walkIn) {
     const M = materials();
-    Object.assign(b, { A, top, far: false, center: [(A.bbox[0] + A.bbox[2]) / 2, (A.bbox[1] + A.bbox[3]) / 2], rid: walkIn ? list.length + 1 : 0 });
+    Object.assign(b, { A, top, far: false, center: [(A.bbox[0] + A.bbox[2]) / 2, (A.bbox[1] + A.bbox[3]) / 2], rid: walkIn ? list.length + 1 : 128 + (closedRid++ % 127) });
     // the roof's box (the camera ray test in roofs.js): the footprint with its overhang, from the eaves to the ridge
     const [x0, z0, x1, z1] = A.bbox;
     b.roofBox = { lo: new BABYLON.Vector3(x0 + .3, top + A.ZT - .5, z0 + .3), hi: new BABYLON.Vector3(x1 - .3, top + A.zr + .5, z1 - .3) };
@@ -1214,8 +1247,8 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
     shadowProxy();
     if (!state.scene || !(list.length + closedList.length)) return;
     const M = materials(), S = {}, R = {}, top = (list[0] || closedList[0]).top;
-    for (const b of all()) { mergeInto(S, b.A.S); mergeInto(R, b.A.RF, b.rid || 0); }
-    for (const [mn, bk] of Object.entries(S)) { const m = meshOf('wall_kit_' + mn, bk, M.wall[mn], top); if (m) { merged.push(m); noGlow(m, mn); } }
+    for (const b of all()) { mergeInto(S, b.A.S, b.rid ? b.rid + 256 : 0); mergeInto(R, b.A.RF, b.rid || 0); }
+    for (const [mn, bk] of Object.entries(S)) { const m = meshOf('wall_kit_' + mn, bk, M.wall[mn], top, new Float32Array(bk.R)); if (m) { merged.push(m); noGlow(m, mn); } }
     for (const [mn, bk] of Object.entries(R)) { const m = meshOf('roof_kit_' + mn, bk, M.roof[mn], top, new Float32Array(bk.R)); if (m) { m.metadata = { roof: true }; merged.push(m); noGlow(m, mn); } }
   }
   // ---- shadows: one mesh casts for every kit building of the world (2026-11-27) ----
@@ -1380,7 +1413,7 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
       b.pl = { wall: [], roof: [] };
       // roof pieces (chimney top, dormer, gable windows) are thin instances like the rest, carrying the building's
       // index so they fade with its roof
-      for (const pl of b.A.placed) b.pl.wall.push({ name: pl.name, M: pieceMatrix(pl, top), rid: pl.part === 'roof' ? b.rid : 0, cell: pl.cell && STANDS_OUT.test(pl.name) ? pl.cell[0] + ',' + pl.cell[1] : null });
+      for (const pl of b.A.placed) b.pl.wall.push({ name: pl.name, M: pieceMatrix(pl, top), rid: pl.part === 'roof' ? b.rid : (b.rid ? b.rid + 256 : 0), cell: pl.cell && STANDS_OUT.test(pl.name) ? pl.cell[0] + ',' + pl.cell[1] : null });
       // door leaves: the game's hinge and animator (app.js ensureDoorAnimator), the kit's leaf
       if (cell) for (const d of b.A.doorOps) {
         const [x, z] = d.o.rc, w = cell.get(x + ',' + z); if (!w || d.o.upper) continue;
@@ -1557,6 +1590,73 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
     const [x0, z0, x1, z1] = b.A.bbox;
     Object.assign(clipU, { on: 1, x0: x0 - .5, z0: z0 - .5, x1: x1 + .5, z1: z1 + .5, y: b.top + b.A.H - .2 });
   }
+  // ---- seeing into houses from outside (2026-12-20; the owner: "I should not be able to peek inside buildings by walking
+  // near but outside their walls", zooming, turning and tilting the camera). Three ways it happened: the cutaway cut
+  // the walls of any house ahead of the player toward the camera, a house's roof faded (and its room showed) when the
+  // follow camera's line to the player crossed it, and the camera itself went through a wall into a house (zoomed
+  // in, turned or tilted low beside it). Now: the house you are in (or in the doorway of) is `here` (roofs.js) and
+  // only its walls are cut (cutaway.js kitBox); a house you are not in, in the way, is ghosted whole (G of the fade
+  // texture, its contents hidden); and the camera's eye is kept out of every house but your own (eye()).
+  let hereKey = null;
+  const ghostA = new Map();   // building -> its ghost alpha (eased)
+  const GHOST = .3, GHOST_M = .35;
+  function houseBox(b, m = GHOST_M) {
+    const [x0, z0, x1, z1] = b.A.bbox;   // (the walls' squares +- 1)
+    return { x0: x0 + 1 - m, z0: z0 + 1 - m, x1: x1 - 1 + m, z1: z1 - 1 + m, y0: b.top - .05, y1: b.top + b.A.zr + .35 };
+  }
+  // the segment p + d t, t in [0, len]: where it enters and leaves the box (slabs), or null
+  function slab(bx, p, d, len) {
+    let t0 = 0, t1 = len;
+    for (const [lo, hi, o, v] of [[bx.x0, bx.x1, p.x, d.x], [bx.y0, bx.y1, p.y, d.y], [bx.z0, bx.z1, p.z, d.z]]) {
+      if (Math.abs(v) < 1e-9) { if (o < lo || o > hi) return null; continue; }
+      let a = (lo - o) / v, c = (hi - o) / v; if (a > c) [a, c] = [c, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null;
+    }
+    return [t0, t1];
+  }
+  const inBox = (bx, q, m = 0) => q.x > bx.x0 - m && q.x < bx.x1 + m && q.z > bx.z0 - m && q.z < bx.z1 + m && q.y > bx.y0 - m && q.y < bx.y1 + m;
+  function setHere(key) {
+    hereKey = key || null;
+    const b = hereKey && byKey.get(hereKey), C = window.tablefolkCutaway;
+    C?.kitBox?.(b ? houseBox(b, .5) : null);
+  }
+  // roofs.js, each frame: the lines from the follow camera to the player's head and feet (null: no follow camera);
+  // every house but `here` that they cross is ghosted
+  function ghost(rays, dt) {
+    const k = Math.min(1, (dt || .016) * 7);
+    for (const b of all()) {
+      if (!b.rid) continue;
+      let want = 1;
+      if (rays && b.key !== hereKey) { const bx = houseBox(b, .35); for (const r of rays) if (slab(bx, r.origin, r.direction, r.length)) { want = GHOST; break; } }
+      let a = ghostA.get(b) ?? 1; a += (want - a) * k; if (Math.abs(a - want) < .005) a = want; ghostA.set(b, a);
+      const v = Math.round(a * 255); if (fadeData[b.rid * 4 + 1] !== v) { fadeData[b.rid * 4 + 1] = v; fadeDirty = true; }
+    }
+  }
+  const ghosted = key => { const b = byKey.get(key) || closedList.find(c => c.key === key); return b ? (ghostA.get(b) ?? 1) < .98 : false; };
+  // app.js, the follow and free cameras: the eye (target + dir * dist) kept out of every house but `here`. An eye
+  // that would be inside one comes in to where the line from the target enters it (a little short of it, for the
+  // near plane); a target inside one (a zoom onto its wall) sends the eye out the far side instead. Returns the
+  // distance to use.
+  function eye(target, dir, dist) {
+    let d = dist;
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const b of all()) {
+        if (b.key === hereKey) continue;
+        const bx = houseBox(b, .42), e = target.add(dir.scale(d));   // (.42: past a jettied storey's wall, .3 out)
+        if (!inBox(bx, e, .1)) continue;
+        const hit = slab(bx, target, dir, d + 50);
+        if (!hit) continue;
+        if (hit[0] > .05) d = Math.max(.3, hit[0] - .18);   // in front of it
+        else d = hit[1] + .25;                               // the target is in it: out the far side
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    return d;
+  }
+  // (tests) is this point inside a house, and which
+  function houseAt(q, m = 0) { for (const b of all()) if (inBox(houseBox(b, .12), q, m)) return b.key; return null; }
   function stats() {
     const tris = ms => ms.reduce((n, m) => n + (m.isDisposed?.() ? 0 : (m.getTotalIndices?.() || 0) / 3), 0);
     let inst = 0; for (const it of instanced) if (it.mesh.isVisible) inst += (it.mesh.getTotalIndices() / 3) * (it.mesh.thinInstanceCount || 0);
@@ -1570,5 +1670,6 @@ if (tfKitNight.x > 0.01 && vTfGlow > 0.5) { float gl = dot(surfaceAlbedo, vec3(0
     claims: (x, z) => claimedCells.has(x + ',' + z), lidRects,
     solidAt: (x, z) => solidCells.size > 0 && solidCells.has(Math.round(x) + ',' + Math.round(z)), stairBodies: () => stairBodies.length,
     has: key => byKey.has(key), roomBuilding, clip, list: () => list, stats, lod: () => lod(true), get clipState() { return { ...clipU }; },
+    setHere, get here() { return hereKey; }, ghost, ghosted, eye, houseAt, houseBox: key => { const b = byKey.get(key) || closedList.find(c => c.key === key); return b ? houseBox(b, .12) : null; },
   };
 })();
