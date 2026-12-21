@@ -1,5 +1,5 @@
 import { askWithRoom } from './thinks-anyway.js?v=20261219a';
-import { resolveBaseURL, learnServerAI, checkEndpoint, failureText, thinkingOff, placeOf, problem as endpointProblem, reasonOf, CHECK_MESSAGES } from './endpoint-check.js?v=20261220b';
+import { resolveBaseURL, learnServerAI, checkEndpoint, failureText, thinkingOff, placeOf, problem as endpointProblem, reasonOf, CHECK_MESSAGES } from './endpoint-check.js?v=20261220c';
 import { loadModel as loadModelWebLLM, getCapabilityInfo as getCapWebLLM } from './model-loader.js?v=20261219a';
 import { generate as generateWebLLM } from './gpt-runner.js?v=20261018a';
 import { loadModel as loadModelTJS, getCapabilityInfo as getCapTJS } from './model-loader-tjs-v2.js?v=20261219a';
@@ -308,8 +308,8 @@ export function createAgentBrainManager(config = {}) {
       if (!r.ok) throw fail(r);
       engine = eng; loaded = true;
       endpointProblem.clear();
+      onStatus(`endpoint ready: ${named}`);   // (before the note: the note redraws Running now, which reads the status)
       window.tablefolkDiag?.note('brain', `endpoint answered in ${(r.ms / 1000).toFixed(1)} s: ${named}`);
-      onStatus(`endpoint ready: ${named}`);
       return engine;
     }
     onStatus('checking WebGPU...');

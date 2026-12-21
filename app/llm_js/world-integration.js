@@ -1,9 +1,9 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
 import { calledIn } from './addressed.js?v=20261219e';
-import { createAgentBrainManager, getEndpointConfig, setEndpointConfig, endpointReadyText } from './agent-brain.js?v=20261220c';
-import { serverAI, learnServerAI, problem as endpointProblem } from './endpoint-check.js?v=20261220b';
+import { createAgentBrainManager, getEndpointConfig, setEndpointConfig, endpointReadyText } from './agent-brain.js?v=20261220e';
+import { serverAI, learnServerAI, problem as endpointProblem } from './endpoint-check.js?v=20261220c';
 import { localClient } from '../../libs/brain/engines/openai.js';
-import { installDevConsole } from './dev-console.js?v=20261220a';
+import { installDevConsole } from './dev-console.js?v=20261220c';
 import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached, litertClient } from '../../libs/brain/engines/litert.js';
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261219a';
 import { hasBonsai2Cached, clearBonsai2Cache, bonsaiSees } from '../../libs/brain/engines/bonsai2.js';
@@ -935,6 +935,8 @@ async function main() {
     async function listModels(force = false) {
       const cfg = getEndpointConfig(), key = cfg.baseURL + '|' + cfg.apiKey, status = el('llmModelStatus'), pick = el('llmModelPick');
       if (!pick || (!force && key === listedFor)) return; listedFor = key;
+      // no address yet (tablefolk.world runs no AI of its own): nothing to ask, and the page's own /models is not a list
+      if (!cfg.baseURL) { pick.textContent = ''; const o = document.createElement('option'); o.value = ''; o.textContent = '(no address yet)'; pick.appendChild(o); if (status) status.textContent = 'Paste your server\'s address or pick a preset; the model\'s name can be typed.'; return; }
       if (status) status.textContent = 'asking ' + cfg.baseURL + '/models…';
       try {
         const r = await fetch(cfg.baseURL + '/models', { headers: cfg.apiKey ? { Authorization: 'Bearer ' + cfg.apiKey } : {}, signal: AbortSignal.timeout(10000) });

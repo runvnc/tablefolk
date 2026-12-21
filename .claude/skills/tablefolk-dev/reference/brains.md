@@ -154,7 +154,24 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     the Gemma E4B. Until then a player who already serves the GGUF can use
     it through the endpoint brain (no preset: 2026-11-21).
 - **Endpoint** (`libs/brain/engines/openai.js`): any OpenAI-compatible server; by
-  default this server's `/api/llm/v1` proxy (keys stay on the server).
+  default this server's `/api/llm/v1` proxy (keys stay on the server), but only
+  where the server runs the characters' AI (`/api/status` `characters.key`, not
+  `site: 'cloudflare'`; `endpoint-check.js` `learnServerAI`, a public host is taken
+  to have none until it answers): on tablefolk.world a blank address is "not set".
+  **Ready only once it answers** (2026-12-20, `app/llm_js/endpoint-check.js`): `load()`
+  sends one short request through `generateEndpoint` (thinking off, `askWithRoom`) and
+  throws an `err.endpoint` error with plain words when it fails (an HTTP status and the
+  server's message, nothing there, a timeout, an empty answer, no address); the notice
+  `#brainProblem` (body-level, above the dragon game's screen) has "Change the AI
+  setting" (`tablefolkOpenEndpoint`: Settings, the box open, the empty field focused) and
+  "Try again" (`tablefolkRetryEndpoint`). A later turn that fails reports the same way and
+  a turn that answers clears it. The top bar, Settings > Running now (its "change" link)
+  and the notice show the same words; `scrub()` keeps the key out of all of them. The
+  capability check (agency.js) keeps no result whose every answer was an error ("ERROR
+  ..." passed the in-character item: the 1/10, 0 tokens/s that held a brain on rails),
+  and ignores one kept from before. The fields (`#llmEndpointBox`) live in Settings under
+  "Characters' brain online" (they were in the Debug pane, out of players' reach).
+  Test: `tools/endpoint-check-test.mjs`; on the box: `tools/qa/endpoint-notice.mjs`.
   Picking it in the top bar opens `#endpointPop` with the Brain options'
   endpoint fields moved into it (`⚙ endpoint` reopens it); it loads on
   "done", not on the pick (a pick used to start turns through the proxy at
