@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-20
 
+- Your own AI server or OpenRouter key (the endpoint brain), every world: it is called **ready only once the model has answered** a short request. When it does not, a notice says why in
+  plain words with the real reason ("Your AI server at <address> did not answer (404). The characters are using their prepared lines.", a refused key, nothing there, an empty answer, no
+  address) and buttons to **change the AI setting** and **try again**; the top bar, Settings > Running now (now with a **change** link) and the notice agree, and no key appears in any of them.
+  On tablefolk.world a blank address no longer means this site's `/api/llm/v1` (the Worker runs no AI: a model name saved without an address failed at once while the game said "ready"); it
+  is "not set", and the server-only presets are hidden there. The capability check no longer keeps a run in which the brain never answered (it scored those 1/10 at 0 tokens/s and held the
+  brain on rails for good). The setting moved from the Debug pane into Settings, under "Characters' brain online", with **use these settings**; a preset for Qwen 4 35B A3B on OpenRouter.
 - World builder: **Import character (.glb)** (Assets & Packs). The file's clips are read and guessed onto the game's actions (idle, walk, run, attack, hit, death…, a select each
   to change), with its id, height and kind; it says plainly when there is no walk, no animation or no skeleton, and how big the file is (up to 6 MB; over ~2 MB the world is shared as a
   picture or .zip, and Play hands it to the game's tab directly). It becomes "★ this world: <id>" in every character's and the player's body list and travels inside the world.

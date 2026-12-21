@@ -1,8 +1,9 @@
 import { cleanReply, wordCount } from './reply-clean.js?v=20261121b';
 import { calledIn } from './addressed.js?v=20261219e';
-import { createAgentBrainManager, getEndpointConfig, setEndpointConfig } from './agent-brain.js?v=20261219e';
+import { createAgentBrainManager, getEndpointConfig, setEndpointConfig, endpointReadyText } from './agent-brain.js?v=20261220e';
+import { serverAI, learnServerAI, problem as endpointProblem } from './endpoint-check.js?v=20261220c';
 import { localClient } from '../../libs/brain/engines/openai.js';
-import { installDevConsole } from './dev-console.js?v=20261219e';
+import { installDevConsole } from './dev-console.js?v=20261220c';
 import { clearModelCache as clearLiteRTCache, hasModelCached as hasLiteRTCached, litertClient } from '../../libs/brain/engines/litert.js';
 import { clearModelCache as clearTJSCache, hasModelCached as hasTJSCached } from './model-loader-tjs-v2.js?v=20261219a';
 import { hasBonsai2Cached, clearBonsai2Cache, bonsaiSees } from '../../libs/brain/engines/bonsai2.js';
@@ -934,6 +935,8 @@ async function main() {
     async function listModels(force = false) {
       const cfg = getEndpointConfig(), key = cfg.baseURL + '|' + cfg.apiKey, status = el('llmModelStatus'), pick = el('llmModelPick');
       if (!pick || (!force && key === listedFor)) return; listedFor = key;
+      // no address yet (tablefolk.world runs no AI of its own): nothing to ask, and the page's own /models is not a list
+      if (!cfg.baseURL) { pick.textContent = ''; const o = document.createElement('option'); o.value = ''; o.textContent = '(no address yet)'; pick.appendChild(o); if (status) status.textContent = 'Paste your server\'s address or pick a preset; the model\'s name can be typed.'; return; }
       if (status) status.textContent = 'asking ' + cfg.baseURL + '/models…';
       try {
         const r = await fetch(cfg.baseURL + '/models', { headers: cfg.apiKey ? { Authorization: 'Bearer ' + cfg.apiKey } : {}, signal: AbortSignal.timeout(10000) });
@@ -1036,6 +1039,32 @@ async function main() {
     el('modelSelect')?.addEventListener('change', () => syncEndpointUi(true));
     syncEndpointUi(false);
     if (isEndpoint()) box?.setAttribute('open', '');
+    // The way to the setting, from the notice when the endpoint fails (endpoint-check.js) and from Settings >
+    // Running now ("change"): Settings, the box open and in view, the address field first when it is empty.
+    window.tablefolkOpenEndpoint = () => {
+      showPop(false);
+      window.tablefolkTabs?.show?.('settings');
+      if (box) { box.setAttribute('open', ''); listModels(); }
+      setTimeout(() => { box?.scrollIntoView({ block: 'start', behavior: 'smooth' }); const first = !f.baseURL?.value.trim() ? f.baseURL : !f.model?.value.trim() ? f.model : null; first?.focus({ preventScroll: true }); }, 120);
+    };
+    // "use these settings": saved, the endpoint brain picked, and asked again (ready only once it answers)
+    window.tablefolkRetryEndpoint = () => {
+      if (!isEndpoint()) { manager.setModel('endpoint', true); if (modelSelect) modelSelect.value = 'endpoint'; syncEndpointUi(false); }
+      if (manager.isLoaded()) manager.setModel('none', false), manager.setModel('endpoint', false);   // drop the old client: asked afresh
+      el('loadBrains').disabled = false; el('loadBrains')?.click();
+    };
+    el('llmConnect')?.addEventListener('click', () => {
+      setEndpointConfig({ baseURL: f.baseURL?.value.trim(), apiKey: f.apiKey?.value.trim(), model: f.model?.value.trim() });
+      appendLog('endpoint settings saved: ' + (getEndpointConfig().baseURL || '(no address)'));
+      window.tablefolkRetryEndpoint();
+    });
+    // This site's server runs no AI (tablefolk.world): its presets are not offered, and a blank address means none
+    learnServerAI().then(has => {
+      for (const o of el('llmPreset')?.options || []) if (o.value.startsWith('/api/llm/')) { o.disabled = !has; o.hidden = !has; }
+      if (f.baseURL) f.baseURL.placeholder = has ? '/api/llm/v1 (this server\'s default)' : 'e.g. https://openrouter.ai/api/v1 or http://localhost:8080/v1';
+      if (f.apiKey && !has) f.apiKey.placeholder = 'your key (OpenRouter: sk-or-...); blank for a server that needs none';
+      if (f.model && !has) f.model.placeholder = 'the model\'s name on that server';
+    });
   }
   // Initialize cache backend selector
   const backendSelect = el('cacheBackend');
@@ -1129,12 +1158,14 @@ async function main() {
     el('loadBrains').disabled = true;
     world.state.nextAgentId = world.getAgents()[0]?.id || null;
     appendLog('local brain auto-loaded: ' + modelLabel);
-    setStatus(modelLabel + ' ready', 'ready');
+    setStatus(getActiveEngine(manager) === 'openai' ? endpointReadyText() : modelLabel + ' ready', 'ready');
     // (after the ready status: the picture's hold is off before the cover lifts)
     brainDone();
   } catch (err) {
     brainDone();
     console.error('[character] auto-load FAILED:', err);
+    // the endpoint did not answer: its own words (endpoint-check.js), already on screen with the way to the setting
+    if (err?.endpoint) { setStatus(err.message); el('modelLoadNotice')?.classList.add('hidden'); el('loadBrains').disabled = false; appendLog('endpoint check failed: ' + err.message); return; }
     window.tablefolkDiag?.note('brain', 'failed to load: ' + err.message);
     setStatus('The characters\u2019 model failed to load (' + String(err.message || err).replace(/\.$/, '') + '). Reload the page to try again, or play on without it.', 'error');
     el('loadBrains').disabled = false;
@@ -1188,9 +1219,10 @@ async function main() {
      world.state.nextAgentId = world.getAgents()[0]?.id || null;
       const lbl = manager.getSupportedModels().find(m => m.key === manager.getModelKey())?.label || manager.getModelKey();
       appendLog('local brain loaded: ' + lbl);
-      setStatus(lbl + ' ready', 'ready');
+      setStatus(getActiveEngine(manager) === 'openai' ? endpointReadyText() : lbl + ' ready', 'ready');
     } catch (err) {
       el('loadBrains').disabled = false;
+      if (err?.endpoint) { setStatus(err.message); el('modelLoadNotice')?.classList.add('hidden'); el('stepBrains').disabled = true; appendLog('endpoint check failed: ' + err.message); return; }
       setStatus('brain load error: ' + err.message);
       el('stepBrains').disabled = true;
       appendLog('brain load error: ' + err.message);
