@@ -373,6 +373,9 @@ export default function (api) {
   }
 
   // ---------------------------------------------------------------- speech
+  // a brain that can carry a character's own answers (agency 'middle' or 'strong'): what code cannot place goes to it, in character,
+  // with what that person knows, and no prepared "say that again" (the owner, Qwen 4 on OpenRouter, 2026-12-20)
+  const capable = () => brain() && /^(middle|strong)$/.test(own.level());
   const brain = () => { try { return !!W.tablefolk?.brainReady?.() && W.tablefolkBrainInfo?.()?.engine !== 'none' && !new URLSearchParams(location.search).has('art') && !!W.tablefolkLLM; } catch { return false; } };
   const clean = t => String(t).replace(/\*/g, '');
   const aloud = t => clean(t).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();   // "(He looks round.)" is shown, not spoken
@@ -588,8 +591,8 @@ export default function (api) {
       } else { const it = await matchTyped('dm_' + id, list.filter(i => !OWN.test(i.id)), text); if (L !== was) return; if (it) return doIt(it); }
       const warn = list.find(i => /^(warn|truth)$/.test(i.id)); if (warn && /\b(dragon|burn(s|ed)?)\b/i.test(text) && !r.q) return doIt(warn);
       if (G.player.egg && !L.touched?.[id] && id !== 'farthing' && !r.q && M.concerns(text)) { note('understood', id, 'touch', 'by the moment'); return answer(G.touch(id)); }   // you are holding it out and talking about it
-      if (L.asked?.[id] && (!brain() || M.concerns(text)) && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
-      if (M.concerns(text) && !r.q && !(brain() && /^(middle|strong)$/.test(own.level()))) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
+      if (L.asked?.[id] && !capable() && (!brain() || M.concerns(text)) && !L.crew[id] && !L.pledge?.[id] && count('plea_' + id + L.n) < 3) { note('understood', id, 'whynot', 'by the moment'); return answer(M.whyNot(G, id)); }   // you asked, they said no, and you are still there: what it would take, not a pleasantry
+      if (M.concerns(text) && !r.q && !capable()) return answer(M.UNCLEAR[id][count('unclear_' + id) % M.UNCLEAR[id].length]);
       answer(await freeTalk(id, text, true));
     } catch (e) { console.warn('[dragon] hear', e); answer((T.SHRUG[id] || ['...'])[0]); } finally { clearTimeout(thinks); waiting--; if (hearing === id) hearing = null; }
   }

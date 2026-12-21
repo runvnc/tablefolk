@@ -56,7 +56,7 @@
     ['terrain-hd.js?v=20261019c'],
     ['cpu2d.js?v=20261210c'],
     ['sentence-keys.js?v=20261220f', 'module'],   // before every other listener for keys
-    ['app.js?v=20261220i'],
+    ['app.js?v=20261220j'],
     ['bodies.js?v=20261220a'],
     ['scenery.js?v=20261220a'],
     ['combat.js?v=20261213a'],

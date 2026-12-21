@@ -5619,7 +5619,9 @@ const FIG_CLIPS={
   Melee_1H_Attack_Chop:['Attack_Headbutt','Sword_Slash','Sword','Weapon','Staff_Attack','Attack','Bite_Front','Headbutt','Punch_Right','Punch'],
   Melee_1H_Attack_Stab:['Attack_Headbutt','Sword_Slash','Sword','Weapon','Staff_Attack','Attack','Bite_Front','Headbutt','Punch_Right','Punch'],
   Melee_2H_Attack_Chop:['Attack_Headbutt','Sword_Slash','Sword','Weapon','Staff_Attack','Attack','Attack2','Headbutt','Punch'],
-  Melee_Unarmed_Attack_Punch_A:['Attack_Headbutt','Punch_Right','Punch','Attack','Bite_Front','Headbutt','Sword_Slash'],
+  // bare hands: a punch, or a shove (Interact: an arm put out) before the body's one 'Attack', which on the Meshy people is a sword's
+  // swing (the dragon game's porter swung at a weapon stand with a sword he did not have, 2026-12-20)
+  Melee_Unarmed_Attack_Punch_A:['Attack_Headbutt','Punch_Right','Punch','Interact','Attack','Bite_Front','Headbutt','Sword_Slash'],
   Melee_Unarmed_Attack_Kick:['Attack_Kick','Kick_Right','Kick_Left','Punch_Left','Attack2','Attack'],
   Ranged_Magic_Spellcasting:['Spell1','Spell2','Staff_Attack','Punch'], Ranged_Magic_Shoot:['Spell2','Spell1','Punch'],
   Throw:['Punch_Right','Punch','Attack'], Sit_Floor_Idle:['Sit','Duck','Crawl','Idle_Headlow'],
