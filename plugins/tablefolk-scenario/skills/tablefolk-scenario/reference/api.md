@@ -233,6 +233,11 @@ skate; measure it from a planted foot, or try values until the feet stick),
 token). A model with a `mouth_open` morph target talks with it. A scenario
 using one lists its id in `"bodies": ["dire_wolf"]`: the world builder and
 `scenario_link.py` cannot fetch packages, and keep a listed body.
+The game's own `assets/pack.json` may carry `"bodies"` too (the world
+builder's "Save to the game's library" writes them, `"made"` marks them):
+every world can use those. A world's own characters imported in the world
+builder are a `customPacks` entry (`"id": "world_characters"`, `"items": {}`)
+whose `"bodies"` give `"model"` as a `data:model/gltf-binary;base64,...` URL.
 
 ### Sounds
 

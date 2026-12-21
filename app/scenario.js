@@ -2541,6 +2541,17 @@ turns: 6`;
       const m = h.match(/(?:^|&)s(?:cenario)?=([A-Za-z0-9_-]+)/);
       if (q.get('scenario') && !pasted) { const r = await fetch(q.get('scenario'), { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status); scn = await r.json(); }
       else if (m) { code = m[1]; scn = await decodeScenario(code); }
+      // a world too big for a link, opened by the world builder's Play (builder.js handoff): asked from its tab
+      else if (h.match(/(?:^|&)handoff=([a-z0-9]+)/)) {
+        const id = h.match(/(?:^|&)handoff=([a-z0-9]+)/)[1];
+        code = await new Promise((res, rej) => {
+          const bc = new BroadcastChannel('tablefolk-handoff');
+          const t = setTimeout(() => { bc.close(); rej(new Error('the world builder tab that opened this world is closed: press Play there again, or share the world as a picture or .zip')); }, 8000);
+          bc.onmessage = e => { if (e.data?.id === id && e.data.code) { clearTimeout(t); bc.close(); res(e.data.code); } };
+          bc.postMessage({ want: id });
+        });
+        scn = await decodeScenario(code);
+      }
     } catch (e) { console.error('[scenario] could not open link', e); window.tablefolkToast?.('could not open scenario link: ' + e.message, { type: 'error' }); return; }
     if (!scn) return;
     try {

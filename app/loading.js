@@ -173,7 +173,7 @@
   // ---- when to lift: nothing pending for a moment, then settle (materials ready, frames drawn) ----
   let timer = null;
   function kick() { if (up && !timer) timer = setTimeout(check, 100); }
-  function linkOpening() { return !window.TABLEFOLK_LINK_OPENED && (/(?:^#|&)s(?:cenario)?=/.test(location.hash) || q.has('scenario')); }
+  function linkOpening() { return !window.TABLEFOLK_LINK_OPENED && (/(?:^#|&)(s(?:cenario)?|handoff)=/.test(location.hash) || q.has('scenario')); }
   async function check() {
     timer = null;
     if (!up || settling || waking) return;

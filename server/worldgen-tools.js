@@ -366,6 +366,8 @@ export function runTool(scenario, name, args = {}, ctx = {}) {
           objects: OBJECT_GROUPS, jobs: JOBS, places: PLACES, map_styles: MAP_STYLES, houses: { ...HOUSE, pitch: '30-60', jetty: 'true|false', porch: 'true|false', sign: 'true|false', dormers: '0-3', seed: 'a number' },
           commands: [...COMMANDS], goals: GOALS };
         const own = [...customTypes(ctx.world || s)]; if (own.length) c.objects = { ...OBJECT_GROUPS, 'this world\'s own props': own };
+        // the world's own characters (imported .glb) and library bodies it names: its "bodies" hint
+        const ownBodies = (ctx.world || s)?.bodies; if (Array.isArray(ownBodies) && ownBodies.length) c.bodies = { ...c.bodies, 'this world\'s own': ownBodies.map(String) };
         if (w === 'all') return ok({ catalog: c }, null, false);
         return c[w] ? ok({ [w]: c[w] }, null, false) : no(`no catalog "${w}" (bodies, objects, jobs, places, houses, commands, goals, all)`);
       }

@@ -346,6 +346,31 @@ When a world is ready the builder stays on the page (`app/builder.js`):
   then use it like any built-in thing, and the world agent lists it once the
   server restarts. The game's own things cannot be replaced.
 
+  **Characters from a .glb** (Assets & Packs, "Import character (.glb)"):
+  a rigged model with its own animations becomes a body of this world.
+  The builder reads the clip names inside the file and guesses which one
+  the game plays for each action (idle, walk, run, attack, hit, death,
+  sit, sleep, work, talk, cast, pickup; KayKit, Mixamo, Quaternius and
+  Meshy names are known); a select per action changes any guess. Give it
+  an id, its height in metres (a person is about 1.3) and a kind (person
+  talks, monster fights, animal has no words). It is said plainly when the
+  file has no walk (the character slides on its idle when it moves), no
+  animations or no skeleton: the game cannot put its own animations on
+  another skeleton. Added, it appears as "★ this world: <id>" in every
+  character's body and the player's (and in the map editor, a lettered
+  token under "Imported & from packages"). The model travels inside the
+  world (the GLB as a data URL in the world's own `customPacks`, its id in
+  `"bodies"`), so the builder shows its size: up to 6 MB is taken (a world
+  in a picture holds 8 MB); a world over about 2 MB is too long for a link
+  and is shared as a picture or a .zip (Play in the builder still opens
+  it, handing it to the game's tab directly). Use only .glb (a .gltf keeps
+  its data in other files). **📚 Save to the game's library** (your own
+  server, owner or admin) writes `assets/models/characters/made/<id>.glb`
+  and the body into the `"bodies"` of `assets/pack.json`: every world on
+  that server then offers it as "📚 library: <id>"; commit the files to
+  add it to the game. A built-in body is never replaced; one saved here
+  only after you agree.
+
   While it works, Assets & Packs shows the
   modeller's transcript turn by turn, and the agent's log a line per turn. Beside **Thinking**, "think: low / medium / high"
   sets how long a thinking model may think each step (the agent and the prop
