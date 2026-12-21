@@ -14,6 +14,9 @@
  * reads as a solid low wall rather than a hollow one. The fog of war's black boxes
  * (darkness.js) are cut the same way, so they never stand over the player.
  *
+ * Kit houses (buildings.js) are cut only in the house the player is in (kitBox, 2026-12-20): cutting the
+ * walls of a house you stand outside showed its room; one in the way is ghosted instead (buildings.js ghost).
+ *
  * The free camera (any angle) uses the second mode instead: every wall
  * drops to half height, so characters behind or inside walls stay in
  * sight; the fog of war's boxes stay whole there.
@@ -24,6 +27,7 @@
  *   window.tablefolkCutaway.attach(mat)    cut this material too (darkness.js's fog)
  *   window.tablefolkCutaway.attach(mat, false, true)  cut ahead of the player but never in the free
  *       camera's half mode (buildings.js: kit houses keep their walls under their roofs)
+ *   window.tablefolkCutaway.kitBox(box|null) the player's kit house ({x0, z0, x1, z1}): the only kit walls cut
  *   window.tablefolkCutaway.seeThrough(mat) scenery (trees, tall props): fades where it
  *       stands between the follow camera and the player (see the second part below)
  * Loaded after app.js; uses its globals (state, meta).
@@ -34,6 +38,11 @@
   // on: 0 off, 1 the area ahead, 2 everywhere (HALF of the wall height)
   const STUB = .42, DEPTH = 4, W0 = 2.5, SLOPE = .75, HALF = .5;
   const cut = { x: 0, z: 0, on: 0, y: 0 };
+  // kit houses (buildings.js, 2026-12-20): only the house the player is in (or in the doorway of) is cut; a house
+  // you are outside of keeps its walls (cutting them showed its room from outside). null: no kit wall is cut.
+  let kit = null;
+  const inKit = (x, z) => !!kit && x > kit.x0 && x < kit.x1 && z > kit.z0 && z < kit.z1;
+  const kitOk = (x, z) => !window.tablefolkBuildings?.claims?.(x, z) || inKit(x, z);
   const inArea = (cx, cz) => { if (cut.on === 2) return true; const dz = cz - cut.z; return dz >= 1 && dz <= DEPTH && Math.abs(cx - cut.x) <= W0 + (dz - 1) * SLOPE; };
 
   let Plugin = null;
@@ -46,8 +55,8 @@
       isCompatible() { return true; }
       prepareDefines(defines) { defines.TFCUT = true; }
       getUniforms(lang) {
-        const ubo = [{ name: 'tfCut', size: 4, type: 'vec4' }, { name: 'tfCutArea', size: 4, type: 'vec4' }, { name: 'tfClip', size: 4, type: 'vec4' }, { name: 'tfClipB', size: 4, type: 'vec4' }];
-        return lang === WGSL ? { ubo } : { ubo, fragment: '#ifdef TFCUT\nuniform vec4 tfCut;\nuniform vec4 tfCutArea;\nuniform vec4 tfClip;\nuniform vec4 tfClipB;\n#endif\n' };
+        const ubo = [{ name: 'tfCut', size: 4, type: 'vec4' }, { name: 'tfCutArea', size: 4, type: 'vec4' }, { name: 'tfClip', size: 4, type: 'vec4' }, { name: 'tfClipB', size: 4, type: 'vec4' }, { name: 'tfCutKit', size: 4, type: 'vec4' }];
+        return lang === WGSL ? { ubo } : { ubo, fragment: '#ifdef TFCUT\nuniform vec4 tfCut;\nuniform vec4 tfCutArea;\nuniform vec4 tfClip;\nuniform vec4 tfClipB;\nuniform vec4 tfCutKit;\n#endif\n' };
       }
       bindForSubMesh(ubo) {
         ubo.updateFloat4('tfCut', cut.x, cut.z, (this._fog || this._noHalf) && cut.on === 2 ? 0 : cut.on, cut.y);
@@ -56,6 +65,9 @@
         const c = !this._fog && window.TABLEFOLK_ROOM_CLIP;
         ubo.updateFloat4('tfClip', c ? c.x0 : 0, c ? c.z0 : 0, c ? c.x1 : 0, c ? c.z1 : 0);
         ubo.updateFloat4('tfClipB', c ? c.hx : 0, c ? c.hz : 0, c ? (c.alongX ? -c.w : c.w) : 0, c ? c.d : 0);   // z: the hole's half width, negative when the wall runs along x
+        // where the cut may fall (x0, z0, x1, z1): kit houses (noHalf) only in the player's own house, the rest anywhere
+        if (!this._noHalf) ubo.updateFloat4('tfCutKit', -1e6, -1e6, 1e6, 1e6);
+        else if (kit) ubo.updateFloat4('tfCutKit', kit.x0, kit.z0, kit.x1, kit.z1); else ubo.updateFloat4('tfCutKit', 1e6, 1e6, -1e6, -1e6);
       }
       getCustomCode(type, lang) {
         if (type !== 'fragment') return null;
@@ -70,7 +82,9 @@ if (abs(uniforms.tfClipB.z) > 0.01) {
   let cHole = select(abs(ch.y), abs(ch.x), cAX) < cw && select(abs(ch.x), abs(ch.y), cAX) < cd;
   if (cOut && !cIn && !cHole) { discard; }
 }
-if (uniforms.tfCut.z > 0.5 && fragmentInputs.vPositionW.y > uniforms.tfCut.w) {
+let tfKq = fragmentInputs.vPositionW.xz; let tfKb = uniforms.tfCutKit;
+let tfKin = tfKq.x > tfKb.x && tfKq.x < tfKb.z && tfKq.y > tfKb.y && tfKq.y < tfKb.w;
+if (uniforms.tfCut.z > 0.5 && fragmentInputs.vPositionW.y > uniforms.tfCut.w && tfKin) {
   if (uniforms.tfCut.z > 1.5) { discard; }
   let tfc = floor(fragmentInputs.vPositionW.xz + vec2f(0.5)) - uniforms.tfCut.xy;
   if (tfc.y >= 1.0 && tfc.y <= uniforms.tfCutArea.y && abs(tfc.x) <= uniforms.tfCutArea.x + (tfc.y - 1.0) * uniforms.tfCutArea.z) { discard; }
@@ -78,7 +92,7 @@ if (uniforms.tfCut.z > 0.5 && fragmentInputs.vPositionW.y > uniforms.tfCut.w) {
 // walls draw their back faces only where a cut exposes them (below the cut, in a cut square, under the lids); elsewhere as if culled
 if (uniforms.tfCutArea.w > 0.5 && !fragmentInputs.frontFacing) {
   let tfb = floor(fragmentInputs.vPositionW.xz + vec2f(0.5)) - uniforms.tfCut.xy;
-  let tfIn = uniforms.tfCut.z > 1.5 || (uniforms.tfCut.z > 0.5 && tfb.y >= 1.0 && tfb.y <= uniforms.tfCutArea.y && abs(tfb.x) <= uniforms.tfCutArea.x + (tfb.y - 1.0) * uniforms.tfCutArea.z);
+  let tfIn = tfKin && (uniforms.tfCut.z > 1.5 || (uniforms.tfCut.z > 0.5 && tfb.y >= 1.0 && tfb.y <= uniforms.tfCutArea.y && abs(tfb.x) <= uniforms.tfCutArea.x + (tfb.y - 1.0) * uniforms.tfCutArea.z));
   if (!tfIn || fragmentInputs.vPositionW.y > uniforms.tfCut.w - 0.01) { discard; }
 }
 #endif
@@ -100,14 +114,15 @@ if (abs(tfClipB.z) > 0.01) {
   bool cHole = (cAX ? abs(ch.x) : abs(ch.y)) < cw && (cAX ? abs(ch.y) : abs(ch.x)) < cd;
   if (cOut && !cIn && !cHole) discard;
 }
-if (tfCut.z > 0.5 && vPositionW.y > tfCut.w) {
+bool tfKin = vPositionW.x > tfCutKit.x && vPositionW.x < tfCutKit.z && vPositionW.z > tfCutKit.y && vPositionW.z < tfCutKit.w;
+if (tfCut.z > 0.5 && vPositionW.y > tfCut.w && tfKin) {
   if (tfCut.z > 1.5) discard;
   vec2 tfc = floor(vPositionW.xz + 0.5) - tfCut.xy;
   if (tfc.y >= 1.0 && tfc.y <= tfCutArea.y && abs(tfc.x) <= tfCutArea.x + (tfc.y - 1.0) * tfCutArea.z) discard;
 }
 if (tfCutArea.w > 0.5 && !gl_FrontFacing) {
   vec2 tfb = floor(vPositionW.xz + 0.5) - tfCut.xy;
-  bool tfIn = tfCut.z > 1.5 || (tfCut.z > 0.5 && tfb.y >= 1.0 && tfb.y <= tfCutArea.y && abs(tfb.x) <= tfCutArea.x + (tfb.y - 1.0) * tfCutArea.z);
+  bool tfIn = tfKin && (tfCut.z > 1.5 || (tfCut.z > 0.5 && tfb.y >= 1.0 && tfb.y <= tfCutArea.y && abs(tfb.x) <= tfCutArea.x + (tfb.y - 1.0) * tfCutArea.z));
   if (!tfIn || vPositionW.y > tfCut.w - 0.01) discard;
 }
 #endif
@@ -165,7 +180,7 @@ if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec
         // a kit house's wall square: strips its own thickness along its runs (a whole-square lid stuck out past
         // its .18 panel; with none, the cut showed the frame inside the wall, 2026-12-06), buildings.js lidRects.
         // Kit houses are not cut in the half mode.
-        if (KB?.claims?.(x, z)) { if (mm.type === 'wall' && cut.on === 1) stone.push(...(KB.lidRects?.(x, z) || [])); continue; }
+        if (KB?.claims?.(x, z)) { if (mm.type === 'wall' && cut.on === 1 && inKit(x, z)) stone.push(...(KB.lidRects?.(x, z) || [])); continue; }
         // walls.js's walls, doors and frames: a lid over each piece the cut slices, its own footprint and
         // material, both modes (2026-12-06: the half mode had no lids, and a whole-square lid stuck out past
         // the .32 wall; a cut wall showed dark back faces between the lit ends of each square's arms)
@@ -195,6 +210,7 @@ if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec
     }
   }
 
+  const kitSig = () => kit ? [kit.x0, kit.z0, kit.x1, kit.z1].map(v => v.toFixed(2)).join(',') : '-';
   // what the lids depend on besides the cut: the walls (rebuilt), the rock, what is explored, the wall lamps
   const lidSig = () => (state.blocks?.length || 0) + '|' + (state.wallVisuals?.length || 0) + '|' + (window.tablefolkWalls?.lidToken ?? 0) + '|' + (window.tablefolkTerrain?.rockToken ?? 0)
     + '|' + (window.tablefolkDark?.exploredCount?.() ?? 0) + '|' + (window.tablefolkSconces?.length || 0) + '|' + (state.scene?.uid || '');
@@ -203,7 +219,7 @@ if (tfCut.z > 0.5 && tfCutArea.w > 0.5 && !gl_FrontFacing) { surfaceAlbedo = vec
     for (const m of state.wallVisuals || []) if (m?.material) attach(m.material);
     cut.x = Math.round(x); cut.z = Math.round(z); cut.on = 1; cut.y = (state.terrainTopY ?? 0) + STUB;
     // lids again when the player changes square, the walls are rebuilt or more is explored
-    const k = cut.x + ',' + cut.z + '|' + cut.y.toFixed(3) + '|' + lidSig();
+    const k = cut.x + ',' + cut.z + '|' + cut.y.toFixed(3) + '|' + lidSig() + '|' + kitSig();
     if (k !== key) { key = k; placeLids(); }
   }
   function half() {
@@ -313,6 +329,8 @@ if (tfSeeCam.w > 0.01) {
   if (window.TABLEFOLK_SCENE_READY) seeStart(); else addEventListener('tablefolk-scene-ready', seeStart, { once: true });
 
   // (buildings.js: a kit piece standing out from a cut wall square goes with it)
-  const cutAt = (x, z) => cut.on === 1 && inArea(x, z);
-  window.tablefolkCutaway = { update, half, clear, attach, suspend, seeThrough, cutAt, get cutKey() { return cut.on === 1 ? cut.x + ',' + cut.z : ''; }, get see() { return { on: see.on, cam: see.cam.slice(), head: see.head.slice() }; } };
+  const cutAt = (x, z) => cut.on === 1 && inArea(x, z) && kitOk(x, z);
+  // buildings.js setHere: the box of the house the player is in (walls' squares included), or null
+  function kitBox(b) { kit = b ? { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 } : null; }
+  window.tablefolkCutaway = { update, half, clear, attach, suspend, seeThrough, cutAt, kitBox, get kit() { return kit && { ...kit }; }, get cutKey() { return cut.on === 1 ? cut.x + ',' + cut.z + '|' + kitSig() : ''; }, get see() { return { on: see.on, cam: see.cam.slice(), head: see.head.slice() }; } };
 })();

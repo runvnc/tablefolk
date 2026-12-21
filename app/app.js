@@ -6341,7 +6341,28 @@ function setCameraView(v){
   if(v==='follow') followCameraStart(); else if(state.cameraMode==='follow') freeCameraStart();
   updateFirstPersonButton();
 }
+// The follow and free cameras keep their eye out of every kit house but the one you are in (2026-12-20; the owner
+// zoomed, turned and tilted the camera beside a house and saw into it: the eye had gone through its wall).
+// buildings.js eye() gives the distance to use; the radius you chose is kept (_eyeWant) and comes back, eased, once
+// the way is clear. The cutaway and the ghosting of houses in the way: cutaway.js kitBox, buildings.js ghost.
 function followAvatarCamera(dt){
+  const cam=state.camera, on=!!(state.playerAvatar && cam && !state.firstPerson && state.scene?.activeCamera===cam && cam.mode!==BABYLON.Camera.ORTHOGRAPHIC_CAMERA && window.tablefolkBuildings?.eye);
+  if(on && state._eyeSet!=null && state._eyeWant!=null && Math.abs(cam.radius-state._eyeSet)<1e-4) cam.radius=state._eyeWant;
+  followAvatarCamera0(dt);
+  if(on) keepEyeOut(cam,dt);
+}
+function keepEyeOut(cam,dt){
+  const want=cam.radius, a=cam.alpha, b=cam.beta, dir=new BABYLON.Vector3(Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b));
+  const free=window.tablefolkBuildings.eye(cam.target,dir,want), prev=state._eyeSet??want, pulled=state._eyePulled;
+  // in at once (never inside a wall for a frame); out again eased after a pull, at once otherwise (the wheel)
+  let d=free<=prev||!pulled?free:prev+(free-prev)*Math.min(1,(dt||.016)*4);
+  // (easing out may cross a house that stands between: the eye never stops inside it, it goes straight past)
+  if(d<free-1e-4 && window.tablefolkBuildings.eye(cam.target,dir,d)<d-1e-4) d=free;
+  state._eyePulled=d<want-1e-3;
+  cam.radius=d; state._eyeSet=d; state._eyeWant=want;
+  if(d<want-1e-3 && cam.lowerRadiusLimit!=null) cam.minZ=clamp(d*.08,.04,.5);
+}
+function followAvatarCamera0(dt){
   const g=state.playerAvatar, cam=state.camera;
   // the near clip follows the zoom (0.5 at the usual distances, 0.04 up close);
   // not while senses.js poses the camera at a character's eyes (it clears the limits)

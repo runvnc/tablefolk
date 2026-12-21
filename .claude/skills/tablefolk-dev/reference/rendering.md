@@ -410,7 +410,7 @@ the ground is outside them (a world that is all one building); else land.
 - `app/cutaway.js`: with the follow camera, walls between the camera and the
   player are cut per pixel in the walls' own materials (a material plugin
   discards fragments above a stub height in the cut squares); geometry is
-  never changed. Every mesh in `state.wallVisuals` is cut, so walls.js's
+  never changed (kit houses: only the one the player is in, `kitBox`, 2026-12-20). Every mesh in `state.wallVisuals` is cut, so walls.js's
   meshes need nothing more. walls.js materials are not back-face culled, and
   the plugin draws a back face seen through a cut as a flat dark section
   (`tfCutArea.w` 1; the fog boxes' instance 0), so a cut wall reads solid
@@ -653,6 +653,44 @@ loading cover, with the walls).
   straps are both near black, no texel rule tells them apart). The texel rule
   alone (neutral mid grey) took the dormer's slate for glass and missed the
   shutters.
+- **Faces in one plane** (2026-12-20; the owner: "still seeing z-fighting in window frames and door frames";
+  REQUESTS 2026-12-14/15 #11 "at the tops of some buildings' wall edges, and a little in some windows", never
+  worked on before). Not the depth buffer (follow camera `minZ` .04-.5, first person .05, `maxZ` 600: under
+  .5 mm of precision at 20 m) but `assemble()` putting faces of different parts exactly in one plane: a window's
+  jamb post's inner side in the plane of the panel's reveal (seen filmed: the reveal swapped between plaster and
+  timber as the camera moved 2 mm), a sill's top on the plaster under the window, a lintel's underside on the
+  head's, the top plate's top on the wall's, a sill or lintel's end in its post's side, two runs' panels, plinths,
+  quoins and top plates where they overlap at a corner, a plinth's end in a door's reveal, roof courses' ends at
+  the verge. Fixed where they are made: `beam()` grows each member's cross-section by a few millimetres by the
+  way it runs (`PROUD`: along x 2, along y 3.5, rising 4.5, falling 5.5, upright 6.5 mm), so members of
+  different directions and a member and a panel never share a plane; runs along x reach 2 mm past a corner
+  and are 2 mm thicker (and 1 mm past their storey's top and bottom), runs along y stop 2 mm short; the plinth
+  along y is 3 mm lower and stops 3 mm short of a door's reveal; quoins along y 1 mm shorter; alternate roof
+  courses end 2 mm apart. `node tools/kit/coplanar-test.mjs` runs `assemble()` in node for 24 houses (every
+  style, storeys, roof) and sums same-facing overlapping faces under 0.9 mm apart, undersides left out:
+  306 m2 before, 15.8 m2 after (what is left lies inside other parts: corner posts' ends, rail ends inside a
+  post), limit 25. On the box (`tools/qa/walls-shots.mjs`): numbers in CHANGELOG 2026-12-20.
+- **Seeing into a house from outside** (2026-12-20; the owner: "I should not be able to peek inside buildings
+  by walking near but outside their walls", zooming, turning and tilting). Three causes, all fixed: (1) the
+  follow camera's eye went through a wall (zoomed in, turned, or tilted low beside a house; ArcRotate has no
+  collisions): app.js `followAvatarCamera` -> `keepEyeOut`, buildings.js `eye(target, dir, dist)`: the eye is
+  kept out of every kit house's box (walls' outer faces + 12 cm, ground to ridge + .35) but the one you are in,
+  in at once, out again eased (4/s) after a pull; the radius you chose is kept (`state._eyeWant`) and the wheel
+  still works; free camera too while there is an avatar. (2) the cutaway cut the wall squares of any house in
+  its area: now `tablefolkCutaway.kitBox` (set by buildings.js `setHere`, from roofs.js: the kit entry whose
+  `here` squares, room and doorways, hold the player) limits the cut of noHalf materials (kit walls and pieces)
+  to that house (`tfCutKit` uniform; lids and `cutAt` likewise); no house, no kit wall is cut. (3) a house's
+  roof faded to .22 when the follow camera's line to the player crossed it, which also let `kitHide` show its
+  floors, things and folk; and the kit roof set had the trees' see-through cylinder. Now a kit house you are
+  not in keeps its roof and its contents hidden, and is ghosted whole instead (`ghost(rays)`, called by roofs.js
+  with the camera's lines to the head and the feet): the fade texture's G channel (alpha .3, eased); walls,
+  wall pieces carry `tfRid` = index + 256 and read G, roofs and roof pieces min(R, G); closed buildings get
+  indices 128+. The dither's threshold depends only on the pixel, so at any pixel all of a ghosted house is
+  kept or all dropped: its outside or what is behind it, never its inner faces. Not ghosted: walk-in door
+  leaves (instances of one template, no per-instance index). Through a ghost the ground inside its walls shows
+  (the terrain under the room; the room's floor slab is hidden). Measured with `tools/qa/peek-sweep.mjs`
+  (every square touching a house from outside and every third one a step out; 8 directions x 3 tilts x 3 zooms
+  and first person in 8): numbers in CHANGELOG 2026-12-20.
 - **Closed buildings**: app.js `makeCatalogItem` gives an env building model
   type (`ENV_BUILDINGS`) a kit house when `closedWanted(type)`: the thing's
   proxy and collider as before, the house from the model's footprint (odd
@@ -764,7 +802,7 @@ rounded, at least 5 squares) and the place carries `shell`, which
 draw would move its rooms from under its own objects). Speech bubbles, badges and the 💬 chip of a character whose
 root is disabled (indoors under a shell, in the fog) are hidden. `planned()` lists the rooms that get (or will
 get) a roof (walls.js), `findRooms()` the rooms and the outside squares
-(terrain.js). Fade rule: 0 when the player is inside (or roofs are lifted by
+(terrain.js). Fade rule (code roofs and shells; kit houses: no .22, ghosted instead, "Seeing into a house from outside" above): 0 when the player is inside (or roofs are lifted by
 `tablefolkRoofs.toggle()` in tests), .22 when the follow camera's ray hits
 it, else 1; never in the free camera. A shell's "inside" is the room's own
 squares only (a code roof also counts its doorway).

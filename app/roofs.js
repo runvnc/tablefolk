@@ -525,7 +525,7 @@ if (tfNight.x > 0.01 && abs(normalW.y) < 0.45) {
       ray = new BABYLON.Ray(from, dir.normalize(), len);
     }
     const dw = doorway(p, dt);
-    let clipKey = null;
+    let clipKey = null, hereKit = null;
     for (const r of roofs) {
       // a shell goes only once you are through its door (in the room); a roof also in its doorway
       const inside = myCell && (r.shell ? r.room.cells.has(myCell) : r.room.here.has(myCell));
@@ -534,8 +534,11 @@ if (tfNight.x > 0.01 && abs(normalW.y) < 0.45) {
       // in first person the roof overhead stays: it is the ceiling (a shell goes: its walls would hide the room)
       // "reveal": "rooms" (darkness.js): a room not yet seen into keeps its roof on, even in the camera's way
       const hidden = !inside && window.tablefolkDark?.roomRevealed && !window.tablefolkDark.roomRevealed(r.room);
-      r.target = lifted || (inside && (!state.firstPerson || r.shell)) ? 0 : blocks && !hidden ? .22 : 1;
+      r.target = lifted || (inside && (!state.firstPerson || r.shell)) ? 0 : blocks && !hidden && !r.kit ? .22 : 1;
       if (r.kit) {
+        // (2026-12-20: a kit house you are outside of no longer fades its roof in the camera's way: its room showed.
+        // It is ghosted whole instead, its contents hidden: buildings.js ghost)
+        if (inside) hereKit = r.kit;
         // kit: dithered per pixel by the building's index (every frame: a wall rebuild resets it); the storey above
         // goes while inside
         r.alpha += (r.target - r.alpha) * Math.min(1, dt * 7); if (Math.abs(r.alpha - r.target) < .005) r.alpha = r.target;
@@ -555,6 +558,15 @@ if (tfNight.x > 0.01 && abs(normalW.y) < 0.45) {
       if (r.shell) shellHide(r, r.alpha > .98 && r.target > .5 && !(dw === r && hole.k > .01), dw === r);
     }
     window.tablefolkBuildings?.clip(lifted ? 'all' : clipKey);
+    // the house you are in: the only one the cutaway cuts and the camera may enter; the others in the follow
+    // camera's way (to your head or your feet) are ghosted (buildings.js)
+    const KB = window.tablefolkBuildings;
+    if (KB?.setHere) {
+      if (KB.here !== hereKit) KB.setHere(hereKit);
+      let rays = null;
+      if (ray) { const from = ray.origin, foot = new BABYLON.Vector3(p.x, (state.terrainTopY ?? 0) + .25, p.z), d = foot.subtract(from), l = d.length(); rays = [ray, new BABYLON.Ray(from, d.normalize(), l)]; }
+      KB.ghost(rays, dt);
+    }
     // the room walls' outer halves are clipped while its shell stands round an open doorway (cutaway.js)
     const clip = dw && dw.alpha > .02 && hole.k > .01;
     window.TABLEFOLK_ROOM_CLIP = clip ? { on: 1, x0: dw.room.x0 - 1, z0: dw.room.z0 - 1, x1: dw.room.x1 + 1, z1: dw.room.z1 + 1, hx: hole.x, hz: hole.z, alongX: hole.alongX, w: HOLE_W, d: HOLE_D } : null;
