@@ -77,7 +77,12 @@ export function createEnvelopes(G) {
     for (const l of c.lines) { const g = byId(l.id); if (!on() || !g || g.defeated) return; await say(g, l.say); await wait(3400); } save();
   }
   // when they are talked to: what was in the last one
+  // (asked about it: the same at the very end of what a small brain reads, after the words it answers. In the middle of its card a 2B model passed over it: half the
+  // wage was "more gold, more fun", and the note "nothing specific", 2026-12-22)
+  const ASKS = /\b(?:note|envelopes?|letter|pay|paid|wages?|gold (?:i|we) gave|(?:i|we) wrote|bonus)\b/i, asked = new Map(), hear = (id, text) => { if (ASKS.test(String(text))) asked.set(id, performance.now()); else asked.delete(id); };
+  const reminder = c => { const e = c?.env; if (!e || c.lastPaid == null || !(performance.now() - (asked.get(c.id) || -1e9) < 25000)) return ''; const q = t => clip(t, 160).replace(/["“”]/g, "'"), r = e.gold / Math.max(1, e.wage);
+    return `!The boss asks about your last pay envelope. True: it held ${e.gold} gold; your wage is ${e.wage}${r === 0 ? ', so you got NOTHING' : r < 1 ? `, so you got ${e.wage - e.gold} gold TOO LITTLE` : r > 1 ? `, so you got ${e.gold - e.wage} gold more than your wage` : ', so it was your full wage'}. ${e.note ? `The boss's note in it said: "${q(e.note)}"${e.how === 'other' && e.whose ? ` (but that was ${called(e.whose)}, not you)` : ''}.` : 'There was no note in it.'} Answer from this.`; };
   const known = c => c?.env && c.lastPaid != null ? `Your last pay envelope held ${c.env.gold} gold (your wage was ${c.env.wage})${c.env.note ? ` and a note from the boss: "${clip(c.env.note, 160).replace(/["“”]/g, "'")}"` : ''}.${c.env.said ? ` You said of it: "${clip(c.env.said, 120).replace(/["“”]/g, "'")}"` : ''}` : '';
   const clear = () => { seq++; close(); draft = new Map(); stats = { handed: 0, notes: 0, model: 0, code: 0, compared: '' }; };
-  return { open, close, isOpen, any, total, tick, hand, known, clear, stats: () => ({ ...stats }) };
+  return { open, close, isOpen, any, total, tick, hand, known, reminder, hear, clear, stats: () => ({ ...stats }) };
 }

@@ -353,7 +353,7 @@ takes whatever is in the envelopes.
   Nothing about what a note may say or lead to is fixed.
 - **With a smaller brain, or none**, word rules see whether the note names something true: that is worth half the wage in happiness (once for each deed). Thanks for
   somebody else's deed vex the reader, and the one who did it; a scolding hurts; anything else is a nice piece of paper.
-- **Afterwards** up to four with something unusual open theirs aloud, and two of the staff compare. Talked to later, they know what was in it. The report card may quote a note.
+- **Afterwards** up to four with something unusual open theirs aloud, and two of the staff compare. Talked to later, they know what was in it. Asked about pay or the note, it is put at the very end of what the brain reads, where a 2B model heeds it (`reminder`). The report card may quote a note.
 - Tests: `node tools/keeper-envelope-test.mjs` (rules), `tools/browser-test/keeper-envelope-test.mjs` (the game; `--brain` with Qwen 4), `tools/qa/envelope-eval.mjs` (how a brain takes twelve envelopes).
 
 **Letting someone go**: "you're free to go, and here's ten gold", to a prisoner or one of the staff, is kept: the gold is paid and they

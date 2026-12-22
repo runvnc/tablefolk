@@ -6,6 +6,12 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- Apprentice of Malice **played from the first question to the last by a first-time player with Gemma 4 E2B** (rented box, mouse, keyboard and pictures only: 11 questions in about 36 minutes, grade A), and what stood in their way put right:
+  an applicant's own price said back to them ("9 gold for a spoon??") hired them; a prisoner let go was put down as "nobody in lost property"; an offered room that was passed over vanished without a word, and "now about that canteen, put it..." is understood;
+  a gap between two rooms can be asked for, and it is said when there is no room for one; buttons of a small fight keep their places; the Inspector's whistle is told in the banner; a power used from another button leaves the hand (`app/powers.js`);
+  the bar of an offered room stands under the goal line; places are named to the characters as the player knows them ("canteen", no longer "canteen (hatchery)": `tablefolkPlaceKind`).
+  What was in an envelope now stands at the very end of what E2B reads when it is asked about pay or a note (`keeper-envelope.js` `reminder`): before, one of four told their note about right, now four of four (one try each).
+  New: `tools/qa/model-log.mjs`, `tools/qa/keeper-small-check.mjs`, `tools/browser-test/keeper-fightbar-test.mjs`. Not looked at: sound, the detention room, refusing a pay day, the term after its third task.
 - Apprentice of Malice, orders that name a place, with a small brain or none (`keeper-spot.js`): a part of a cave without the word "corner", "from the canteen down to the gate" (a tunnel, no new canteen), misspelt rooms, "to the right of it",
   two jobs in one line, the gold on a wall, growing a room to a size. 60 orders from a writer who saw only pictures, old and new rules judged blind side by side: 29 to 37 right, 17 to 11 wrong. Afterwards "north of the furnace" was put right
   (it was read as a part of the furnace room; not judged again). The four sets of orders are kept in `tools/qa/orders/`.

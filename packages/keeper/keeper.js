@@ -2338,7 +2338,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   }
   const staffNow = () => api.state.characters.filter(c => !c.defeated && !captive(c) && (R.get(c.id) || isImp(c))).map(c => c.id);
   function heard(e) {
-    const d = e.detail; if (!on || !d || d.claimed) return;
+    const d = e.detail; if (!on || !d || d.claimed) return; if (d.agentId && d.text) envelopes.hear(d.agentId, d.text);
     const g = byId(d.agentId);
     // who the line is for, when it says so; else whoever the box names. (A line typed soon after the Headmaster's box had closed by itself
     // went to him as well: "guard the treasury", written to Mook, was a speech and no order, 2026-12-20)
@@ -2593,6 +2593,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
       const p = R.pending(), last = R.lastPay();
       if (p) out.push(p.late ? `Your boss is late with the wages (${p.owed} gold for all of you) and may still pay.` : `It is pay day: your boss owes the creatures ${p.owed} gold by ${hhmm(p.by)}.`);
       else if (last) out.push(last.how === 'paid' ? envelopes.known(c) || 'Your boss paid your wages last pay day.' : '!Your boss did NOT pay your wages last pay day.');
+      { const r = envelopes.reminder(c); if (r) out.push(r); }
       if (R.striking(g.id)) out.push('You are on strike until you are paid.');
       { const z = schemes.card(g); if (z) out.push(z); }
       out.push(promises.card(g)); { const jc = jobs.card(g); if (jc) out.push(jc); }

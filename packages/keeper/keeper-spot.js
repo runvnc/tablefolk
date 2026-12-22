@@ -78,6 +78,7 @@ export function roomSpot(text, intent, map, solve) {
   function search(by) { let best = null, bs = part && !by.length ? 12 : 6; for (const [w, h] of dims) for (let x = B.x0; x <= B.x1 - w + 1; x++) for (let z = B.z0; z <= B.z1 - h + 1; z++) {
     const m = miss({ x0: x, x1: x + w - 1, z0: z, z1: z + h - 1 }, part, by, map, gap); if (m === null || m >= bs) continue; const cells = rect(x, z, w, h), rock = cells.filter(c => map.isRock(c.x, c.z)).length, s = m + (rocky ? .5 * (cells.length - rock) : rock * (part?.p.kind === 'cavern' ? 1 : .25)); if (s >= bs) continue;
     const r = solve(intent.act === 'dig' ? { act: 'dig', cells } : { act: 'room', kind: intent.kind, cells }, map); if (r.error) continue; const s2 = s + (r.way || 0) * .4; if (s2 < bs) { bs = s2; best = { ...r, off: m }; } }
+  if (best && gap && by[0]) { const P = box(by[0].p), C = best.room?.cells || best.area, xs = C.map(c => c.x), zs = C.map(c => c.z), d = Math.max(P.x0 - Math.max(...xs), Math.min(...xs) - P.x1, 0) + Math.max(P.z0 - Math.max(...zs), Math.min(...zs) - P.z1, 0) - 1; if (d !== gap) return { ...best, miss: 9, why: 'there is no room to leave a gap there' }; }
   return best && { ...best, miss: best.off }; }   // (no place for that size: a smaller one there, and it is said)
 
 }
