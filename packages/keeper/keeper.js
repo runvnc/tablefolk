@@ -26,6 +26,7 @@ import { oneOf, asideIn } from './keeper-where.js';
 import { placeOrder, rulesOrder, describe, shift, moveTo, slide, cellsOf as squaresOf, mentionsPlace, refIn } from './keeper-place.js';
 import { createShow } from './keeper-show.js';
 import { createRival } from './keeper-rival.js';
+import { createEnvelopes } from './keeper-envelope.js';
 import { createTalk } from './keeper-talk.js';
 import { createCamera } from './keeper-camera.js';
 import { createWayOn } from './keeper-wayon.js';
@@ -594,11 +595,11 @@ export default function (api) {
   // minutes there, half that when slapped), guarding its room
   const WORK = {
     train: { room: 'training', at: /^(dummy|target)$/, clip: 'attack', doing: 'training', every: 60,
-      done(g) { if (api.resource('gold') < 1) return 'no gold to train with'; api.resource('gold', -1); const r = R.train(g.id); if (r.up) { narrate(`${called(g)} has grown stronger: level ${r.level}. Its wage rises to ${R.wageOf(g.id)} gold.`); const hp = maxHpOf(g) + R.rules.hpStep; api.setBrainConfig(g.id, { maxHp: hp, hp }); badge(g, `level ${r.level}!`); burst(posOf(g).x, posOf(g).z, [1, .9, .4]); } else badge(g, '+1 xp'); return null; } },
+      done(g) { if (api.resource('gold') < 1) return 'no gold to train with'; api.resource('gold', -1); const r = R.train(g.id); R.deed(g.id, r.up ? 'level' : 'train', r.up ? { n: r.level } : {}); if (r.up) { narrate(`${called(g)} has grown stronger: level ${r.level}. Its wage rises to ${R.wageOf(g.id)} gold.`); const hp = maxHpOf(g) + R.rules.hpStep; api.setBrainConfig(g.id, { maxHp: hp, hp }); badge(g, `level ${r.level}!`); burst(posOf(g).x, posOf(g).z, [1, .9, .4]); } else badge(g, '+1 xp'); return null; } },
     research: { room: 'library', at: /^(bookcase|lectern)$/, clip: 'cast', doing: 'studying', every: 45,
-      done(g) { const r = R.research(g.id); badge(g, `research ${r.points}`); for (const u of r.unlocked) { narrate(`The warlocks have mastered ${u}! A new power: ${u === 'lightning' ? '⚡ Lightning' : u}.`); B()?.render?.(); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'research', unlocked: u } })); } return null; } },
+      done(g) { const r = R.research(g.id); R.deed(g.id, 'research'); badge(g, `research ${r.points}`); for (const u of r.unlocked) { narrate(`The warlocks have mastered ${u}! A new power: ${u === 'lightning' ? '⚡ Lightning' : u}.`); B()?.render?.(); W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'research', unlocked: u } })); } return null; } },
     craft: { room: 'workshop', at: /^(anvil|workbench)$/, clip: 'hammer', doing: 'crafting', every: 60,
-      done(g) { const r = R.craft(g.id); api.sound('hit', g); if (r.made) { narrate(`The workshop has made a trap. Mark where it goes (Mark, trap).`); badge(g, 'a trap!'); } else badge(g, 'hammers'); return null; } },
+      done(g) { const r = R.craft(g.id); R.deed(g.id, 'craft'); api.sound('hit', g); if (r.made) { narrate(`The workshop has made a trap. Mark where it goes (Mark, trap).`); badge(g, 'a trap!'); } else badge(g, 'hammers'); return null; } },
   };
   async function work(g, s, c) {
     const k = K(), kind = KINDS[c.kind], w = WORK[kind.work];
@@ -895,24 +896,25 @@ export default function (api) {
   let payTicked = 0;
   function payTick() {
     const p = R.pending(), t = gm(), d = t - (payTicked || t); payTicked = t; if (!p || p.late) return;
-    if (mentor.raidOn()) { p.by += Math.max(0, d); return; }
+    if (mentor.raidOn() || envelopes.isOpen()) { p.by += Math.max(0, d); return; }   // (the clock stands still over the envelopes too)
     if (t < p.by) return;
     R.latePay(); narrate(`The wages are late. Your staff will still take the ${p.owed} gold; they will just enjoy it less.`);
     const g = creatures().sort((a, b) => R.happy(a.id) - R.happy(b.id))[0]; if (g) grumble(g, 'late');
     saveSoon();
   }
-  function payWages(auto = false) {
+  function payWages(auto = false, gives = null) {   // gives: envelopes that are not the usual (keeper-envelope.js)
     const p = R.pending(); if (!p) { toast('No wages are owed.'); return { fail: 'no wages owed' }; }
-    const r = R.pay(api.resource('gold'));
+    envelopes.close(); const wage = Object.fromEntries(p.ids.map(id => [id, gives?.[id]?.gold ?? R.wageOf(id)])), r = R.pay(api.resource('gold'), gives);
     if (!r.ok) { toast(`Cannot pay: ${r.why}.`, 'warn'); return { fail: r.why }; }
     api.resource('gold', -r.paid); piles();
-    for (const id of p.ids) { const g = byId(id); if (!g) continue; badge(g, `+${R.wageOf(id)} gold`); const inv = api.inventory(g); api.setBrainConfig(id, { inventory: { ...inv, gold: (inv.gold || 0) + R.wageOf(id) } }); }
+    for (const id of p.ids) { const g = byId(id); if (!g) continue; badge(g, `+${wage[id]} gold`); const inv = api.inventory(g); api.setBrainConfig(id, { inventory: { ...inv, gold: (inv.gold || 0) + wage[id] } }); const c = R.get(id); if (c && !gives?.[id]) delete c.env; }
     api.sound('keeper_gold'); api.flag('keeper_paid_' + p.n, true); tally.paid++;
-    narrate(auto === true ? `Pay day: ${r.paid} gold paid in wages, as always.` : r.late ? `You pay the ${r.paid} gold, late. They bite every coin.` : `You pay ${r.paid} gold in wages${r.early ? ', promptly' : ''}. The staff are pleased.`);
+    narrate(gives ? `The envelopes go round: ${r.paid} gold.` : auto === true ? `Pay day: ${r.paid} gold paid in wages, as always.` : r.late ? `You pay the ${r.paid} gold, late. They bite every coin.` : `You pay ${r.paid} gold in wages${r.early ? ', promptly' : ''}. The staff are pleased.`);
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'paid', n: p.n, gold: r.paid } }));
     B()?.render?.(); strip(); saveSoon();
     return r;
   }
+  const payClick = () => envelopes.any() ? envelopes.hand() : payWages();
   async function missedPay() {
     const r = R.missPay(); if (!r) return null; tally.missed++; note('missed');
     narrate(`A whole pay day went by unpaid. The ${r.owed} gold is still owed, and the staff are furious.`);
@@ -953,9 +955,11 @@ export default function (api) {
         const ice = frozen.has(g.id), last = onBrink(g), full = hpOf(g) >= maxHpOf(g);
         stripButton('c:' + g.id, ice ? 'ice' : last ? 'brink' : '', `${ice ? '🪣' : '✚'} ${esc(short(g))}${last ? ` <small>${last}</small>` : ''}${bar(g)}`, () => W.tablefolkPowers?.use?.(ice ? 'slap' : 'heal', at(g)), !ice && (full || gold < 10 || !mentor.unlocked('heal')), ice ? 'Standing to attention: cold water brings them round' : last ? `${called(g)} is nearly done for: heal them, or lift them out with the crane` : `Heal ${called(g)}: 10 gold`); }
     } else if (p) {
+      const owe = envelopes.total();   // (what is in the envelopes, if anybody has been at them: notes were lost under this button)
       const s = Math.max(0, (p.by - gm()) * (+(W.tablefolkScenario?.active?.scn?.dayMinutes) || 24) / 24 / (W.tablefolkModes?.speed || 1));
-      stripButton('pay', 'pay' + (p.late ? ' late' : ''), p.late ? `💰 Wages are late: pay ${p.owed} gold` : `💰 Pay day: pay ${p.owed} gold <small>${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}</small>`, () => payWages(), gold < p.owed, gold < p.owed ? `You have ${gold} gold` : 'Pay the wages');
-      stripButton('auto', 'auto', `${autoPay ? '☑' : '☐'} always pay`, () => { autoPay = !autoPay; if (autoPay && api.resource('gold') >= p.owed) payWages(); strip(); saveSoon(); }, false, 'Wages are paid by themselves on every pay day while there is gold (change it in 👹 Staff)');
+      stripButton('pay', 'pay' + (p.late ? ' late' : ''), p.late ? `💰 Wages are late: pay ${owe} gold` : `💰 Pay day: pay ${owe} gold <small>${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}</small>`, () => payClick(), gold < owe, gold < owe ? `You have ${gold} gold` : 'Pay the wages');
+      stripButton('env', 'auto', '✉ Envelopes…', () => { envelopes.open(); strip(); }, false, 'Put more or less in somebody\'s envelope, or a note. You need not: the button beside it pays everybody the usual');
+      stripButton('auto', 'auto', `${autoPay ? '☑' : '☐'} always pay`, () => { autoPay = !autoPay; if (autoPay && api.resource('gold') >= p.owed) payClick(); strip(); saveSoon(); }, false, 'Wages are paid by themselves on every pay day while there is gold (change it in 👹 Staff)');
     }
     if (on && !raid.length) { const m = rival.mail(); if (m) stripButton('mail', 'late' + (m.unread ? ' fresh' : ''), `✉ ${m.unread ? 'A letter from Hester Crabbe' : m.answered ? 'Her letter (answered)' : 'Her letter: write back'}`, () => { rival.open(); strip(); }, false, 'Read it, and answer if you like'); }
     for (const x of on && !raid.length ? lost : []) if (performance.now() - x.at < 30000) stripButton('d:' + x.id, 'late', `☠ ${esc(called(x.id))} has fallen`, () => glide(x.x, x.z, 1100, true), false, 'They fell here');
@@ -965,6 +969,10 @@ export default function (api) {
     if (on && !raid.length) for (const x of schemes.seen()) stripButton('z:' + x.id, 'plot', `👀 ${esc(called(x.id))}: ${esc(x.doing)}`, () => { const g = byId(x.id); look(g); try { W.tablefolk.selectCharacter(g); } catch {} }, false, 'They are up to something: go there, and ask them');
     for (const [id, b] of stripB) if (!b._seen) { b.remove(); stripB.delete(id); }
   }
+
+  // ---------------------------------------------------------------- pay day's envelopes (keeper-envelope.js)
+  const envelopes = createEnvelopes({ api, R, KINDS, byId, called, creatures, heroes, badge, note, brainUsable, who: g => who(g), say: (g, t, p) => say(g, t, p), strong: () => brainUsable() && W.tablefolkAgency?.acting?.() === 'strong',
+    pay: gives => payWages(false, gives), remember: (id, t) => schemes.remember(id, t, 'player'), save: () => saveSoon(), paused: () => !!W.tablefolkModes?.paused });
 
   // ---------------------------------------------------------------- Hester Crabbe, who learns from every visit (keeper-rival.js)
   const rival = createRival({ api, B: BAB, R, KINDS, heroes, creatures, kobolds, roomsOf, posOf, dist, placeNamed, heart, openLine, narrate, toast, badge, tell: (g, t) => tell(g, t), talk: { add: x => talk.add(x) }, piles: () => piles(), prisoners: () => prisoners, despawn, hp: g => hpNow(g),
@@ -1135,6 +1143,7 @@ export default function (api) {
   function onDefeated(e) {
     const id = e.detail?.id, g = byId(id); if (!g || !on) return;
     if (g._threat) {
+      { const by = String(e.detail.by?.id || e.detail.by || '').toLowerCase().replace(/ /g, '_'); if (R.get(by)) R.deed(by, 'struck', { whom: called(g.id) }); }
       tally.heroesDown++; if (rival.fell(g, e.detail.by)) return; if (g._threat.spec?.lord) { tally[g._threat.spec.title ? 'bossDown' : 'lordDown'] = true; g._keeperBoss = !!g._threat.spec.title; }
       const pr = roomsOf('prison')[0];
       if (pr && prisoners.size < R.cells('prison')) {
@@ -2522,7 +2531,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   let raidOn = false, raidDown = 0;
   function raidWatch() {
     const n = heroes().length; if (n) { if (!raidOn) { raidOn = true; mentor.brief?.(5000); raidDown = tally.heroesDown; slow('they are here'); } return; }
-    if (!raidOn || performance.now() - spawning < 2500) return; raidOn = false; rival.over(); setTimeout(() => wake().catch(e => console.warn('[keeper] wake', e)), 5000);
+    if (!raidOn || performance.now() - spawning < 2500) return; raidOn = false; for (const g of creatures()) if (hpOf(g) < maxHpOf(g)) R.deed(g.id, 'fought'); rival.over(); setTimeout(() => wake().catch(e => console.warn('[keeper] wake', e)), 5000);
     if (tally.heroesDown <= raidDown) return; tally.raids = (tally.raids || 0) + 1;
     if (mentor.phase() !== 'exam') { tally.visits++; const pay = 30 + 10 * Math.min(6, tally.visits), got = deposit(pay).put; narrate(`Seen off! The Academy pays ${got} gold in hat money${got < pay ? ' (the rest would not fit: build a treasury)' : ''}.`); api.sound('keeper_gold'); }
     W.dispatchEvent(new CustomEvent('tablefolk-keeper', { detail: { what: 'seenOff', n: tally.visits } })); strip(); saveSoon();
@@ -2540,6 +2549,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   }
   const promises = createPromises({ api, game: { relay, R, KINDS, ROOM, creatures, kobolds, heroes, heart, roomsOf, isRock, isImp, byId, posOf, dist, gm, m0, hatch: () => hatch, kit: K, brainUsable, isOrder: t => isOrder(t) || wordsOf(t).sure, isWork: t => { const r = wordsOf(t); return r.sure && !!r.intent; }, work, eat, rest, flee, capacity,
     captives: () => api.state.characters.filter(captive), captiveNote: g => { const e = chamber.get(g.id); return e ? `${DEVICES[e.device].label} · ${e.s.hero ? `nerve ${Math.round(e.s.resist)}` : 'very sorry'} · click and talk` : 'prisoner · 🪝 Crane lifts them out'; },
+    did: (g, what) => R.deed(g.id, 'task', { what }),
     strike: (g, foe) => closeAndStrike(g, foe, (x, z) => J().walkTo(g, x, z)), busyElsewhere: g => held.includes(g),
     changed: () => { saveSoon(); if (panelOpen && !document.getElementById('tfPickBar')?.hidden && document.querySelector('#tfPickBar .keeperPanel')) showPanel(); } } });
 
@@ -2565,7 +2575,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     const rooms = ROOM_KINDS.map(k => { return roomsOf(k).map(r => { on2['rm:' + r.id] = () => { if (removing !== r.id) { removing = r.id; showPanel(); return; } removing = null; const gold = unmake(r.id); deposit(gold); toast(`The ${r.id} is gone, and ${gold} gold is back.`, 'success'); showPanel(); }; return `${ROOM[k].icon} ${esc(r.id)} ${r.size} <button type="button" data-pick="rm:${esc(r.id)}" title="take this room away and get its gold back">${removing === r.id ? 'sure? take it away' : '✕'}</button>`; }).join(' '); }).filter(Boolean).join(' · ') || 'no rooms yet: dig, then Mark a room on the open floor';
     const p = R.pending(), next = nextPayday();
     const sum = `<div class="kp"><small>rooms: ${rooms}<br>gold ${Math.floor(api.resource('gold'))} of ${capacity()} · wages ${R.owed()} a pay day · ${p ? `<b>${p.owed} owed${p.late ? ', late' : ` by ${hhmm(p.by)}`}</b>` : `next pay day ${hhmm(next)}`} <button type="button" data-pick="auto" title="wages are paid by themselves on every pay day while there is gold">${autoPay ? '☑' : '☐'} always pay</button> · research ${R.researchPoints()}${R.unlocked().length ? ' (' + R.unlocked().join(', ') + ')' : ''} · traps ready ${R.traps()} · furnace ${R.heart()}</small></div>`;
-    on2.auto = () => { autoPay = !autoPay; if (autoPay && R.pending() && api.resource('gold') >= R.pending().owed) payWages(); saveSoon(); showPanel(); };
+    on2.auto = () => { autoPay = !autoPay; if (autoPay && R.pending() && api.resource('gold') >= R.pending().owed) payClick(); saveSoon(); showPanel(); };
     B().pick(`<div class="keeperPanel"><div class="ktabs"><b>Your staff</b><span style="flex:1"></span><button type="button" data-pick="close">close</button></div>${sum}${rows || '<div class="kp"><small>Nobody yet. Build a dormitory and a canteen: goblins come through the portal.</small></div>'}</div>`, on2);
   }
   function look(g) { if (!g) return; const c = api.state.camera; if (!c) return; api.state.followAvatar = false; c.setTarget(new (BAB().Vector3)(posOf(g).x, 0, posOf(g).z), false, false, true); c.radius = Math.min(c.radius, 14); badge(g, '👁'); }
@@ -2578,7 +2588,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
       const K0 = KINDS[c.kind], out = [`You are a ${K0.label} (level ${c.level}) on the staff of an apprentice villain's dungeon (a pupil of the Academy of Malice). Happiness ${Math.round(c.happy)} of 100, loyalty ${Math.round(c.loyal)}. Your wage: ${R.wageOf(g.id)} gold a pay day.`];
       const p = R.pending(), last = R.lastPay();
       if (p) out.push(p.late ? `Your boss is late with the wages (${p.owed} gold for all of you) and may still pay.` : `It is pay day: your boss owes the creatures ${p.owed} gold by ${hhmm(p.by)}.`);
-      else if (last) out.push(last.how === 'paid' ? 'Your boss paid your wages last pay day.' : '!Your boss did NOT pay your wages last pay day.');
+      else if (last) out.push(last.how === 'paid' ? envelopes.known(c) || 'Your boss paid your wages last pay day.' : '!Your boss did NOT pay your wages last pay day.');
       if (R.striking(g.id)) out.push('You are on strike until you are paid.');
       { const z = schemes.card(g); if (z) out.push(z); }
       out.push(promises.card(g)); { const jc = jobs.card(g); if (jc) out.push(jc); }
@@ -2623,7 +2633,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     api.bar.add({ id: 'keeper:pause', label: 'Pause', icon: '⏸', title: 'Pause or go on (P)', order: 1, run: () => { W.tablefolkLive?.toggle?.(); setTimeout(pauseButton, 50); } });
     api.bar.add({ id: 'keeper:speed', label: '×1', icon: '▶', title: 'Time: normal, twice, four times as fast', order: 2, run: () => { const k = W.tablefolkModes?.speed || 1; W.tablefolkModes?.setSpeed?.(k >= 4 ? 1 : k * 2); speedButton(); } });
     api.bar.add({ id: 'keeper:creatures', label: 'Staff', icon: '👹', title: 'Your creatures (mood, level, wage, what they do), the rooms, research and traps', order: 11, when: () => tally.arrived > 0 || mentor.unlocked('lair') || roomsOf().length > 0, run: () => (panelOpen && !document.getElementById('tfPickBar')?.hidden) ? (panelOpen = false, B().pick(null)) : showPanel() });
-    api.bar.add({ id: 'keeper:pay', label: 'Pay wages', icon: '💰', title: 'Pay the wages your creatures demand', order: 30, when: () => tally.arrived > 0 && mentor.unlocked('heal'), disabled: () => !R.pending(), on: () => !!R.pending(), cost: () => `${R.pending()?.owed ?? R.owed()} gold`, run: () => payWages() });   // (always there once anyone is paid: a button that came and went moved the others under the finger)
+    api.bar.add({ id: 'keeper:pay', label: 'Pay wages', icon: '💰', title: 'Pay the wages your creatures demand', order: 30, when: () => tally.arrived > 0 && mentor.unlocked('heal'), disabled: () => !R.pending(), on: () => !!R.pending(), cost: () => `${R.pending()?.owed ?? R.owed()} gold`, run: () => payClick() });   // (always there once anyone is paid: a button that came and went moved the others under the finger)
     api.bar.add({ id: 'keeper:notice', label: 'Notice', icon: '📌', title: 'Write the job notice by the portal: who you want, the wage, what you promise', order: 30, when: () => jobs.on() && mentor.unlocked('notice'), run: () => (document.querySelector('#tfPickBar .kJobs') && !document.getElementById('tfPickBar').hidden) ? B().pick(null) : jobs.panel() });
     api.bar.add({ id: 'keeper:drop', label: 'Drop', icon: '👇', title: 'Drop what the crane carries on a square', order: 91, when: () => held.length > 0, run: dropTool });
     api.bar.add({ id: 'keeper:calloff', label: 'Call off', icon: '🏳', title: 'End the assembly', order: 92, when: () => !!(rally && rally.until > gm()), run: endArms });
@@ -2757,7 +2767,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   api.every(1000, () => { try { if (on) schemes.tick(); } catch (e) { console.warn('[keeper] schemes', e); } });
   api.every(1000, () => { try { if (on && W.tablefolkLive?.on) payTick(); } catch (e) { console.warn('[keeper] pay', e); } });
   api.every(500, () => { try { if (on) comingTick(); } catch (e) { console.warn('[keeper] raid', e); } });
-  api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } });
+  api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } try { envelopes.tick(); } catch (e) { console.warn('[keeper] envelopes', e); } });
   // the heroes' turns are code: the keeper runs them itself (live.js waits for a brain before anyone acts, and with
   // no model, or a server not yet answered, the heroes stood at the gate)
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
@@ -2768,7 +2778,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     restore: x => {
       if (!x?.r) return;
       const saved = (x.r.rooms || []).map(r => ({ kind: r.kind, cells: r.cells }));
-      R.load(x.r); for (const r of R.rooms().slice()) R.removeRoom(r.id);
+      envelopes.clear(); R.load(x.r); for (const r of R.rooms().slice()) R.removeRoom(r.id);
       visits.clear(x.turns); if (x.tally) Object.assign(tally, x.tally); diary.length = 0; diary.push(...(x.diary || [])); jobs.load(x.jobs);
       // what the rooms had put down goes, and the rooms are laid again (floor, trim, furniture, light)
       for (const d of roomDraw.values()) { try { d.floor.dispose(); d.trim.dispose(); } catch {} } roomDraw.clear();
@@ -2798,7 +2808,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     },
   };
   // what tests and other packages may read
-  W.tablefolkKeeper = { wayOn, raidData, saveNow, stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), still: Math.round((performance.now() - (still.get(d.id)?.t ?? performance.now())) / 1000), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], askPlace: (g, t) => askPlace(typeof g === "string" ? byId(g) : g, t), placeMap, shown: () => shown && { who: shown.who, fits: shown.p.fits, left: show?.left(), text: textOf(shown.p.plans, placeMap(), shown.p.ref), cells: shown.p.plans.flatMap(squaresOf) }, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { envelopes, wayOn, raidData, saveNow, stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), still: Math.round((performance.now() - (still.get(d.id)?.t ?? performance.now())) / 1000), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], askPlace: (g, t) => askPlace(typeof g === "string" ? byId(g) : g, t), placeMap, shown: () => shown && { who: shown.who, fits: shown.p.fits, left: show?.left(), text: textOf(shown.p.plans, placeMap(), shown.p.ref), cells: shown.p.plans.flatMap(squaresOf) }, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
@@ -2809,7 +2819,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     designations, powers, cards,
     threats: { heroes: heroTurn },
     dispose() {
-      on = false; rival.dispose(); schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
+      on = false; envelopes.clear(); rival.dispose(); schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();

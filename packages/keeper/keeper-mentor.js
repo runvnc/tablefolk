@@ -271,7 +271,7 @@ export function createMentor(ctx) {
     [/\b(win|goal|point|objective|finish|beat|purpose)\b/, 'Finish my lessons, keep the furnace lit, and strike down the Inspector when he comes. Then you pass, and I have to shake your hand.'],
     [/\b(lose|die|heart|furnace|fail)\b/, 'The furnace keeps the Academy warm and you enrolled. If the heroes put it out, you fail, and I shall have to fill in a form.'],
     [/\bgold|money|rich\b/, 'Gold is the glittering rock. Mark it with \u25a6 Mark, or tell a kobold to dig it out. A treasury holds what the furnace cannot.'],
-    [/\b(pay|wages?|salary)\b/, 'Creatures expect wages on pay day. Pay them with \ud83d\udcb0 Pay wages, or watch them leave through the door you dug.'],
+    [/\b(pay|wages?|salary)\b/, 'Creatures expect wages on pay day. Pay them with \ud83d\udcb0 Pay wages (the envelopes beside it are for more, or less, or a note: only if you care to), or watch them leave through the door you dug.'],
     [/\b(creature|goblin|servant|recruit|portal)/, 'Creatures come through the portal once it opens into your dungeon, and only for a bed and a meal: a dormitory and a canteen.'],
     [/\b(slap|hand|pick up|crane|claw|bucket|water|soak)\b/, 'The Crane lifts your creatures and drops them where you please. A bucket of cold water makes them work faster and like you less.'],
   ];
@@ -327,6 +327,7 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     ['fell', d => `${d.length > 2 ? `${Cap(N(d.length))} of your staff` : d.map(x => name(x.id)).join(' and ')} fell in your service, and ${d.length > 1 ? 'are' : 'is'} marked down as absent.`],
     ['broken', d => `You promised ${name(d[0].id)} ${d[0].label}. There was none. It is the first truly promising thing I have seen you do.`],
     ['notice', d => { const t = d.at(-1).text.trim(); return `Your advertisement, "${t.length > 70 ? t.slice(0, 67).replace(/\s+\S*$/, '') + '...' : t.replace(/[.!]+$/, '')}", has been framed and hung in the staff room, as evidence.`; }],
+    ['envelope', d => { const x = d.filter(x => x.text).at(-1), t = x && x.text.trim(); return x ? `In ${name(x.id)}'s pay you put ${x.gold < x.wage ? 'too little gold' : x.gold > x.wage ? 'too much gold' : 'the gold'} and the words "${t.length > 90 ? t.slice(0, 87).replace(/\s+\S*$/, '') + '...' : t.replace(/[.!]+$/, '')}". I am told it is being kept.` : null; }],
     ['secret', d => { const x = d.find(x => x.talked); return x ? `You got ${name(x.id)} to talk. I was told to expect screaming, not conversation.` : d[0].by ? `${name(d[0].id)} told everything to ${d[0].by}, with nobody else in the room. I have promoted ${/wheel|desk/i.test(d[0].by) ? 'the furniture' : 'the Bard'}.` : null; }],
     ['kept', d => `You promised ${name(d[0].id)} ${d[0].label} and then, against every tradition of this school, provided it.`],
     ['missed', () => 'You missed a pay day. Your staff remember it, and I remember it fondly.'],

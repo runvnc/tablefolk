@@ -338,6 +338,22 @@ the milder): wait (those who said leave may still go, one at most), strike
 (everyone stops work for two game hours, or until paid), or leave (those who
 said so go). Nobody leaves over a first missed pay day.
 
+**Envelopes** (✉ beside the pay button; `keeper-envelope.js`, rules in `envelope-core.js`). The pay button is the usual: one click, everybody's wage.
+Whoever likes opens the envelopes first: a row for each of the staff with their gold (− and +, from nothing to four times the wage), room for a
+note, and what they really did since the last pay day (struck down whom, hurt in a fight, trained, studied, crafted, an errand done). Nobody has to
+write; an envelope left alone is the wage. The clock of the pay day stands still while the card is open, the card goes when heroes come, and the pay button
+takes whatever is in the envelopes.
+
+- **Gold**: more than the wage adds up to 8 happiness; less takes some away (nothing at all: -14). Envelopes that hold less than half of all the wages
+  do not count as a pay day kept.
+- **A note, with a brain that acts** (`acting()` `strong`): each one reads their own, knowing what they and the others really did, and decides how they
+  take it, in their own words. It stays in their memory, beside what it gave them a mind to do, so it can become a plan of their own (schemes).
+  Nothing about what a note may say or lead to is fixed.
+- **With a smaller brain, or none**, word rules see whether the note names something true: that is worth half the wage in happiness (once for each deed). Thanks for
+  somebody else's deed vex the reader, and the one who did it; a scolding hurts; anything else is a nice piece of paper.
+- **Afterwards** up to four with something unusual open theirs aloud, and two of the staff compare. Talked to later, they know what was in it. The report card may quote a note.
+- Tests: `node tools/keeper-envelope-test.mjs` (rules), `tools/browser-test/keeper-envelope-test.mjs` (the game; `--brain` with Qwen 4), `tools/qa/envelope-eval.mjs` (how a brain takes twelve envelopes).
+
 **Letting someone go**: "you're free to go, and here's ten gold", to a prisoner or one of the staff, is kept: the gold is paid and they
 walk out by the front gate. A hero set free is one fewer at the next visit. A prisoner nobody collects becomes a skeleton on the
 staff, under a new name, and remembers the old one.

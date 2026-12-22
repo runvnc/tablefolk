@@ -1,4 +1,4 @@
-# Apprentice of Malice: three borrowed ideas made our own (proposal, 2026-12-20; nothing here is built)
+# Apprentice of Malice: three borrowed ideas made our own (proposal, 2026-12-20; only envelope day is built)
 
 ## The owner's answer (2026-12-20): read this before the rest
 
@@ -7,7 +7,7 @@
   say nor what the characters do about it is fixed in advance: they read it and decide. (So the word lists, "half the wage" and "read out
   in the canteen" below are at most the fallback for E2B.)
 - **The chute: not convinced.** How does it fit a dungeon, who makes the chutes, and why dig if there are chutes? Not to be built.
-- Nothing here is approved for building yet.
+- 2026-12-22: envelope day approved, and built (`packages/keeper/envelope-core.js`, `keeper-envelope.js`; keeper.md, "Envelopes"). Nothing else here is.
 
 A fourth first-time player, asked what it reminded them of, said Dungeon Keeper, and named six things: digging, claiming rooms, picking
 creatures up, pay day, prisoners becoming skeletons, a dark voice that comments. Digging and laying out rooms belong to the

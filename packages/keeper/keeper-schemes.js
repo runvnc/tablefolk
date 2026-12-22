@@ -366,7 +366,7 @@ export function createSchemes({ api, game }) {
   const S = C.create({ world, ask });
   const callOff = () => { if (S.thinking) try { W.tablefolkModelCalls?.cancel?.('scheme'); } catch {} };
   // the player types: whatever is being planned is called off at the first letter, so that the answer finds the model free
-  const typing = e => { if (e.target?.matches?.('#chatInput, #kHire input, #kMentor input')) { typedAt = performance.now(); callOff(); } };
+  const typing = e => { if (e.target?.matches?.('#chatInput, #kHire input, #kMentor input, #kPay input')) { typedAt = performance.now(); callOff(); } };
   document.addEventListener('input', typing, true);
 
   // ---------------------------------------------------------------- the boss speaks to somebody who has a plan

@@ -6,6 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- Apprentice of Malice: **envelope day** (the owner's go-ahead, 2026-12-22). Pay day is one click as before; ✉ beside it opens the envelopes: more or less gold for anybody, a note if you like, and what each of them really did since the last pay day.
+  With a brain that acts everybody reads their own, knows what is true, and decides how to take it; it stays in their memory and can become a plan of their own. With a smaller one word rules see whether a note names something true (worth half the
+  wage, once for each deed) or somebody else's deed. Two of the staff compare. `envelope-core.js`, `keeper-envelope.js`; keeper.md, "Envelopes". Rules test 37 of 37; the game played with mouse and keyboard with no model and with Qwen 4 35B A3B
+  (OpenRouter): all passed. `tools/qa/envelope-eval.mjs`, 26 answers of Qwen 4: 24 whole, the feeling the right way in 12 of 14 where one was to be expected, 0.9 s in the middle; the rest fall back to the written lines.
 - **Houses: a room's floor stays hidden after the walls are rebuilt.** The 3,512 views of The Dragon Comes at Midnight in which `peek-sweep.mjs` still counted a house's floor as drawn (2026-12-21, below) are
   traced: a wall rebuild makes new floor meshes, drawn by default, and `app/roofs.js` `kitHide` looked at them only when the house's own hidden/shown state changed, so they stayed drawn until the player next came near its door.
   No room was seen in the pictures; it was drawing for nothing, and in Hearthvale too, in every house. New: `tools/qa/kit-floors-test.mjs` (13 houses in the two worlds: before, the floors of all 13 came back with a rebuild; after,

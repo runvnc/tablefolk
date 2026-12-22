@@ -20,6 +20,7 @@
 export const RULES = {
   happyStart: 70, loyalStart: 50,
   paydayHours: 16, payWindow: 120,              // a pay day every 16 game hours (8 until 2026-12-20: it nagged every few minutes); the creatures give the keeper 2 game hours
+  paidNothing: -14, paidOver: 8,               // an envelope with nothing in it; the most that gold over the wage can add
   paid: 12, paidEarly: 3, earlyWindow: 30,      // happiness for wages paid (and paid within half an hour of the demand)
   missed: -18, missedLoyal: -12, paidLoyal: 5,  // a pay day missed (still unpaid when the next one comes): happiness and loyalty; paid: loyalty
   late: -8, lateLoyal: -3, paidLate: 8,         // the hour is up and nothing paid: they grumble; paid late after all: most of it is forgiven
@@ -146,6 +147,13 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
     }
     return null;
   }
+  // what each of them really did (envelope-core.js DEEDS): the same kind since the last pay day is counted, a level is the last one
+  function deed(id, k, x = {}) {
+    const c = C.get(id); if (!c) return null; const l = (c.deeds ||= []), was = l.find(d => !d.old && d.k === k && !/^(struck|task)$/.test(k));
+    if (was) { Object.assign(was, x, { n: x.n ?? (was.n || 1) + 1, at: now() }); return was; }
+    const d = { k, n: 1, ...x, at: now() }; l.push(d); while (l.length > 10) l.splice(Math.max(0, l.findIndex(q => q.old)), 1); return d;
+  }
+  const old = ids => { for (const id of ids) for (const d of C.get(id)?.deeds || []) d.old = true; };
   // wages
   const wageOf = id => { const c = C.get(id); if (!c) return 0; return Math.round((c.wage ?? KINDS[c.kind].wage) * (1 + R.wageStep * (c.level - (c.hiredAt || 1)))); };
   const owed = () => list().filter(c => !c.leaving).reduce((a, c) => a + wageOf(c.id), 0);
@@ -157,10 +165,27 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
     return pay;
   }
   const pending = () => pay && !pay.done ? pay : null;
-  function payNow(gold) {
+  // gives (envelope-core.js): { id: { gold, worth } }, for those whose envelope is not the usual: other gold than the wage, and how much
+  // of the wage a true word in it stands in for. Whoever is not in it gets the wage. Under half of what is owed is no pay day kept
+  const giveOf = (id, gives) => Math.max(0, Math.round(gives?.[id]?.gold ?? wageOf(id)));
+  const totalOf = gives => { const p = pending(); return p ? p.back + p.ids.reduce((a, id) => a + (C.has(id) ? giveOf(id, gives) : 0), 0) : 0; };
+  function payOdd(id, gives, early, late) {
+    const c = C.get(id), w = Math.max(1, wageOf(id)), g = giveOf(id, gives), base = late ? R.paidLate : R.paid + (early ? R.paidEarly : 0), part = Math.min(1, g / w + (gives[id].worth || 0));
+    const d = g > w ? base + Math.min(R.paidOver, Math.ceil(R.paidOver * (g - w) / w)) : Math.round(R.paidNothing + (base - R.paidNothing) * part);
+    c.lastPaid = now(); c.strikeUntil = 0; loyal(id, late ? 0 : g >= w ? R.paidLoyal : Math.round(R.paidLoyal * (2 * part - 1)));
+    return { id, d: adjust(id, d, g > w ? 'paid more than the wage' : g < w ? 'paid less than the wage' : late ? 'paid late' : 'paid') };
+  }
+  function payNow(gold, gives = null) {
     const p = pending(); if (!p) return { ok: false, why: 'no wages are owed' };
+    if (gives) {
+      const total = totalOf(gives); if (gold < total) return { ok: false, why: `not enough gold (${total} in the envelopes, ${Math.floor(gold)} in the treasury)` };
+      const early = now() - p.at <= R.earlyWindow, wages = p.ids.reduce((a, id) => a + wageOf(id), 0), kept = (total - p.back) * 2 >= wages;
+      p.done = 'paid'; p.paidAt = now(); last = { n: p.n, how: 'paid', at: now(), late: !!p.late }; carry = 0; if (kept) misses = 0;
+      const changes = p.ids.filter(id => C.has(id)).map(id => payOdd(id, gives[id] ? gives : { ...gives, [id]: {} }, early, p.late)); old(p.ids);
+      return { ok: true, paid: total, changes, early, late: !!p.late };
+    }
     if (gold < p.owed) return { ok: false, why: `not enough gold (${p.owed} owed, ${Math.floor(gold)} in the treasury)` };
-    p.done = 'paid'; p.paidAt = now(); last = { n: p.n, how: 'paid', at: now(), late: !!p.late }; carry = 0; misses = 0;
+    p.done = 'paid'; p.paidAt = now(); last = { n: p.n, how: 'paid', at: now(), late: !!p.late }; carry = 0; misses = 0; old(p.ids);
     const early = now() - p.at <= R.earlyWindow, changes = [];
     for (const id of p.ids) { const c = C.get(id); if (!c) continue; c.lastPaid = now(); changes.push({ id, d: adjust(id, p.late ? R.paidLate : R.paid + (early ? R.paidEarly : 0), p.late ? 'paid late' : early ? 'paid promptly' : 'paid') }); loyal(id, p.late ? 0 : R.paidLoyal); c.strikeUntil = 0; }
     return { ok: true, paid: p.owed, changes, early, late: !!p.late };
@@ -233,7 +258,7 @@ export function createKeeper({ now = () => 0, rules = {} } = {}) {
   return {
     rules: R, add, get, remove, list, count, adjust, loyal, happy: id => C.get(id)?.happy ?? 0,
     setRoom, rooms: roomList, removeRoom: id => rooms.delete(id), cells, beds, freeBeds, attract,
-    wageOf, owed, payday, pending, pay: payNow, latePay, missPay, mayLeave, carried: () => carry, lastPay: () => last, stance, strike, striking,
+    deed, totalOf, wageOf, owed, payday, pending, pay: payNow, latePay, missPay, mayLeave, carried: () => carry, lastPay: () => last, stance, strike, striking,
     train, research: doResearch, craft: doCraft, useTrap, traps: () => traps, researchPoints: () => research, unlocked: k => k ? unlocked.includes(k) : unlocked.slice(), unlock: k => { if (!unlocked.includes(k)) unlocked.push(k); },
     levelFor, hour, heart: heartHp, data, load, clear,
   };

@@ -171,7 +171,7 @@ export function createPromises({ api, game }) {
   function let_go(g) { const s = kit()?.S(g); if (s) s.sub = {}; if (api.state.held?.get?.(g.id)) try { W.drop(g, false); } catch {} const had = of(g); book.delete(g.id); redraw(); return had; }
   function next(g, t, text = '') {
     const list = of(g); if (list[0] !== t) return;
-    log(g, 'done', { task: describe(t, ctxFor(g)) }); list.shift();
+    { const what = describe(t, ctxFor(g)); log(g, 'done', { task: what }); game.did?.(g, what); } list.shift();
     if (list.length) { begin(g, list[0]); badge(g, '📌 ' + describe(list[0], ctxFor(g))); } else { book.delete(g.id); const s = kit()?.S(g); if (s) { s.sub = {}; doing(g, s, ''); } }
     if (text) { speaking.add(g.id); try { api.say(g, text, true); } catch {} setTimeout(() => speaking.delete(g.id), 50); }
     redraw();
