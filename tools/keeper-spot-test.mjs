@@ -30,6 +30,10 @@ is('the canteen is too small!! make it 3 wide and 5 tall, going up', M, (b, r) =
 is('dig a 3x3 hole left of the portal and put a detention room in it, that way the screaming is far from the beds', M, ([b]) => b.x0 > at(M, 'portal').x1);
 is('library north of the furnace', E, ([b]) => b.z1 < at(E, 'heart').z0 && b.x0 <= at(E, 'heart').x1 && b.x1 >= at(E, 'heart').x0);
 is('gym to the right of the portal, in the rock before you get to the library', L, ([b]) => b.x1 < at(L, 'portal').x0 && b.z0 <= at(L, 'portal').z1 && b.z1 >= at(L, 'portal').z0);
+is('dig out the 2 gold on top of the canteen and dont eat any this time', L, (b, r) => r.plans.length === 1 && r.plans[0].gold && b[0].z0 < at(L, 'hatchery').z0);
+is('get me that gold up by the top left corner of the furnace!! all 5 of it', E, (b, r) => r.plans[0].gold && b[0].x1 > at(E, 'heart').x1);
+is('trap at the south exit of the cavern, in the narrow bit going down to the mushrooms', L, (b, r) => r.plans[0].trap && b[0].z0 > cave(L).z1);
+is('Dormitory between the furnace and the portal, on the left of the passage that joins them. Three by three will do.', M, (b, r) => r.plans.length === 1 && r.plans[0].room?.kind === 'lair');
 ok('misspelt', tidy('a dormitry by the furnce', E) === 'a dormitory by the furnace', tidy('a dormitry by the furnce', E)); ok('left alone', tidy('a library for the portly orc', E) === 'a library for the portly orc');
 ok('two jobs', clauses('put a gym in the corner, and a trap by the front gate').length === 2); ok('one job', clauses('dig between the furnace and the portal').length === 1);
 console.log(`keeper-spot: ${n - bad}/${n}`); process.exit(bad ? 1 : 0);
