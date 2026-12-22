@@ -6,6 +6,7 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- Apprentice of Malice: **a reload no longer puts pay day off**. Each one began the 16 game hours anew (the hour last seen was not saved), so the player with three restarts had their first pay day after 42 minutes. New: `tools/browser-test/keeper-payday-test.mjs`.
 - Apprentice of Malice **played from the first question to the last by a first-time player with Gemma 4 E2B** (rented box, mouse, keyboard and pictures only: 11 questions in about 36 minutes, grade A), and what stood in their way put right:
   an applicant's own price said back to them ("9 gold for a spoon??") hired them; a prisoner let go was put down as "nobody in lost property"; an offered room that was passed over vanished without a word, and "now about that canteen, put it..." is understood;
   a gap between two rooms can be asked for, and it is said when there is no room for one; buttons of a small fight keep their places; the Inspector's whistle is told in the banner; a power used from another button leaves the hand (`app/powers.js`);
