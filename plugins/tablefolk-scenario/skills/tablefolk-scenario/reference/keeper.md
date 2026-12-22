@@ -329,8 +329,8 @@ Every creature has happiness (0-100, starts 70) and loyalty (starts 50).
 Below 45 it complains now and then (a templated line by its grievance: wages,
 food, a bed, cold water; above rails its own words); below 30 it may go on strike;
 below 18 it may leave each hour (a chance of (1 - loyalty/100) x 0.5), and
-leaves through the portal. **Pay day** comes every 16 game hours from the
-start: a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
+leaves through the portal. **Pay day** comes 8 game hours after the first
+of the staff is hired, then every 16: a button at the top counts down two game hours. It pays from the treasury (each creature gets its wage
 in its purse); "always pay" beside it pays by itself while there is gold. After the two hours the wages are late: they can still be
 paid, with a grumble, until the next pay day, which is then owed as well. Not paid by then, it is missed: happiness and loyalty fall
 and the **staff meeting** gathers at the furnace: up to five speak (the unhappiest

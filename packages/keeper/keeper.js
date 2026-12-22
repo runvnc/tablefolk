@@ -2578,7 +2578,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     }).join('');
     const rooms = ROOM_KINDS.map(k => { return roomsOf(k).map(r => { on2['rm:' + r.id] = () => { if (removing !== r.id) { removing = r.id; showPanel(); return; } removing = null; const gold = unmake(r.id); deposit(gold); toast(`The ${r.id} is gone, and ${gold} gold is back.`, 'success'); showPanel(); }; return `${ROOM[k].icon} ${esc(r.id)} ${r.size} <button type="button" data-pick="rm:${esc(r.id)}" title="take this room away and get its gold back">${removing === r.id ? 'sure? take it away' : '✕'}</button>`; }).join(' '); }).filter(Boolean).join(' · ') || 'no rooms yet: dig, then Mark a room on the open floor';
     const p = R.pending(), next = nextPayday();
-    const sum = `<div class="kp"><small>rooms: ${rooms}<br>gold ${Math.floor(api.resource('gold'))} of ${capacity()} · wages ${R.owed()} a pay day · ${p ? `<b>${p.owed} owed${p.late ? ', late' : ` by ${hhmm(p.by)}`}</b>` : `next pay day ${hhmm(next)}`} <button type="button" data-pick="auto" title="wages are paid by themselves on every pay day while there is gold">${autoPay ? '☑' : '☐'} always pay</button> · research ${R.researchPoints()}${R.unlocked().length ? ' (' + R.unlocked().join(', ') + ')' : ''} · traps ready ${R.traps()} · furnace ${R.heart()}</small></div>`;
+    const sum = `<div class="kp"><small>rooms: ${rooms}<br>gold ${Math.floor(api.resource('gold'))} of ${capacity()} · wages ${R.owed()} a pay day · ${p ? `<b>${p.owed} owed${p.late ? ', late' : ` by ${hhmm(p.by)}`}</b>` : startHour == null ? 'the first pay day comes once somebody is hired' : `next pay day ${hhmm(next)}`} <button type="button" data-pick="auto" title="wages are paid by themselves on every pay day while there is gold">${autoPay ? '☑' : '☐'} always pay</button> · research ${R.researchPoints()}${R.unlocked().length ? ' (' + R.unlocked().join(', ') + ')' : ''} · traps ready ${R.traps()} · furnace ${R.heart()}</small></div>`;
     on2.auto = () => { autoPay = !autoPay; if (autoPay && R.pending() && api.resource('gold') >= R.pending().owed) payClick(); saveSoon(); showPanel(); };
     B().pick(`<div class="keeperPanel"><div class="ktabs"><b>Your staff</b><span style="flex:1"></span><button type="button" data-pick="close">close</button></div>${sum}${rows || '<div class="kp"><small>Nobody yet. Build a dormitory and a canteen: goblins come through the portal.</small></div>'}</div>`, on2);
   }
@@ -2608,8 +2608,10 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   function quarter() {
     if (!on) return;
     const t = gm(), h = Math.floor(t / 60);
-    // (the first count starts from the first quarter hour, and again if the clock jumps: it is set after the world starts)
-    if (startHour == null || lastSeenHour == null || h < lastSeenHour || h - lastSeenHour > 2) { startHour = h; lastPaydayHour = h; }
+    // (pay days are counted from the first of the staff with a wage: the first after firstPayday hours, then every paydayHours. From the start of the game
+    // the first one passed with nobody to pay, 2026-12-22. If the clock jumps, as it does when it is set after the world starts, as much is left as before)
+    if (startHour != null && lastSeenHour != null && (h < lastSeenHour || h - lastSeenHour > 2)) { startHour += h - lastSeenHour; lastPaydayHour = h; }
+    if (startHour == null && R.owed() > 0) { startHour = h - (R.rules.paydayHours - R.rules.firstPayday); lastPaydayHour = h; }
     lastSeenHour = h;
     // the hatchery breeds: a meal back an hour for every 3 squares
     if (Math.floor(t / 60) !== Math.floor((t - 15) / 60)) {
@@ -2621,8 +2623,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
       for (const id of hr.sulk) { const g = byId(id); if (g && Math.random() < .5) grumble(g); }
       prisonTick();
       try { chamberTick(); } catch (e) { console.warn('[keeper] chamber', e); }
-      // pay day, every few hours from the start
-      if (h !== lastPaydayHour && h > startHour && (h - startHour) % R.rules.paydayHours === 0) { lastPaydayHour = h; payday().catch(e => console.warn('[keeper] payday', e)); }
+      if (startHour != null && h !== lastPaydayHour && h > startHour && (h - startHour) % R.rules.paydayHours === 0) { lastPaydayHour = h; payday().catch(e => console.warn('[keeper] payday', e)); }
     }
     if (rally && rally.until <= t) endArms();
     if (!heroes().length) scaleRaid(); else jobs.raid();
@@ -2713,7 +2714,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     { const n = document.getElementById('chatName'); if (n && (!n.value || n.value === 'Traveller')) n.value = 'boss'; } brink.clear(); brinkSaid.clear();   // (Thrak called the player "Traveller")
     comingRaid = null; raidSpec = null; wayOn.clear(); captiveSaid.length = 0; shelfSaid = false; mourned.length = 0; redSaid.clear(); fallenNames.clear(); spent.clear(); orders.length = 0; pending.clear(); said.clear(); talkTo.clear(); wordGiven.clear(); going.clear(); talk.clear(); roomDraw.clear(); R.clear(); held.length = 0; rally = null; council = null; lastCouncil = null; traps.length = 0; prisoners.clear(); chamber.clear(); secretsUsed.clear(); tortureLog.length = 0; hatch.clear(); lights.clear(); furniture.clear(); goldPiles = []; slapped.clear(); digging.clear();
     autoPay = false; payTicked = 0; raidOn = false;
-    startHour = null; lastPaydayHour = null; lastSeenHour = null; lastArrival = -1e9;   // (set at the first quarter hour: the clock is not yet the scenario's here)
+    startHour = null; lastPaydayHour = null; lastSeenHour = null; lastArrival = -1e9;   // (set at a quarter hour, once there is somebody to pay)
     // the scenario's starting gold (its "resources"), and a whole heart
     try { const st = scn.resources?.gold; W.tablefolkResources?.set?.('gold', typeof st === 'number' ? st : st?.start ?? 60); W.tablefolkResources?.set?.('heart', R.rules.heartHp); } catch {}
     // the Keeper's sounds (packages/keeper/sfx: made with ElevenLabs sound effects on fal)

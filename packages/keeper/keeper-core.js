@@ -19,7 +19,7 @@
 //   save:      R.data() / R.load(x)
 export const RULES = {
   happyStart: 70, loyalStart: 50,
-  paydayHours: 16, payWindow: 120,              // a pay day every 16 game hours (8 until 2026-12-20: it nagged every few minutes); the creatures give the keeper 2 game hours
+  firstPayday: 8, paydayHours: 16, payWindow: 120,              // a pay day every 16 game hours (8 until 2026-12-20: it nagged every few minutes); the creatures give the keeper 2 game hours
   paidNothing: -14, paidOver: 8,               // an envelope with nothing in it; the most that gold over the wage can add
   paid: 12, paidEarly: 3, earlyWindow: 30,      // happiness for wages paid (and paid within half an hour of the demand)
   missed: -18, missedLoyal: -12, paidLoyal: 5,  // a pay day missed (still unpaid when the next one comes): happiness and loyalty; paid: loyalty
