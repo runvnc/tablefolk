@@ -77,7 +77,7 @@ export function createEnvelopes(G) {
     for (const l of c.lines) { const g = byId(l.id); if (!on() || !g || g.defeated) return; await say(g, l.say); await wait(3400); } save();
   }
   // when they are talked to: what was in the last one
-  const known = c => c?.env && c.lastPaid != null ? `Your last pay envelope held ${c.env.gold} gold (your wage was ${c.env.wage})${c.env.note ? ` and a note from the boss: "${clip(c.env.note, 160)}"` : ''}.${c.env.said ? ` You said of it: "${clip(c.env.said, 120)}"` : ''}` : '';
+  const known = c => c?.env && c.lastPaid != null ? `Your last pay envelope held ${c.env.gold} gold (your wage was ${c.env.wage})${c.env.note ? ` and a note from the boss: "${clip(c.env.note, 160).replace(/["“”]/g, "'")}"` : ''}.${c.env.said ? ` You said of it: "${clip(c.env.said, 120).replace(/["“”]/g, "'")}"` : ''}` : '';
   const clear = () => { seq++; close(); draft = new Map(); stats = { handed: 0, notes: 0, model: 0, code: 0, compared: '' }; };
   return { open, close, isOpen, any, total, tick, hand, known, clear, stats: () => ({ ...stats }) };
 }
