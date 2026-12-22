@@ -281,7 +281,7 @@ and history: [minds.md](minds.md) and [vision-speech.md](vision-speech.md).
     offers the panel once a session. Keys stay in localStorage and go only to
     the provider. Test on the box: `tools/qa/characters-ai.mjs` (with
     `tools/qa/fake-openai.mjs`, a stand-in local server).
-- **Strands Decider in the game** (2026-11-27, `app/decider.js`; **off since then unless the
+- **Strands Decider in the game** (2026-11-27, `app/decider.js`; **off since 2026-12-12 unless the
   page has `?decider=on`**: what follows on "auto" is how it was): loaded
   beside a brain that runs in this browser, after the brain is ready, never
   under `?art=1`, the tabletop, `"brain": "none"` or an endpoint. The
