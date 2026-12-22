@@ -457,6 +457,7 @@
     ],
     "show": "prison",
     "skip": "captives == 0",
+    "skipFreed": "You opened the gate and let them stroll home? With the secret still in their pocket? Ask first, open doors afterwards. There will be other prisoners, and I had such a lesson about feathers.",
     "skipSay": "Nobody in lost property? Your creatures were thorough. A pity; I had a lesson about feathers.",
     "say": "Now, a prisoner is a book that has not been read yet, and {captive} is sitting in your lost property office. Click them and talk: threats, bribes, flattery, reason; each hero cracks differently. It goes far quicker in a detention room, 3 by 3, at 6 gold a square: pick them up with 🪝 the Crane and drop them in it, and the Tickle Desk, the Feather Wheel and the Bard will do the rest. Find out what Sir Pleasance is hiding.",
     "goal": "Make {captive} talk ({secrets}/1)",

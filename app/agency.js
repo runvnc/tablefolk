@@ -81,6 +81,8 @@
   const posOf = g => g.logicalPos || g.root.position;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const nice = t => String(t || '').replace(/_/g, ' ');
+  // the kind of a place as it is said; a package has its own words (tablefolkPlaceKind): "the canteen (hatchery)" had a gnoll see that the hatchlings were fed
+  const kindOf = x => { const k = window.tablefolkPlaceKind?.(x.kind) ?? nice(x.kind); return k && !nice(x.id).startsWith(k) ? k : ''; };
   const esc = t => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const emit = (name, detail) => { try { dispatchEvent(new CustomEvent(name, { detail })); } catch {} };
@@ -537,7 +539,7 @@
     // places it has not been to today (two, by the hour)
     const here = k.placeAt(p.x, p.z);
     const ps = k.places().filter(x => x.x0 != null && x !== here && A.visited[x.id] !== dayNo() && !['pond'].includes(x.kind));
-    for (let n = 0; n < 2 && ps.length; n++) { const x = ps.splice((Math.floor(h) * 7 + n * 3 + g.id.length) % ps.length, 1)[0]; add({ key: 'go:' + x.id, kind: 'go', cmd: 'go to the ' + x.id, label: `go and see the ${x.id}${x.kind && x.kind !== x.id ? ' (' + nice(x.kind) + ')' : ''}`, place: x, doing: `going to the ${x.id}`, run: runGo }); }
+    for (let n = 0; n < 2 && ps.length; n++) { const x = ps.splice((Math.floor(h) * 7 + n * 3 + g.id.length) % ps.length, 1)[0]; add({ key: 'go:' + x.id, kind: 'go', cmd: 'go to the ' + x.id, label: `go and see the ${nice(x.id)}${kindOf(x) ? ' (' + kindOf(x) + ')' : ''}`, place: x, doing: `going to the ${x.id}`, run: runGo }); }
     if (s.home && !k.inPlace(s.home, p.x, p.z) && (h >= 19 || h < 8)) add({ key: 'home', kind: 'home', cmd: 'go home', label: 'go home', doing: 'going home', run: runHome });
     // what the world asks of it: marked work (designate.js), demands of it or its group (orders.js), a package's (addOptions)
     for (const fn of EXTRA) { try { for (const o of fn(g, s, j) || []) add(o); } catch (e) { console.warn('[agency] options', e); } }
@@ -768,7 +770,7 @@
   function situation(g, s, j) {
     const k = X(), p = posOf(g), here = k.placeAt(p.x, p.z);
     const near = k.nearPeople(g, 10).map(c => c === state.playerAvatar ? `${pname()} (${M()?.pfOf?.(g)?.talks ? 'the traveller' : 'a stranger'})` : `${c.id} (${roleOf(c)}, ${Math.round(dist(p, posOf(c)))} steps)`);
-    const out = [`It is ${hhmm(gm())} on day ${dayNo()}. You are ${here ? 'at the ' + here.id : 'out in the open'}.`];
+    const out = [`It is ${hhmm(gm())} on day ${dayNo()}. You are ${here ? 'at the ' + nice(here.id) : 'out in the open'}.`];
     if (near.length) out.push('Near you: ' + near.slice(0, 6).join(', ') + '.');
     out.push(...(M()?.cardLines?.(g) || []).filter(l => !/^(DANGER|Choose one now)/.test(l)));
     return out.join('\n');

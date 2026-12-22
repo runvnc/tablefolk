@@ -234,7 +234,7 @@ export function createMentor(ctx) {
     if (l.skip && !test(l.done, st) && test(l.skip, st) && performance.now() - startedAt > 4000) {
       if (at + 1 >= lessons.length) { if (phase === 'term') return endTerm(''); done = true; all = true; ctx.unlock?.(null); objective(); ctx.win?.(''); return; }
       begin(at + 1, true); const n = cur();
-      say((l.skipSay ? fillStats(l.skipSay, st) + ' ' : '') + (n && !n.after ? fillStats(n.say, st) + lend(n) : ''), { show: n?.show, lesson: !!(n && !n.after) });
+      const why = l.skipFreed && st.freed > 0 ? l.skipFreed : l.skipSay; say((why ? fillStats(why, st) + ' ' : '') + (n && !n.after ? fillStats(n.say, st) + lend(n) : ''), { show: n?.show, lesson: !!(n && !n.after) });
       if (n && !n.after) { n._shown = true; if (n.start?.raid) try { ctx.raid(n.start.raid); } catch {} }
       objective(); return;
     }

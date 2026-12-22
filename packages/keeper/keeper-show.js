@@ -17,7 +17,7 @@ export function createShow({ api, bar, ghost, raised = () => 0, busy = () => fal
   function place() {
     const C = o.cells(); if (!C.length) return; const z0 = Math.min(...C.map(c => c.z)), x = (Math.min(...C.map(c => c.x)) + Math.max(...C.map(c => c.x))) / 2;
     try { const S = api.scene, E = S.getEngine(), B = BAB(), vp = S.activeCamera.viewport.toGlobal(E.getRenderWidth(), E.getRenderHeight()), box = E.getRenderingCanvas().getBoundingClientRect(), k = box.width / E.getRenderWidth(), p = B.Vector3.Project(new B.Vector3(x, 1.7, z0 - .6), B.Matrix.IdentityReadOnly, S.getTransformMatrix(), vp), r = el.getBoundingClientRect();
-      el.style.left = Math.max(r.width / 2 + 8, Math.min(innerWidth - r.width / 2 - 8, box.left + p.x * k)) + 'px'; el.style.top = Math.max(r.height + 64, Math.min(innerHeight - 150, box.top + p.y * k)) + 'px'; el.classList.toggle('off', busy()); } catch {}
+      el.style.left = Math.max(r.width / 2 + 8, Math.min(innerWidth - r.width / 2 - 8, box.left + p.x * k)) + 'px'; el.style.top = Math.max(r.height + Math.max(64, (document.querySelector('#kMentor .kObj')?.getBoundingClientRect().bottom || 0) + 6), Math.min(innerHeight - 150, box.top + p.y * k)) + 'px'; el.classList.toggle('off', busy()); } catch {}
   }
   function step(now) {
     raf = 0; if (!o) return; const dt = Math.min(.25, (now - last) / 1000); last = now; place();

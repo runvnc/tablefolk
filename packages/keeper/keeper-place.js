@@ -115,7 +115,7 @@ function dug(cells, map, most = 5) {
 }
 export function solve(job, map) {
   const fixedAt = c => map.places.find(p => /^(?:heart|portal|hero_gate|board)$/.test(p.kind) && c.x >= p.x0 && c.x <= p.x1 && c.z >= p.z0 && c.z <= p.z1);
-  const fault = c => map.isEdge(c.x, c.z) ? 'bedrock' : map.reserved?.(c.x, c.z, job.kind) ? 'a room that is marked already' : map.isRock(c.x, c.z) ? '' : map.roomKind?.(c.x, c.z) ? `the ${ROOM_LABEL[map.roomKind(c.x, c.z)] || 'another room'}` : map.isFloor(c.x, c.z) || map.isSealed?.(c.x, c.z) ? '' : fixedAt(c) ? `the ${nameOf(fixedAt(c))}` : 'something that stands there';
+  const fault = c => map.isEdge(c.x, c.z) ? 'bedrock' : map.reserved?.(c.x, c.z, job.kind) ? 'a room that is marked already' : map.isRock(c.x, c.z) ? '' : map.roomKind?.(c.x, c.z) ? `the ${ROOM_LABEL[map.roomKind(c.x, c.z)] || 'another room'}` : map.isFloor(c.x, c.z) || map.isSealed?.(c.x, c.z) ? '' : fixedAt(c) ? `the ${nameOf(fixedAt(c))}` : (map.things || []).find(t => Math.abs(t.x - c.x) + Math.abs(t.z - c.z) < 2)?.name || 'something that stands there';
   const inWay = (bad, of) => { const w = [...new Set(bad.map(([, f]) => f))]; return { error: `${w.join(' and ')} ${w.length > 1 ? 'are' : 'is'} in the way there (${bad.length} of its ${of} squares)`, bad: bad.map(([c]) => c) }; };
   if (job.act === 'bad') return { error: job.why };
   if (job.act === 'room') { const bad = job.cells.map(c => [c, fault(c)]).filter(([, f]) => f); if (bad.length) return inWay(bad, job.cells.length); const d = dug(job.cells, map); return d.error ? d : { dig: d.dig, way: d.way || 0, room: { kind: job.kind, cells: job.cells } }; }
@@ -291,7 +291,8 @@ export function rulesOrder({ text, map, intents = null, kinds = null }) {
   // ("of two squares": a number of squares that is not what is shown)
   { const m = t.match(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve) squares?\b(?! (?:away|from|of rock|to |north|south|east|west|left|right (?:of|from)|further))/), n = m && (+m[1] || { ...COUNT, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 }[m[1]]), r = plans.find(p => p.room); if (fits && n && r && plans.length === 1 && Math.abs(cellsOf(r).length - n) > 1) { fits = false; notes.push(`you said ${n} squares, and I would make it ${cellsOf(r).length}`); } }
   // (words the rules do not carry well: shown, and it waits for a yes)
-  if (fits && !(A && Z && A !== Z) && /\b(?:between|as (?:far|close|near)|corridor|tunnel (?:on|between)|inside|in the (?:portal|furnace|front gate)|extend|short ?cut|straight|touching|outside|cave with|very|far (?:left|right)|against)\b/.test(t)) { fits = false; notes.push('I may have the place wrong'); }
+  // (a spot found by keeper-spot.js close to every wish needs no yes for its words: "straight under the canteen" was exactly right, and doubted)
+  if (fits && !(plans.length && plans.every(p => p.miss != null && p.miss < 2)) && !(A && Z && A !== Z) && /\b(?:between|as (?:far|close|near)|corridor|tunnel (?:on|between)|inside|in the (?:portal|furnace|front gate)|extend|short ?cut|straight|touching|outside|cave with|very|far (?:left|right)|against)\b/.test(t)) { fits = false; notes.push('I may have the place wrong'); }
   // (and any other word nobody here has read: it may be the one that matters, so it waits for a yes)
   if (fits) { const u = unread(t, map, plans); if (u.length) { fits = false; notes.push(u[0] ? `I am not sure about "${u[0]}"` : 'I may not have understood all of it'); } }
   return { plans, notes, ask: plans.length ? '' : notes[0] || '', fits, tries: 0 };

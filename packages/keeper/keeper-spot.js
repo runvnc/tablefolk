@@ -21,6 +21,8 @@ export function tidy(text, map) {
   // ("on the right side of the treasury and a dormitory on the left side"; "right of the one we've got")
   t = t.replace(/(\b(?:left|right|top|bottom|north|south|east|west)(?:[- ]hand)?(?: side)? of (the [a-z ]{4,24}?)\b(?=,| and| then).*?\bon the (?:left|right|top|bottom|north|south|east|west)(?:[- ]hand)?(?: side)?)(?=$|[.,!?])/, '$1 of $2');
   t = t.replace(/\bthe (?:other |existing |old )?one (?:(?:that )?(?:we'?ve|weve|we have|i'?ve|ive|you'?ve|we)(?: already)?(?: got| made| built| have)?|there|that stands)\b/g, (m, i) => { const k = kindIn(t.slice(0, i)); return k && map.places.some(p => p.kind === k) ? `the existing ${ROOM_LABEL[k]}` : m; });
+  // ("leave one empty square between it and the dormitory", "with a gap between them", "leaving a little space to walk")
+  t = t.replace(/,? ?\b(?:please |and |but )*(?:leave|leaving|with|keep|keeping) (?:a|an|one|1|some|two|2)(?: (?:little|small|empty|free|single|bit of))* (?:gap|space|squares?|room|path)(?: (?:free|empty|to walk))?(?: between (?:it and (the [a-z ]{4,22}?)|them|the two|both))?(?=$|[,.!?]| (?:on|to|so|please|and)\b)/g, (m, p) => ` gap${/\b(?:two|2)\b/.test(m) ? 2 : 1}${p ? ` next to ${p}` : ''}`);
   { const c = /\b(?:corridor|passage|tunnel) (between (?:the )?[a-z ]{3,24}? and (?:the )?[a-z]+(?: gate)?)/.exec(t); if (c) t = t.slice(0, c.index + c[0].length) + t.slice(c.index + c[0].length).replace(/\b(?:in|on|along) (?:that|the same) (?:corridor|passage|tunnel)\b/, `in the ${c[0]}`); }
   // ("a dormitory left of the treasury and a canteen to the right of it": of the treasury)
   return t.replace(/\b((?:left|right|north|south|east|west|side) of|next to|beside|above|below|under) (?:it|that)\b(?! \w+ing)/g, (m, prep, i) => { const p = map.places.find(q => q.id === nearIn(t.slice(0, i), map.places) && besideIn(t.slice(0, i), map).some(b => b.p === q)); return p ? `${prep} the ${wordOf(p)}` : m; });
@@ -55,15 +57,16 @@ export function besideIn(text, map, not = null) {
 }
 const box = p => ({ x0: Math.ceil(p.x0), x1: Math.floor(p.x1), z0: Math.ceil(p.z0), z1: Math.floor(p.z1) });
 // how far this rectangle is from what was wished: 0 is just as said, null is not it at all
-function miss(b, part, by, map) {
+function miss(b, part, by, map, gap = 0) {
   let s = 0; const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
   if (part) { const P = box(part.p); if (part.p.kind === 'cavern') { if (b.x0 < P.x0 || b.x1 > P.x1 || b.z0 < P.z0 || b.z1 > P.z1) return null; const mx = (P.x0 + P.x1) / 2, mz = (P.z0 + P.z1) / 2; if (part.x === 'e' && cx > mx || part.x === 'w' && cx < mx || part.z === 'n' && cz > mz || part.z === 's' && cz < mz) return null; s += part.x === 'e' ? b.x0 - P.x0 : part.x === 'w' ? P.x1 - b.x1 : by.length ? 0 : Math.abs(cx - (P.x0 + P.x1) / 2) * .4; s += part.z === 'n' ? b.z0 - P.z0 : part.z === 's' ? P.z1 - b.z1 : by.length ? 0 : Math.abs(cz - (P.z0 + P.z1) / 2) * .4; }
     else { const dx = Math.max(P.x0 - b.x1, b.x0 - P.x1, 0), dz = Math.max(P.z0 - b.z1, b.z0 - P.z1, 0); if (dx + dz > 4) return null; s += dx + dz; const mx = (P.x0 + P.x1) / 2, mz = (P.z0 + P.z1) / 2; if (part.x) { if ((part.x === 'e' ? mx - cx : cx - mx) < 1) return null; } else s += Math.abs(cx - mx); if (part.z) { if ((part.z === 'n' ? mz - cz : cz - mz) < 1) return null; } else s += Math.abs(cz - mz); } }
-  for (const { p, side } of by) { const P = box(p), dx = Math.max(P.x0 - b.x1, b.x0 - P.x1, 0), dz = Math.max(P.z0 - b.z1, b.z0 - P.z1, 0), on = !side || (side === 'n' ? b.z1 < P.z0 : side === 's' ? b.z0 > P.z1 : side === 'e' ? b.x1 < P.x0 : b.x0 > P.x1); if (!on) return null; const along = side === 'n' || side === 's' ? dx : dz; if (side && along > 0) return null; if (dx + dz > (part ? 12 : 4)) return null; s += Math.max(0, dx + dz - 1) * (part ? .8 : 1.5); s += side ? .8 * Math.abs(side === 'n' || side === 's' ? cx - (P.x0 + P.x1) / 2 : cz - (P.z0 + P.z1) / 2) : dx && dz ? 1 : 0; }
+  for (const { p, side } of by) { const P = box(p), dx = Math.max(P.x0 - b.x1, b.x0 - P.x1, 0), dz = Math.max(P.z0 - b.z1, b.z0 - P.z1, 0), on = !side || (side === 'n' ? b.z1 < P.z0 : side === 's' ? b.z0 > P.z1 : side === 'e' ? b.x1 < P.x0 : b.x0 > P.x1); if (!on) return null; const along = side === 'n' || side === 's' ? dx : dz; if (side && along > 0) return null; if (dx + dz > (part ? 12 : 4)) return null; s += Math.abs(Math.max(0, dx + dz - 1) - gap) * (part ? .8 : 1.5); s += side ? .8 * Math.abs(side === 'n' || side === 's' ? cx - (P.x0 + P.x1) / 2 : cz - (P.z0 + P.z1) / 2) : dx && dz ? 1 : 0; }
   return s;
 }
 export function roomSpot(text, intent, map, solve) {
   text = text.replace(/,? ?\b(?:that way|so that|so (?:the|they|we|i|he|nobody|it)|because|then (?:the|they|we)|or (?:the|they)|they (?:can|will))\b.*$/, '');   // (the reason for it is not the place)
+  const gap = +(/\bgap(\d)/.exec(text)?.[1] || 0); text = text.replace(/\bgap\d\b/g, ' ');
   const own = map.places.filter(p => p.kind === intent.kind), part = partIn(text, map), t = part ? text.replace(part.said, ' , ') : text;
   const by = besideIn(t, map).filter(o => !(own.includes(o.p) && !/\b(?:second|another|existing|other|one we(?:'ve)? (?:have|got)|more|number two|number 2|2nd)\b/.test(text))); if (!part && !by.length || /\bbetween\b|\bfar from\b|\baway from\b|\bnot\b|\bdon'?t\b/.test(text)) return null;
   const said = /\d|\b(?:two|three|four|five|six|seven)\b/.test(text) && sizeOf(text), size = said || sizeOf(text) || { w: intent.w || 3, h: intent.h || 3 }; if (size.error) return null;
@@ -73,7 +76,7 @@ export function roomSpot(text, intent, map, solve) {
   if (part && size.w * size.h > 9) for (const [a, b] of [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [3, 3]]) if (size.w - a > 1 && size.h - b > 1) { dims.splice(0, dims.length, [size.w - a, size.h - b]); const got = search(by); if (got) return { ...got, miss: 9, smaller: true, why: `${size.w} by ${size.h} does not fit there` }; }
   return null;
   function search(by) { let best = null, bs = part && !by.length ? 12 : 6; for (const [w, h] of dims) for (let x = B.x0; x <= B.x1 - w + 1; x++) for (let z = B.z0; z <= B.z1 - h + 1; z++) {
-    const m = miss({ x0: x, x1: x + w - 1, z0: z, z1: z + h - 1 }, part, by, map); if (m === null || m >= bs) continue; const cells = rect(x, z, w, h), rock = cells.filter(c => map.isRock(c.x, c.z)).length, s = m + (rocky ? .5 * (cells.length - rock) : rock * (part?.p.kind === 'cavern' ? 1 : .25)); if (s >= bs) continue;
+    const m = miss({ x0: x, x1: x + w - 1, z0: z, z1: z + h - 1 }, part, by, map, gap); if (m === null || m >= bs) continue; const cells = rect(x, z, w, h), rock = cells.filter(c => map.isRock(c.x, c.z)).length, s = m + (rocky ? .5 * (cells.length - rock) : rock * (part?.p.kind === 'cavern' ? 1 : .25)); if (s >= bs) continue;
     const r = solve(intent.act === 'dig' ? { act: 'dig', cells } : { act: 'room', kind: intent.kind, cells }, map); if (r.error) continue; const s2 = s + (r.way || 0) * .4; if (s2 < bs) { bs = s2; best = { ...r, off: m }; } }
   return best && { ...best, miss: best.off }; }   // (no place for that size: a smaller one there, and it is said)
 

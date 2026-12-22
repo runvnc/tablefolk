@@ -51,4 +51,6 @@ for (let i = 0; i < 400; i++) { const a = H.makeApplicant(Object.keys(H.MANNERS)
 { const a = gob(), r = { act: 'counter', ask: 5, offered: 3, why: [] }; is('line ok', H.lineOk('3 gold? No. Five gold.', a, r), true); is('line wrong sum', H.lineOk('I will take 4 gold.', a, r), false); is('line no sum', H.lineOk('Never!', a, r), false); }
 // promises kept and broken
 { const j = { promised: ['food', 'kind', 'gym'] }, f = { hours: 1, rooms: {} }; is('too soon', H.settlePromises(j, f), []); is('slapped', H.settlePromises(j, { ...f, slapped: true }).map(x => [x.p, x.kept]), [['kind', false]]); is('later', H.settlePromises(j, { hours: 11, rooms: { training: 9 }, food: true }).map(x => [x.p, x.kept]), [['food', true], ['gym', true]]); is('settled once', H.settlePromises(j, { hours: 30, rooms: {}, hungry: true }), []); }
+// their own price thrown back at them is no offer
+for (const [t, w] of [['9 gold for a spoon?? are you brave? would you fight a hero for me?', 'answer'], ['9 gold is far too much', 'answer'], ['9 gold it is', 'hired'], ['how about 9 gold?', 'hired'], ["9 gold? you're hired", 'hired'], ['9 gold', 'hired']]) { const a = H.makeApplicant('gnoll', {}, { rand: () => .3 }); a.ask = 9; a.floor = 5; is(t, H.haggle(a, t).act, w); }
 console.log(fails ? `${fails} of ${n} FAILED` : `keeper-hire: ${n} ok`); process.exit(fails ? 1 : 0);

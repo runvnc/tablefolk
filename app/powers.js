@@ -212,6 +212,7 @@ html.tabletop #powerBar,html.tabletop #resourceHud{display:none}
     const cost = costOf(p); for (const [k, v] of Object.entries(cost)) resources.add(k, -v);
     let r; try { r = await p.run(target, ctxFor()); } catch (e) { console.warn('[powers]', name, e); r = { fail: e.message || String(e) }; }
     if (r === false || (r && typeof r === 'object' && r.fail)) { for (const [k, v] of Object.entries(cost)) resources.add(k, v); const why = r?.fail || `${p.label} did nothing`; toast(why, 'warn'); return { fail: why }; }
+    if (tool?.power === p.name) { useTool(null); pick(null); }   // (used by another button while it waited for a target: it stayed in hand, and the game paused)
     if (p.cooldown) { cool.set(p.name, Date.now() + p.cooldown * 1000); setTimeout(render, p.cooldown * 1000 + 50); }
     if (typeof r === 'string') { try { window.tablefolkDirector?.narrate?.(r); } catch {} try { log(r); } catch {} }
     window.dispatchEvent(new CustomEvent('tablefolk-power', { detail: { name: p.name, target: target ? { ...target, who: target.who?.id || target.who } : null, from: p.from } }));

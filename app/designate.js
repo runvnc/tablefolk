@@ -294,7 +294,7 @@
         (state.places ||= []).push({ id, kind: 'stockpile', x0, x1, z0, z1 });
       } else if (typeof kind.done === 'function') kind.done(d, { api: window.tablefolkPackages?.api?.(), cells: d.cells.map(c => ({ x: c.x, z: c.z })) });
     } catch (e) { console.warn('[designate] done', e); }
-    try { window.tablefolkJobs?.addNews?.('player', `the ${d.text || d.label} is finished`, 'news'); } catch {}
+    try { window.tablefolkJobs?.addNews?.('player', `${/^(?:the|a|an) /i.test(d.text || d.label) ? '' : 'the '}${d.text || d.label} is finished`, 'news'); } catch {}
     toast(`Finished: ${d.text || d.label}`, 'success');
   }
 

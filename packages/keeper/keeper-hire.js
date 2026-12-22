@@ -114,12 +114,16 @@ export function makeApplicant(kind, notice = {}, { rand = Math.random, told = nu
   const all = [T.truth, ...TRUTHS[trait]], truth = all.find(t => !told?.has(t)) || all[Math.floor(rand() * all.length) % all.length]; told?.add(truth);
   return { kind, trait, truth, floor: low, ask, first: ask, patience: 3, wish: WISH[kind], promised: [...(notice.promises || [])], noticeWage: notice.wage ?? null, odd: notice.kinds?.length && !notice.kinds.includes(kind) ? KINDS[notice.kinds[0]].label : null, asked: {}, said: 0 };
 }
+// their own price said back to them ("9 gold for a spoon?? are you brave?", "9 gold is far too much"): no offer. It hired a gnoll at full
+// price, and the interview was over (a first-time player, 2026-12-22)
+const THEIRS = /\b(?:too (?:much|high|dear|expensive|steep)|robbery|a lot|outrageous|ridiculous|(?:are|r) you (?:mad|joking|serious)|seriously|really|for (?:a|an|one|that|what|who|you)\b)/i, MINE = /\b(?:(?:i|we)(?:'ll| will| can| could| would)?(?: only)? (?:offer|pay|give)|how about|what about|would you|will you|offer|deal|ok|okay|fine|yes|agreed|hired|take it|here(?:'s| is| are)|you (?:can|may) have|you get|it is|i accept)\b/i;
+export const echoes = (a, words) => { const t = String(words || ''), S = t.split(/(?<=[.!?])\s+/).filter(s => goldIn(s) === a.ask); return S.length > 0 && S.every(s => !MINE.test(s) && (/\?/.test(s) || THEIRS.test(s))) && !HIRE.test(t); };
 // the interviewer says something; the applicant is changed in place
 // (given: the sum a stronger brain read in the words; null when it read none, undefined when nobody was asked)
 export function haggle(a, words, given) {
   // no money at all, or work for nothing: an offer of 0, whatever it is wrapped in ("I have no money, but free cheese...
   // deal?" hired a goblin at its full price, 2026-12-19). What is promised with it counts first
-  const t = String(words || '').trim(), broke = BROKE.test(t), n = (given === undefined ? goldIn(t) : given) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++; let fresh = [];
+  const t = String(words || '').trim(), broke = BROKE.test(t), n = (given === undefined ? echoes(a, t) ? null : goldIn(t) : given) ?? (broke ? 0 : null), why = [], M = MANNERS[a.kind] || {}; a.said++; let fresh = [];
   if (AWAY.test(t) && n == null && !ASKING.test(t) && !HIRE.test(t)) return { act: 'away', ask: a.ask, why: ['sent away'] };
   // manners, once each: the right tone takes a coin off, the wrong one costs patience
   const tone = THREAT.test(t) ? 'threat' : FLATTER.test(t) ? 'flattery' : POLITE.test(t) ? 'polite' : null;
@@ -218,6 +222,6 @@ export const DEFAULT_NOTICE = 'STAFF WANTED. Apply within. By order of the Headm
 export function preview(n) {
   const who = n.kinds.length ? n.kinds.map(k => KINDS[k].label).join(', ') : 'whoever your rooms attract';
   const low = n.wage != null ? n.kinds.filter(k => n.wage < floorOf(k)) : [];
-  return `Reads it: ${who}. ${n.wage != null ? `Offers ${n.wage} gold` : 'No wage named: they will name theirs'}. ${n.promises.length ? `Promises ${n.promises.map(p => PROMISES[p].label).join(', ')}: they will hold you to it` : 'Promises nothing'}.${low.length ? ` Too little gold for ${low.map(k => `a ${KINDS[k].label}`).join(' or ')}.` : ''}`;
+  return `Reads it: ${who}. ${n.wage != null ? `Offers ${n.wage} gold` : 'No wage named: they will name theirs'}. ${n.promises.length ? `Promises ${n.promises.map(p => PROMISES[p].label).join(', ')}: they will hold you to it` : 'Promises nothing'}.${low.length ? ` Too little gold for ${low.map(k => `${/^[aeiou]/i.test(KINDS[k].label) ? 'an' : 'a'} ${KINDS[k].label}`).join(' or ')}.` : ''}`;
 }
 export const roomName = k => ROOM_LABEL[k] || k;

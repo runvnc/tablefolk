@@ -947,8 +947,8 @@ export default function (api) {
       // (first names: thirteen whole ones made three rows over the fight, 2026-12-20)
       const short = g => called(g).replace(/^(?:Sir|Lady|Dame|Lord|Miss) /, '').split(' ')[0];
       const at = g => ({ who: g, x: Math.round(posOf(g).x), z: Math.round(posOf(g).z) });
-      // (your own are there once they are hurt or need you, and keep their place from then on: fourteen buttons hid the fight, 2026-12-20)
-      for (const g of raid.concat(creatures().filter(c => frozen.has(c.id) || brink.has(c.id) || hpOf(c) < maxHpOf(c)))) if (!slots.some(q => q.id === g.id)) slots.push({ id: g.id, foe: !!g._threat, name: short(g) });
+      // (a small party is there from the start: a button that joined moved the others from under the pointer, 2026-12-22; else your own are there once they are hurt or need you, and keep their place from then on: fourteen buttons hid the fight, 2026-12-20)
+      for (const g of raid.concat(creatures().filter(c => frozen.has(c.id) || brink.has(c.id) || hpOf(c) < maxHpOf(c) || raid.length + creatures().length < 7))) if (!slots.some(q => q.id === g.id)) slots.push({ id: g.id, foe: !!g._threat, name: short(g) });
       for (const q of slots) { const g = byId(q.id), down = !g || g.defeated || q.foe !== !!g._threat;
         if (down) { stripButton((q.foe ? 'h:' : 'c:') + q.id, 'down', `☠ ${esc(q.name)}<span class="kB"><i style="width:0"></i></span>`, () => {}, true, `${q.name} is down`); continue; }
         if (q.foe) { stripButton('h:' + g.id, 'foe' + (o => o ? o.good ? ' hit' : ' mended' : '')(visits.outcome()), `🪣 ${esc(short(g))}${bar(g)}`, () => W.tablefolkPowers?.use?.('slap', at(g)), !mentor.unlocked('slap'), 'Cold water: they gasp, and miss their next blow'); continue; }
@@ -1891,7 +1891,7 @@ export default function (api) {
     pending.set(g.id, p); const sq = p.plans.flatMap(squaresOf); if (!sq.length || !show) return; shown = { who: g.id, p };
     const short = q => { const C = squaresOf(q), w = Math.max(...C.map(c => c.x)) - Math.min(...C.map(c => c.x)) + 1, h = Math.max(...C.map(c => c.z)) - Math.min(...C.map(c => c.z)) + 1, c = costOf(q); return `${q.room ? Cap(ROOM[q.room.kind].label) : q.trap ? 'Trap' : q.gold ? 'Gold' : q.to ? 'Tunnel' : 'Dig'} ${w * h === C.length && C.length > 1 ? `${w}×${h}` : C.length > 1 ? `${C.length} squares` : ''}${c ? ` · ${c} gold` : ''}`.replace(/\s+/g, ' ').trim(); };
     show.open({ cells: () => p.plans.flatMap(squaresOf), title: () => p.plans.map(short).join(' + '), fits: () => p.fits, secs: 9, yes: how => accept(g, p, how), no: () => drop1(g, p),
-      note: () => p.plans.some(q => q.room && q.dig.length) ? `${p.plans.reduce((n, q) => n + (q.room ? q.dig.length : 0), 0)} squares of rock to dig first` : '',
+      note: () => p.plans.some(q => q.room && q.dig.length) ? `${(n => `${n} square${n === 1 ? '' : 's'}`)(p.plans.reduce((n, q) => n + (q.room ? q.dig.length : 0), 0))} of rock to dig first` : '',
       move: (cell, by) => { const map = placeMap(), i = p.plans.length > 1 ? p.plans.findIndex(q => squaresOf(q).some(c => cell && Math.abs(c.x - cell.x) < 5 && Math.abs(c.z - cell.z) < 5)) : 0, q = p.plans[Math.max(0, i)], r = by ? slide(q, by, map) : moveTo(q, cell, map); p.no = r?.error; if (!r?.plan) return false; p.plans[Math.max(0, i)] = { ...r.plan, intent: q.intent }; p.fits = true; p.moved = true; if (!by) saidMoved(g, p); return true; },
       dropped: () => { if (p.moved) saidMoved(g, p); }, refused: () => badge(g, p.no ? 'not there' : '✋') });
     showWork(sq);
@@ -1906,7 +1906,11 @@ export default function (api) {
   function nextOne(g, p, o) {
     if (p.plans && p.fits && o && !(o.act === 'room' && o.kind === p.known?.kind)) return accept(g, p, 'time');
     if (pending.get(g.id) === p) pending.delete(g.id); if (shown?.p === p) { shown = null; show?.close(); } talk.close(p.line);
+    // (it went without a word: a player came back to "that canteen" and heard about the dormitory, 2026-12-22)
+    if (p.plans && o && p.known?.kind && ROOM[p.known.kind]) toast(`${title(g)} leaves the ${ROOM[p.known.kind].label} for now: nobody said yes to it.`, 'info');
   }
+  // "now about that canteen, put it to the right of the dormitory", while there is none and none is marked: an order for one
+  const aboutThat = t => String(t).replace(/^\W*(?:(?:now|so|ok|okay|right|and|back|as|to|for|about|again)[\s,]+)*(?:that|the|my|our) ([a-z ]{3,24}?)[,:]?\s+(?:please )?(?:put|build|place|make|dig|have|let'?s (?:put|have)) (?:it|that)\b/i, (m, n) => { const k = kindIn(n.toLowerCase()); return k && ROOM[k] && !roomsOf(k).length && !marks().some(d => d.kind === k) && !followUps.some(f => f.room.kind === k) ? `build a ${ROOM[k].label}` : m; });
   // marked, and then said from what was marked
   function putAll(g, text, plans, { by = 'code', ref = null, say = '', not = [] } = {}) {
     const map = placeMap(), off = plans.filter(p => p.cancel), done = [], no = not.slice(); let back = 0; const names = [];
@@ -2355,7 +2359,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     if (jobs.is(g)) { d.claimed = true; jobs.hear(g, d.text).catch(err => console.warn('[keeper] interview', err)); return; }
     // ("Yip, go and..." to a Yip who has left: somebody says so)
     { const n = String(d.text).match(/^\W*(?:(?:hey|oi|hello|ok) )?([a-z]+)\s*,/i)?.[1]?.toLowerCase(); if (g && n && met.has(n) && !api.state.characters.some(c => c.id.split('_')[0] === n) && n !== g.id) { d.claimed = true; tell(g, `${n.replace(/^\w/, c => c.toUpperCase())} is not here any more, boss.`); return; } }
-    const asSaid = selfFix(g && isImp(g) ? withoutName(g, d.text) : d.text); let words = brainReads() ? asSaid : between(asSaid);
+    const asSaid = selfFix(g && isImp(g) ? withoutName(g, d.text) : d.text); let words = brainReads() ? asSaid : between(g && isImp(g) ? aboutThat(asSaid) : asSaid);
     // (squares that are shown belong to the kobold who showed them, whoever is told "a bit further north")
     if (g && isImp(g) && shown && shown.who !== g.id && byId(shown.who) && answered(byId(shown.who), words)) { d.claimed = true; return; }
     // ("what is a lost property office for?" and then "ok, build one in the corner")
@@ -2463,7 +2467,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
   const mentor = createMentor({ diary: () => diary, called: id => called(id), voice: () => W.tablefolkScenario?.active?.scn?.keeper?.voice,
     api, stats, rulesText, brainUsable,
     unlock: () => { try { markTool(true); B()?.render?.(); } catch {} },
-    fightLine: () => visits.line() || (o => o ? `${o.good ? '✔' : '✘'} ${o.text}` : '')(visits.outcome()),
+    fightLine: () => ([...frozen.keys()].some(id => byId(id) && !byId(id).defeated) ? 'The whistle! Your staff stand to attention: press their blue buttons 🪣 to bring them round' : '') || visits.line() || (o => o ? `${o.good ? '✔' : '✘'} ${o.text}` : '')(visits.outcome()),
     bossHere: () => [...prisoners.keys()].some(id => byId(id)?._keeperBoss),
     // (a hint about work that is already marked or under way is out of date)
     underway: l => { const k = (String(l.done || '').match(/\brooms\.(\w+)/) || [])[1], open = (W.tablefolkDesignate?.list() || []).filter(d => d.status === 'open' && d.by === 'player'); return k ? open.some(d => d.kind === k) || followUps.some(f => f.room.kind === k) : /^(gold|portal)$/.test(l.id) ? open.some(d => d.kind === 'dig') : /creatures|arrived|hired/.test(l.done || '') ? !!document.getElementById('kHire') || jobs.on() && !!jobs.own?.() : false; },
@@ -2808,6 +2812,8 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     },
   };
   // what tests and other packages may read
+  // (what the kinds of our places are called: '' for those whose name says it)
+  const kindSaid = W.tablefolkPlaceKind = k => ROOM[k]?.label ?? (/^(?:heart|portal|hero_gate|cavern|board)$/.test(k) ? '' : undefined);
   W.tablefolkKeeper = { envelopes, wayOn, raidData, saveNow, stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), still: Math.round((performance.now() - (still.get(d.id)?.t ?? performance.now())) / 1000), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], askPlace: (g, t) => askPlace(typeof g === "string" ? byId(g) : g, t), placeMap, shown: () => shown && { who: shown.who, fits: shown.p.fits, left: show?.left(), text: textOf(shown.p.plans, placeMap(), shown.p.ref), cells: shown.p.plans.flatMap(squaresOf) }, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
@@ -2826,7 +2832,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
       rockMesh = goldMesh = edgeMesh = furnace = portalRing = rallyMesh = floorMesh = null; jobs.clear(); boxes.disconnect(); crane?.dispose(); crane = null; W.tablefolkPressing = W.tablefolkNameOf = W.tablefolkHoldOffers = null; W.tablefolkBubbleTop = 0; mentor.dispose(); talk.dispose(); camera?.dispose(); camera = null; document.documentElement.classList.remove('keeper-raid', 'k-hiring');
       try { W.tablefolkSky?.setWorld?.({ underground: false, fogNear: 6, fogFar: 140 }); } catch {}
       W.tablefolkModes?.setSpeed?.(1); document.documentElement.classList.remove('keeper-game'); markTool(false); show?.dispose(); show = null; delete W.tablefolkCellTop;
-      if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper;
+      if (W.tablefolkKeeper?.rules === R) delete W.tablefolkKeeper; if (W.tablefolkPlaceKind === kindSaid) delete W.tablefolkPlaceKind;
     },
   };
 }
