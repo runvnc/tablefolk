@@ -39,7 +39,7 @@ up)
   [ -n "$(ID)" ] && { echo "a box is already up: $(ID) (play-box.sh down first)"; exit 1; }
   Q=${PLAYBOX_QUERY:-'gpu_ram>=8 cpu_ram>=15 cpu_cores_effective>=6 inet_down>300 gpu_name in [RTX_3060,RTX_3060_Ti,RTX_3070,RTX_3080,RTX_4060,RTX_4060_Ti,RTX_4070]'}
   # PLAYBOX_SKIP: addresses that rent but never answer over ssh (twice on 2026-12-20)
-  OFFER=$(vast search offers "num_gpus=1 reliability>0.98 rentable=true direct_port_count>=2 cuda_vers>=12.4 geolocation in [${PLAYBOX_GEO:-US,CA}] $Q" -o dph+ --raw | python3 -c "import json,sys;bad='${PLAYBOX_SKIP:-173.206.155.161,192.227.223.216}'.split(',');d=[o for o in json.load(sys.stdin) if o.get('public_ipaddr') not in bad];print(d[0]['id'],d[0]['gpu_name'].replace(' ','_'),round(d[0]['dph_total'],3))")
+  OFFER=$(vast search offers "num_gpus=1 reliability>0.98 rentable=true direct_port_count>=2 cuda_vers>=12.4 geolocation in [${PLAYBOX_GEO:-US,CA}] $Q" -o dph+ --raw | python3 -c "import json,sys;bad='${PLAYBOX_SKIP:-173.206.155.161,192.227.223.216,68.146.68.229}'.split(',');d=[o for o in json.load(sys.stdin) if o.get('public_ipaddr') not in bad];print(d[0]['id'],d[0]['gpu_name'].replace(' ','_'),round(d[0]['dph_total'],3))")
   read -r OID GPU PRICE <<< "$OFFER"; echo "offer $OID $GPU \$$PRICE/h"
   NEW=$(vast create instance "$OID" --image vastai/linux-desktop:cuda-12.9-ubuntu24.04-2026-02-05 --env '-e NVIDIA_DRIVER_CAPABILITIES=all' --disk ${PLAYBOX_DISK:-30} --ssh --direct --label tablefolk-play${PLAYBOX:+-$PLAYBOX} --raw | python3 -c "import json,sys;print(json.load(sys.stdin)['new_contract'])")
   [ -z "$NEW" ] && { echo "create failed"; exit 1; }

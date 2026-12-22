@@ -132,7 +132,9 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   when it keeps everything that was said; else it waits. An order without a place goes ahead at once. The kobold's words are made from the squares (`describe`).
 - **Who reads the place** (`keeper-place.js`): with `acting()` `strong` the model gets a text map (rooms, rock, gold, what is cut off, the passages and what they join, marks) and answers
   with jobs in columns and rows, or a question; code checks that they can be built and reached, and sends them back once with the reason. Otherwise the word rules (`rulesOrder`) read it, and
-  any word they do not know makes it wait for a yes. Measure: `tools/qa/place-eval.mjs` (`--rules` or `--url=`), pictures for a judge with `place-dump.mjs`, `place-draw.py`, `place-sheets.py`.
+  any word they do not know makes it wait for a yes. `keeper-spot.js` finds the spot for them: the words give wishes (a part of a place: "the top right bit of the cavern"; a side of
+  another: "left of the portal"; a size), and of all the rectangles that can be built the nearest to them is taken; it also puts misspelt names right, says "it" by its name, splits a line
+  into its jobs, and finds the gold that touches what is named. Tests: `node tools/keeper-spot-test.mjs`, `tools/browser-test/keeper-place-game-test.mjs`. The orders of strangers: `tools/qa/orders/`. Measure: `tools/qa/place-eval.mjs` (`--rules` or `--url=`), pictures for a judge with `place-dump.mjs`, `place-draw.py`, `place-sheets.py`; `place-compare.mjs` holds two readings against each other without a judge.
 - **The whole line is read first** (`keeper-ask.js` `readLine`): two orders in one line (both are done), a trap ("something nasty in the
   corridor by the gate": set on the way from there to the furnace, by the workshop's stock), a nudge ("what are you waiting for?", "how is
   the library coming along?": answered from the marks), and whether the line *may* be an order. If it may and nothing was understood, the

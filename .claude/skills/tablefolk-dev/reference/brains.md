@@ -3279,5 +3279,6 @@ scores saved answers again after a change to `geom.mjs`.
 Apprentice of Malice gives a brain that acts the map as text and lets it answer in columns and rows (`packages/keeper/keeper-place.js`). Qwen 4 35B A3B (UD-IQ2_XXS,
 llama-server), 60 orders a set from writers who saw only pictures, on three dungeons, judged blind on the map: 34, then 35 right; after the list of facts under the map got
 the **passages and what they join**, gold "at the left wall of the cavern", and tunnels with a start, 52 right, 5 partly, 1 wrong on a third, unseen set (median 3.2 s). The word rules used with E2B:
-21, 19 and 29. The map alone was not enough: what people name (a corridor, a wall, a way between two rooms) has to be written out with its squares. A wrong send-back by code misled it
+21, 19 and 29 (2026-12-22, with `keeper-spot.js`: on a fourth, unseen set 37 right, 8 partly, 11 wrong, where the rules before it had 29, 10 and 17, both judged blind together; of the 30 it was sure
+of 27 were right. The sets are in `tools/qa/orders/`; a new set is wanted for the next measure, these have been read). The map alone was not enough: what people name (a corridor, a wall, a way between two rooms) has to be written out with its squares. A wrong send-back by code misled it
 more often than it helped: send back what cannot be built, and only those readings of the words that are certain.

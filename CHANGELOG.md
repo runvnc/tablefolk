@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- Apprentice of Malice, orders that name a place, with a small brain or none (`keeper-spot.js`): a part of a cave without the word "corner", "from the canteen down to the gate" (a tunnel, no new canteen), misspelt rooms, "to the right of it",
+  two jobs in one line, the gold on a wall, growing a room to a size. 60 orders from a writer who saw only pictures, old and new rules judged blind side by side: 29 to 37 right, 17 to 11 wrong. Afterwards "north of the furnace" was put right
+  (it was read as a part of the furnace room; not judged again). The four sets of orders are kept in `tools/qa/orders/`.
 - Apprentice of Malice: **envelope day** (the owner's go-ahead, 2026-12-22). Pay day is one click as before; ✉ beside it opens the envelopes: more or less gold for anybody, a note if you like, and what each of them really did since the last pay day.
   With a brain that acts everybody reads their own, knows what is true, and decides how to take it; it stays in their memory and can become a plan of their own. With a smaller one word rules see whether a note names something true (worth half the
   wage, once for each deed) or somebody else's deed. Two of the staff compare. `envelope-core.js`, `keeper-envelope.js`; keeper.md, "Envelopes". Rules test 37 of 37; the game played with mouse and keyboard with no model and with Qwen 4 35B A3B

@@ -8,7 +8,7 @@ import { placeOrder, rulesOrder } from '../../packages/keeper/keeper-place.js';
 import { nearIn } from '../../packages/keeper/keeper-plan.js';
 import { describe, cellsOf } from '../../packages/keeper/keeper-place.js';
 const arg = k => process.argv.find(x => x.startsWith('--' + k + '='))?.split('=').slice(1).join('='), [file, out] = process.argv.slice(2).filter(x => !x.startsWith('--')), list = JSON.parse(fs.readFileSync(file)), res = [];
-const ask = async messages => { const r = await fetch(arg('url') + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: arg('model') || 'x', messages, temperature: +(arg('temp') || .1), max_tokens: 700, chat_template_kwargs: { enable_thinking: false } }) }); return (await r.json()).choices?.[0]?.message?.content || ''; };
+const ask = async messages => { const r = await fetch(arg('url') + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', ...(process.env.OPENROUTER_API_KEY && /openrouter/.test(arg('url')) ? { authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY } : {}) }, body: JSON.stringify({ model: arg('model') || 'x', messages, temperature: +(arg('temp') || .1), max_tokens: 700, ...(/openrouter/.test(arg('url')) ? { reasoning: { enabled: false } } : { chat_template_kwargs: { enable_thinking: false } }) }) }); return (await r.json()).choices?.[0]?.message?.content || ''; };
 for (const o of list) {
   const map = dungeon(o.d), t0 = Date.now(); let r;
   if (process.argv.includes('--rules')) r = rulesOrder({ text: o.text, map });
