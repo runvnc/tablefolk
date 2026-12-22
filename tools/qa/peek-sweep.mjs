@@ -8,6 +8,8 @@
 //   roof  its room shows (its floors drawn: the roof faded, its contents not hidden) with no door of it within 3.3 m
 //         and every door of it shut
 // Run on the box: CDP_PORT=9471 node tools/qa/peek-sweep.mjs dragon-midnight --run=peek-before [--houses=3] [--shots=6]
+//   --every=11 a sample: every 11th square (about a minute); --rebuild rebuilds the walls before each house's squares
+//   (new floor meshes: the 3,512 'roof' views of 2026-12-20 were those, left drawn)
 // Writes work/<run>/peek.json (counts, every bad view) and bad-<n>.jpg for the first bad views of each kind.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +17,7 @@ import { connect, openWorld, arg, positional, sleep, HERE } from './lib.mjs';
 
 const world = positional()[0] || 'dragon-midnight', OUT = path.join(HERE, 'work', arg('run', 'peek')); fs.mkdirSync(OUT, { recursive: true });
 const { page, close } = await connect({ width: 1280, height: 720 });
-await openWorld(page, world, { model: 'none' });
+await openWorld(page, world, { model: 'none', params: arg('params', '') });
 const ev = (f, a) => page.evaluate(f, a);
 // the world's own opening card ("Begin") answered, the interface hidden for the pictures
 await ev(() => { document.querySelector('#welcome')?.remove(); document.querySelectorAll('.scn-intro, #scenarioIntro').forEach(e => e.remove());
@@ -33,7 +35,7 @@ console.log(houses.length, 'houses:', houses.map(h => h.key).join(' '));
 
 // --replay=<run>: no sweep, pictures of the bad views of an earlier run (the same views, this build)
 const replay = arg('replay', '') ? JSON.parse(fs.readFileSync(path.join(HERE, 'work', String(arg('replay')), 'peek.json'), 'utf8')) : null;
-const sweep = replay ? { ...replay, list: replay.list.filter(b => !arg('kind') || b.why.some(w => w[0] === arg('kind'))) } : await ev(async houses => {
+const sweep = replay ? { ...replay, list: replay.list.filter(b => !arg('kind') || b.why.some(w => w[0] === arg('kind'))) } : await ev(async ({ houses, every, rebuild }) => {
   const frames = n => new Promise(r => { let k = 0; const o = state.scene.onAfterRenderObservable.add(() => { if (++k >= n) { state.scene.onAfterRenderObservable.remove(o); r(); } }); });
   const K = (x, z) => x + ',' + z, g = state.playerAvatar, B = window.tablefolkBuildings, C = window.tablefolkCutaway;
   const sets = houses.map(h => ({ ...h, W: new Set(h.walls), I: new Set([...h.inside, ...h.doors]), D: h.doors.map(k => k.split(',').map(Number)) }));
@@ -57,7 +59,8 @@ const sweep = replay ? { ...replay, list: replay.list.filter(b => !arg('kind') |
     // squares touching the walls from outside, and every third one a step further out
     const ring = (d) => { const s = new Set(); for (const k of h.W) { const [x, z] = k.split(',').map(Number); for (let dx = -d; dx <= d; dx++) for (let dz = -d; dz <= d; dz++) { const q = K(x + dx, z + dz); if (!h.W.has(q) && !h.I.has(q) && Math.max(Math.abs(dx), Math.abs(dz)) === d) s.add(q); } }
       for (const k of [...s]) { const [x, z] = k.split(',').map(Number); for (const o of sets) if (o.W.has(k) || o.I.has(k)) s.delete(k); if (d > 1) { let near = false; for (const w of h.W) { const [a, b] = w.split(',').map(Number); if (Math.max(Math.abs(a - x), Math.abs(b - z)) < d) near = true; } if (near) s.delete(k); } } return [...s]; };
-    const spots = [...ring(1), ...ring(2).filter((_, i) => i % 3 === 0)];
+    const spots = [...ring(1), ...ring(2).filter((_, i) => i % 3 === 0)].filter((_, i) => i % every === 0);
+    if (rebuild) { rebuildWallVisuals(); await frames(5); }
     for (const sp of spots) {
       const [x, z] = sp.split(',').map(Number);
       if (state.firstPerson) tablefolk.setCameraView('follow');
@@ -73,7 +76,7 @@ const sweep = replay ? { ...replay, list: replay.list.filter(b => !arg('kind') |
     }
   }
   return out;
-}, houses);
+}, { houses, every: +arg('every', 1), rebuild: !!arg('rebuild', false) });
 console.log('views', sweep.views, 'bad', sweep.badViews, JSON.stringify(sweep.bad), 'by mode', JSON.stringify(sweep.badByMode), 'of', JSON.stringify(sweep.byMode));
 
 // pictures of the first bad views of each kind (the view set up again)

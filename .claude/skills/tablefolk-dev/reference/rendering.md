@@ -691,6 +691,8 @@ loading cover, with the walls).
   (the terrain under the room; the room's floor slab is hidden). Measured with `tools/qa/peek-sweep.mjs`
   (every square touching a house from outside and every third one a step out; 8 directions x 3 tilts x 3 zooms
   and first person in 8): numbers in CHANGELOG 2026-12-20.
+  A wall rebuild makes new `tt_floor_room` meshes, drawn by default: `kitHide` therefore looks at them every
+  frame while a house is hidden, not only when its state changes (2026-12-22; `tools/qa/kit-floors-test.mjs`).
 - **Closed buildings**: app.js `makeCatalogItem` gives an env building model
   type (`ENV_BUILDINGS`) a kit house when `closedWanted(type)`: the thing's
   proxy and collider as before, the house from the model's footprint (odd

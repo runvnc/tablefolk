@@ -4,6 +4,13 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-22
+
+- **Houses: a room's floor stays hidden after the walls are rebuilt.** The 3,512 views of The Dragon Comes at Midnight in which `peek-sweep.mjs` still counted a house's floor as drawn (2026-12-21, below) are
+  traced: a wall rebuild makes new floor meshes, drawn by default, and `app/roofs.js` `kitHide` looked at them only when the house's own hidden/shown state changed, so they stayed drawn until the player next came near its door.
+  No room was seen in the pictures; it was drawing for nothing, and in Hearthvale too, in every house. New: `tools/qa/kit-floors-test.mjs` (13 houses in the two worlds: before, the floors of all 13 came back with a rebuild; after,
+  none). `peek-sweep.mjs` takes `--every=11` (a sample, about a minute) and `--rebuild`: 720 views of the dragon world with a rebuild forced, 1 counted: the door still swinging shut behind the player (0.8 s). On the RTX 2060, headless, light graphics.
+
 ## 2026-12-21
 
 - **World builder: every character on the map while building** (the owner: characters asked for in /world were "placed by the game when it starts", not on the map). A character the AI adds with `"in": "<place>"` or no position, and the player, now get a square at once (`"at"` and `"facing"` written into the world) by the game's rules: a free square of the place (by a wall, not beside a door), else near the middle facing it; the player in front of the first character. `"in"` is kept (home and workplace); nobody with a square moves; the same world gives the same squares. Generated maps, grid digits and map lines keep placing their own. One that cannot be placed (`"in"` a place the map has not got) is listed with the reason and can be dragged in. `"in": "house"` (or `"house 2"`) is a walk-in house's free floor. `app/map-editor.js` `placeEveryone`; `node tools/builder-place-test.mjs` (15 checks). In a real browser on a rented RTX 3060 (`tools/qa/builder-place-shots.mjs`): a frozen village with 4 characters added (2 "in" places, 2 with none) and a grid room with 3 past its digit: all drawn on the map, no note; played, every character and the player stood on the builder's square (13 of 13); a character "in" a lighthouse the map has not got is the only chip, with the reason. world-builder.md, server.md.

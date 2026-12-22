@@ -611,7 +611,9 @@ if (tfNight.x > 0.01 && abs(normalW.y) < 0.45) {
       const lf = (state.doorLeaves || []).find(l => l.x === x && l.z === z && !l.pivot?.isDisposed?.());
       if (lf && Math.abs(lf.angle || 0) > .02) { hide = false; break; }
     }
-    if (r._kitHide !== hide) for (const rm of r.room.rooms || []) for (const m of window.tablefolkWalls?.roomMeshes?.(rm) || []) {
+    // (while hidden, looked at every frame: a wall rebuild makes new floors, drawn by default, and this house's
+    // state has not changed; they stayed drawn until the player next came near its door, 2026-12-22)
+    if (hide || r._kitHide !== hide) for (const rm of r.room.rooms || []) for (const m of window.tablefolkWalls?.roomMeshes?.(rm) || []) {
       if (m.isDisposed?.() || !/^tt_floor_room/.test(m.name)) continue;
       if (m.isEnabled() === hide) m.setEnabled(!hide);
     }

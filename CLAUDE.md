@@ -15,8 +15,9 @@ and everything users see: `plugins/tablefolk-scenario/skills/tablefolk-scenario/
 - **Bump versions** after every app edit: `python3 tools/bump.py <files>`.
   After changes to `server/generate.js` or the world builder's scripts the
   server must be restarted; the user restarts their own.
-- **Ports**: the server on 8000 is the user's (`bun server/server.js 8000`):
-  never kill it. Test on 8001 (`bun server/server.js 8001`) and stop it
+- **Ports**: the server on 8000 is the user's (`bun server/server.js 8000`);
+  it may be stopped and restarted while working (the user, 2026-11-07), and is
+  left running at the end. Test on 8001 (`bun server/server.js 8001`) and stop it
   afterwards by its PID from `ss -ltnp` (`pkill -f` kills its own shell).
   The browser model is cached only for the :8000 origin; when 8000 is free, a
   temporary test server there is fine, stopped afterwards.
@@ -36,7 +37,7 @@ and everything users see: `plugins/tablefolk-scenario/skills/tablefolk-scenario/
   are the only exception.
 - The machine: CachyOS with Hyprland (Caelestia), fish shell (wrap loops in
   `bash -c`), screenshots in `~/.cache/caelestia/screenshots/`. Repo at
-  `/mnt/files/geebr.world`; start sessions there so this file loads.
+  `/mnt/files/tablefolk`; start sessions there so this file loads.
 - The user notes that Claude finishes features far faster than it estimates:
   estimate in minutes, and say what usually takes longer (visual test-fix loops,
   waiting on the model).

@@ -68,7 +68,7 @@
     ['walls.js?v=20261206a'],
     ['darkness.js?v=20261122a'],
 
-    ['roofs.js?v=20261220b'],
+    ['roofs.js?v=20261222a'],
     ['cutaway.js?v=20261220b'],
     ['head-window.js?v=20261101f'],
     ['locks.js?v=20261024a'],
