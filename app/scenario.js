@@ -1032,6 +1032,7 @@
       gossip: s.gossip !== false, reflect: s.reflect !== false, reflexes: s.reflexes !== false, plans: s.plans !== false, autoThink: s.autoThink !== false, glances: s.glances !== false, expect: ['basic', 'capable', 'ambitious'].includes(s.expect) ? s.expect : null,
       // agency.js: how much the characters decide for themselves: a preset (rails | assisted | guided | free) or
       // { "preset": "guided", "danger": "code" } (autonomy-profile.js; unset: the player's setting, else the brain's)
+      reflex: s.reflex !== false,   // (false: nobody acts on a decision model here, reflex.js)
       autonomy: window.tablefolkProfile?.normalize?.(s.autonomy) ?? null, monsters: ['everyone', 'player'].includes(s.monsters) ? s.monsters : null,   // unset: everyone in a living world, the player otherwise (play.js preyFor)
       // live.js: start with everyone acting on their own; director.js: things that happen now and then
       // mind.js tempers: insults anger characters and push them to refuse, order out, call for help or fight ("tempers": false: off); how quickly ("temper": short | normal | long, agents may override)

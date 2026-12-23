@@ -309,6 +309,36 @@ real time" as it ends.
   "triggers": [ { "on": "flag", "flag": "trial_begins", "do": { "mode": "turns" } } ] }
 ```
 
+## Quick decisions (`directive`, `reflex`)
+
+Optional, and nothing in a world may depend on it. A player who runs
+llama.cpp can add a small decision model ("Quick decisions" in Settings,
+The characters' AI, Local server). Where it is there, characters of **every
+world** act at two speeds:
+
+- **Slowly**, their brain writes each of them a *directive* in a quiet
+  moment: two or three sentences about what they are after, whom they stand
+  by and what they do if an enemy comes. Only a brain that has shown in the
+  capability check that it does what it says writes them. Otherwise the
+  directive is made from personality and job.
+- **Quickly**, the decision model reads the directive and the moment (who is
+  near and how far, who is under attack, health, hunger) and picks the
+  action and its target from a list: attack this one, help that one, get
+  away, run home, keep still, take no notice. Code walks and strikes. A
+  character looks again as soon as something changes, and nobody waits for
+  the slow brain.
+
+Without danger, a character whose directive somebody *wrote* (you, a package
+or its brain) also picks its next activity this way, among those of the next
+section, and leaves one off when something changes. When the model is not
+sure, everything goes on as it would without it.
+
+`"directive"` on an agent writes it yourself; it then stays as it is. Write
+to the character, plainly, with the cases that matter: "You are timid. If an
+enemy is close to you, run away. If a wolf stands beside Mina, help her,
+whatever it costs." `"reflex": false` on an agent or the scenario leaves
+them out. Packages: `api.directive`, `api.reflex` ([api.md](api.md)).
+
 ## How much characters decide (`autonomy`)
 
 The day above is **on rails**: code runs it and the model talks. That suits

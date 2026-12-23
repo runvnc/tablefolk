@@ -4,7 +4,7 @@
 //   node tools/browser-test/reflex-test.mjs --fake       no model: rules in the page answer in its place (the plumbing only)
 import { chromium } from 'playwright-core'; import fs from 'node:fs';
 const BASE = process.env.QA_BASE || 'http://localhost:8001', FAKE = process.argv.includes('--fake'), arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), SHOT = arg('shot'), WORLD = arg('world') || 'deepdelve-camp';
-const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_PORT || 9223)), p = await b.contexts()[0].newPage(); p.setDefaultTimeout(20000); await p.setViewportSize({ width: 1280, height: 860 });
+const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_PORT || 9223)), p = await (await b.newContext()).newPage(); p.setDefaultTimeout(20000); await p.setViewportSize({ width: 1280, height: 860 });
 let fails = 0; const ok = (n, c, i = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', n, typeof i === 'string' ? i : JSON.stringify(i)); }, ev = (f, a) => p.evaluate(f, a), wait = ms => p.waitForTimeout(ms);
 p.on('pageerror', e => { fails++; console.log('page error', e.message.slice(0, 200)); }); p.on('console', m => /\[reflex\]/.test(m.text()) && console.log('    ', m.text().slice(0, 200)));
 await p.addInitScript(() => localStorage.setItem('tablefolkTtsEnabled', '0')); await p.goto(`${BASE}/app/?model=none&intro=0&fresh=1&scenario=/scenarios/${WORLD}.json`);

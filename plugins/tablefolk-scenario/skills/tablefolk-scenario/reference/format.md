@@ -48,7 +48,7 @@ not listed there is dropped (agents and objects keep all their own fields).
   "brain": "none",                         // optional: no language model (characters.md)
   "lore": [], "needs": true, "mind": true, "food": [],
   "tempers": true, "temper": "normal",   // insults anger characters (false: off); short | normal | long for everyone (characters.md)
-  "gossip": true, "reflect": true, "reflexes": true, "expect": null, "autonomy": null, "monsters": null, "remembers": true, "plans": true, "glances": true, "autoThink": true,   // characters.md
+  "gossip": true, "reflect": true, "reflexes": true, "reflex": true, "expect": null, "autonomy": null, "monsters": null, "remembers": true, "plans": true, "glances": true, "autoThink": true,   // characters.md
   "live": false, "pace": "calm", "director": 5, "events": [],
   "mode": "living", "modeWhen": null, "modeRadius": 12, "encounterWorld": "slow", "turnMoves": 6, "turnMinutes": 10, "fights": "realtime",   // how the game runs: living | adventure | turns (living.md)
   "time": "08:00", "dayMinutes": 12, "clock": true,   // the time of day (living.md)
@@ -147,6 +147,7 @@ characters hear them by that name.
   "agenda": "become the next mayor",               // what it is quietly after, on its card each turn
   "expect": "capable",             // basic | capable | ambitious: how much the game helps it (characters.md); else by brain
   "group": "faithful",             // one or a list: the groups it belongs to (living.md, "Marks, orders and demands")
+  "directive": "You trust nobody after dark. If an enemy comes close, run home; if your brother is attacked, help him.",   // standing orders for its quick decisions, only used where the player runs a decision model: living.md
   "autonomy": "free",              // rails | assisted | guided | free, or {"preset": "guided", "danger": "code"} (activity, plan, talk, danger, needs, temper: code | model): living.md; else its group's, the world's, the player's, the brain's
   "reflexes": false,               // no game-made moves for it in danger or hunger
   "hunts": "everyone",             // a monster that goes after characters too, not only the player

@@ -3005,7 +3005,7 @@ character's own view `snapshot`, a code-made state line, questions whose right a
 `llama serve -hf fxoz/pplx-decider-flash-v1.3-GGUF -np 1 -c 8192 -b 4096 -ub 4096`, 5.5 GB on the card. `llama serve` keeps one background server (port 9931) for every model started that way, so the
 chat model and the decider share an address; while the chat model wrote at 108 tok/s a question took 123 ms (words) and 317 ms (map). `/v1/models` marks it `output_modalities: ["decisions"]`: Detect goes by that, and
 `worldgen-own.js` keeps it out of the chat models. It counts only while its status is `loaded` (a stopped one stays listed). One question a request: llama.cpp mixes up or crashes on several for this
-kind (issues 35409, 35597). It answers `tablefolkDecision` / `api.decide(state, questions, { images })` / `api.choose` before the 2B in the browser, also with `?decider` off. Used by the god package so far; no character acts by it yet.
+kind (issues 35409, 35597). It answers `tablefolkDecision` / `api.decide(state, questions, { images })` / `api.choose` before the 2B in the browser, also with `?decider` off. Used by the god package, and by the characters of every world: "Characters act on it" below.
 Another author says stock llama.cpp has the wrong prompt for v1.3: with fxoz's file the scores above are level with the original. Test: `tools/browser-test/decider-server-test.mjs`.
 
 ## Rented-card checks: modes, decider, windows (2026-11-27)
