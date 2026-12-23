@@ -113,9 +113,12 @@ export async function checkEndpoint(ask, { timeoutMs = 45000, key = '' } = {}) {
 
 // asked not to think: OpenRouter takes reasoning.enabled; llama.cpp, vLLM, Ollama and the like chat_template_kwargs;
 // api.openai.com rejects fields it does not know
+// (OpenRouter itself, or this site's own relay to it. A "/" in the model's name says nothing: `llama serve -hf org/repo` and vLLM
+// name local models so, were asked OpenRouter's way, and thought for 19 s before an empty answer, 2026-12-22)
+export const viaOpenRouter = (cfg = {}) => /openrouter\.ai/i.test(cfg.baseURL || '') || /\/api\/llm\//i.test((cfg.baseURL || '') + '/') && /\//.test(cfg.model || '');
 export function thinkingOff(body, cfg = {}) {
   const strict = /api\.openai\.com/i.test(cfg.baseURL || '');
-  const openRouter = /openrouter\.ai/i.test(cfg.baseURL || '') || /\//.test(cfg.model || '');
+  const openRouter = viaOpenRouter(cfg);
   if (openRouter) body.reasoning = { enabled: false };
   else if (!strict) body.chat_template_kwargs = { enable_thinking: false };
   return { strict, openRouter };

@@ -5,7 +5,7 @@
  * then: two or three sentences saying what it is about and what it does when something happens. The fast one ("System 1") reads
  * the directive and the moment, in words made by code (who is near, how far, who is under attack, its health and hunger), and
  * picks one core action and its target from a list, up to two or three times a second in danger. Code carries it out: the way
- * there, blows, doors. Unsure (< .7), it looks at the map from above (sight.js) once in a while; still unsure, the character
+ * there, blows, doors. Unsure (< .7 in danger, < .55 else), it looks at the map from above (sight.js) once in a while; still unsure, the character
  * goes on as it would have without it.
  *
  *   in danger   (an enemy in sight within 8 steps, a raid within 10) every character with a mind: attack one of them, help
@@ -28,7 +28,7 @@
  */
 (function () {
   'use strict';
-  const KEY = 'tablefolk.reflex', SURE = .7, qs = new URLSearchParams(location.search), HOOKS = [], M = new Map(), LOG = [];
+  const KEY = 'tablefolk.reflex', SURE = .7, CALM = .55, qs = new URLSearchParams(location.search), HOOKS = [], M = new Map(), LOG = [];
   const W = () => window.tablefolk, J = () => window.tablefolkJobs, X = () => J()?.kit, A = () => window.tablefolkAgency, P = () => window.tablefolkPlay, C = () => window.tablefolkCombat, D = () => window.tablefolkDecision;
   const cfgOf = g => W().getBrainConfig(g.id) || {}, now = () => performance.now(), gm = () => J()?.gm?.() ?? now() / 500, speed = () => window.tablefolkModes?.speed || 1;
   // (logicalPos stays at a walk's start until it ends)
@@ -65,7 +65,7 @@
     const w = written(g); if (w) return w;
     const h = hook(g, 'directive'); if (h) return { text: clip(h, 420), by: 'code' };
     const c = cfgOf(g), j = J()?.jobOf?.(g), fights = j && X()?.fighter?.(g, j);
-    return { by: 'code', text: `${clip(c.personality, 220)} ${fights ? 'It is your job to fight whoever threatens this place; badly hurt, you get away.' : 'You are no fighter by trade: with an enemy close by you do what somebody of your nature does, and with no enemy close you go on with what you were doing.'}` };
+    return { by: 'code', text: `${clip(c.personality, 220)} ${fights ? 'It is your job to fight whoever threatens this place; badly hurt, you get away.' : cfgOf(g).wielding ? 'If an enemy is close to you or to a friend, you attack it, unless you are timid by nature or badly hurt: then you run away. If no enemy is close, you go on with your day.' : 'You are no fighter and hold no weapon. If an enemy is close to you, you run away, unless you are fearless by nature. If no enemy is close, you go on with your day.'}` };
   }
   // the slow brain writes it: what this character means to do, and what it does when something happens
   async function think(g, why = '') {
@@ -132,14 +132,17 @@
   }
   function dangerOptions(g, s, j, foes, friends) {
     const own = [], add = h => { try { return h.options?.(g, { foes, friends, s, j }) || []; } catch (e) { console.warn('[reflex] options', e); return []; } };
-    for (const h of HOOKS) { const o = add(h); if (h.only && o.length && hook(g, 'foes')) return [...o, carry(s)]; own.push(...o); }
-    const out = foes.slice(0, 3).map(f => ({ key: 'fight:' + f.id, label: `attack ${called(f)}, ${steps(dist(posOf(f), posOf(g)))}${dist(posOf(f), posOf(g)) < 1.6 ? ' you' : ' away'}`, doing: `fighting ${nameOf(f)}`, run: () => alive(f) ? { ms: strike(g, f) } : null }));
-    for (const c of friends) { const f = foes.find(f => dist(posOf(f), posOf(c)) < 1.9); if (f) out.push({ key: 'help:' + c.id, label: `go and help ${nameOf(c)}, who is under attack`, doing: `helping ${nameOf(c)}`, run: () => alive(f) ? { ms: strike(g, f) } : null }); }
+    for (const h of HOOKS) { const o = add(h); if (h.only && o.length && hook(g, 'foes')) return [...o, carry(g)]; own.push(...o); }
+    // (who is at a friend is one option with its reason: "attack it" and "help them" as two split the vote)
+    const at = f => friends.find(c => dist(posOf(f), posOf(c)) < 1.9), near = f => dist(posOf(f), posOf(g)) < 1.6 ? 'right beside you' : steps(dist(posOf(f), posOf(g))) + ' away';
+    const list3 = foes.slice(0, 3); for (const f of foes.slice(3)) if (at(f) && list3.length < 4) list3.push(f);
+    const out = list3.map(f => { const c = at(f); return { key: 'fight:' + f.id, label: c ? `go and help ${nameOf(c)}: attack ${called(f)}, ${near(f)}` : `attack ${called(f)}, ${near(f)}`, doing: c ? `helping ${nameOf(c)}` : `fighting ${nameOf(f)}`, run: () => alive(f) ? { ms: strike(g, f) } : null }; });
     out.push({ key: 'away', label: `run away from ${foes.length > 1 ? 'them' : nameOf(foes[0])}`, doing: 'getting away', run: () => ({ ms: away(g, foesOf(g)) }) });
     if (s?.home && X()?.hideHome && !X().inPlace(s.home, posOf(g).x, posOf(g).z)) out.push({ key: 'home', label: 'run home and stay indoors', doing: 'running home', run: async () => ({ ms: Math.min(900, (await X().hideHome(g, s, j, false))?.ms || 900) }) });
-    out.push({ key: 'still', label: 'keep still and do nothing', doing: 'keeping still', run: () => { halt(g); return { ms: 600 }; } }, ...own, carry(s)); return out;
+    out.push({ key: 'still', label: 'keep still and do nothing', doing: 'keeping still', run: () => { halt(g); return { ms: 600 }; } }, ...own, carry(g)); return out;
   }
-  const carry = s => ({ key: 'carry', label: `take no notice and go on with ${s?.doing ? `what you were doing (${clip(s.doing, 50)})` : 'your day'}`, doing: '' });
+  // (what it was at before the danger: "go on with what you were doing" said to somebody running meant running)
+  const carry = g => { const b = R(g).before; return { key: 'carry', label: `take no notice of the enemy and go on with your day${b ? ` (${clip(b, 50)})` : ''}`, doing: '' }; };
 
   // ---------------------------------------------------------------- asking
   async function ask(g, state, list, more = {}) {
@@ -147,7 +150,9 @@
     count.asked++; flying++;
     try {
       const a = (await D().decide(full, { q: { type: 'choice', instructions: `Following these orders to the letter, what does ${nameOf(g)} do now?`, criteria: Object.fromEntries(list.map((o, i) => [ids[i], o.label])) } }, more))?.q;
-      const o = list[ids.indexOf(a?.choice)]; if (!o) return null; const ms = Math.round(now() - t0), sure = a.confidence ?? 0; count.ms += ms;
+      const o = list[ids.indexOf(a?.choice)]; if (!o) return null; const ms = Math.round(now() - t0), P = a.probabilities || {}, sort = o => /^fight/.test(o.key) ? 'fight' : /^(step|routine)/.test(o.key) ? 'work' : o.key;
+      // (two ways of the same thing, one enemy or the other, this step of its work or all of it, share their votes)
+      const sure = Math.max(a.confidence ?? 0, list.reduce((n, x, i) => n + (sort(x) === sort(o) ? +P[ids[i]] || 0 : 0), 0)); count.ms += ms;
       LOG.push({ t: Math.round(gm()), id: g.id, by: dir.by, directive: dir.text, state, options: list.map(o => o.label), choice: o.label, key: o.key, sure: +sure.toFixed(2), ms, map: !!more.images }); if (LOG.length > 400) LOG.shift();
       return { o, sure, ms };
     } finally { flying--; }
@@ -163,7 +168,7 @@
     try {
       let a = await ask(g, words, list); if (a && a.sure < SURE) { const b = await look(g, words, list); if (b && b.sure > a.sure) a = b; }
       if (!a || !r.danger || !mine(g)) return;
-      if (a.sure < SURE) { count.unsure++; if (r.choice && !list.some(o => o.key === r.choice.key)) release(g, r); return; }
+      r.unsure = a.sure < SURE; if (r.unsure) { count.unsure++; if (r.choice && !list.some(o => o.key === r.choice.key)) release(g, r); return; }
       // (no dithering: within a second and a half of the last change only a surer answer, or a blow taken, turns it round)
       if (r.choice?.key === a.o.key) { r.choice = { ...a.o, since: r.choice.since }; return; }
       if (r.choice && now() - r.choice.since < 1500 && a.sure < .88 && now() - (r.struck || 0) > 1500) return;
@@ -183,7 +188,7 @@
     if (!running()) { for (const [id, r] of M) if (r.choice || r.danger) { r.danger = false; release(r.g, r); } return; }
     const list = []; for (const g of state.characters) {
       const r = R(g); if (!mine(g)) { if (r.danger) { r.danger = false; release(g, r); } continue; }
-      const foes = foesOf(g); if (foes.length) { r.lastFoe = now(); if (g.pose?.mode === 'lie' && dist(posOf(foes[0]), posOf(g)) > 5) continue; r.danger = true; list.push([g, r, foes, dist(posOf(foes[0]), posOf(g))]); }
+      const foes = foesOf(g); if (foes.length) { r.lastFoe = now(); if (g.pose?.mode === 'lie' && dist(posOf(foes[0]), posOf(g)) > 5) continue; if (!r.danger) r.before = g._job?.doing || ''; r.danger = true; list.push([g, r, foes, dist(posOf(foes[0]), posOf(g))]); }
       else if (r.danger && now() - r.lastFoe > 1500) { r.danger = false; r.sig = ''; release(g, r); r.stale = true; }
     }
     list.sort((a, b) => a[3] - b[3]);
@@ -192,7 +197,7 @@
       if (r.asking || flying >= 3) continue; const friends = friendsOf(g, foes), hp = hpOf(g); if (hp.hp < (r.hp ?? hp.hp)) r.struck = now(); r.hp = hp.hp;
       // asked again when the picture has changed, else every two seconds
       const near = d => d < 1.6 ? 0 : d < 3.5 ? 1 : d < 6 ? 2 : 3, sig = [foes.map(f => f.id + near(dist(posOf(f), posOf(g))) + health(f)), friends.map(c => c.id + foes.some(f => dist(posOf(f), posOf(c)) < 1.9)), health(g), directive(g).text].join();
-      if (now() - r.at < (sig === r.sig ? 2000 : 350)) continue; r.sig = sig; decide(g, r, s, j, foes, friends);
+      if (now() - r.at < (sig === r.sig ? r.unsure ? 5000 : 2000 : 350)) continue; r.sig = sig; decide(g, r, s, j, foes, friends);
     }
   }
   setInterval(() => { try { tick(); } catch (e) { console.warn('[reflex] tick', e); } }, 150);
@@ -206,7 +211,7 @@
     if (!leads(g) || flying >= 3) return null;
     const list = options.filter(o => !/^(other|agenda|goal)$/.test(o.kind) && o.key !== cur?.key).slice(0, 14); if (cur) list.unshift({ key: 'carry', label: `go on with what you are doing (${clip(cur.doing || cur.label, 60)})` }); if (!list.length) return null;
     const p = posOf(g), h = window.tablefolkClock?.now?.()?.hour ?? 12, a = await ask(g, `It is ${Math.floor(h)} o'clock. ${moment(g, s, [], friendsOf(g, []))}${s?.ag?.results?.length ? ` You last did: ${s.ag.results.slice(-2).map(r => `${r.label} (${r.outcome})`).join('; ')}.` : ''}`, list);
-    if (!a) return null; if (a.sure < SURE) { count.unsure++; return null; } if (a.o.key === 'carry') return null; count.acted++;
+    if (!a) return null; if (a.sure < CALM) { count.unsure++; return null; } if (a.o.key === 'carry') return null; count.acted++;
     dispatchEvent(new CustomEvent('tablefolk-reflex', { detail: { agentId: g.id, key: a.o.key, label: a.o.label, confidence: a.sure, ms: a.ms, by: directive(g).by, danger: false } }));
     return { opt: a.o, why: clip(directive(g).text, 100), sure: a.sure };
   }

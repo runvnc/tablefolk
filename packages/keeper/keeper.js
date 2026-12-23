@@ -799,8 +799,7 @@ export default function (api) {
     lines: g => on && creature(g) ? [charged(raiders()[0]) ? 'The staff are attacking now, all together.' : 'The staff are still gathering at the furnace.'] : [],
     options: (g, { foes, friends, s }) => {
       if (!on || !creature(g)) return []; const raid = raiders(), walk = (x, z) => J().walkTo(g, x, z), hit = f => async () => f.defeated ? null : { ms: await closeAndStrike(g, f, walk) }, near = d => d < 1.6 ? 'right beside you' : `${Math.round(d)} steps away`;
-      const out = foes.slice(0, 3).map(f => ({ key: 'fight:' + f.id, label: `attack ${title(f)}, ${near(dist(posOf(f), posOf(g)))}`, doing: `fighting ${title(f)}`, run: hit(f) }));
-      for (const c of friends) { const f = foes.find(f => dist(posOf(f), posOf(c)) < 1.9); if (f) out.push({ key: 'help:' + c.id, label: `help ${called(c)}, who is being hit`, doing: `helping ${called(c)}`, run: hit(f) }); }
+      const out = foes.map(f => { const c = friends.find(c => dist(posOf(f), posOf(c)) < 1.9), d = near(dist(posOf(f), posOf(g))); return { key: 'fight:' + f.id, label: c ? `help ${called(c)}, who is being hit: attack ${title(f)}, ${d}` : `attack ${title(f)}, ${d}`, doing: c ? `helping ${called(c)}` : `fighting ${title(f)}`, run: hit(f) }; });
       if (raid.length && !charged(raid[0]) && dist(posOf(g), heart()) > RAID.musterRadius) out.push({ key: 'muster', label: 'go to the furnace, where the others gather', doing: 'gathering at the furnace against the heroes', run: () => charged(raid[0]) ? null : muster(g, s, raid) });
       out.push({ key: 'away', label: 'run away and hide from the heroes', doing: 'hiding from the heroes', run: () => heroes().length ? flee(g, s) : null });
       return out;

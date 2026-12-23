@@ -1,5 +1,5 @@
 import { askWithRoom } from './thinks-anyway.js?v=20261219a';
-import { resolveBaseURL, learnServerAI, checkEndpoint, failureText, thinkingOff, placeOf, problem as endpointProblem, reasonOf, CHECK_MESSAGES } from './endpoint-check.js?v=20261220c';
+import { resolveBaseURL, learnServerAI, checkEndpoint, failureText, viaOpenRouter, thinkingOff, placeOf, problem as endpointProblem, reasonOf, CHECK_MESSAGES } from './endpoint-check.js?v=20261222a';
 import { loadModel as loadModelWebLLM, getCapabilityInfo as getCapWebLLM } from './model-loader.js?v=20261219a';
 import { generate as generateWebLLM } from './gpt-runner.js?v=20261018a';
 import { loadModel as loadModelTJS, getCapabilityInfo as getCapTJS } from './model-loader-tjs-v2.js?v=20261219a';
@@ -141,7 +141,7 @@ async function generateEndpoint(engine, _prompt, opts = {}) {
   // Disable thinking when enableThinking is false: local/custom OpenAI-compatible servers (Strata, llama.cpp, vLLM, Ollama)
   // take chat_template_kwargs.enable_thinking; OpenRouter takes reasoning.enabled; strict api.openai.com rejects unknown fields.
   const isStrictOpenAI = /api\.openai\.com/i.test(fresh.baseURL || '');
-  const isOpenRouter = /openrouter\.ai/i.test(fresh.baseURL || '') || /\//.test(fresh.model || '');
+  const isOpenRouter = viaOpenRouter(fresh);
   if (!opts.enableThinking) thinkingOff(body, fresh);
   if (opts.dryRun) return '';
   if (!fresh.baseURL) { const e = Object.assign(new Error(failureText(fresh, { code: 'unset' })), { endpoint: true }); endpointProblem.report(e.message); throw e; }

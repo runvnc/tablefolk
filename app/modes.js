@@ -486,6 +486,7 @@ html.tf-modeline:not(.tabletop) #narration,html.tf-modeline:not(.tabletop) #npcT
   // to go somewhere in the last 90 s
   function mayWalkTo(g, to) {
     if (!g || g === me() || !engaged(g)) return true;
+    if (window.tablefolkReflex?.holds?.(g)) return true;   // (in danger it does what it chose: one beside the player could not go to a friend's help, 2026-12-22)
     if (performance.now() - (goAt.get(g.id) || -1e9) < GO_MS) return true;
     const p = me(); if (!p || !to) return false;
     const a = posOf(g), b = posOf(p);

@@ -96,7 +96,7 @@
     ['schemes-core.js?v=20261219g'],
     ['agency.js?v=20261222b'],
     ['modes-core.js?v=20261219c'],
-    ['modes.js?v=20261220a'],
+    ['modes.js?v=20261222a'],
     ['plan-core.js?v=20261127f'],
     ['orders-core.js?v=20261219b'],
     ['weather.js?v=20261127b'],
@@ -108,7 +108,7 @@
     ['speech-input.js?v=20261204b'],
     ['worldgen-own.js?v=20261222a'],
     ['decider-server.js?v=20261222f'],
-    ['reflex.js?v=20261222c'],
+    ['reflex.js?v=20261222f'],
     ['characters-ai.js?v=20261222a'],
     ['menus.js?v=20261220d', 'module'],
     ['story.js?v=20261127a', 'module'],
@@ -121,7 +121,7 @@
     ['tabletop.js?v=20261127d'],
     ['welcome.js?v=20261220a'],
     ['tile-render.js?v=20261025d'],
-    ['llm_js/world-integration.js?v=20261220g', 'module'],
+    ['llm_js/world-integration.js?v=20261222a', 'module'],
   ];
 
   function browserSummary() {
