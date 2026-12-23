@@ -6,6 +6,13 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- **Characters act by quick decisions, in every world** (optional, only where the player runs the decision model on their own llama.cpp; without it nothing changes). Two speeds: the brain, a package or the scenario gives a character a *directive* now and then;
+  the decision model picks its action and target by it as soon as something changes (attack this one, help that one, run, go on), and its next activity where somebody wrote the directive. Code walks and strikes; unsure, it acts as before.
+  `app/reflex.js`, `"directive"` and `"reflex"` in scenarios, `api.directive`, `api.reflex`; a checkbox under Quick decisions. The staff of Apprentice of Malice use it in raids. Measured on a rented RTX 3060 in Deepdelve Camp and Hearthvale (no package of their own): first move 0.1 to 0.4 s
+  after a wolf appears, a new directive turns a character round in about 0.3 s, also while the chat model writes (brains.md, "Characters act on it"). Not seen: a whole playthrough with it, a big brain writing the directives, Windows and Mac.
+- **Local chat models named `org/repo` were asked not to think in OpenRouter's way and went on thinking.** That is how `llama serve -hf` and vLLM name them: Qwen3.5 4B thought for 19 s and answered nothing; now 1 s (`viaOpenRouter`, endpoint-check.js).
+- The decision model is looked for again while it is missing: a big village holds the page up as it opens, the one look ran out of time, and it stayed off until a reload.
+
 - **Quick decisions, optional**: people who run llama.cpp can add a small decision model that sees (pplx-decider-flash, 0.05 to 0.2 s an answer) to the same server with one line; Settings → The characters' AI → Local server and the builder page have the line to copy and Detect, and
   a game on one's own computer has Start and Stop. Detect also looks on llama.cpp's new port 9931, and no longer offers a decision model as a chat model. Used by the god worlds so far. The start buttons of the local server refuse requests from other websites.
 - Seven decision models that see measured untrained on the Keeper game: pplx-decider-flash 4B leads (brains.md, "Deciders that see"; `tools/decider-eval/`).

@@ -146,6 +146,8 @@ may be told by what it is for ("somewhere to keep the gold"), a place by how it 
   model answers with a promise, is owned up to instead.
 - **Saved at once**: a hire, an arrival, a death, a promise, a prisoner freed, turned or talking, and a defeat; the rest within 15 s. A visit on its way or in full swing is in the
   save (`raid`) and goes on after a reload, with everybody's health.
+- Where the player runs a decision model ([living.md](living.md), "Quick decisions"), staff with a hero within 7 steps choose for themselves: attack one,
+  help a colleague, go to the furnace, run, take no notice; the unhappy ones do not die for the boss. The assembly bell and what somebody promised come first.
 - **What cannot be kept is said first**: "nine beds right below the dormitory" with no room there gets what does fit, where, for
   how much, and Yes / No; nothing is marked before the yes. "Wherever it fits" is a place. A moat, a tower or anything with custard in it is refused.
 - **Undo**: "undo that", "wrong room", "never mind" within a minute, or the "Take it back"

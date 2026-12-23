@@ -23,7 +23,7 @@ What it uses from the game: `designations` (with the kind fields `ground`,
 `skills` and `lines` (the module contract and the manifest); `api.bar`,
 `api.resource`, `api.demand` (`of: "player"`), `api.spawn`, `api.combat`,
 `api.light`; `tablefolkDesignate.workFor`, `tablefolkJobs.addUrgent` (and its
-`remove...` on dispose), `tablefolkAgency.addOptions`, `tablefolkThreats`,
+`remove...` on dispose), `tablefolkAgency.addOptions`, `tablefolkReflex.add` (quick decisions in raids), `tablefolkThreats`,
 `tablefolkGroups.join`, `tablefolkSpells.strike`, `tablefolkModes.setSpeed`,
 `tablefolkLive`; the brain (`tablefolkLLM`) only above rails.
 

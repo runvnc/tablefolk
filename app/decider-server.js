@@ -77,5 +77,7 @@
     if (local) api('status').then(s => { srv = s; draw(); });
   }
   window.tfDeciderServer = { CMD, saved: read, find, connect, forget, check, ask, state, panel, isDecider };
+  // (looked for again while it is not there: a big village holds the page up for seconds as it opens, the one look ran out of time, and it stayed off, 2026-12-22)
   if (cur) setTimeout(check, 1500);
+  setInterval(() => { if (cur && !on && why !== 'stopped' && !document.hidden) check(); }, 12000);
 })();

@@ -5,8 +5,8 @@
  * then: two or three sentences saying what it is about and what it does when something happens. The fast one ("System 1") reads
  * the directive and the moment, in words made by code (who is near, how far, who is under attack, its health and hunger), and
  * picks one core action and its target from a list, up to two or three times a second in danger. Code carries it out: the way
- * there, blows, doors. Unsure (< .7 in danger, < .55 else), it looks at the map from above (sight.js) once in a while; still unsure, the character
- * goes on as it would have without it.
+ * there, blows, doors. Unsure (< .7 in danger, < .55 else), the character goes on
+ * as it would have without it (?reflex=map: it first looks at the map from above, sight.js, which holds the picture up for a moment).
  *
  *   in danger   (an enemy in sight within 8 steps, a raid within 10) every character with a mind: attack one of them, help
  *               someone under attack, get away, run home, keep still, carry on. Its own loop runs it, not live.js's round,
@@ -17,7 +17,7 @@
  * The directive: set(g, text, { by, minutes }) > the scenario's agent "directive" > one the brain wrote (think(), a brain that
  * acts "middle" or "strong", in quiet moments) > one made by code from its personality, job and temper.
  *
- *   window.tablefolkReflex = { on, setting(), set setting via use(bool), directive(g) -> { text, by }, set(g, text|null, { by, minutes }),
+ *   window.tablefolkReflex = { on, using, use(bool), directive(g) -> { text, by }, set(g, text|null, { by, minutes }),
  *     add(hook), remove(hook), leads(g), holds(g), carriesOn(g), pick(g, s, j, options), think(g, why), log(), stats() }
  *   hook (a package's; all parts optional): { mine(g) -> false: hands off, foes(g) -> [characters] instead of the engine's,
  *     lines(g, { foes }) -> [sentences], directive(g) -> text for the code-made one, options(g, { foes, s, j }) ->
@@ -72,8 +72,8 @@
     if (thinking || !A()?.ask) return null; thinking = true; lastThink = now(); const r = R(g), s = X().S(g), j = J().jobOf(g);
     try {
       const plan = s?.ag?.plan?.items?.filter(i => !i.done).map(i => i.label).slice(0, 4).join('; '), notes = window.tablefolkMind?.mindOf?.(g)?.notes;
-      const text = await A().ask(g, `${A().situation(g, s, j)}${plan ? `\nYour plan: ${plan}.` : ''}${notes ? `\nYour notes: ${clip(notes, 300)}` : ''}${why ? `\n${why}` : ''}\n\nBetween the times you think, you act on instinct. Tell your instinct what to do for the next few hours, as yourself: what you are about, whom you stand by, and what you do if an enemy comes close (go at them, help somebody, get away, take no notice) and when that changes. Two or three short plain sentences to yourself, each beginning with "You" or "If". No speech, no list.`, { max: 110, kind: 'directive', priority: 1 });
-      const t = clip(String(text || '').replace(/^["“]|["”]$/g, ''), 420); if (t.length < 25 || !/\b(you|if)\b/i.test(t)) return null;
+      const text = await A().ask(g, `${A().situation(g, s, j)}${plan ? `\nYour plan: ${plan}.` : ''}${notes ? `\nYour notes: ${clip(notes, 300)}` : ''}${why ? `\n${why}` : ''}\n\nBetween the times you think, you act on instinct. Write your instinct its orders for the rest of the day, as yourself, by your own nature. They must hold for any enemy and any hour, not only for what is in front of you now. Exactly three short sentences:\n1. begins "You": what you are about today and whom you stand by.\n2. begins "If any enemy comes close to you, you": go at them, run away, run home, or take no notice (choose one), and what would change that.\n3. begins "If somebody is attacked near you, you": whom you help and whom you do not.\nOnly the three sentences, no speech.`, { max: 110, kind: 'directive', priority: 1 });
+      const t = clip(String(text || '').replace(/^\s*[1-3][.)]\s*/gm, '').replace(/^["“]|["”]$/g, ''), 420); if (t.length < 25 || !/\b(you|if)\b/i.test(t)) return null;
       r.said = { text: t, by: 'brain', until: gm() + 240 }; r.stale = false; r.sig = ''; count.thought++; return r.said;
     } finally { thinking = false; r.thoughtAt = now(); }
   }
@@ -150,16 +150,17 @@
     count.asked++; flying++;
     try {
       const a = (await D().decide(full, { q: { type: 'choice', instructions: `Following these orders to the letter, what does ${nameOf(g)} do now?`, criteria: Object.fromEntries(list.map((o, i) => [ids[i], o.label])) } }, more))?.q;
-      const o = list[ids.indexOf(a?.choice)]; if (!o) return null; const ms = Math.round(now() - t0), P = a.probabilities || {}, sort = o => /^fight/.test(o.key) ? 'fight' : /^(step|routine)/.test(o.key) ? 'work' : o.key;
-      // (two ways of the same thing, one enemy or the other, this step of its work or all of it, share their votes)
+      const o = list[ids.indexOf(a?.choice)]; if (!o) return null; const ms = Math.round(now() - t0), P = a.probabilities || {}, sort = o => /^fight/.test(o.key) ? 'fight' : /^(away|home)$/.test(o.key) ? 'flee' : /^(step|routine)/.test(o.key) ? 'work' : o.key;
+      // (two ways of the same thing, one enemy or the other, away or home, this step of its work or all of it, share their votes)
       const sure = Math.max(a.confidence ?? 0, list.reduce((n, x, i) => n + (sort(x) === sort(o) ? +P[ids[i]] || 0 : 0), 0)); count.ms += ms;
       LOG.push({ t: Math.round(gm()), id: g.id, by: dir.by, directive: dir.text, state, options: list.map(o => o.label), choice: o.label, key: o.key, sure: +sure.toFixed(2), ms, map: !!more.images }); if (LOG.length > 400) LOG.shift();
       return { o, sure, ms };
     } finally { flying--; }
   }
-  // unsure: once more with the map from above (one frame of the picture: at most every 4 s in all)
+  // unsure: once more with the map from above, only with ?reflex=map: drawing it holds the picture up for 0.15-0.2 s, and for 5 s the
+  // first time in a village (2026-12-22), and words alone did better (brains.md, "Deciders that see"). At most every 4 s in all
   async function look(g, words, list) {
-    if (now() - lastLook < 4000 || !window.tfDeciderServer?.state?.().on || !window.tablefolkSight?.mapPicture) return null; lastLook = now();
+    if (qs.get('reflex') !== 'map' || now() - lastLook < 4000 || !window.tfDeciderServer?.state?.().on || !window.tablefolkSight?.mapPicture) return null; lastLook = now();
     const pic = await window.tablefolkSight.mapPicture(g, { radius: 8, size: 512 }).catch(() => null); if (!pic?.url) return null; count.looked++;
     return ask(g, `${words}\nThe picture is the map from above, north at the top. ${[].concat(pic.legend || []).join(' ')}`, list, { images: [pic.url] });
   }
@@ -197,7 +198,7 @@
       if (r.asking || flying >= 3) continue; const friends = friendsOf(g, foes), hp = hpOf(g); if (hp.hp < (r.hp ?? hp.hp)) r.struck = now(); r.hp = hp.hp;
       // asked again when the picture has changed, else every two seconds
       const near = d => d < 1.6 ? 0 : d < 3.5 ? 1 : d < 6 ? 2 : 3, sig = [foes.map(f => f.id + near(dist(posOf(f), posOf(g))) + health(f)), friends.map(c => c.id + foes.some(f => dist(posOf(f), posOf(c)) < 1.9)), health(g), directive(g).text].join();
-      if (now() - r.at < (sig === r.sig ? r.unsure ? 5000 : 2000 : 350)) continue; r.sig = sig; decide(g, r, s, j, foes, friends);
+      if (now() - r.at < (sig === r.sig ? r.unsure ? 2500 : 2000 : 350)) continue; r.sig = sig; decide(g, r, s, j, foes, friends);
     }
   }
   setInterval(() => { try { tick(); } catch (e) { console.warn('[reflex] tick', e); } }, 150);

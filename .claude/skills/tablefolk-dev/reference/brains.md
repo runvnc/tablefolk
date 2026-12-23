@@ -3008,6 +3008,24 @@ chat model and the decider share an address; while the chat model wrote at 108 t
 kind (issues 35409, 35597). It answers `tablefolkDecision` / `api.decide(state, questions, { images })` / `api.choose` before the 2B in the browser, also with `?decider` off. Used by the god package, and by the characters of every world: "Characters act on it" below.
 Another author says stock llama.cpp has the wrong prompt for v1.3: with fxoz's file the scores above are level with the original. Test: `tools/browser-test/decider-server-test.mjs`.
 
+### Characters act on it (2026-12-22)
+
+`app/reflex.js` (its header is the reference), for every world; packages hang on with `api.reflex` (the Keeper: `quickHook` in keeper.js, raids only; kobolds, the bell, promises and whoever is held stay in code).
+Danger runs in its own loop (150 ms; at most 3 questions in the air), because live.js's round waits for the brain; `holds(g)` keeps live.js off, `carriesOn(g)` keeps jobs.js's own reflexes off. Calm choices are asked for
+where an activity ends (agency.js `pickNext`, between free turns, `led` on rails) and only for a directive somebody wrote. `think()` writes one with a brain whose `acting()` is middle or strong. Log: `tablefolkReflex.log()`.
+
+Measured on a rented RTX 3060 (12 GB), pplx-decider-flash and Qwen3.5 4B on one llama.cpp, 9.3 GB together:
+
+- 115 to 190 ms a question in play; first move 0.1 to 0.4 s after a wolf appears; a new directive turns it round in 0.15 to 0.4 s. Directives by the 4B: 1.0 to 1.3 s each.
+- What made it surer was wording, not the model. One option for one deed ("attack it" and "help them" for the same wolf split the vote; what is alike, away and home, this step of the work and all of it, shares its votes). "Go on with what you were doing"
+  said to somebody running means running: it names the day's work. A directive about what is in front of it now ("go at the rats") is no use with a wolf: `think()` asks for three sentences, what it is about, any enemy, anybody attacked.
+- The code-made directive leaves it unsure oftener than a written one; then code acts as before.
+- **No pictures by default.** A look at the map holds the frame up for 0.15 to 0.2 s, 5 s the first time in a village, and words alone scored higher (above). `?reflex=map` turns it on for unsure moments.
+- Keeper raids on day 3, three with and three without: 3 of 3 against 2 of 3 won: no worse, too few for more.
+- Not measured: a big brain's directives, a long playthrough, a village on a slow card.
+
+Tests: `reflex-test.mjs` (`--fake`: no model), `reflex-think-test.mjs`, `keeper-raid-test.mjs --quick=1|0`; the box: `tools/decider-eval/llama-box.sh`.
+
 ## Rented-card checks: modes, decider, windows (2026-11-27)
 
 What the game modes, the decider and the larger Bonsai windows do on cards the
