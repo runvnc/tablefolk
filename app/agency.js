@@ -65,7 +65,7 @@
  *   tablefolkAgency.planning() -> null (not measured) | { passed, of, kinds, plans, faults, ms }: can it plan out of notes
  *     (acting-core.js PLANS): asked one question at a time, in quiet moments, of a brain that acts 'strong'. No game uses it yet
  *   window.tablefolkAgency = { level(g), why(g), setting(), setSetting(v), probe: { run, result, running }, stats(), ... }
- * Events: tablefolk-activity { agentId, phase: start|end, key, kind, label, by: model|plan|code|safety|fallback, routine, outcome, reason, why, minutes }
+ * Events: tablefolk-activity { agentId, phase: start|end, key, kind, label, by: model|plan|quick|code|safety|fallback, routine, outcome, reason, why, minutes }
  *         tablefolk-plan { agentId, items, why, revised, reason }
  *         tablefolk-agency { agentId, what: pick|nonsense|safety|budget|loop, kind, detail }
  * Loaded after jobs.js (its kit) and chatter.js; uses app.js globals (state).
@@ -818,7 +818,9 @@
     return other ? [...kept, other] : kept;
   }
   async function pickNext(g, s, j, nx) {
-    const A = ag(s), opts = shortMenu(options(g, s, j), nx);
+    const A = ag(s), all = options(g, s, j), opts = shortMenu(all, nx);
+    // a decision model with a directive to go by picks at once; unsure, the brain is asked (reflex.js)
+    { const q = await window.tablefolkReflex?.pick?.(g, s, j, nx ? [nx, ...all.filter(o => o.key !== nx.key)] : all); if (A.act) return; if (q) return start(g, s, j, q.opt, q.opt === nx ? 'plan' : 'quick', q.why); }
     let list = nx ? [opts.find(o => o.key === nx.key) || nx, ...opts.filter(o => o.key !== nx.key)] : opts.slice();
     const other = list.find(o => o.key === 'other'); list = list.filter(o => o.key !== 'other').slice(0, 17); if (other) list.push(other);
     const text = await ask(g, `${situation(g, s, j)}\n\nWhat do you do next?\n${list.map((o, i) => `${i + 1}. ${o.label}${nx && o.key === nx.key ? ' (next in your plan)' : ''}`).join('\n')}\n\nAnswer with the number, then a dash and a few words: why (for "something else": what you do).`, { max: 50, kind: 'choose' });
@@ -851,6 +853,7 @@
     const A = ag(s), now = performance.now();
     if (now - (A.lastFree || -1e9) < budgetGap() * 1000) {
       // between its turns: code keeps it at its usual business (counted as code's choice)
+      if (A.idleFree >= 1 && window.tablefolkReflex?.leads?.(g) && now - (A.quickNo || -1e9) > 20000) return later(g, s, async () => { const q = await window.tablefolkReflex.pick(g, s, j, options(g, s, j)); if (!q) A.quickNo = performance.now(); else if (!A.act) start(g, s, j, { ...q.opt, cap: q.opt.cap || 25 }, 'quick', q.why); });
       if (A.idleFree >= 1) { const o = codeFill(g, s, j); if (o) { start(g, s, j, o, 'code', 'between its turns'); note(g, 'budget', 'kept busy in code until its next turn'); return { ms: 1000 }; } }
       return { ms: 1500 };
     }
@@ -892,10 +895,22 @@
     else { const nc = needsByCode(g, s, j); if (nc && A.act?.kind !== nc.kind) start(g, s, j, nc, 'code', nc.why); }
     // what it chose for itself in a turn (do(...)) goes next
     if (A.next && !s.turnBusy) { const n = A.next; A.next = null; start(g, s, j, n.opt, n.by || 'model', n.why || ''); }
-    if (A.act) return step(g, s, j);
+    if (A.act) { aside(g, s, j); return step(g, s, j); }
     if (A.deciding || s.turnBusy) return { ms: 1200 };
     if (lvl === 'free') return freeDecide(g, s, j);
     return guidedDecide(g, s, j);
+  }
+
+  // something changed while it was at something: a decision model may turn it aside (reflex.js), without holding up the step
+  function aside(g, s, j) { const Q = window.tablefolkReflex, A = ag(s), act = A.act; if (!Q?.leads?.(g) || gm() - act.startMin < 10) return; Q.turnAside(g, s, j, act).then(q => { if (q && A.act === act && !A.next) A.next = { opt: q.opt, by: 'quick', why: q.why }; }).catch(() => {}); }
+  // on rails with a written directive and a decision model: needs by code, the rest picked by it; null: the day as on rails
+  async function led(g, s, j) {
+    const A = ag(s), nc = needsByCode(g, s, j); if (nc && A.act?.kind !== nc.kind) start(g, s, j, nc, 'code', nc.why);
+    if (A.next) { const n = A.next; A.next = null; start(g, s, j, n.opt, n.by, n.why || ''); }
+    if (A.act) { aside(g, s, j); return step(g, s, j); }
+    if (performance.now() < (A.ledNot || 0)) return null;
+    const q = await window.tablefolkReflex.pick(g, s, j, options(g, s, j)); if (!q) { A.ledNot = performance.now() + 20000; return null; }
+    start(g, s, j, q.opt, 'quick', q.why); return { ms: 600 };
   }
 
   // ---------------------------------------------------------------- something happened to it
@@ -1047,5 +1062,5 @@
   // what a game may leave to this brain, by measurement: 'none' (no model), 'small' (also: not measured yet), 'middle',
   // 'strong' (acting-core.js level; brains.md, "Acting"). Never from the model's name, size or the card's memory.
   const acting = () => { const k = brainKey(); if (!k || /^none/.test(k) || qs.has('art') || window.tablefolkBrainInfo?.()?.engine === 'none') return 'none'; return probe.result()?.acting?.level || 'small'; };
-  window.tablefolkAgency = { acting, planning, planStep, addOptions, removeOptions, level, why, resolve, setting, setSetting, describe, brainDefault, probe, levelFrom, diagRow, systemLines, promptLines, cardLines, commandsFor, options, tick, eventPick, threat, danger, stats, profile, domain, note, LEVELS, get turnSeconds() { return medianTurn(); } };
+  window.tablefolkAgency = { acting, planning, planStep, addOptions, removeOptions, level, why, resolve, setting, setSetting, describe, brainDefault, probe, levelFrom, diagRow, ask, situation, led, systemLines, promptLines, cardLines, commandsFor, options, tick, eventPick, threat, danger, stats, profile, domain, note, LEVELS, get turnSeconds() { return medianTurn(); } };
 })();

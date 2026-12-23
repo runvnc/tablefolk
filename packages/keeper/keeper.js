@@ -711,7 +711,7 @@ export default function (api) {
     // heroes in the dungeon: muster at the heart, then go in together (one at a time, as they came from their rooms,
     // three heroes cut them down one by one); a creature a hero reaches on its way fights back. At the nearest:
     // code closes in itself (the core's fighters wait for a line of sight a tunnel's corner hides)
-    if (raid.length) {
+    if (raid.length && !W.tablefolkReflex?.carriesOn?.(g)) {
       const p = await promises.fight(g, s, raid); if (p) return p;
       const foe = raid.slice().sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g)))[0];
       if (g.pose?.mode === 'lie') k.wake(g, s);
@@ -784,6 +784,28 @@ export default function (api) {
     const kind = W.tablefolkThreats?.KINDS?.heroes; if (kind) { kind.count = p.heroes.length; kind.hp = p.hp; kind.names = namesLeft(); }
     return p;
   }
+
+  // quick decisions (app/reflex.js, only with a decision model on the player's own computer): what a member of staff does when the
+  // heroes come within reach of it; farther off, and without such a model, they muster as above. The player's bell, what one of
+  // them promised, the kobolds' own turns and whoever is held stay as they are
+  const quickHook = {
+    only: true,
+    mine: g => on ? !(isImp(g) || !creature(g) || captive(g) || held.includes(g) || jobs.is(g) || creature(g).leaving || (frozen.get(g.id) || 0) > performance.now() || rally && rally.until > gm() || promises.away(g)) : null,
+    foes: g => on ? raiders().filter(h => dist(posOf(h), posOf(g)) < 7).sort((a, b) => dist(posOf(a), posOf(g)) - dist(posOf(b), posOf(g))).slice(0, 4) : null,
+    directive: g => {
+      const c = on && creature(g); if (!c) return null; const gr = charged(raiders()[0]), like = R.happy(g.id);
+      return `${String(api.getBrainConfig(g.id)?.personality || '').slice(0, 200)} ${R.striking(g.id) ? 'You are on strike: the heroes are the boss\'s trouble. Only when one is right beside you do you hit back or get away.' : like < 30 ? 'You are badly treated here and will not be cut to pieces for this boss: you fight a hero right beside you while you are unhurt, else you keep out of their way.' : gr ? 'The staff are attacking together: you attack the nearest hero, and help a friend who is being hit.' : 'The staff gather at the furnace and then attack together: you go there, unless a hero is right beside you or a friend is being hit; then you fight.'} When you are close to falling, you get away.`;
+    },
+    lines: g => on && creature(g) ? [charged(raiders()[0]) ? 'The staff are attacking now, all together.' : 'The staff are still gathering at the furnace.'] : [],
+    options: (g, { foes, friends, s }) => {
+      if (!on || !creature(g)) return []; const raid = raiders(), walk = (x, z) => J().walkTo(g, x, z), hit = f => async () => f.defeated ? null : { ms: await closeAndStrike(g, f, walk) }, near = d => d < 1.6 ? 'right beside you' : `${Math.round(d)} steps away`;
+      const out = foes.slice(0, 3).map(f => ({ key: 'fight:' + f.id, label: `attack ${title(f)}, ${near(dist(posOf(f), posOf(g)))}`, doing: `fighting ${title(f)}`, run: hit(f) }));
+      for (const c of friends) { const f = foes.find(f => dist(posOf(f), posOf(c)) < 1.9); if (f) out.push({ key: 'help:' + c.id, label: `help ${called(c)}, who is being hit`, doing: `helping ${called(c)}`, run: hit(f) }); }
+      if (raid.length && !charged(raid[0]) && dist(posOf(g), heart()) > RAID.musterRadius) out.push({ key: 'muster', label: 'go to the furnace, where the others gather', doing: 'gathering at the furnace against the heroes', run: () => charged(raid[0]) ? null : muster(g, s, raid) });
+      out.push({ key: 'away', label: 'run away and hide from the heroes', doing: 'hiding from the heroes', run: () => heroes().length ? flee(g, s) : null });
+      return out;
+    },
+  };
 
   // above rails: our activities among the others
   function options(g, s, j) {
@@ -2771,7 +2793,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   // no model, or a server not yet answered, the heroes stood at the gate)
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
   api.every(300, () => { try { koboldTurns(); } catch (e) { console.warn('[keeper] kobolds', e); } });
-  W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
+  W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options); W.tablefolkReflex?.add?.(quickHook);
   (W.tablefolkSaveHooks ||= {}).keeper = {
     save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, seenHour: lastSeenHour, autoPay, diary, followUps: followUps.slice(), orders: orders.map(o => ({ ...o, at: 0 })), met: [...met], prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), spent: [...spent], secretsUsed: [...secretsUsed], jobs: jobs.data(), rival: rival.data(), enrol: enrol.data(), raid: raidData(), turns: visits.told(), imps: kobolds().length + impsOwed }),
     restore: x => {
@@ -2822,7 +2844,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     threats: { heroes: heroTurn },
     dispose() {
       on = false; envelopes.clear(); enrol.clear(); rival.dispose(); schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
-      W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
+      W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options); W.tablefolkReflex?.remove?.(quickHook);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();
       rockMesh = goldMesh = edgeMesh = furnace = portalRing = rallyMesh = floorMesh = null; jobs.clear(); boxes.disconnect(); crane?.dispose(); crane = null; W.tablefolkPressing = W.tablefolkNameOf = W.tablefolkHoldOffers = null; W.tablefolkBubbleTop = 0; mentor.dispose(); talk.dispose(); camera?.dispose(); camera = null; document.documentElement.classList.remove('keeper-raid', 'k-hiring');

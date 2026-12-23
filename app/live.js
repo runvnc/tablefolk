@@ -190,6 +190,8 @@
       const J = window.tablefolkJobs, jobbed = !hostile && !P()?.isAnimal?.(c) && !!J?.handles?.(c);
       let next = null, asyncTurn = false;
       try {
+        // quick decisions run it now (reflex.js, a decision model): what is said to it waits a moment
+        if (window.tablefolkReflex?.holds?.(c)) return 900;
         // a "wait" world (scenario "live": "wait", modes.js waiting): nobody acts until the player engages them; the
         // one engaged answers and stands with the player, the rest stand where they are (what was said to them by
         // others goes into their history unanswered; monsters and fighters still act)
@@ -235,7 +237,7 @@
         else if (jobbed && pressing(c)) { next = (await J.tick(c))?.ms ?? null; return next; }
         // pushed too far (mind.js tempers): a blow, or a step closer; its model
         // turn when something was said to it (the line before the fight)
-        else if (why !== 'pending' && P()?.hostileTarget?.(c)) await monsterTurn(c);
+        else if (why !== 'pending' && P()?.hostileTarget?.(c) && !window.tablefolkReflex?.carriesOn?.(c)) await monsterTurn(c);
         // jobs.js: busy in code; something that only happened to it is a short pick, not an open turn
         else if (jobbed && why === 'pending' && onlyHappened(c)) next = (await J.eventPick(c))?.ms ?? null;
         else if (jobbed && why !== 'pending') { status(''); next = (await J.tick(c))?.ms ?? null; }

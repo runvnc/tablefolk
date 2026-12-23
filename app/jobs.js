@@ -1337,7 +1337,8 @@
     const s = S(g); s.ticks++;
     const h = K()?.hour() ?? 10, m = M()?.mindOf?.(g);
     // in danger and no fighter: the game's reflexes (or the model) as before
-    const foes = M()?.foes?.(g, 4) || [];
+    // (reflex.js: a decision model chose to take no notice of the danger)
+    const carries = !!window.tablefolkReflex?.carriesOn?.(g), foes = carries ? [] : M()?.foes?.(g, 4) || [];
     // above rails: its own turn on the danger, without holding up everyone else's (agency.js)
     if (foes.length && !fighter(g, j) && window.tablefolkAgency?.domain?.(g, 'danger') === 'model' && window.tablefolkAgency?.level?.(g) !== 'rails' && window.tablefolkAgency?.danger) return window.tablefolkAgency.danger(g, S(g), j, foes);
     if (foes.length && !fighter(g, j)) {
@@ -1359,7 +1360,7 @@
     const rr = await rules(g, s, j, lvl !== 'rails'); if (rr) { s.busyWith = s.doing || 'its job\u2019s orders'; return rr; }
     const asleep0 = inHours(h, sleepHours(j));
     // (danger by the model: a choice with its consequences; danger in code (rails, assisted): the reflexes below)
-    let th = lvl !== 'rails' && A.domain?.(g, 'danger') === 'model' ? await A.threat(g, s, j, asleep0) : undefined;
+    let th = carries ? null : lvl !== 'rails' && A.domain?.(g, 'danger') === 'model' ? await A.threat(g, s, j, asleep0) : undefined;
     if (th === undefined) th = await threatened(g, s, j, asleep0);
     if (th) { s.busyWith = s.doing || 'the raid'; return th; }
     s.busyWith = '';
@@ -1367,6 +1368,8 @@
       if ((m?.hunger ?? 0) >= .55) { if (s.hungrySince == null) { s.hungrySince = gm(); s.hungryAsleep = asleep0; } } else { s.hungrySince = null; s.hungerWhy = ''; }
       return A.tick(g, s, j);
     }
+    // on rails, but somebody wrote it a directive and a decision model follows it: the activities, picked by that (agency.js led)
+    if (window.tablefolkReflex?.leads?.(g)) { const r = await A?.led?.(g, s, j); if (r) return r; }
     // a word to say (mind.js speechCause): an answer to a want, a temper, a warning; at most one an hour
     const cause = M()?.speechCause?.(g);
     if (cause && cause !== 'news' && cause !== 'ask' && gm() - (s.lastCause ?? -999) >= 60 && nearPeople(g).length) { s.lastCause = gm(); await modelTurn(g, 'cause'); return { ms: 5000 }; }

@@ -56,13 +56,15 @@
     const draw = () => {
       const s = state(), b = (id, t, c, title = '') => `<button type="button" class="${c}" data-ds="${id}" title="${esc(title)}">${t}</button>`;
       el.innerHTML = `<div data-ds-now><b>Quick decisions</b> (optional): ${s.on ? `✓ on: <code>${esc(s.model)}</code> at <code>${esc(s.base)}</code>${s.ms ? `, ${s.ms} ms a question` : ''}` : s.model ? `off now: ${esc(s.why || 'looking for it…')}` : 'off'}</div>
-        <p class="${noteClass}">A small second model that only picks from a list, in a twentieth of a second, beside your chat model. Used so far to read decrees and dreams in the god worlds; the characters' own quick choices are to follow. If you run llama.cpp, this one line adds it to the same server (3.8 GB plus 0.7 GB for pictures, once; about 5.5 GB of graphics memory):</p>
+        <p class="${noteClass}">A small second model that only picks from a list, in a twentieth of a second, beside your chat model. With it the characters react at once, by what their chat model (or their nature) told them to do: attack, help, run, go on; and it reads decrees and dreams in the god worlds. If you run llama.cpp, this one line adds it to the same server (3.8 GB plus 0.7 GB for pictures, once; about 5.5 GB of graphics memory):</p>
         <pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0;font-size:11px;user-select:all">${esc(CMD)}</pre>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${srv?.available && !s.on && !srv.running ? b('start', 'Start it', primary, 'runs the line above on this computer') : ''}${srv?.running ? b('stop', 'Stop it', btn, 'stops the one started here') : ''}${b('copy', 'Copy command', btn)}${b('find', 'Detect', btn, 'look for a decision model on llama.cpp on this computer')}${s.model ? b('forget', 'Do not use it', btn) : ''}</div>
+        ${s.model && window.tablefolkReflex ? `<label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" data-ds-reflex ${window.tablefolkReflex.using ? 'checked' : ''}> The characters act on it</label>` : ''}
         <p class="${noteClass}" data-ds-msg ${msg ? '' : 'hidden'}>${msg}</p>`;
     };
     const say = h => { msg = h; draw(); };
     const poll = () => { clearInterval(timer); timer = setInterval(async () => { srv = await api('status'); const x = srv?.running && await find(); if (x) { clearInterval(timer); connect(x); say('It is ready.'); } else if (!srv?.running) { clearInterval(timer); say('It stopped: ' + esc(srv?.tail || 'no message')); } else say('Starting (the first time it downloads 4.5 GB)… ' + esc(srv.tail || '')); }, 2500); };
+    el.addEventListener('change', e => { if (e.target.matches?.('[data-ds-reflex]')) window.tablefolkReflex?.use(e.target.checked); });
     el.addEventListener('click', async e => {
       const t = e.target.closest('button[data-ds]'); if (!t) return; const d = t.dataset.ds;
       if (d === 'copy') { let ok = true; try { await navigator.clipboard.writeText(CMD); } catch { ok = false; } say(`${ok ? 'Copied. Paste it into a terminal' : 'Select the line above and copy it into a terminal'}, wait for “is ready”, then press <b>Detect</b>. No llama.cpp yet? <code>${INSTALL}</code>`); }

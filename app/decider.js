@@ -107,7 +107,7 @@
     return setting;
   }
   function diagRow() {
-    const s = window.tfDeciderServer?.state(); if (s?.model) return ['Decision model', s.model.split('/').pop() + ' (your llama.cpp)', s.on ? `ready${s.n ? ` · ${s.n} questions, ${s.ms} ms each` : ''}` : s.why || 'not there', s.on ? 'ok' : 'bad'];
+    const s = window.tfDeciderServer?.state(); if (s?.model) return ['Decision model', s.model.split('/').pop() + ' (your llama.cpp)', s.on ? `ready${s.n ? ` · ${s.n} questions, ${s.ms} ms each` : ''}${window.tablefolkReflex?.on ? ` · characters act on it (${window.tablefolkReflex.stats().acted} times)` : ''}` : s.why || 'not there', s.on ? 'ok' : 'bad'];
     return ['Decision model', D ? 'Strands Decider 2B' : 'Strands Decider 2B (' + setting + ')', status + (stats.n ? ` · ${stats.n} questions, ${Math.round(stats.ms / stats.n)} ms each` : ''), status === 'ready' ? 'ok' : status === 'failed' ? 'bad' : status === 'loading' ? 'busy' : 'off', why];
   }
   // look again now and then until it is settled (the brain loads, the voice changes, the player turns it on)

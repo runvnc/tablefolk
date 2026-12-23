@@ -148,6 +148,9 @@
       decider: () => !!window.tablefolkDecision?.ready,
       decide: (stateText, questions, more) => window.tablefolkDecision?.decide?.(stateText, questions, more) ?? Promise.resolve(null),
       choose: (text, items, question, opts) => window.tablefolkDecision?.choose?.(text, items, question, opts) ?? Promise.resolve(null),
+      // quick decisions (reflex.js): a standing directive for a character (two or three sentences; null takes it back), and a package's own hook
+      directive: (who, text, opts) => text === undefined ? (c => c && window.tablefolkReflex?.directive(c))(typeof who === 'string' ? T().getAgents().find(c => c.id === who) : who) || null : !!window.tablefolkReflex?.set(who, text, opts),
+      reflex: hook => { window.tablefolkReflex?.add(hook); disposers.push(() => window.tablefolkReflex?.remove(hook)); return () => window.tablefolkReflex?.remove(hook); },
       weather: (kind, opts) => kind === undefined ? window.tablefolkWeather?.now() : window.tablefolkWeather?.set(kind, opts || {}),
       // squares marked for work: { kind, cells: [{x, z}] } or a plan by relation ({ verb: "wall", around: "shrine" }); -> the designation or { error }
       designate: (spec, opts = {}) => spec?.cells ? window.tablefolkDesignate?.add({ by: 'package', ...spec }) : window.tablefolkDesignate?.addPlan(spec, { by: 'package', ...opts }),
