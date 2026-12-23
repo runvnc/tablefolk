@@ -323,6 +323,8 @@ const brief = open?.lesson && open.text || (open?.brief ?? '');   // (the task s
     ['scheme', d => { const x = d.filter(x => x.how === 'finished').at(-1) || d.at(-1), w = String(x.want).replace(/[.!]+$/, ''); return x.how === 'finished' ? `${name(x.id)} set out ${w}, and managed it under your nose. I have marked ${name(x.id)} higher than you.` : x.how === 'stopped' ? `${name(x.id)} set out ${w}. You put a stop to it, which is what staff remember.` : null; }],
     ['freed', d => `You gave ${name(d[0].id)} your word, and then let them go${d[0].gold ? ` with ${N(d[0].gold)} gold` : ''}. I have written "unorthodox", and underlined it.`],
     ['converted', d => `${name(d[0].id)} came to put out your furnace and stayed for the canteen.`],
+    ['enrolled', d => `Nobody collected ${name(d[0].was)}, who is now a pupil of ours, in ${d[0].coat}'s old coat. I have marked them present.`],
+    ['wentHome', d => `${name(d[0].was)} went home with the heroes, and left the coat on the peg. One should never learn their names.`],
     ['risen', d => { const r = d.find(x => /pleasance|honoria/i.test(x.was)) || d[0]; return `Nobody collected ${name(r.was)}, who now works for you as ${name(r.id)}. That is not in the syllabus. It will be.`; }],
     ['fell', d => `${d.length > 2 ? `${Cap(N(d.length))} of your staff` : d.map(x => name(x.id)).join(' and ')} fell in your service, and ${d.length > 1 ? 'are' : 'is'} marked down as absent.`],
     ['broken', d => `You promised ${name(d[0].id)} ${d[0].label}. There was none. It is the first truly promising thing I have seen you do.`],

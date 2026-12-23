@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- Apprentice of Malice, **Enrolment**: a hero nobody collects from lost property is not turned into a skeleton any more but joins the school, as themselves, in an old pupil's coat. The player clicks one of two coats, sends them home, or does nothing (then the pupil picks);
+  nothing is ever written. Each coat brings a habit and one real effect; how they were kept decides how loyal they start; when their old school raids, a friend calls them by name and they stay or go. `packages/keeper/keeper-enrol.js`, `enrol-core.js`, `tools/browser-test/keeper-enrol-test.mjs`.
+- **Characters who faced due east or west saw the world turned by 45 degrees** in the picture from their own eyes (`tablefolkSenses.snapshot`), were told a wrong facing in words, and the player put books and notes down one square off: `dir.z || 1` took 0 for "missing". Put right in `app/senses.js` and `app/play.js`.
 - Apprentice of Malice: **the first pay day comes 8 game hours after the first creature is hired**, then every 16. It was counted from the start of the game, so the first one passed with nobody to pay.
 - Apprentice of Malice: **a reload no longer puts pay day off**. Each one began the 16 game hours anew (the hour last seen was not saved), so the player with three restarts had their first pay day after 42 minutes. New: `tools/browser-test/keeper-payday-test.mjs`.
 - Apprentice of Malice **played from the first question to the last by a first-time player with Gemma 4 E2B** (rented box, mouse, keyboard and pictures only: 11 questions in about 36 minutes, grade A), and what stood in their way put right:

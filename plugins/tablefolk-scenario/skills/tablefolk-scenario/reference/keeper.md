@@ -108,7 +108,7 @@ open:
 | gym | dummies | training: a session every game hour at a dummy, 1 gold and 1 xp; levels 2-5 at 4, 10, 18, 30 xp (+3 health, +25% wage each) | orc warriors (9) |
 | library | bookcases, lecterns | research: a session every 45 game minutes, 2 points per level; 20 unlocks ⚡ Lightning | warlocks (9) |
 | workshop | anvils, workbenches | crafting: a session every game hour, 1 point per level; a trap every 6 | dark dwarves (9) |
-| lost property office | cages, chains | a hero struck down is dragged here (one per square) and rises as a skeleton in your service two game hours later | spiders (6) |
+| lost property office | cages, chains | a hero struck down is dragged here (one per square) and, collected by nobody for half a game day, is enrolled as a pupil (Enrolment, below) | spiders (6) |
 | detention room | chains; a device beside each captive | questioning prisoners (below) | the Matron (9) |
 
 Rooms cost gold a square as the kobolds claim them (dormitory 3, canteen 3, treasury 2,
@@ -297,6 +297,7 @@ goblins, 2 orcs, 2 warlocks, 2 dark dwarves, 2 gnolls, 2 spiders.
 | dark dwarf | dwarf | 7 | 14 | crafts in the workshop |
 | gnoll | gnoll | 6 | 8 | guards the treasury |
 | spider | spider | 3 | 8 | minds lost property |
+| pupil | the hero's own | 2 | 10 | trains (enrolled from lost property, `keeper-enrol.js`; skeletons are only in saves from before 2026-12-22) |
 | skeleton | skeleton | 2 | 10 | trains |
 
 On rails (code, no model) a creature's day is: the staff meeting or a assembly
@@ -357,8 +358,17 @@ takes whatever is in the envelopes.
 - Tests: `node tools/keeper-envelope-test.mjs` (rules), `tools/browser-test/keeper-envelope-test.mjs` (the game; `--brain` with Qwen 4), `tools/qa/envelope-eval.mjs` (how a brain takes twelve envelopes).
 
 **Letting someone go**: "you're free to go, and here's ten gold", to a prisoner or one of the staff, is kept: the gold is paid and they
-walk out by the front gate. A hero set free is one fewer at the next visit. A prisoner nobody collects becomes a skeleton on the
-staff, under a new name, and remembers the old one.
+walk out by the front gate. A hero set free is one fewer at the next visit. A prisoner nobody
+collects is enrolled:
+
+**Enrolment** (`keeper-enrol.js`, rules in `enrol-core.js`, 2026-12-22): after half a game day on the shelf (`prisonMinutes`) a card offers
+two old school coats, "Let them choose" and "Send them home". Nothing is written, and nothing has to be clicked: after 3 game hours
+the pupil picks one. They join the staff in their own body and under their own name as a `pupil`. The coat brings its old owner's habit (into the
+pupil's character) and one thing done by code: gold, health, a level, no wages, a cheer for all, or a secret about the heroes. How loyal they start
+comes from what really happened to them: detention devices, kind or harsh words, a promise of freedom not kept. When a party from their old
+school comes within 6 squares, one hero calls them by their old name (once a visit): they stay (loyal at 55 or more), go home (under 25) or either in between. A
+brain that acts (`acting() === 'strong'`) picks its own coat, says what it means to do here, and decides for itself whether to go. One prisoner at a time, never during a raid,
+an envelope day or the lesson about prisoners.
 
 Above rails the words decide the stance (`stanceOf`): the first of leave / strike / wait a speech takes; a "no"
 before the word turns it ("I will not wait" takes no side and the mood decides, "I won't leave" waits, "I won't
@@ -392,7 +402,7 @@ raid is on.
 - **Set down by the crane in a fight**, one of the staff is not hit for eight seconds.
 - **A death**: when the fight is over the camera goes to where they fell, and somebody who worked with them says a few words.
 - **Room to breathe**: 150 s at least (120 s before a boss) between the end of one fight and the next party, the two bosses included.
-- **Who comes**: raiders of the term have names of their own; whoever is in lost property, rose as a skeleton or was let go does not come again.
+- **Who comes**: raiders of the term have names of their own; whoever is in lost property, was enrolled or was let go does not come again.
 - **At the top, a button for everyone in the fight**, each in one place from then on (your own once they are hurt; grey when nothing can be done, ☠ when down): a hero's throws cold water over them, one of yours heals them, and 🪣 in blue frees one frozen by a whistle.
 - **Their nonsense** (`keeper-visits.js`): twice in a fight (a party that returns does the two things it has done least often; the first at the first blows, and at half their health; the Inspector once) a party begins
   something, chosen by its name or announcement (`TRICKS`; any other party compares its homework). No blow lands on either side while it

@@ -175,9 +175,9 @@ await page.waitForTimeout(2500);
 await check('a fallen hero was dragged to the prison (or looted for gold)', () => ev(() => [tablefolkKeeper.prisoners().size > 0 || __narr.some(t => /take 15 gold/.test(t)), [...tablefolkKeeper.prisoners().keys()].join(', ') + ' | ' + __narr.filter(t => /prison|gold from the body/.test(t)).join(' / ')]));
 await look(-5, 2, 16, .6); await shot('k10-after-raid');
 if (await ev(() => tablefolkKeeper.prisoners().size > 0)) {
-  await ev(() => { for (const p of tablefolkKeeper.prisoners().values()) p.since -= 200; tablefolkKeeper.prisonTick(); });
+  await ev(() => { for (const p of tablefolkKeeper.prisoners().values()) p.since -= 800; tablefolkKeeper.prisonTick(); });
   await page.waitForTimeout(2500);
-  await check('the prisoner rose as a skeleton that serves the keeper', () => ev(() => [tablefolkKeeper.rules.list().some(c => c.kind === 'skeleton'), tablefolkKeeper.rules.list().map(c => c.id + ' ' + c.kind).join(', ')]));
+  await check('nobody collected the prisoner: enrolled as a pupil', () => ev(async () => { const w = tablefolkKeeper.enrol.waiting(); tablefolkKeeper.enrol.settle(0); await new Promise(r => setTimeout(r, 500)); return [!!w && tablefolkKeeper.rules.list().some(c => c.kind === 'pupil'), tablefolkKeeper.rules.list().map(c => c.id + ' ' + c.kind).join(', ')]; }));
 }
 await ev(() => tablefolkKeeper.callOff());
 

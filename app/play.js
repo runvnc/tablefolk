@@ -275,8 +275,8 @@
     // a note goes back on the floor, words and all
     // a book (books.js) goes back on the floor with its cover
     const bk = window.tablefolkBooks?.byName(it.name);
-    if (bk && g) { const p = myPos(); try { makeObject('book', Math.round(p.x + (g.dir?.x || 0)), Math.round(p.z + (g.dir?.z || 1)), { book: bk.id }); } catch (e) { console.warn('[play] book drop', e); } }
-    if (it.text != null && g) { const p = myPos(); try { makeObject('note', Math.round(p.x + (g.dir?.x || 0)), Math.round(p.z + (g.dir?.z || 1)), it.html ? { html: it.html } : { text: it.text }); } catch (e) { console.warn('[play] note drop', e); } }
+    if (bk && g) { const p = myPos(); try { makeObject('book', Math.round(p.x + (g.dir?.x || 0)), Math.round(p.z + (g.dir?.z || (g.dir?.x ? 0 : 1))), { book: bk.id }); } catch (e) { console.warn('[play] book drop', e); } }
+    if (it.text != null && g) { const p = myPos(); try { makeObject('note', Math.round(p.x + (g.dir?.x || 0)), Math.round(p.z + (g.dir?.z || (g.dir?.x ? 0 : 1))), it.html ? { html: it.html } : { text: it.text }); } catch (e) { console.warn('[play] note drop', e); } }
     note(`${playerName()} drops the ${it.name}`);
     inventoryChanged(); render();
   }

@@ -27,6 +27,7 @@ import { placeOrder, rulesOrder, describe, shift, moveTo, slide, cellsOf as squa
 import { createShow } from './keeper-show.js';
 import { createRival } from './keeper-rival.js';
 import { createEnvelopes } from './keeper-envelope.js';
+import { createEnrol } from './keeper-enrol.js';
 import { createTalk } from './keeper-talk.js';
 import { createCamera } from './keeper-camera.js';
 import { createWayOn } from './keeper-wayon.js';
@@ -641,6 +642,7 @@ export default function (api) {
   // the front gate (staff who came through the portal: by the portal). A prisoner thanked and freed stayed on as staff for
   // 6 gold, and the ten never left the treasury (2026-12-19). St Merrimoor's hears of it: one fewer comes next time
   const going = new Map();   // id -> { x, z, at, tries }
+  const slipOut = g => { const p = heroDoor(); try { chamber.get(g.id)?.mesh?.dispose(); } catch {} chamber.delete(g.id); prisoners.delete(g.id); promises.drop?.(g); if (p) going.set(g.id, { x: Math.round(p.x), z: Math.round(p.z), at: performance.now() }); };
   function letGo(g, gold = 0) {
     const was = chamber.get(g.id) || prisoners.get(g.id), hero = !!was || !KINDS[R.get(g.id)?.kind]?.wants && R.get(g.id)?.kind === 'renegade', have = Math.floor(api.resource('gold')), pay = Math.min(gold, have);
     if (pay) { api.resource('gold', -pay); piles(); badge(g, `+${pay} gold`); api.sound('keeper_gold', g); }
@@ -773,7 +775,7 @@ export default function (api) {
   // (each with a name of their own: the one in lost property is spoken of, and to, by it)
   // (whoever sits in lost property, became a skeleton or went home on the player's word does not walk in again as a raider:
   // Basil Thrupp, let go with a promise, was back with the next party, 2026-12-20)
-  const namesLeft = () => { const own = new Set(R.list().map(c => String(R.get(c.id)?.was || '').toLowerCase().replace(/ /g, '_')).concat(diary.filter(e => /^(freed|risen|converted|died)$/.test(e.k)).map(e => String(e.was || e.id || '').toLowerCase().replace(/ /g, '_')), api.state.characters.map(c => c.id))); const left = HERO_NAMES.filter(n => !own.has(n)); const free = left.length > 5 ? left : HERO_NAMES.filter(n => !byId(n) && !staffWere().has(n)); return free.sort(() => Math.random() - .5); };
+  const namesLeft = () => { const own = new Set(R.list().map(c => String(R.get(c.id)?.was || '').toLowerCase().replace(/ /g, '_')).concat(diary.filter(e => /^(freed|risen|enrolled|converted|died)$/.test(e.k)).map(e => String(e.was || e.id || '').toLowerCase().replace(/ /g, '_')), api.state.characters.map(c => c.id))); const left = HERO_NAMES.filter(n => !own.has(n)); const free = left.length > 5 ? left : HERO_NAMES.filter(n => !byId(n) && !staffWere().has(n)); return free.sort(() => Math.random() - .5); };
   const staffWere = () => new Set(R.list().map(c => String(R.get(c.id)?.was || '').toLowerCase().replace(/ /g, '_')));
   const HERO_NAMES = ['basil_thrupp', 'hilda_brisk', 'sir_osric_pym', 'cuthbert_vane', 'winifred_dart', 'lady_maud_quill', 'percival_stout', 'agnes_fairweather', 'ned_larkspur', 'dorothea_bright', 'humphrey_nettle', 'prunella_frost', 'sir_giles_oakum', 'tobias_wren', 'lady_enid_marsh', 'florence_tuck', 'barnaby_pell', 'sir_lionel_crisp', 'harriet_moss', 'augustus_finch',
     'mabel_oakes', 'rufus_penn', 'lady_ottoline_gray', 'simon_quick', 'beatrix_holloway', 'edmund_sparrow', 'sir_wilfred_tansy', 'clara_whitlock', 'oswin_hart', 'theodora_lamb', 'gilbert_frome', 'ivy_marchbanks', 'sir_crispin_dole', 'nora_bellweather', 'felix_underhill', 'rosalind_tweed'];
@@ -991,6 +993,7 @@ export default function (api) {
     mistress: 'the school Matron: a brisk old vampire in a starched apron who runs detention; disapproves of crying, running and fresh air, and believes every ill is cured by cold porridge.',
     renegade: 'a hero of St Merrimoor\'s who changed sides in detention: sheepish, eager to prove useful, hates the lute.',
     ghost: 'the ghost of a hero who gave up in detention: mournful, a little relieved, drifts through the halls.',
+    pupil: 'a pupil of St Merrimoor\'s whom nobody collected, enrolled here in an old coat: polite, a little lost, picks things up quickly.',
     skeleton: 'a skeleton raised from a fallen hero: grim, obedient, rattles when it walks.',
   };
   NAMES.mistress = ['matron_grimsby', 'matron_moss']; NAMES.renegade = ['sir_turncoat', 'dame_ditch', 'brother_bolt']; NAMES.ghost = ['wisp', 'moan', 'sigh'];
@@ -1251,28 +1254,13 @@ export default function (api) {
     // (the crystals under the furnace keep anyone from standing in it: back under it, wherever a reload flung them)
     const h = heart(); for (const p of api.state.props || []) if (/crystals/.test(p.name)) { const q = p.getAbsolutePosition(); const d = Math.hypot(q.x - h.x, q.z - h.z); if (d > .3 && d < 3.6) { p.physicsBody && (p.physicsBody.disablePreStep = false); p.position.x += h.x - q.x; p.position.z += h.z - q.z; } }
   }
-  // the best joke down there passed unseen: the beaten Inspector, uncollected, on the payroll as Rattle (2026-12-19).
-  // The camera goes there, the Headmaster announces it, and the skeleton remembers who it was
-  let risenSaid = 0;
-  function risen(s, was, at) {
-    const old = called(was), now = title(s), lord = /inspector|pleasance|honoria|headm/i.test(was + ' ' + old), c = R.get(s.id); if (c) c.was = old;
-    note('risen', { id: s.id, was }); slow('lost property has been emptied'); if (!heroes().length) glide(at.x, at.z, 1400);
-    try { api.setBrainConfig(s.id, { personality: `${now}, a skeleton on the staff of an apprentice villain; until last week ${old} of St Merrimoor's School for Heroes, who came to put out the furnace and was never collected from lost property. Pompous, precise, rather enjoying the work, and will not admit it. ${old} was ${now}'s own old name; the one who speaks to them is their boss, the apprentice, and is called "boss".` }); } catch {}
-    burst(at.x, at.z, [.75, .85, 1], 220, 1600); badge(s, '💀 new staff');
-    mentor.say(lord ? `A moment of silence. Nobody came to collect ${old}. The shelf has done what shelves do, and they now work for us, as ${now}, for ${R.wageOf(s.id)} gold a pay day. They came to close this school down. They will be doing the filing. I have waited a hundred and forty years for this, and I find I have something in my eye.`
-      : creatures().some(o => o !== s && R.get(o.id)?.was) ? [`${old} was never collected, and is now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. That is another one the school will call "promoted".`, `Another one nobody called for. ${old} is now ${now}, a skeleton, for ${R.wageOf(s.id)} gold a pay day. I have begun a drawer for the school ties.`, `${old} has been on the shelf a week, and has come off it as ${now}, a skeleton. ${R.wageOf(s.id)} gold a pay day, and no appetite. They are my favourite sort of colleague.`][(risenSaid++) % 3]
-      : `Nobody came to collect ${old}. After a week on the shelf, lost property belongs to the finder: they are now ${now}, a skeleton, on your staff, for ${R.wageOf(s.id)} gold a pay day. St Merrimoor's will ask where they went. Say "promoted".`, { show: [at.x, at.z], lesson: true, now: !heroes().length });
-    setTimeout(() => { if (byId(s.id)) try { api.say(s, lord ? `I came here to close you down. I appear to have a coat hook with my name on it.` : pick([`I was ${old}. Nobody even wrote. ... Is there a canteen?`, `${old}? Never met them. I am ${now}. I have always been ${now}.`, 'I feel lighter. I think it is the skin.', 'Tell my mother I got a job.']), true); } catch {} }, 2600);
-  }
   function prisonTick() {
     for (const [id, p] of [...prisoners]) {
       const g = byId(id); if (!g) { prisoners.delete(id); continue; }
       if (mentor.lesson?.()?.holdPrisoners) { p.since = gm(); continue; }   // the lesson about prisoners needs a living one (both rose as skeletons before it could be done, QA 2026-12-19)
       if (gm() - p.since >= R.rules.prisonMinutes) {
-        prisoners.delete(id); const at = { x: p.x, z: p.z };
         try { W.tablefolkThreats?.groups?.forEach(gr => { gr.ids = gr.ids.filter(x => x !== id); }); } catch {}
-        despawn(g);
-        arrive('skeleton', at).then(s => { if (s) risen(s, id, at); }).catch(() => {});
+        if (enrol.due(id)) break;   // (one at a time: they join the school, keeper-enrol.js)
       }
     }
   }
@@ -1283,6 +1271,10 @@ export default function (api) {
   // in too: they sulk, and the rest work faster for an hour out of fear.
   const chamber = new Map();   // id -> { s: subject, x, z, device, stamina, said, secret }
   const secretsUsed = new Set();
+  // ---------------------------------------------------------------- Enrolment (keeper-enrol.js)
+  const enrol = createEnrol({ api, R, KINDS, byId, called, title, prisoners, chamber, heroes, creatures, gm, pick, narrate, badge, slow, glide, posOf, dist, join, letGo, slip: slipOut, deposit, note, brainUsable, mentor: { say: (...a) => mentor.say(...a) },
+    secret: () => { const s = pickSecret(); if (!s) return ''; secretsUsed.add(s.id); try { s.apply(); } catch (e) { console.warn('[keeper] secret', e); } return s.fact; }, remember: (id, t) => schemes.remember(id, t), say: (g, t, p) => say(g, t, p || undefined), who: g => who(g),
+    strong: () => brainUsable() && W.tablefolkAgency?.acting?.() === 'strong', save: () => saveSoon(), paused: () => !!W.tablefolkModes?.paused, busy: () => envelopes.isOpen() || !!comingRaid || !!mentor.lesson?.()?.holdPrisoners, daze: (g, ms) => lastBlow.set(g.id, performance.now() + ms / (W.tablefolkModes?.speed || 1)) });
   function dirWord(dx, dz) { return Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 'east' : 'west') : (dz < 0 ? 'north' : 'south'); }
   function goldSeam() {
     const h = heart(), cand = [...rock].map(k => k.split(',').map(Number)).filter(([x, z]) => !edge.has(key(x, z)) && !veins.has(key(x, z)) && Math.hypot(x - h.x, z - h.z) > 3 && Math.hypot(x - h.x, z - h.z) < 8);
@@ -1425,6 +1417,7 @@ export default function (api) {
       if (r.broke) { e.secret = pickSecret(); secretsUsed.add(e.secret.id); try { e.secret.apply(); } catch (err) { console.warn('[keeper] secret', err); } tally.secrets++; note('secret', { id: g.id, talked: !!words || performance.now() - (talkTo.get(g.id) ?? -1e9) < 45000, by: DEVICES[e.device]?.label || '' }); }
     }
     clip(g, 'hit'); badge(g, r.mood); if (e.device !== 'shelf') api.sound(e.device === 'bard' ? 'keeper_lute' : 'keeper_rack', g);
+    if (e.s.hero) enrol.saw(g.id, 'asked', { words, device: e.device === 'shelf' ? '' : DEVICES[e.device].label, broke: r.broke });
     const line = await captiveLine(g, e, r, words); (e.lines ||= []).push(line.text); if (e.lines.length > 8) e.lines.shift();
     captiveSaid.push({ id: g.id, text: line.text.slice(0, 140) }); if (captiveSaid.length > 12) captiveSaid.shift();
     try { api.say(g, line.text, true); } catch {}
@@ -2352,7 +2345,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     const free = g && !isImp(g) && !jobs.is(g) && (captive(g) || R.get(g.id)) ? readFreedom(d.text) : null;
     if (free && !free.later && captive(g) && questioned(g)?.s?.hero && !questioned(g).s.broke && /\b(?:who|what|where|when|why|how|which)\b[^.!?]*\?/i.test(d.text)) { d.claimed = true; const gold = free.gold || (wordGiven.get(g.id)?.gold ?? 0); wordGiven.delete(g.id); tellAndGo(g, d.text, gold).catch(err => { console.warn('[keeper] told', err); letGo(g, gold); }); return; }
     if (free && !free.later) { d.claimed = true; letGo(g, free.gold || (wordGiven.get(g.id)?.gold ?? 0)); wordGiven.delete(g.id); return; }
-    if (free && captive(g)) wordGiven.set(g.id, free);   // ("tell me, and you walk out with ten gold": kept in mind for when they do)
+    if (free && captive(g)) wordGiven.set(g.id, free), enrol.saw(g.id, 'promised');   // ("tell me, and you walk out with ten gold": kept in mind for when they do)
     // (an order for picks said while a prisoner is still the one picked: "a library, wherever it fits" was answered with small talk, and nothing was built)
     if (g && (chamber.has(g.id) || prisoners.has(g.id)) && !/\b(?:you|your|tell|talk|secret|inspector)\b/i.test(d.text)) { const w = wordsOf(d.text); if (w.sure && w.intent && relay(g, d.text, true)) { d.claimed = true; return; } }
     if (g && (chamber.has(g.id) || prisoners.has(g.id))) { d.claimed = true; schemes.caught(g, d.text); interrogate(g, d.text).catch(err => console.warn('[keeper] question', err)); return; }
@@ -2562,7 +2555,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
     captives: () => api.state.characters.filter(captive), gate: heroDoor, board: () => { const p = placeNamed('notice_board'); return p ? centre(p) : null; },
     splash: g => { clip(g, 'hit'); api.sound('keeper_splash', g); burst(posOf(g).x, posOf(g).z, [.45, .75, 1], 160); }, soon: () => saveSoon(),
     lesson: () => mentor.lesson()?.id || '', phase: () => mentor.phase(), busyGame: () => comingRaid ? 'heroes are coming' : council ? 'a staff meeting' : '', promised: g => promises.of(g).length > 0, wageOf: id => R.wageOf(id), beds: () => R.beds(), unlocked: id => mentor.unlocked(id),
-    onShelf: id => prisoners.has(id), diary: note, slip: g => { const p = heroDoor(); try { chamber.get(g.id)?.mesh?.dispose(); } catch {} chamber.delete(g.id); prisoners.delete(g.id); promises.drop?.(g); if (p) going.set(g.id, { x: Math.round(p.x), z: Math.round(p.z), at: performance.now() }); } } });
+    onShelf: id => prisoners.has(id), diary: note, slip: slipOut } });
 
   // ---------------------------------------------------------------- the creatures panel
   let panelOpen = false, removing = null;
@@ -2574,7 +2567,7 @@ The dungeon now: ${st.gold} gold; ${ROOM_KINDS.filter(k => st.rooms[k]).map(k =>
       on2['l:' + g.id] = () => { look(g); try { W.tablefolk.selectCharacter(g); } catch {} };
       return `<div class="kp"><button type="button" data-pick="l:${esc(g.id)}" title="look, and talk to them">👁 💬</button><b>${esc(called(g))}</b> <i>${esc(c ? KINDS[c.kind].label + ' · level ' + c.level + ' · wage ' + R.wageOf(g.id) : 'kobold')}</i>`
         + (c ? ` <small>mood</small> <span class="bar" title="happiness: below 45 it grumbles, below 30 it may strike, below 18 it may leave"><span style="width:${h}%;background:${h >= 60 ? '#7fc46a' : h >= 35 ? '#d8b04a' : '#d0584a'}"></span></span> ${h}${R.striking(g.id) ? ' <b style="color:#e0704a">on strike</b>' : ''}${c.leaving ? ' <b style="color:#e0704a">leaving</b>' : ''}` : '')
-        + ` <small>${esc(held.includes(g) ? 'dangling from the crane' : s)}</small>${c?.was ? ` <small>formerly ${esc(c.was)}</small>` : ''}${c && jobs.note(g.id) ? ` <small>${esc(jobs.note(g.id))}</small>` : ''}${promises.row(g, on2)}${schemes.row(g)}</div>`;
+        + ` <small>${esc(held.includes(g) ? 'dangling from the crane' : s)}</small>${c?.pupil ? ` <small>${esc(enrol.row(c))}</small>` : c?.was ? ` <small>formerly ${esc(c.was)}</small>` : ''}${c && jobs.note(g.id) ? ` <small>${esc(jobs.note(g.id))}</small>` : ''}${promises.row(g, on2)}${schemes.row(g)}</div>`;
     }).join('');
     const rooms = ROOM_KINDS.map(k => { return roomsOf(k).map(r => { on2['rm:' + r.id] = () => { if (removing !== r.id) { removing = r.id; showPanel(); return; } removing = null; const gold = unmake(r.id); deposit(gold); toast(`The ${r.id} is gone, and ${gold} gold is back.`, 'success'); showPanel(); }; return `${ROOM[k].icon} ${esc(r.id)} ${r.size} <button type="button" data-pick="rm:${esc(r.id)}" title="take this room away and get its gold back">${removing === r.id ? 'sure? take it away' : '✕'}</button>`; }).join(' '); }).filter(Boolean).join(' · ') || 'no rooms yet: dig, then Mark a room on the open floor';
     const p = R.pending(), next = nextPayday();
@@ -2773,14 +2766,14 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   api.every(1000, () => { try { if (on) schemes.tick(); } catch (e) { console.warn('[keeper] schemes', e); } });
   api.every(1000, () => { try { if (on && W.tablefolkLive?.on) payTick(); } catch (e) { console.warn('[keeper] pay', e); } });
   api.every(500, () => { try { if (on) comingTick(); } catch (e) { console.warn('[keeper] raid', e); } });
-  api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } try { envelopes.tick(); } catch (e) { console.warn('[keeper] envelopes', e); } });
+  api.every(1000, () => { try { if (on && W.tablefolkScenario?.active) mentor.tick(); } catch (e) { console.warn('[keeper] lessons', e); } try { if (on) enrol.tick(); } catch (e) { console.warn('[keeper] enrol', e); } try { envelopes.tick(); } catch (e) { console.warn('[keeper] envelopes', e); } });
   // the heroes' turns are code: the keeper runs them itself (live.js waits for a brain before anyone acts, and with
   // no model, or a server not yet answered, the heroes stood at the gate)
   api.every(600, () => { if (!on || !W.tablefolkLive?.on || W.tablefolkModes?.paused) return; for (const c of heroes()) if (!c._heroBusy) W.tablefolkThreats?.turn?.(c).catch?.(() => {}); });
   api.every(300, () => { try { koboldTurns(); } catch (e) { console.warn('[keeper] kobolds', e); } });
   W.tablefolkJobs?.addUrgent?.(hooks.urgent); W.tablefolkAgency?.addOptions?.(hooks.options);
   (W.tablefolkSaveHooks ||= {}).keeper = {
-    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, seenHour: lastSeenHour, autoPay, diary, followUps: followUps.slice(), orders: orders.map(o => ({ ...o, at: 0 })), met: [...met], prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), spent: [...spent], secretsUsed: [...secretsUsed], jobs: jobs.data(), rival: rival.data(), raid: raidData(), turns: visits.told(), imps: kobolds().length + impsOwed }),
+    save: () => ({ tally: { ...tally }, mentor: mentor.state(), r: R.data(), veins: [...veins], hatch: [...hatch], rally, startHour, lastPaydayHour, seenHour: lastSeenHour, autoPay, diary, followUps: followUps.slice(), orders: orders.map(o => ({ ...o, at: 0 })), met: [...met], prisoners: [...prisoners, ...held.filter(g => g._keeperCaptive).map(g => [g.id, { since: gm(), x: posOf(g).x, z: posOf(g).z }])], chamber: [...chamber].map(([id, e]) => [id, { ...e, mesh: null }]), spent: [...spent], secretsUsed: [...secretsUsed], jobs: jobs.data(), rival: rival.data(), enrol: enrol.data(), raid: raidData(), turns: visits.told(), imps: kobolds().length + impsOwed }),
     restore: x => {
       if (!x?.r) return;
       const saved = (x.r.rooms || []).map(r => ({ kind: r.kind, cells: r.cells }));
@@ -2794,7 +2787,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
       for (const m of (api.state.props || []).slice()) if (m?.position && FURN.test(meta(m)?.type || '') && inRooms.has(key(Math.round(m.position.x), Math.round(m.position.z)))) { try { W.tablefolk.disposeWorldObject(m); } catch {} api.state.props = api.state.props.filter(o => o !== m); }
       for (const n of x.met || []) met.add(n);
       spent.clear(); for (const [k, v] of x.spent || []) spent.set(k, v);
-      prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v);
+      prisoners.clear(); for (const [k, v] of x.prisoners || []) prisoners.set(k, v); enrol.load(x.enrol);
       chamber.clear(); for (const [k, v] of x.chamber || []) if (byId(k)) { chamber.set(k, v); try { v.mesh = deviceMesh(v.device, v.x, v.z); fx.add(v.mesh); } catch {} }
       secretsUsed.clear(); for (const k of x.secretsUsed || []) secretsUsed.add(k);
       // heroes do not wait out a reload
@@ -2817,7 +2810,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
   // what tests and other packages may read
   // (what the kinds of our places are called: '' for those whose name says it)
   const kindSaid = W.tablefolkPlaceKind = k => ROOM[k]?.label ?? (/^(?:heart|portal|hero_gate|cavern|board)$/.test(k) ? '' : undefined);
-  W.tablefolkKeeper = { envelopes, payCount: () => ({ start: startHour, next: nextPayday() }), wayOn, raidData, saveNow, stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), still: Math.round((performance.now() - (still.get(d.id)?.t ?? performance.now())) / 1000), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], askPlace: (g, t) => askPlace(typeof g === "string" ? byId(g) : g, t), placeMap, shown: () => shown && { who: shown.who, fits: shown.p.fits, left: show?.left(), text: textOf(shown.p.plans, placeMap(), shown.p.ref), cells: shown.p.plans.flatMap(squaresOf) }, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
+  W.tablefolkKeeper = { envelopes, enrol, payCount: () => ({ start: startHour, next: nextPayday() }), wayOn, raidData, saveNow, stalls: () => stalls.slice(), marksNow: () => marks().map(d => ({ id: d.id, kind: d.kind, name: nameOf(d), done: d.cells.filter(c => c.st === 'done').length, of: d.cells.length, at: at(d).map(g => g.id), why: whyIdle(d), still: Math.round((performance.now() - (still.get(d.id)?.t ?? performance.now())) / 1000), idle: Math.round((performance.now() - (pace.get(d.id)?.t ?? performance.now())) / 1000), free: hands().filter(g => !board()?.claimOf(g.id)).length })), rival, visits, schemes, promises, talk, orders, undo, readOrder, sorted: async t => { const r = await readOrder(t); return r; }, raiders, pendingWords: () => [...pending.keys()], heartbeat: () => lastBeat, furnace: () => furnace, jobs, crane: () => crane, soak, frozen: () => [...frozen.keys()], askPlace: (g, t) => askPlace(typeof g === "string" ? byId(g) : g, t), placeMap, shown: () => shown && { who: shown.who, fits: shown.p.fits, left: show?.left(), text: textOf(shown.p.plans, placeMap(), shown.p.ref), cells: shown.p.plans.flatMap(squaresOf) }, rules: R, rock: () => rock, veins: () => veins, isRock, dug, makeRoom, roomOf, payday, payWages, missedPay, holdCouncil, council: () => council, lastCouncil: () => lastCouncil, arrive, attract: () => R.attract(),
     drop, held: () => held.slice(), rally: () => rally, callOff: endArms, heart, portal, hatch: () => hatch, capacity, deposit, traps: () => traps, order, planMap, COST, mentor, stats, tally, chamber, toChamber, interrogate, turn, tortureLog, prisoners: () => prisoners, showPanel, quarter, prisonTick, drawRock, grumble, nextPayday, scaleRaid, stanceOf, dayOverride: 0 };
 
   return {
@@ -2828,7 +2821,7 @@ html.keeper-game #tfPickBar{left:12px;transform:none;bottom:var(--keeper-bar,96p
     designations, powers, cards,
     threats: { heroes: heroTurn },
     dispose() {
-      on = false; envelopes.clear(); rival.dispose(); schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
+      on = false; envelopes.clear(); enrol.clear(); rival.dispose(); schemes.dispose(); promises.dispose(); for (const m of dark) try { m.dispose(); } catch {} dark = [];
       W.tablefolkJobs?.removeUrgent?.(hooks.urgent); W.tablefolkAgency?.removeOptions?.(hooks.options);
       if (W.tablefolkSaveHooks?.keeper) delete W.tablefolkSaveHooks.keeper;
       for (const x of fx) { try { x.stop?.(); x.dispose?.(); } catch {} } fx.clear();

@@ -26,14 +26,14 @@
     return SECTORS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
   }
   function relative(g, dx, dz) {
-    const fx = g.dir?.x || 0, fz = g.dir?.z || 1, len = Math.hypot(dx, dz) || 1;
+    const fx = g.dir?.x || 0, fz = g.dir?.z || (fx ? 0 : 1), len = Math.hypot(dx, dz) || 1;
     const dot = (fx * dx + fz * dz) / len, cross = fx * dz - fz * dx;
     if (dot > .75) return 'ahead';
     if (dot < -.75) return 'behind';
     const side = cross > 0 ? 'left' : 'right';
     return dot > .3 ? 'ahead-' + side : dot < -.3 ? 'behind-' + side : side;
   }
-  const facingWord = g => compass(g.dir?.x || 0, g.dir?.z || 1);
+  const facingWord = g => compass(g.dir?.x || 0, g.dir?.z || (g.dir?.x ? 0 : 1));
   const steps = d => d < 1.5 ? 'next to you' : `${Math.round(d)} steps`;
   const DECOR = new Set(['flowers', 'grass_tuft', 'lily_pad', 'light', 'tile', 'hole', 'rubble']);
   const pos = o => o.root ? o.root.position : (o.getAbsolutePosition?.() || o.position);
@@ -247,7 +247,7 @@
   async function snapshot(g, { width = 448, height = 320 } = {}) {
     const sc = state.scene, eng = state.engine, cam = sc?.activeCamera;
     if (!cam || !eng || cam.getClassName() !== 'ArcRotateCamera') return null;
-    const p = pos(g), d = new BABYLON.Vector3(g.dir?.x || 0, 0, g.dir?.z || 1).normalize();
+    const p = pos(g), d = new BABYLON.Vector3(g.dir?.x || 0, 0, g.dir?.z || (g.dir?.x ? 0 : 1)).normalize();   // (a plain `z || 1` turned everybody who faced due east or west by 45 degrees, until 2026-12-22)
     // at its eyes (about nine tenths of its height), its own body out of the way
     const h = (g.figureHeight || g.root.getHierarchyBoundingVectors?.(true)?.max.y - (state.terrainTopY ?? 0) || 1.1);
     const eye = new BABYLON.Vector3(p.x + d.x * .25, (state.terrainTopY ?? 0) + Math.max(.5, Math.min(2.2, h * .9)), p.z + d.z * .25);

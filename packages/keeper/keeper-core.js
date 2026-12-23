@@ -33,7 +33,7 @@ export const RULES = {
   xpLevels: [0, 4, 10, 18, 30],                 // xp for levels 1-5 (a training session is 1 xp)
   wageStep: .25, hpStep: 3,                     // each level: +25% wage, +3 health
   researchFor: { lightning: 20 }, trapEvery: 6,
-  prisonMinutes: 720,                           // a prisoner left alone so long rises as a skeleton (half a game day)
+  prisonMinutes: 720,                           // a prisoner left alone so long is enrolled as a pupil (half a game day; a skeleton until 2026-12-22)
   goldPerVein: 30, heartGold: 100, treasuryPerCell: 40,
   heartHp: 100,
 };
@@ -47,6 +47,8 @@ export const KINDS = {
   gnoll:    { body: 'gnoll',    label: 'gnoll',       wants: 'treasury', minSize: 9, limit: 2, wage: 6,  hp: 12, dmg: 3, work: 'guard',    temper: 'greedy' },
   spider:   { body: 'spider',   label: 'spider',      wants: 'prison',   minSize: 9, limit: 2, wage: 3,  hp: 8,  dmg: 2, work: 'guard',    temper: 'plain' },
   mistress: { body: 'vampire',  label: 'Matron', wants: 'torture', minSize: 9, limit: 1, wage: 9, hp: 11, dmg: 3, work: 'guard',  temper: 'plain' },
+  // never collected from lost property, and enrolled (keeper-enrol.js): keeps the body and the name they came with
+  pupil:    { body: 'adventurer', label: 'pupil',     wants: null,       minSize: 0, limit: 9, wage: 2,  hp: 10, dmg: 3, work: 'train',    temper: 'plain' },
   // won over in the torture chamber, or given up the ghost there (keeper-torture.js): never drawn by a room
   renegade: { body: 'knight',   label: 'renegade',    wants: null,       minSize: 0, limit: 9, wage: 6,  hp: 12, dmg: 3, work: 'train',    temper: 'gruff' },
   ghost:    { body: 'ghost',    label: 'ghost',       wants: null,       minSize: 0, limit: 9, wage: 0,  hp: 6,  dmg: 1, work: 'guard',    temper: 'plain' },
