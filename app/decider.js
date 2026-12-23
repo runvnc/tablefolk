@@ -20,6 +20,8 @@
  *     choose(text, items: [{ id, label }], question, { min = .4, context }) -> { id, confidence, probabilities, ms } | null,
  *     yesno(state, statement) -> P(true) | null, diagRow() }
  *   window.tablefolkDecider: the loaded decider itself (decide), set once it is ready
+ *   A decision model on the player's own llama.cpp (app/decider-server.js) answers first when it is there, also with this setting off;
+ *   decide(state, questions, { images: [data URLs] }) shows it pictures (the 2B in the browser reads text only)
  *   event tablefolk-decider { status, why }
  */
 (function () {
@@ -82,14 +84,15 @@
     })();
   }
   // a question, timed; null when there is no decider (callers fall back to the matcher or the brain)
-  async function decide(state, questions) {
+  async function decide(state, questions, more = {}) {
+    const S = window.tfDeciderServer; if (S?.state().on) { const r = await S.ask(state, questions, more); if (r) return r; }   // the player's own llama.cpp first (app/decider-server.js)
     if (!D) return null;
     const t0 = performance.now();
     try { const r = await D.decide(String(state || ''), questions); const ms = performance.now() - t0; stats.n++; stats.ms += ms; return r; }
     catch (e) { console.warn('[decider]', e); note('a question failed: ' + (e.message || e)); return null; }
   }
   async function choose(text, items, question = 'Which fits best?', { min = .4, context = '' } = {}) {
-    if (!D || !items?.length) return null;
+    if (!(D || window.tfDeciderServer?.state().on) || !items?.length) return null;
     const criteria = Object.fromEntries(items.map(i => [String(i.id), String(i.label || i.id)]));
     const t0 = performance.now(), r = await decide((context ? context + '\n' : '') + text, { q: { type: 'choice', instructions: question, criteria } });
     const a = r?.q; if (!a?.choice) return null;
@@ -104,11 +107,12 @@
     return setting;
   }
   function diagRow() {
+    const s = window.tfDeciderServer?.state(); if (s?.model) return ['Decision model', s.model.split('/').pop() + ' (your llama.cpp)', s.on ? `ready${s.n ? ` · ${s.n} questions, ${s.ms} ms each` : ''}` : s.why || 'not there', s.on ? 'ok' : 'bad'];
     return ['Decision model', D ? 'Strands Decider 2B' : 'Strands Decider 2B (' + setting + ')', status + (stats.n ? ` · ${stats.n} questions, ${Math.round(stats.ms / stats.n)} ms each` : ''), status === 'ready' ? 'ok' : status === 'failed' ? 'bad' : status === 'loading' ? 'busy' : 'off', why];
   }
   // look again now and then until it is settled (the brain loads, the voice changes, the player turns it on)
   let tries = 0;
   // Only poll when explicitly enabled via ?decider=on
   const timer = setting === 'on' ? setInterval(() => { if (D || ++tries > 400) { clearInterval(timer); return; } if (!loading) consider().catch(e => console.warn('[decider]', e)); }, 3000) : null;
-  window.tablefolkDecision = { setting: () => setting, set, state: () => ({ status, why, ...room(), cached, needGB, questions: stats.n, ms: stats.n ? Math.round(stats.ms / stats.n) : null }), get ready() { return !!D; }, load: () => { if (setting === 'off') set('on'); return load(); }, decide, choose, yesno, diagRow, consider };
+  window.tablefolkDecision = { setting: () => setting, set, state: () => ({ status, why, ...room(), cached, needGB, questions: stats.n, ms: stats.n ? Math.round(stats.ms / stats.n) : null }), get ready() { return !!D || !!window.tfDeciderServer?.state().on; }, load: () => { if (setting === 'off') set('on'); return load(); }, decide, choose, yesno, diagRow, consider };
 })();

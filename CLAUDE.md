@@ -65,6 +65,8 @@ and everything users see: `plugins/tablefolk-scenario/skills/tablefolk-scenario/
   negates the browser's convenience (at that point they would want a native
   game). The local-helper tooling was removed on 2026-11-21 (llama-server
   and Breeze scripts, `docs/LOCAL-HELPERS-PLAN.md`): do not bring it back.
+  One exception, asked for by the owner on 2026-12-22: the optional "Quick decisions" block (`app/decider-server.js`), one line to copy for people who
+  already run llama.cpp, Detect, and Start on one's own computer. Nothing may depend on it.
 - **Not on rails for strong models.** Running nearly every character action
   in code suits the smallest models (Gemma 4 E2B) and is the fallback, not
   the goal. With the strongest model that runs in the browser on the

@@ -212,7 +212,7 @@
   //   page cannot tell these apart) | 'timeout' | 'notopenai' (answered, no model list; tablefolk: it is Tablefolk) |
   //   'self' (this Tablefolk) | 'blocked' (the browser's permission or Safari: access) }
   // the usual ports first; when none of them has a model server, a wider second scan (EXTRA_PORTS)
-  const PORTS = [[8080, 'Strata or llama-server'], [8791, 'Strata'], [8000, 'vLLM (or oMLX)'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
+  const PORTS = [[8080, 'Strata or llama-server'], [9931, 'llama-server'], [8791, 'Strata'], [8000, 'vLLM (or oMLX)'], [1234, 'LM Studio'], [11434, 'Ollama'], [5000, 'text-generation-webui']];
   const EXTRA_PORTS = [[10240, 'oMLX'], [5001, 'KoboldCpp'], [1337, 'Jan'], [39281, 'Jan'], [4891, 'GPT4All'], [52415, 'exo'], [8081, ''], [8082, ''], [8001, ''], [8002, ''], [8888, ''], [9000, ''], [3000, ''], [7860, ''], [8880, '']];
   function kindOf(d, base, headers) {
     const list = d?.data || [], owners = list.map(m => String(m.owned_by || '')).join(' ');
@@ -234,7 +234,9 @@
   // all, by name, with a model_type), and the first one is what gets picked
   const NOT_CHAT = /embed|rerank|\bbge\b|bge-|whisper|parakeet|\btts\b|kokoro|\basr\b|\bocr\b|markitdown|stable-diffusion|\bflux\b|macos.?say/i;
   const canChat = m => { const t = String(m.model_type || m.type || ''); return t ? /llm|vlm|chat|language/i.test(t) : !NOT_CHAT.test(m.id); };
-  const chatFirst = list => { const l = list.filter(m => m?.id); return [...l.filter(canChat), ...l.filter(m => !canChat(m))]; };
+  // (a decision model only picks from lists, it cannot write: app/decider-server.js uses it)
+  const decides = m => { const o = m?.architecture?.output_modalities; return Array.isArray(o) && o.includes('decisions') && !o.includes('text'); };
+  const chatFirst = list => { const l = list.filter(m => m?.id && !decides(m)); return [...l.filter(canChat), ...l.filter(m => !canChat(m))]; };
   async function isTablefolk(base) {
     try { const r = await fetch(new URL(base).origin + '/app/preflight.js', { signal: AbortSignal.timeout(1500), cache: 'no-store' }); return r.ok && /DEV FLAGS/.test(await r.text()); } catch { return false; }
   }
@@ -261,7 +263,7 @@
       if (r.status === 401 || r.status === 403) return { base, status: 'key', http: r.status };
       const d = r.ok ? await r.json().catch(() => null) : null;
       if (!d || !Array.isArray(d.data)) return { base, status: 'notopenai', http: r.status, tablefolk: await isTablefolk(base) };
-      return { base, status: 'ok', kind: kindOf(d, base, r.headers), models: chatFirst(d.data).map(m => m.id) };
+      return { base, status: 'ok', kind: kindOf(d, base, r.headers), models: chatFirst(d.data).map(m => m.id), decider: d.data.find(decides)?.id || '' };
     } catch (e) {
       if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return { base, status: 'timeout' };
       // a page that is not cross-origin isolated can tell "refused this site" from "nothing there":

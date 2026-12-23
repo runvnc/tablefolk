@@ -33,6 +33,7 @@ import { guestMay } from './settings.js';
 import { saveLibraryProp, saveLibraryBody } from './library.js';
 import { setupAdmin, handleAdmin, savedWorld, isAdmin, ownerRequests, requestIps, overLimit } from './admin.js';
 import { handleSdServer } from './sd-server.js';
+import { handleDeciderServer } from './decider-server.js';
 import { listWorlds } from './worlds.js';
 
 const args = process.argv.slice(2);
@@ -225,6 +226,7 @@ const server = Bun.serve({
       return transcribe(req);
     }
     if (p.startsWith('/api/sd-server/')) return handleSdServer(req, url, srv);
+    if (p.startsWith('/api/decider-server/')) return handleDeciderServer(req, url, srv);
     if (p === '/api/skills') return listSkills();
     if (p === '/api/roles') return listRoles();
     // the builder's old address: /world/... -> /builder/... (308 keeps the method)

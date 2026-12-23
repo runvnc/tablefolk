@@ -6,6 +6,9 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-22
 
+- **Quick decisions, optional**: people who run llama.cpp can add a small decision model that sees (pplx-decider-flash, 0.05 to 0.2 s an answer) to the same server with one line; Settings → The characters' AI → Local server and the builder page have the line to copy and Detect, and
+  a game on one's own computer has Start and Stop. Detect also looks on llama.cpp's new port 9931, and no longer offers a decision model as a chat model. Used by the god worlds so far. The start buttons of the local server refuse requests from other websites.
+- Seven decision models that see measured untrained on the Keeper game: pplx-decider-flash 4B leads (brains.md, "Deciders that see"; `tools/decider-eval/`).
 - Apprentice of Malice, **Enrolment**: a hero nobody collects from lost property is not turned into a skeleton any more but joins the school, as themselves, in an old pupil's coat. The player clicks one of two coats, sends them home, or does nothing (then the pupil picks);
   nothing is ever written. Each coat brings a habit and one real effect; how they were kept decides how loyal they start; when their old school raids, a friend calls them by name and they stay or go. `packages/keeper/keeper-enrol.js`, `enrol-core.js`, `tools/browser-test/keeper-enrol-test.mjs`.
 - **Characters who faced due east or west saw the world turned by 45 degrees** in the picture from their own eyes (`tablefolkSenses.snapshot`), were told a wrong facing in words, and the player put books and notes down one square off: `dir.z || 1` took 0 for "missing". Put right in `app/senses.js` and `app/play.js`.

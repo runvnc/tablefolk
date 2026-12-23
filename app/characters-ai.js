@@ -99,6 +99,7 @@
       b.setAttribute('aria-checked', String(b.dataset.p === draft));
     }
     $('charAIBrowser').hidden = draft !== 'browser'; $('charAIOR').hidden = draft !== 'openrouter'; $('charAICustom').hidden = draft !== 'custom';
+    { const el = $('charAIDecider'), D = window.tfDeciderServer; if (el && D) { el.hidden = draft !== 'custom' && !D.saved(); D.panel(el, { btn: 'char-ai-plain', primary: 'char-ai-primary', noteClass: 'char-ai-note' }); } }
     $('charAIModelRow').hidden = draft === 'browser';
     renderNow();
     if (draft === 'browser') fillBrowser();

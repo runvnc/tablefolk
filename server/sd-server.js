@@ -41,8 +41,10 @@ async function runCmd(cmd, timeoutMs = 10000) {
   }
 }
 
-function isLoopbackReq(req, server) {
+export function isLoopbackReq(req, server) {
   try {
+    // (another website's page may send a POST here from the player's own browser: only this site's pages may start things)
+    const o = req.headers.get('origin'); if (o && new URL(o).host !== new URL(req.url).host) return false;
     const u = new URL(req.url);
     const h = u.hostname.toLowerCase();
     if (h !== 'localhost' && h !== '127.0.0.1' && h !== '[::1]' && h !== '::1') return false;

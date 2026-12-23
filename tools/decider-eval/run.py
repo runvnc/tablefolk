@@ -2,7 +2,7 @@
 """run.py: ask a vision decider the moments of moments.mjs, each in the model's own format, and score it.
 
   python run.py --kind=light|pplx|letters --model=<hf id or folder> --data=<folder> --name=<short name> [--modes=words,map,view,map+view,words+map] [--limit=N]
-  python run.py --kind=http --url=http://127.0.0.1:8000 --flavour=s1|jev ...     a server: decider-ai's /v1/systemone (s1), or JEV-9B's /v1/decide (jev)
+  python run.py --kind=http --url=http://127.0.0.1:8000 --flavour=s1|jev|llama ...     a server: decider-ai's /v1/systemone (s1), or JEV-9B's /v1/decide (jev)
 
 "letters" is a plain vision language model: the options are lettered, and the odds of each letter as the first token are read (thinking off).
 Writes <data>/answers-<name>.jsonl: one line a question and mode, with every option's probability and the time; prints the scores.
@@ -58,6 +58,8 @@ else:
     def ask(st, im, q, o):
         if a.flavour == 'jev':
             ks = list(o); r = post('/v1/decide', {'kind': 'choice', 'state': [{'image': data_url(f)} for f in im] + [st], 'question': q, 'options': [o[k] for k in ks]}); return dict(zip(ks, r['probabilities']))
+        if a.flavour == 'llama':   # stock llama-server's /v1/systemone: pictures as data URLs, placed before the state
+            r = post('/v1/systemone', {'state': st, **({'images': [data_url(f) for f in im]} if im else {}), 'questions': {'q': {'type': 'choice', 'instructions': q, 'criteria': o}}, **({'model': a.model} if a.model else {})}); return r['answers']['q']['probabilities']
         ass = {('map' if 'map' in os.path.basename(f) else 'view') + '-picture': {'type': 'image', 'format': 'jpeg', 'data_base64': base64.b64encode(open(f, 'rb').read()).decode()} for f in im}
         s = {'situation': st, **{k.split('-')[0]: k for k in ass}}
         r = post('/v1/systemone', {'state': s, **({'assets': ass} if ass else {}), 'questions': {'q': {'type': 'choice', 'instructions': q, 'criteria': o}}}); return r['answers']['q']['probabilities']

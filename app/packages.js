@@ -146,7 +146,7 @@
       resource: (name, delta) => delta == null ? window.tablefolkResources?.get(name) : window.tablefolkResources?.add(name, +delta || 0),
       // the decision model (decider.js; null when it is not loaded here: fall back to your own rules or the menus' matcher)
       decider: () => !!window.tablefolkDecision?.ready,
-      decide: (stateText, questions) => window.tablefolkDecision?.decide?.(stateText, questions) ?? Promise.resolve(null),
+      decide: (stateText, questions, more) => window.tablefolkDecision?.decide?.(stateText, questions, more) ?? Promise.resolve(null),
       choose: (text, items, question, opts) => window.tablefolkDecision?.choose?.(text, items, question, opts) ?? Promise.resolve(null),
       weather: (kind, opts) => kind === undefined ? window.tablefolkWeather?.now() : window.tablefolkWeather?.set(kind, opts || {}),
       // squares marked for work: { kind, cells: [{x, z}] } or a plan by relation ({ verb: "wall", around: "shrine" }); -> the designation or { error }

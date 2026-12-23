@@ -2975,6 +2975,39 @@ and the one spoken to walked off on its errand. Now:
 - live-eval.mjs asks for `mode=living` in the link by default (a walk-in
   world would otherwise run interact-only and measure nothing).
 
+## Deciders that see (2026-12-22)
+
+For a fast "System 1" (core action and movement from a picture and a standing directive that a slow LLM renews now and then): open decision
+models as they are, no training, on 60 staged moments of Apprentice of Malice (`tools/decider-eval/moments.mjs`: the map picture `mapPicture`, the
+character's own view `snapshot`, a code-made state line, questions whose right answers code works out; 104 act of 7 options, 86 move n/s/e/w, 50 look). Run by
+`run.py` on an RTX A6000, compared by `compare.py`. Right answers, % (act / move):
+
+| | words | map | view (act) | words + map | ms, words / map |
+|---|---|---|---|---|---|
+| **pplx-decider-flash v1.3** (Qwen3.5-4B, Apache) | 96 / 92 | 95 / 69 | 64 | 96 / 92 | 60 / 123 |
+| the same at Q4_K_M on stock llama-server | 95 / 93 | 92 / 71 | 67 | 95 / 91 | 48 / 159 |
+| JEV-9B (LoRA on an unchanged Qwen3.5-9B, Apache; vLLM) | 96 / 70 | 91 / 67 | 65 | 97 / 74 | 93 / 211 |
+| LightDecision-1 4B (MIT) | 85 / 70 | 77 / 62 | 59 | 80 / 72 | 159 / 189 |
+| Mapika decider-4b v3 | 89 / 79 | 73 / 64 | 55 | 78 / 70 | 38 / 131 |
+| Qwen3.5-9B, letters | 90 / 73 | 68 / 55 | 72 | 87 / 69 | 72 / 173 |
+| Qwen3.5-4B, letters | 86 / 70 | 61 / 34 | 58 | 59 / 65 | 67 / 121 |
+
+- A confidence of .7 or more is nearly always right for pplx-flash (words 158/161, map 110/112, but the view alone 87/120): below it, ask System 2.
+- From the map a step straight towards a place is right 91% of the time, one around a corner 36%, away from a hero 46%: code's path finding keeps the steps, the decider picks the action and
+  the target. This is also what training would be for: `moments.mjs` makes labelled moments without end.
+- Two pictures are no better than the map alone. The view is good for "where is the hero" (86%), not for choosing what to do.
+- The words here hold everything the question needs, so they flatter "words"; one game, one layout, few left/right cases (3).
+- Not measured: Mapika decider-12b-vision (did not start), anything fine-tuned, anything in the browser. `rickye26/pplx-decider-flash-v1.2-q4` is a 2.4 GB WebGPU build of the
+  version before (runtime github.com/hyperlogue/dicisive), text only as far as its files show; our Bonsai engine is of the same model family (Qwen3.5 with sight).
+- The camera of `snapshot` was turned by 45 degrees for whoever faced due east or west (`dir.z || 1`); earlier results with pictures from the characters' eyes carry that fault.
+
+**On the player's own llama.cpp** ("Quick decisions", `app/decider-server.js`, `server/decider-server.js`): stock llama.cpp serves it (b13638: `POST /v1/systemone`, pictures in `images`), one line,
+`llama serve -hf fxoz/pplx-decider-flash-v1.3-GGUF -np 1 -c 8192 -b 4096 -ub 4096`, 5.5 GB on the card. `llama serve` keeps one background server (port 9931) for every model started that way, so the
+chat model and the decider share an address; while the chat model wrote at 108 tok/s a question took 123 ms (words) and 317 ms (map). `/v1/models` marks it `output_modalities: ["decisions"]`: Detect goes by that, and
+`worldgen-own.js` keeps it out of the chat models. It counts only while its status is `loaded` (a stopped one stays listed). One question a request: llama.cpp mixes up or crashes on several for this
+kind (issues 35409, 35597). It answers `tablefolkDecision` / `api.decide(state, questions, { images })` / `api.choose` before the 2B in the browser, also with `?decider` off. Used by the god package so far; no character acts by it yet.
+Another author says stock llama.cpp has the wrong prompt for v1.3: with fxoz's file the scores above are level with the original. Test: `tools/browser-test/decider-server-test.mjs`.
+
 ## Rented-card checks: modes, decider, windows (2026-11-27)
 
 What the game modes, the decider and the larger Bonsai windows do on cards the

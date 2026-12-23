@@ -50,6 +50,7 @@
     // how much the characters decide for themselves (agency.js: the setting, the capability check)
     const ag = b && !bp?.active && window.tablefolkAgency?.diagRow?.(); if (ag) out.push(ag);
     // the game mode (modes.js: living, adventure, turns) and why
+    if (window.tfDeciderServer?.saved()) { const dd = window.tablefolkDecision?.diagRow?.(); if (dd) out.push(dd); }
     const md = window.tablefolkModes?.diagRow?.(); if (md) out.push(md);
     // the voice
     const tts = window.tablefolkTTS;

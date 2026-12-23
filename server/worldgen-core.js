@@ -359,10 +359,11 @@ ${view === 'builder' ? `<section class="openbar" id="openBar" aria-label="edit a
       <p class="wide ownhead"><b>OpenAI-compatible server (local or remote)</b></p>
       <label class="field grow"><span class="lbl">Server address</span><input id="ownURL" placeholder="http://localhost:8080/v1" spellcheck="false"></label>
       <label class="field"><span class="lbl">Key (if it needs one)</span><input type="password" id="ownKeyC" autocomplete="off" spellcheck="false"></label>
-      <button type="button" class="small2 plain" id="ownDetect" title="Look for model servers on this computer: llama-server (8080), Strata (8791), vLLM (8000), LM Studio (1234), Ollama (11434), text-generation-webui (5000)">Detect</button>
+      <button type="button" class="small2 plain" id="ownDetect" title="Look for model servers on this computer: llama-server (8080, 9931), Strata (8791), vLLM (8000), LM Studio (1234), Ollama (11434), text-generation-webui (5000)">Detect</button>
       <p class="wide access" id="ownAccess" hidden></p>
       <div class="wide muted" id="ownFound" hidden></div>
       <p class="muted wide">The address of a server that speaks the OpenAI API (it ends in <code>/v1</code>): llama-server, Strata, vLLM, LM Studio, Ollama and others. It must allow requests from this site (CORS).</p>
+      <div class="wide" id="ownDecider" style="padding-top:6px;border-top:1px solid var(--line)"></div>
     </div>
     <div class="ownrow">
       <label class="field grow"><span class="lbl">Model</span><input id="ownModel" list="ownModels" spellcheck="false" placeholder="deepseek/deepseek-v4.1-flash-1017"><datalist id="ownModels"></datalist></label>
@@ -529,7 +530,7 @@ button.small{padding:.1rem .5rem!important;font-size:.78rem!important}
 @media (max-width:700px){main{padding:0 12px 40px}.prompt{flex-direction:column}.create{padding:16px}.acts{margin-left:0}}
 </style></head><body><main>
 ${view === 'loading' ? loadingBody : builderBody}
-</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261221b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212e"></script><script src="/app/builder-assets.js?v=20261220a"></script><script src="/app/builder.js?v=20261221a"></script><script src="/app/worldgen-own.js?v=20261220a"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212h"></script><script>
+</main>${view === 'builder' ? '<script src="/app/procgen.js?v=20261128b"></script><script src="/app/map-editor.js?v=20261221b"></script><script src="/app/books.js?v=20261211r"></script><script src="/app/world-file.js?v=20261206a"></script><script src="/app/tts/voice-sample.js?v=20261115b"></script><script src="/app/builder-paint.js?v=20261212e"></script><script src="/app/builder-assets.js?v=20261220a"></script><script src="/app/builder.js?v=20261221a"></script><script src="/app/worldgen-own.js?v=20261222a"></script><script src="/app/decider-server.js?v=20261222e"></script>' : ''}<script src="/app/worldgen-agent.js?v=20261212h"></script><script>
 const qs=new URLSearchParams(${JSON.stringify(qs.toString())}), f=document.getElementById('f'), view=${JSON.stringify(view)};
 const SAVED=${JSON.stringify(saved).replace(/</g, '\\u003c')};
 const $=id=>document.getElementById(id);
@@ -661,6 +662,7 @@ if(f){
     const r=await own().listModels(url,c.apiKey); if(my!==listSeq) return;
     ownModelsFrom(r,url); };
   // Detect: the usual local servers and the address typed (worldgen-own.js detect)
+  window.tfDeciderServer?.panel($('ownDecider'),{btn:'small2 plain',primary:'small2 primary',noteClass:'muted'});
   let found=[];
   const useServer=r=>{ $('ownURL').value=r.base; ownSave(); ownAccessShow(r.base); listSeq++; ownModelsFrom(r,r.base); };
   $('ownDetect').onclick=async()=>{ const b=$('ownDetect'), box=$('ownFound'); b.disabled=true; b.textContent='Detecting…'; box.hidden=false; box.textContent='Looking for model servers on this computer…';
@@ -950,7 +952,7 @@ if(words){
     load('/app/procgen.js?v=20261128b').then(()=>load('/app/worldgen-browser.js?v=20261212a')).then(()=>(agentRun?(cb=>window.tfWorldgen.runAgent(words,cb,{sections:nSec,shape:qs.get('shape')||'auto'})):qs.has('oneanswer')?(cb=>window.tfWorldgen.runOne(words,qs.get('mode')||'auto',cb)):(cb=>window.tfWorldgen.run(words,cb,nSec>1?{sections:nSec,shape:qs.get('shape')||'auto'}:undefined)))((ev,d)=>{ if(ev==='progress') onProgress(d); else if(ev==='done') onDone(d); else if(ev==='failed') fail('failed: '+d.error); })).catch(e=>fail('failed: '+e.message));
   } else if(qs.get('where')==='own'){
     // the visitor's own key or server, called from this page (app/worldgen-own.js)
-    (window.tfOwnModel?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='/app/worldgen-own.js?v=20261220a'; s.onload=res; s.onerror=()=>rej(new Error('could not load the page script')); document.head.appendChild(s); }))
+    (window.tfOwnModel?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='/app/worldgen-own.js?v=20261222a'; s.onload=res; s.onerror=()=>rej(new Error('could not load the page script')); document.head.appendChild(s); }))
       .then(()=>window.tfOwnModel.run(words,qs.get('mode')||'auto',(ev,d)=>{ if(ev==='progress') onProgress(d); else if(ev==='done') onDone(d); else if(ev==='failed') fail('failed: '+d.error); },{agent:agentRun,think:qs.get('think')!=='0',sections:nSec,shape:qs.get('shape')||'auto'})).catch(e=>fail('failed: '+e.message));
   } else {
   // the server's own model writes the world as one answer (or a world in sections)
