@@ -6,9 +6,10 @@ skill (internals); `git log` has every commit.
 
 ## 2026-12-26
 
-- **Speech input: TinyASR (Telegram) is the default**, in the browser: 36 MB once, on the processor, no graphics memory, nothing asked, 75 languages (it hears the browser's). It takes the place of the browser's own recognition, which in Chrome often sends the voice to
-  Google; that one now steps in only where TinyASR has no pack for the language or cannot load. Press the 🎤 before it has loaded and it records, the words follow. **Underdog Bark stays** as the button beside the 🎤 (English, more accurate, about 1 GB). On the same 20 LibriSpeech
-  clips: TinyASR 6.4% of words wrong, Bark 2.8%. TinyASR is GPL-3.0-or-later: it is fetched from its makers at pinned versions, not copied into this repository or the packages. `libs/hear/tiny-worker.js`, `tiny-thread.js`, `tiny-langs.js`; `tools/browser-test/speech-input-test.mjs`.
+- **Speech input: a cog beside the 🎤** (it takes the place of the "Bark" button): "Use a model on this computer", with **TinyASR** (Telegram; new) as the first choice and Underdog Bark as the other. The browser's own recognition stays the default.
+  TinyASR: 36 MB once, on the processor, no graphics memory, 75 languages (it hears the browser's), nothing asked; press the 🎤 before it has loaded and it records, the words follow. It is told the names of the characters around you: of 8 names in 18 clips 4 right instead of 1,
+  and none heard that nobody said. On the same 20 LibriSpeech clips: TinyASR 6.4% of words wrong, Bark 2.8%. It is GPL-3.0-or-later: fetched from its makers at pinned versions when a player picks it, not copied into this repository or the packages (for a few hours on this day it was the default).
+  A browser without speech recognition no longer goes to Bark by itself: the 🎤 opens the panel. `libs/hear/tiny-worker.js`, `tiny-thread.js`, `tiny-langs.js`; `tools/browser-test/speech-input-test.mjs`.
   A made-up microphone was used; no real one, phone, Firefox or Safari was tried, and only English speech was measured (five other packs load).
 - Declining Bark's download could leave the 🎤 on Bark.
 

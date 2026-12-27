@@ -9,7 +9,8 @@
  * Source: https://github.com/dkaraush/tinyasr at the same commit.
  *
  * Messages in:  { type: 'load', lang: 'en', pack: 'en-ru-uk' }
- *               { type: 'transcribe', id, audio: Float32Array (mono, 16 kHz) }
+ *               { type: 'transcribe', id, audio: Float32Array (mono, 16 kHz), names: 'Grub, Old Marta' }
+ *               names: words it should expect (optional)
  * Messages out: as bark-worker.js: { type: 'progress', note, fraction, text }, { type: 'note', text },
  *               { type: 'ready' }, { type: 'text', id, text, ms }, { type: 'error', id?, message }
  * Files are kept in the Cache API (tablefolk-tinyasr-1), so a download happens once.
@@ -27,6 +28,7 @@ const WASM = {   // relaxed SIMD first: faster, the same results
   'tinyasr-mt.wasm': '80207fee72bef4b7302531f47707c33529e33c2d49f2e6cb9b9f227e8c91676e',
 };
 const CACHE = 'tablefolk-tinyasr-1', BEAM = 0;   // 0: the library's own choice (4)
+const NAMES = 3;   // how much it leans to the names (the library's own: 1.3); measured in vision-speech.md
 const say = m => postMessage(m);
 let x = null, memory = null, helpers = [], models = 0, lang = 'en', loading = null;
 
@@ -124,8 +126,9 @@ async function load(m) {
 }
 
 // one recording: the full-context pass, piece by piece
-function transcribe(audio) {
+function transcribe(audio, names) {
   const f = withBytes(new TextEncoder().encode(lang + '\0'), l => orThrow((err, n) => x.tinyasr_file_new(models, l, BEAM, err, n)));
+  if (names) withBytes(new TextEncoder().encode(names + '\0'), p => x.tinyasr_file_set_context(f, p, 0, 0, NAMES));
   let text = '';
   const drain = () => { for (let r; (r = x.tinyasr_file_next(f));) for (const w of JSON.parse(str(r))) text += (text && !w.join ? ' ' : '') + w.text; };
   try {
@@ -143,6 +146,6 @@ onmessage = async e => {
   const m = e.data;
   try {
     if (m.type === 'load') { await (loading ||= load(m)); say({ type: 'ready' }); }
-    else if (m.type === 'transcribe') { await loading; const t0 = performance.now(), text = transcribe(m.audio); say({ type: 'text', id: m.id, text, ms: Math.round(performance.now() - t0) }); }
+    else if (m.type === 'transcribe') { await loading; const t0 = performance.now(), text = transcribe(m.audio, m.names); say({ type: 'text', id: m.id, text, ms: Math.round(performance.now() - t0) }); }
   } catch (err) { if (m.type === 'load') loading = null; say({ type: 'error', id: m.id, message: String(err?.message || err) }); }
 };

@@ -2,6 +2,7 @@
 // its transcript in voices.json; the mood samples too) through the page's
 // speech engines, with word error rates and times.
 //   node asr-test.mjs [--engines=tiny,bark,gemma] [--set=main|moods|all] [--noisy] [--limit=N] [--base=http://localhost:8001]
+//   --names="Grub, Old Marta"   names TinyASR is told to expect (the game tells it the characters')
 //   node asr-test.mjs --clips=clips.json ...   other clips: [{ id, file (absolute path), text }]
 // tiny:  TinyASR in the page (tablefolkSpeech.tinyText; downloads 36 MB once)
 // bark:  Underdog Bark 3.0 in the page (tablefolkSpeech.barkText; downloads 1.3 GB once into the test profile)
@@ -85,11 +86,11 @@ const sum = {};
 for (const c of clips) for (const variant of variants) {
   const b64 = audio(c, variant).toString('base64'), type = variant === 'clean' ? 'audio/mpeg' : 'audio/wav';
   for (const eng of engines) {
-    const r = await p.evaluate(async ([b64, type, eng, llm, llmModel, chromeLocal]) => {
+    const r = await p.evaluate(async ([b64, type, eng, llm, llmModel, chromeLocal, hint]) => {
       const blob = new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], { type });
       const pcm = await tablefolkSpeech.toPcm16k(blob), secs = pcm.length / 16000, t0 = performance.now();
       try {
-        if (eng === 'tiny') return { text: await tablefolkSpeech.tinyText(pcm), ms: performance.now() - t0, secs };
+        if (eng === 'tiny') return { text: await tablefolkSpeech.tinyText(pcm, hint), ms: performance.now() - t0, secs };
         if (eng === 'bark') return { text: await tablefolkSpeech.barkText(pcm), ms: performance.now() - t0, secs };
         if (eng === 'chrome') return await new Promise(async res => {
           const ctx = new AudioContext(); await ctx.resume();
@@ -113,7 +114,7 @@ for (const c of clips) for (const variant of variants) {
         const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav }), d = await res.json();
         return res.ok ? { text: d.text, ms: performance.now() - t1, secs } : { error: d.error, secs };
       } catch (e) { return { error: e.message, secs }; }
-    }, [b64, type, eng, llm, llmModel, chromeLocal]);
+    }, [b64, type, eng, llm, llmModel, chromeLocal, arg('names', '')]);
     const w = wer(c.text, r.text), key = `${eng} ${variant}`;
     const s = sum[key] ??= { errors: 0, words: 0, ms: 0, secs: 0, n: 0, failed: 0 };
     if (r.error) s.failed++; else { s.errors += w.errors; s.words += w.words; s.ms += r.ms; s.secs += r.secs; s.n++; }

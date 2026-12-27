@@ -3,7 +3,7 @@
 Speech to text in the browser, from any of three engines:
 
 - **TinyASR** (Telegram, [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr)),
-  the default: a 36 MB download once, on the processor (up to 4 threads on a
+  only when asked for (`engine: 'tiny'`): a 36 MB download once, on the processor (up to 4 threads on a
   cross-origin isolated page, else one), no graphics memory, 75 languages.
   6.4% WER on 20 LibriSpeech clips, about 0.7 s a clip on a 12-thread laptop.
 - **Underdog Bark 3.0** (ai-ecoverse, CC-BY-4.0, a Parakeet-TDT 0.6B
@@ -17,21 +17,20 @@ With the first two the voice never leaves the machine.
 
 **Licence:** this package is MIT. TinyASR's code and models are
 **GPL-3.0-or-later**. They are not in this package: `tiny-worker.js` fetches
-them from their makers at a pinned version when the engine is used. If you
-ship a closed-source product, use `engine: 'bark'` or `'browser'`, or take
-advice first.
+them from their makers at a pinned version when the engine is used. `'auto'` never
+picks it. If you ship a closed-source product, take advice before you use it.
 
 ```js
 import { createListener } from '@tablefolk/hear';
-const ear = await createListener({ engine: 'auto', lang: 'en' });
+const ear = await createListener({ engine: 'tiny', lang: 'en', names: () => 'Grub, Old Marta' });
 await ear.start();             // hold to talk...
 const text = await ear.stop(); // ...release: the words
 await ear.transcribe(pcm16k)   // TinyASR, Bark: your own 16 kHz Float32Array
 ```
 
-`'auto'` picks TinyASR when it knows the language (`lang`, else the
-browser's; `tinyLanguage(tag)` tells), else the browser's recognition, else
-Bark. `ask: async ({ gb }) => confirm(...)` is called before Bark's download.
+`'auto'` picks the browser's recognition, else Bark. For TinyASR: `lang` (else
+the browser's; `tinyLanguage(tag)` tells whether it knows one) and `names`,
+words it should expect. `ask: async ({ gb }) => confirm(...)` is called before Bark's download.
 Helpers: `recorder()`, `toPcm16k(blob)`, `level(pcm)` (whether a clip is
 silent). Bark downloads from Hugging Face (Tablefolk's mirror on
 tablefolk.world).

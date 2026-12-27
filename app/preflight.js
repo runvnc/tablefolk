@@ -105,7 +105,7 @@
     ['orders.js?v=20261219a'],
     ['spawn-tool.js?v=20261220c'],
     ['decider.js?v=20261222b'],
-    ['speech-input.js?v=20261226a'],
+    ['speech-input.js?v=20261226b'],
     ['worldgen-own.js?v=20261222a'],
     ['decider-server.js?v=20261222g'],
     ['reflex.js?v=20261222j'],

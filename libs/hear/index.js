@@ -17,10 +17,11 @@
 //   const text = await ear.stop() // ...stop on release: the words
 //   await ear.transcribe(pcm16k)  // tiny, bark: a Float32Array at 16 kHz you recorded yourself
 //
-// 'auto': TinyASR where it knows the language (lang, else the browser's), else
-// the browser's recognition, else Bark (ask: async ({ gb }) => true to allow
-// Bark's download, default allowed). Bark's files come from Hugging Face, or
-// Tablefolk's mirror on tablefolk.world.
+// 'auto': the browser's recognition, else Bark (ask: async ({ gb }) => true to
+// allow Bark's download, default allowed). TinyASR only runs when asked for
+// (engine: 'tiny'): it is GPL. names: () => 'Grub, Old Marta' gives it words to
+// expect. Bark's files come from Hugging Face, or Tablefolk's mirror on
+// tablefolk.world.
 import { createWorker, mirrorAllowed, sources, note } from '../models/index.js';
 import { tinyLanguage } from './tiny-langs.js';
 export { tinyLanguage };
@@ -28,9 +29,8 @@ export { tinyLanguage };
 const BARK = { mirror: 'https://geebr-models.mindroot.io/underdog-bark-3.0/', hf: 'https://huggingface.co/ai-ecoverse/Underdog-Bark-3.0-ONNX/resolve/main/' };
 const SR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
 
-export async function chooseEngine({ lang = null } = {}) {
-  if (typeof Worker === 'function' && typeof DecompressionStream === 'function' && tinyLanguage(lang || globalThis.navigator?.language)) return { engine: 'tiny', why: 'TinyASR in this browser (private, small)' };
-  if (SR()) return { engine: 'browser', why: 'the browser\'s recognition: TinyASR does not know this language' };
+export async function chooseEngine() {
+  if (SR()) return { engine: 'browser', why: 'the browser\'s recognition' };
   return typeof Worker === 'function' ? { engine: 'bark', why: 'Underdog Bark in this browser (private, English)' } : { engine: null, why: 'no speech recognition here' };
 }
 // fp16 on the graphics card when it has shader-f16, else int8 on the processor
@@ -39,19 +39,19 @@ export async function barkPlan({ cpu = false } = {}) {
   return f16 && !cpu ? { variant: 'fp16', gb: 1.3, where: 'the graphics card' } : { variant: 'q8', gb: 0.9, where: 'the processor' };
 }
 
-export async function createListener({ engine = 'auto', onStatus = () => {}, ask = null, cpu = false, lang = null } = {}) {
-  let pick = engine === 'auto' ? await chooseEngine({ lang }) : { engine, why: 'asked for' };
+export async function createListener({ engine = 'auto', onStatus = () => {}, ask = null, cpu = false, lang = null, names = null } = {}) {
+  let pick = engine === 'auto' ? await chooseEngine() : { engine, why: 'asked for' };
   if (pick.engine === 'bark') {
     const plan = await barkPlan({ cpu });
     if (ask && !(await ask(plan))) pick = SR() ? { engine: 'browser', why: 'Bark\'s download declined: the browser\'s recognition' } : { engine: null, why: 'Bark\'s download declined' };
   }
   if (!pick.engine) throw new Error(pick.why);
   note('hear', `${pick.engine}: ${pick.why}`);
-  return pick.engine === 'browser' ? browserListener(pick, lang) : workerListener(pick, { onStatus, cpu, lang });
+  return pick.engine === 'browser' ? browserListener(pick, lang) : workerListener(pick, { onStatus, cpu, lang, names });
 }
 
 // ---- TinyASR and Bark: a worker each, the same messages
-async function workerListener(pick, { onStatus, cpu, lang }) {
+async function workerListener(pick, { onStatus, cpu, lang, names }) {
   const tiny = pick.engine === 'tiny', plan = tiny ? { where: 'the processor' } : await barkPlan({ cpu });
   const w = tiny ? createWorker(new URL('./tiny-worker.js', import.meta.url)) : createWorker(new URL('./bark-worker.js', import.meta.url));
   const wait = new Map(); let id = 0;
@@ -69,7 +69,7 @@ async function workerListener(pick, { onStatus, cpu, lang }) {
     else w.postMessage({ type: 'load', urls: sources(BARK, mirrorAllowed()), variant: plan.variant });
   });
   onStatus(`${tiny ? 'TinyASR' : 'Underdog Bark'} ready on ${plan.where}`);
-  const transcribe = pcm => new Promise((resolve, reject) => { const n = ++id; wait.set(n, { resolve, reject }); const a = Float32Array.from(pcm); w.postMessage({ type: 'transcribe', id: n, audio: a }, [a.buffer]); });
+  const transcribe = pcm => new Promise((resolve, reject) => { const n = ++id; wait.set(n, { resolve, reject }); const a = Float32Array.from(pcm); w.postMessage({ type: 'transcribe', id: n, audio: a, names: names?.() || '' }, [a.buffer]); });
   const rec = recorder();
   return { engine: pick.engine, why: pick.why + ` (${plan.where})`, transcribe,
     start: () => rec.start(),

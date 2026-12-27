@@ -5,20 +5,23 @@
  * a tap shorter than 0.35 s is dropped with a hint. The words go into the chat
  * box and are sent like typed text.
  *
- * Automatic (the default, 2026-12-26): **TinyASR** (Telegram) in this browser,
- * libs/hear/tiny-worker.js: a 36 MB download once, on the processor, no graphics
- * memory, so nothing is asked. It hears the browser's language (75 of them,
- * tiny-langs.js). It loads after the characters' model and the voice (on a phone or
- * tablet on the first press); a press before that records at once and waits for
- * it afterwards. Where it has no pack for the language or cannot load: the
- * browser's own recognition (Chrome's on-device one when it has it, its language
- * pack about 300 MB; else its cloud one), else the server's Gemma, the player's own
- * AI server when its model takes audio (llama.cpp's GET /props), else Bark.
+ * Automatic (the default): the browser's own recognition (Chrome's on-device one
+ * when it has it, its language pack about 300 MB; else its cloud one); without one,
+ * the server's Gemma, else the player's own AI server when its model takes audio
+ * (llama.cpp's GET /props); with none of them the 🎤 opens its settings.
  *
- * The Voice pane's "Speech input" picks one, and so does the small "Bark" toggle
- * beside the 🎤: **Underdog Bark 3.0** (libs/hear/bark-worker.js; English, more
- * accurate, asked before its download), loaded after the characters' model; off
- * again: Bark's worker ends (memory freed).
+ * The cog beside the 🎤 (`panel()`): "Use a model on this computer", and which:
+ *   TinyASR (Telegram), what it starts with: libs/hear/tiny-worker.js, 36 MB once, on
+ *     the processor, no graphics memory. GPL-3.0-or-later: only fetched, from its
+ *     makers, when the player picks it (vision-speech.md). It hears the browser's
+ *     language (tiny-langs.js; English without a pack) and is told the names of the
+ *     characters around (`names()`). It loads after the characters' model and the
+ *     voice; a press before that records at once and waits for it afterwards. If it
+ *     cannot load, Automatic's choice takes over until the next visit.
+ *   Underdog Bark 3.0 (libs/hear/bark-worker.js; English, more accurate): asked before
+ *     its download, loaded after the characters' model.
+ * Off again: the model's worker ends (memory freed). The Voice pane's "Speech input"
+ * has every choice.
  * Bark runs fp16 on the graphics card (1.3 GB download, about 1.2 GB of
  * graphics memory, 0.4 s a sentence) when the card has shader-f16 and 1.5 GB
  * left beside the chat model (and the voice, when it speaks), else int8 on the
@@ -35,13 +38,11 @@
 
   const pick = () => { try { return localStorage.getItem('tablefolk.speech') || 'auto'; } catch { return 'auto'; } };
   const barkOk = () => { try { return localStorage.getItem('tablefolk.barkOk'); } catch { return null; } };   // '1' yes, '0' declined
-  // a phone or tablet: TinyASR's 36 MB wait for the first press of the 🎤 (mobile data)
-  const phone = () => window.tablefolkBrowser?.mobile ?? /Android|iPhone|iPad|iPod/.test(navigator.userAgent);
   const hasSR = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   async function detect() {
     const p = pick();
-    if (p === 'tiny' || (p === 'auto' && !tinyFailed && await tinyLang())) return 'tiny';
-    if ((p === 'auto' || p === 'browser') && hasSR()) return 'browser';
+    if (p === 'tiny' && !tinyFailed) return 'tiny';
+    if ((p === 'auto' || p === 'browser' || p === 'tiny') && hasSR()) return 'browser';
     if (p === 'bark' || p === 'bark-cpu') return 'bark';
     if (p === 'llama' && (await findLlama())) return 'llama';
     if (p !== 'llama') try {
@@ -49,7 +50,6 @@
       if (r.ok && (await r.json()).speech) return 'gemma';
     } catch {}
     if (p !== 'gemma' && (await findLlama())) return 'llama';
-    if (p === 'auto' && barkOk() !== '0') return 'bark';   // no recognition in this browser (Firefox): Bark, asked first
     return hasSR() ? 'browser' : null;
   }
 
@@ -82,7 +82,7 @@
     b.id = 'micBtn'; b.type = 'button'; b.className = 'mic-btn'; b.innerHTML = '🎤<span class="mic-engine"></span>';
     b.title = 'hold to talk, release to send';
     send.parentNode.insertBefore(b, send);
-    toggleBtn(b);
+    cogBtn(b);
     b.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, release);
     b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
@@ -90,35 +90,72 @@
     b.addEventListener('contextmenu', e => e.preventDefault());   // a long touch is not a menu
     return b;
   }
-  // The "Bark" toggle beside the 🎤: on, Underdog Bark in this browser (asks before its download);
-  // off, the browser's own recognition and Bark's memory freed
-  const barkPicked = () => /^bark/.test(pick());
-  function toggleBtn(mic) {
-    let t = $('micModelBtn'); if (t) return t;
-    t = document.createElement('button'); t.id = 'micModelBtn'; t.type = 'button'; t.className = 'mic-model'; t.textContent = 'Bark';
+  // The cog beside the 🎤: the browser's own recognition, or a model on this computer
+  const barkPicked = () => /^bark/.test(pick()), localPicked = () => barkPicked() || pick() === 'tiny';
+  const lastLocal = () => { try { return localStorage.getItem('tablefolk.speechLocal') === 'bark' ? 'bark' : 'tiny'; } catch { return 'tiny'; } };
+  function cogBtn(mic) {
+    let t = $('micCog'); if (t) return t;
+    t = document.createElement('button'); t.id = 'micCog'; t.type = 'button'; t.className = 'mic-cog';
+    t.setAttribute('aria-label', 'speech input settings'); t.setAttribute('aria-expanded', 'false'); t.setAttribute('aria-controls', 'micPanel');
+    t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/><circle cx="12" cy="12" r="6.4"/></svg>';
     mic.parentNode.insertBefore(t, mic.nextSibling);
-    t.addEventListener('click', () => setBark(!barkPicked()));
-    paintToggle(); return t;
+    t.addEventListener('click', () => panel($('micPanel')?.hidden !== false));
+    paintPanel(); return t;
   }
-  function paintToggle() {
-    const t = $('micModelBtn'); if (!t) return;
-    const on = barkPicked(); t.setAttribute('aria-pressed', on ? 'true' : 'false');
-    t.title = on ? 'Speech input: Underdog Bark in this browser (private; about 1 GB of memory). Click to go back to the small TinyASR and free that memory.'
-      : `Speech input: ${engine || 'automatic'}. Click to use Underdog Bark in this browser instead (private, English, more accurate; a one-time 1.3 GB download, about 1 GB of memory).`;
+  function panel(open, hint = '') {
+    let el = $('micPanel');
+    if (!el) {
+      if (!open) return;
+      el = document.createElement('div'); el.id = 'micPanel'; el.className = 'mic-panel'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'speech input');
+      el.innerHTML = `<div class="mic-panel-h">Speech input</div><p class="mic-hint" hidden></p>
+        <label class="mic-local"><input type="checkbox" id="micLocal"> Use a model on this computer</label>
+        <div id="micModels">
+          <label><input type="radio" name="micModel" value="tiny"><span><b>TinyASR</b> 36 MB once, on the processor. <span class="mic-lang"></span> <small>Free software by Telegram, <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">GPL-3.0</a>, downloaded from its makers.</small></span></label>
+          <label><input type="radio" name="micModel" value="bark"><span><b>Underdog Bark</b> about 1 GB once, and as much memory. English, fewer mistakes.</span></label>
+        </div>
+        <p class="mic-now" aria-live="polite"></p>`;
+      document.body.appendChild(el);
+      $('micLocal').addEventListener('change', e => chooseLocal(e.target.checked ? lastLocal() : null));
+      for (const r of el.querySelectorAll('[name=micModel]')) r.addEventListener('change', () => { try { localStorage.setItem('tablefolk.speechLocal', r.value); } catch {} if ($('micLocal').checked) chooseLocal(r.value); });
+      el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { panel(false); $('micCog')?.focus(); } });   // typing here never walks the avatar
+      document.addEventListener('pointerdown', e => { if (!el.hidden && !el.contains(e.target) && !$('micCog')?.contains(e.target)) panel(false); }, true);
+      tinyLang().then(l => {
+        const name = t => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(t); } catch { return t; } }, own = String(navigator.language || 'en').split('-')[0];
+        el.querySelector('.mic-lang').textContent = l ? `It hears ${name(own)}, your browser's language.` : `It hears English (it does not know ${name(own)}).`;
+      });
+    }
+    el.hidden = !open; $('micCog')?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) return;
+    const h = el.querySelector('.mic-hint'); h.textContent = hint; h.hidden = !hint;
+    const c = $('micCog').getBoundingClientRect(), w = Math.min(300, innerWidth - 16);
+    el.style.width = w + 'px'; el.style.left = Math.max(8, Math.min(c.right - w, innerWidth - w - 8)) + 'px';
+    if (c.top > innerHeight / 2) { el.style.bottom = innerHeight - c.top + 8 + 'px'; el.style.top = ''; } else { el.style.top = c.bottom + 8 + 'px'; el.style.bottom = ''; }
+    paintPanel(); if (hint) $('micLocal').focus();
+  }
+  function paintPanel() {
+    const t = $('micCog'), on = localPicked(); if (t) t.title = `Speech input settings (now: ${engine || 'none'})`;
+    const el = $('micPanel'); if (!el) return;
+    $('micLocal').checked = on; $('micModels').dataset.on = on ? '1' : '0';
+    const m = barkPicked() ? 'bark' : on ? 'tiny' : lastLocal(); for (const r of el.querySelectorAll('[name=micModel]')) r.checked = r.value === m;
+    const st = state(), where = mode === 'tiny' || mode === 'bark' ? 'your voice stays on this computer' : engine === 'Chrome cloud' ? 'the browser sends your voice to its maker' : '';
+    el.querySelector('.mic-now').textContent = `Now: ${engine || 'none'}${st.status && st.status !== 'ready' ? ', ' + st.status : ''}${where ? ' (' + where + ')' : ''}.`;
+  }
+  // which: 'tiny', 'bark', or null for the browser's own again
+  async function chooseLocal(which) {
+    if (which === 'bark') await setBark(true);
+    else { await setMode(which || 'auto'); if (!which) window.tablefolkToast?.('speech input: ' + (engine || 'none'), { type: 'info' }); }
+    paintPanel();
   }
   async function setBark(on) {
-    if (on) {
-      if (barkOk() === '0') try { localStorage.removeItem('tablefolk.barkOk'); } catch {}   // a "no" before does not block a click that asks for it
-      setMode('bark'); paintToggle();
-      if (!(await barkAsk())) { setMode('auto'); paintToggle(); return; }
-      setState('loading', 'loading the speech model…');
-      try { await barkLoad(); window.tablefolkToast?.('speech input: Underdog Bark ready, hold 🎤 while you talk', { type: 'info' }); }
-      catch (e) { window.tablefolkToast?.('speech model: ' + e.message, { type: 'error' }); }
-      setState('idle'); showEngine();
-    } else {
-      barkUnload(); await setMode('auto'); paintToggle();
-      window.tablefolkToast?.('speech input: ' + engine, { type: 'info' });
-    }
+    if (!on) return chooseLocal(null);
+    const before = pick() === 'tiny' ? 'tiny' : 'auto';
+    if (barkOk() === '0') try { localStorage.removeItem('tablefolk.barkOk'); } catch {}   // a "no" before does not block a click that asks for it
+    if (!(await barkAsk())) { try { localStorage.setItem('tablefolk.speechLocal', 'tiny'); } catch {} await setMode(before); return; }
+    await setMode('bark');
+    setState('loading', 'loading the speech model…');
+    try { await barkLoad(); window.tablefolkToast?.('speech input: Underdog Bark ready, hold 🎤 while you talk', { type: 'info' }); }
+    catch (e) { window.tablefolkToast?.('speech model: ' + e.message, { type: 'error' }); }
+    setState('idle'); showEngine();
   }
   function barkUnload() {
     try { barkWorker?.terminate(); } catch {}
@@ -132,10 +169,10 @@
     try { localStorage.setItem('tablefolk.speech', m); } catch {}
     const sel = $('speechMode'); if (sel) sel.value = m;
     if (!/^bark/.test(m) && barkWorker) barkUnload();
-    if (m !== 'auto' && m !== 'tiny' && tinyWorker) tinyUnload();
+    if (m !== 'tiny' && tinyWorker) tinyUnload();
     tinyFailed = false;
-    mode = null; lastNote = ''; paintToggle();
-    return detect().then(async x => { const name = await guessEngine(x); if (seq !== modeSeq) return; mode = x; showEngine(name); if (x === 'tiny' && !phone()) tinyLoad().catch(() => {}); });
+    mode = null; lastNote = ''; paintPanel();
+    return detect().then(async x => { const name = await guessEngine(x); if (seq !== modeSeq) return; mode = x; showEngine(name); if (x === 'tiny') tinyLoad().catch(tinyGone); });
   }
   const setState = (st, title) => { const b = button(); if (!b) return; b.dataset.state = st; b.disabled = st === 'loading'; if (title) b.title = title; };
   // Which recogniser is in use, on the button itself (every mode, not only
@@ -144,9 +181,9 @@
   function showEngine(name, note) {
     if (name != null) engine = name; if (note != null) lastNote = note;
     const b = button(), tag = b?.querySelector('.mic-engine'); if (!tag) return;
-    tag.textContent = engine; paintToggle();
+    tag.textContent = engine; paintPanel();
     b.setAttribute('aria-label', 'speak' + (engine ? ' (' + engine + ')' : ''));
-    if (b.dataset.state === 'idle') b.title = `speak${engine ? ' with ' + engine : ''}${lastNote ? ' (' + lastNote + ')' : ''}: hold to talk, release to send. The Voice pane picks the speech input.`;
+    if (b.dataset.state === 'idle') b.title = `speak${engine ? ' with ' + engine : ''}${lastNote ? ' (' + lastNote + ')' : ''}: hold to talk, release to send. The cog picks the speech input.`;
   }
   async function guessEngine(m) {
     if (m === 'tiny') return 'TinyASR';
@@ -203,7 +240,7 @@
         if (window.SpeechRecognition || window.webkitSpeechRecognition) {
           mode = 'browser'; guessEngine('browser').then(n => { showEngine(n, 'fell back after an error'); window.tablefolkToast?.('speech input now: ' + n, { type: 'info' }); });
         }
-        else if (mode === 'tiny' && pick() === 'auto') { mode = await detect(); const n = await guessEngine(mode); showEngine(n, 'TinyASR failed'); window.tablefolkToast?.('speech input now: ' + n, { type: 'info' }); }
+        else if (mode === 'tiny') { mode = await detect(); const n = await guessEngine(mode); showEngine(n, 'TinyASR failed'); window.tablefolkToast?.('speech input now: ' + n, { type: 'info' }); }
       } finally { setState('idle'); showEngine(); }
     };
     rec.start();
@@ -243,8 +280,8 @@
       w.onmessage = e => {
         const m = e.data;
         if (m.type === 'note') window.tablefolkDiag?.note('speech', m.text);
-        else if (m.type === 'progress') { loadPct = Math.round(m.fraction * 100); loadNote = m.note; loadText = m.text; loadEvent({ text: m.text }); }
-        else if (m.type === 'ready') { tinyIsReady = true; loadEvent({ text: 'ready: hold 🎤 to talk', state: 'ready' }); window.tablefolkDiag?.note('speech', `TinyASR ready on the processor (${code})`); res(); }
+        else if (m.type === 'progress') { loadPct = Math.round(m.fraction * 100); loadNote = m.note; loadText = m.text; loadEvent({ text: m.text }); paintPanel(); }
+        else if (m.type === 'ready') { tinyIsReady = true; paintPanel(); loadEvent({ text: 'ready: hold 🎤 to talk', state: 'ready' }); window.tablefolkDiag?.note('speech', `TinyASR ready on the processor (${code})`); res(); }
         else if (m.type === 'text') { tinyWait.get(m.id)?.resolve(m.text); tinyWait.delete(m.id); }
         else if (m.type === 'error') { if (m.id != null) { tinyWait.get(m.id)?.reject(new Error(m.message)); tinyWait.delete(m.id); } else fail(m.message); }
       };
@@ -257,10 +294,26 @@
     tinyWorker = null; tinyReady = null; tinyIsReady = false;
     for (const [, w] of tinyWait) w.reject(new Error('speech model unloaded')); tinyWait.clear();
   }
-  async function tinyText(pcm) {
+  // it could not load: what Automatic would take, until the next visit or choice
+  async function tinyGone(e) {
+    if (mode !== 'tiny' || rec?.state === 'recording') return;
+    tinyFailed = true; window.tablefolkDiag?.note('speech', 'TinyASR failed: ' + e.message);
+    mode = await detect(); showEngine(await guessEngine(mode), 'TinyASR could not load');
+    window.tablefolkToast?.(`TinyASR could not load (${e.message}); speech input now: ${engine || 'none'}`, { type: 'error' });
+  }
+  // the names a player is likely to say: the characters of this place, the nearest first
+  // (the library keeps the 32 rarest words; ordinary ones it drops itself)
+  function names() {
+    const S = window.TABLEFOLK_STATE, me = S?.playerAvatar?.root?.position, far = c => { const q = c.root?.position; return me && q ? Math.hypot(q.x - me.x, q.z - me.z) : 0; };
+    // as the bubbles name them: "sir_pleasance1" is Sir Pleasance
+    const say = c => String(window.tablefolkNameOf?.(c.id) || c.id).replace(/[_,\s]+/g, ' ').replace(/\d+/g, '').trim().replace(/(^|\s)\p{L}/gu, x => x.toUpperCase());
+    const all = (S?.characters || []).filter(c => c !== S.playerAvatar).map(c => [far(c), say(c)]).sort((a, b) => a[0] - b[0]).map(x => x[1]).filter(Boolean);
+    return [...new Set(all)].slice(0, 32).join(', ');
+  }
+  async function tinyText(pcm, hint = names()) {
     await tinyLoad();
     const audio = pcm.slice();
-    return new Promise((resolve, reject) => { const id = ++tinyId; tinyWait.set(id, { resolve, reject }); tinyWorker.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]); });
+    return new Promise((resolve, reject) => { const id = ++tinyId; tinyWait.set(id, { resolve, reject }); tinyWorker.postMessage({ type: 'transcribe', id, audio, names: hint }, [audio.buffer]); });
   }
   // ---- Underdog Bark (in this browser): the model lives in a worker
   // fp16 on the graphics card when it has room, else int8 on the processor
@@ -385,7 +438,7 @@
     mode ??= await detect();
     if (mode === 'bark') {
       if (barkOk() !== '1') held = false;   // the question ends the press
-      if (!(await barkAsk())) { if (pick() === 'auto') { mode = await detect(); showEngine(await guessEngine(mode)); } else { window.tablefolkToast?.('speech input: Underdog Bark not downloaded (pick another in the Voice pane)', { type: 'error' }); return; } }
+      if (!(await barkAsk())) { window.tablefolkToast?.('speech input: Underdog Bark not downloaded (the cog beside the 🎤 has others)', { type: 'error' }); return; }
       else if (!barkIsReady) {
         // the model first: the button waits (disabled, with its progress) instead of recording into a long delay
         held = false; setState('loading', 'loading the speech model…');
@@ -398,7 +451,7 @@
       if (mode === 'tiny' && !tinyReady) tinyLoad().catch(() => {});   // it loads while you speak
       if (mode === 'tiny' || mode === 'gemma' || mode === 'bark' || mode === 'llama') await startRecording();
       else if (mode === 'browser') await startBrowser();
-      else window.tablefolkToast?.('no speech input in this browser: try Chrome', { type: 'error' });
+      else { held = false; panel(true, 'This browser has no speech recognition of its own. A model on this computer can do it:'); }
     } catch (e) { window.tablefolkToast?.('microphone: ' + e.message, { type: 'error' }); setState('idle'); }
   }
 
@@ -407,15 +460,11 @@
   // with its progress until then. First time: the first click asks, then loads.
   async function preload() {
     if (mode === 'tiny') {   // small: loaded by itself, last in the queue; the 🎤 works meanwhile (it records, then waits)
-      if (phone()) return;
       await window.tablefolkLoading?.turn('speech');
-      if (mode === 'tiny') await tinyLoad().catch(async e => {
-        tinyFailed = true; window.tablefolkDiag?.note('speech', 'TinyASR failed: ' + e.message);
-        if (pick() === 'auto' && !rec) { mode = await detect(); showEngine(await guessEngine(mode), 'TinyASR could not load'); }
-      });
+      if (mode === 'tiny') await tinyLoad().catch(tinyGone);
       return;
     }
-    if (mode !== 'bark' || !barkPicked() || barkOk() !== '1' || barkIsReady) return;   // only when the toggle (or the Voice pane) picked it
+    if (mode !== 'bark' || !barkPicked() || barkOk() !== '1' || barkIsReady) return;   // only when the player picked it
     setState('loading', 'the speech model loads after the characters\' model…');
     await window.tablefolkLoading?.turn('speech');   // after the world is shown, the model and the voice (loading.js)
     for (let i = 0; i < 240 && !/ready|fail|error|skipped/i.test($('brainStatus')?.textContent || ''); i++) await new Promise(r => setTimeout(r, 500));
@@ -423,16 +472,16 @@
     setState('idle'); showEngine();
   }
   const init = () => { const sel = $('speechMode'); if (sel) sel.value = pick(); button(); setState('idle'); detect().then(async m => { mode = m; const e = await guessEngine(m); showEngine(e);
-    const why = { tiny: 'in this browser, on the processor (36 MB once; the default)', bark: barkOk() === '1' ? 'in this browser (downloaded before or approved): ' + barkWhy : 'in this browser; asks before its download on the first 🎤 click', gemma: 'this server\'s Gemma', llama: 'your own AI server\'s model, which takes audio', browser: pick() === 'auto' ? 'the browser\'s own (TinyASR does not know this language, or cannot run here)' : 'the browser\'s own' }[m] || 'none available';
+    const why = { tiny: 'TinyASR in this browser, on the processor (chosen with the cog beside the 🎤)', bark: barkOk() === '1' ? 'in this browser (downloaded before or approved): ' + barkWhy : 'in this browser; asks before its download on the first 🎤 click', gemma: 'this server\'s Gemma', llama: 'your own AI server\'s model, which takes audio', browser: pick() === 'auto' ? 'the browser\'s own (the default; the cog beside the 🎤 has models on this computer)' : 'the browser\'s own' }[m] || 'none available';
     window.tablefolkDiag?.note('speech', `${e}: ${why}`); preload(); }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   function state() {
     const st = button()?.dataset.state;
     return { engine, ready: mode === 'bark' ? barkIsReady : mode === 'tiny' ? tinyIsReady : !!mode, error: false,
-      status: st === 'loading' ? (loadText || `loading ${loadPct ? loadPct + '%' : ''} ${loadNote}`.trim()) : st === 'rec' ? 'listening' : mode === 'tiny' && !tinyIsReady ? (tinyReady ? loadText || 'loading' : phone() ? 'loads on the first 🎤 press (36 MB)' : 'loads after the characters\' model') : mode === 'bark' && !barkIsReady ? (barkOk() === '1' ? 'not loaded yet' : 'downloads on the first 🎤 click (asks first)') : 'ready',
-      why: mode === 'bark' ? barkWhy : mode === 'tiny' ? 'the default: small, on the processor' : '' };
+      status: st === 'loading' ? (loadText || `loading ${loadPct ? loadPct + '%' : ''} ${loadNote}`.trim()) : st === 'rec' ? 'listening' : mode === 'tiny' && !tinyIsReady ? (tinyReady ? loadText || 'loading' : 'loads after the characters\' model') : mode === 'bark' && !barkIsReady ? (barkOk() === '1' ? 'not loaded yet' : 'downloads on the first 🎤 click (asks first)') : 'ready',
+      why: mode === 'bark' ? barkWhy : mode === 'tiny' ? 'small, on the processor' : '' };
   }
-  window.tablefolkSpeech = { toggle, toWav16k, toPcm16k, detect, barkText, tinyText, state,
+  window.tablefolkSpeech = { toggle, toWav16k, toPcm16k, detect, barkText, tinyText, names, panel, chooseLocal, state,
     get last() { return last && { seconds: last.seconds, peak: last.peak, voiced: last.voiced }; },
     playLast() { if (!last) return 'nothing recorded yet'; const a = new Audio(URL.createObjectURL(last.blob)); a.play(); return { seconds: last.seconds, peak: last.peak }; }, setMode, setBark, get engine() { return engine; } };
 })();

@@ -86,9 +86,8 @@ Some worlds are whole games built from packages:
 Characters speak with voices that run in your browser (ZONOS3-Mini, natural
 and expressive, where the graphics card has room for it; Pocket-TTS or
 Breeze TTS 2 otherwise), and hear you
-through the 🎤 (TinyASR in the browser, a small download; Underdog
-Bark, bigger and more accurate, if you like; or your browser's own
-recognition). With a brain that takes pictures, a character that looks
+through the 🎤 (your browser's own recognition, or a model on your
+computer, picked with the cog beside it). With a brain that takes pictures, a character that looks
 around really sees the world through its own eyes, and can read a map of
 the land from above. The details: [Playing](/guide/reference/playing),
 "Voices" and "Brains"; [Characters](/guide/reference/characters), "Sight".

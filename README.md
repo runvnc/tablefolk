@@ -106,7 +106,8 @@ input about 1 GB.
 | meaning (menus, memory) | EmbeddingGemma | browser | Apache-2.0 |
 | voices (default) | Pocket-TTS (Kyutai), small and standard | browser (CPU) | CC-BY-4.0 |
 | voices (optional, better) | Breeze TTS 2 | browser (WebGPU) | **BreezeBlue research and non-commercial licence** |
-| speech input (default) | TinyASR (Telegram), 36 MB, 75 languages | browser (CPU) | GPL-3.0-or-later (fetched from its makers) |
+| speech input (default) | the browser's own recognition | the browser | – |
+| speech input (optional) | TinyASR (Telegram), 36 MB, 75 languages | browser (CPU) | GPL-3.0-or-later (fetched from its makers when picked) |
 | speech input (optional, more accurate) | Underdog Bark 3.0 (Parakeet TDT), English | browser (WebGPU or CPU) | CC-BY-4.0 |
 | painting (artist characters) | tiny-sd 512 px, with the TAESD decoder | browser (WebGPU) | CreativeML Open RAIL-M (use restrictions); TAESD MIT |
 | painting (smaller cards) | Chitra Tiny 256 px | browser (WebGPU or CPU) | Apache-2.0 |

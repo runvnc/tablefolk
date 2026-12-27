@@ -35,8 +35,9 @@ So on a weak laptop the practical split is a **server on a stronger machine**
 ### Built
 
 - **Speech input** (`app/speech-input.js`): the 🎤 button in the chat box
-  records; by default TinyASR turns it into text in the page (below,
-  "TinyASR"), Underdog Bark 3.0 when picked ("Speech input: measured"). Other choices in the Voice pane: the
+  records; by default the browser's own recognition; with the cog
+  beside the 🎤 a model in the page: TinyASR (below), or Underdog Bark 3.0
+  ("Speech input: measured"). Other choices in the Voice pane: the
   server's `/api/transcribe` (the page converts to 16 kHz mono WAV, the server
   asks Gemma 4 `gemma4-e2b-mm`, set with `LITERT_SPEECH_MODEL`, for an exact
   transcript), or the browser's `SpeechRecognition` (Chrome/Edge; sends the
@@ -101,7 +102,7 @@ A machine with little RAM (`navigator.deviceMemory` under 4) or few cores
 would be better off with Chrome's own on-device recognition (below); not
 built.
 
-### TinyASR, the default (2026-12-26, the owner's choice: small)
+### TinyASR, the first choice of the models on this computer (2026-12-26)
 
 Telegram's TinyASR (github.com/dkaraush/tinyasr, `TelegramMessenger/TinyASR`
 on Hugging Face): INT4 Zapformers in packs of one to seven languages, Silero
@@ -113,19 +114,26 @@ VAD, its own Rust engine as WebAssembly. 36 MB for English (pack 33.4, VAD
   `libs/hear/tiny-worker.js` (ours, written against `include/tinyasr.h`)
   fetches the .wasm from GitHub at a pinned commit (checked by SHA-256 before
   it runs) and the models from Hugging Face at a pinned revision (GitHub
-  second). To update: both pins and the four sums. Ask the owner before
-  mirroring it.
+  second), and only once the player ticks "Use a model on this computer".
+  The owner's decision (2026-12-26): never the default, because of the
+  licence. To update: both pins and the four sums. Do not mirror it.
 - `tiny-langs.js`: the pack and the model's own code for a browser language
   (`zh-TW` -> `zh-Hant`, `nb` -> `no-Bokmål`). One recognition hears one
   language: with a German browser it hears German, not English. No pack:
-  the browser's own recognition.
+  English, and the panel says so.
 - Threads: on an isolated page the `-mt` build with half the logical cores,
   at most 4 (`tiny-thread.js`; steps handed out over shared memory), else one
   thread. 2.5 times faster: 0.2-0.95 s a clip against 0.4-2.2 s.
 - It ends a sentence it takes for unfinished with "...": the worker makes it a
   full stop, since the recording was let go.
-- Not used: streaming text while speaking (`tinyasr_session_*`), the names
-  of the characters as a hint (`tinyasr_file_set_context`), language
+- Names: `names()` in speech-input.js gives it the characters of the place,
+  the nearest first (`tinyasr_file_set_context`; the library keeps 32 words).
+  Weight 3, not the library's 1.3. On 18 of the clips below, 8 names in them:
+  without the hint 1 right, at 1.3 no more but closer, at 3 four (Comte,
+  Har, Keogh, Fitzooth), at 4 five, with more harm to other words. 18 names of
+  a game that nobody said never came up, at any weight. Words wrong over all: the
+  same within the noise (6.6% against 6.9%).
+- Not used: streaming text while speaking (`tinyasr_session_*`), language
   detection (`tinylid`, 4 MB).
 
 RTX 2060 laptop, 12 threads, headless Chrome 159, 20 LibriSpeech test-clean
@@ -141,7 +149,7 @@ TinyASR's misses are mostly names and rare words. The button itself:
 
 ### Speech input: other options, ranked (2026-11-01)
 
-1. **Underdog Bark 3.0** (built; the default until 2026-12, now the option): Parakeet-TDT 0.6B v3
+1. **Underdog Bark 3.0** (built, an option): Parakeet-TDT 0.6B v3
    fine-tuned for English (Conway Research, CC-BY-4.0, ONNX in
    `ai-ecoverse/Underdog-Bark-3.0-ONNX`, October 2026). Best measured, fast
    on either device, private. English only.

@@ -82,28 +82,30 @@ rook` (skills); with animals `/milk cow`, `/shear sheep`, `/pet dog`,
 become who you talk to (the chat's "to:"), unless you picked someone
 yourself in the last few seconds. The 🎤 button is hold-to-talk: hold it down (mouse, finger, or
 Space on the focused button) while you speak and let go to send; the words
-go like typed chat (a tap under a third of a second is dropped with a hint). By default the speech is turned into text in the browser by TinyASR
-(Telegram): 36 MB once, on the processor, no graphics memory, nothing is
-asked and nothing leaves the computer. It hears the browser's language (75 of
-them). It loads by itself after the characters' model and the voice, on a
-phone or tablet at the first press; press before it is there and it records,
-and the words follow when it has loaded. Where it has no pack for the
-language or cannot load, the browser's own recognition takes over, and the
-button says so.
+go like typed chat (a tap under a third of a second is dropped with a hint). By default the browser's own recognition listens: Chrome's on-device one when
+it has it (it installs a language pack of about 300 MB on the first click),
+else its makers' servers. A browser without one uses this Tablefolk server's
+Gemma or your own AI server when they can hear; else the 🎤 opens its
+settings.
 
-The small **Bark** button beside the 🎤 switches to Underdog Bark 3.0
-(English, more accurate): it asks before its download of 0.9-1.3 GB, loads
-after the characters' model on later visits (the 🎤 is greyed out with its
-progress until then) and runs on the graphics card when there is room, else
-on the processor. Click it again to go back to TinyASR and free its memory.
+The **cog** beside the 🎤 has "Use a model on this computer": your voice then
+stays there. It starts with TinyASR (Telegram, free software under the
+GPL-3.0, downloaded from its makers): 36 MB once, on the processor, no
+graphics memory. It hears the browser's language (75 of them, else English)
+and is told the names of the characters around you, the nearest first. Press
+the 🎤 before it has loaded and it records; the words follow. The other one
+is Underdog Bark 3.0 (English, fewer mistakes): it asks before its download of
+0.9-1.3 GB, loads after the characters' model on later visits (the 🎤 is
+greyed out with its progress until then) and runs on the graphics card when
+there is room, else on the processor. Untick the box to go back and free the
+memory.
+
 The 🎤 names the recogniser it is using (TinyASR, Bark GPU, Bark CPU, Chrome
 on-device, Chrome cloud, Gemma, or your own server's model), and its tooltip
 how long the last one took. The Voice pane's "Speech input" has these and
 the rest: Bark on the processor, the Tablefolk server's Gemma (when its
-operator set one up), your own AI server when you use one for the characters
-and its model takes audio, or the browser's own recognition: Chrome's
-on-device one when it has it (it installs a language pack of about 300 MB on
-the first click), else its makers' servers.
+operator set one up), or your own AI server when you use one for the
+characters and its model takes audio.
 
 **Cameras.** The follow camera is the default with an avatar (2026-11-14). The free camera orbits (drag) and
 zooms freely and stays where you put it; every wall stands at half height

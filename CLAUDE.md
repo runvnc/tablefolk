@@ -119,7 +119,7 @@ and everything users see: `plugins/tablefolk-scenario/skills/tablefolk-scenario/
   `evals/uses.json`; fetching from a chest (open, take, give in two turns)
   0/3. A visual day/night cycle is not built: routines follow the
   scenario's static `night` lighting.
-- Speech input (2026-12-26): TinyASR in the browser is the default (36 MB, processor; GPL-3.0-or-later, so fetched from its makers, never copied into this repository or the MIT packages); Underdog Bark is the option beside the 🎤; the button names the recogniser. Breeze TTS runs only in the browser (the native breeze-server and server.js startBreeze were removed 2026-11-21); window view is an off-axis projection now (rendering.md)
+- Speech input (2026-12-26): the browser's own recognition is the default; the cog beside the 🎤 has "a model on this computer": TinyASR first (36 MB, processor; GPL-3.0-or-later, so never the default (the owner), only fetched from its makers when picked, never copied into this repository or the MIT packages), or Underdog Bark; the button names the recogniser. Breeze TTS runs only in the browser (the native breeze-server and server.js startBreeze were removed 2026-11-21); window view is an off-axis projection now (rendering.md)
   (`vision-speech.md` has the measurements and the ranked options). Not
   tried yet: Chrome's on-device recognition (installing its language pack
   wants the user's OK) and LFM3-Audio-2B on llama.cpp (a download).

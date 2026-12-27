@@ -168,7 +168,7 @@ or has asked has finished (at most 10 minutes):
 4. `embed` (embed.js: EmbeddingGemma for recall; it started 1.5 s after the
    page opened, during the build, before 2026-11-22).
 5. `voice` (tts-ui.js auto-load, `tablefolkTTS.prepare`).
-6. `speech` (speech-input.js: TinyASR, not on phones; or, when picked, Underdog Bark's preload, which also waits for
+6. `speech` (speech-input.js, only when the player picked one: TinyASR, or Underdog Bark's preload, which also waits for
    the brain's status as before).
 7. Later, on their own triggers: the capability check (agency.js, once a
    brain is ready: it uses the brain while 4-6 load), the better-voice

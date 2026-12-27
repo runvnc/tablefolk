@@ -945,7 +945,9 @@ that folder (`packages.js askTrust`, one rule for both).
   string or voice-try.html's tags (bump them by hand).
 
 - Input: `app/speech-input.js`, chosen in the Voice pane (`tablefolk.speech`):
-  automatic (TinyASR, `libs/hear/tiny-worker.js`; vision-speech.md, "TinyASR");
+  automatic (the browser's SpeechRecognition; without one the server's Gemma or
+  the player's own server); the cog beside the 🎤 (`panel()`): TinyASR,
+  `libs/hear/tiny-worker.js` (vision-speech.md, "TinyASR");
   the server's `/api/transcribe` (Gemma `gemma4-e2b-mm` on `litert-lm serve`);
   Underdog Bark 3.0 (`libs/hear/`: `worker.js` runs
   `ai-ecoverse/Underdog-Bark-3.0-ONNX`, a Parakeet-TDT 0.6B fine-tune, CC-BY-4.0,

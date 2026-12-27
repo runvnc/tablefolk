@@ -392,8 +392,21 @@ code { color:#ffe0a0; }
 .mic-btn[data-state="busy"] { opacity:.6; }
 .mic-btn[data-state="loading"] { opacity:.55; cursor:wait; }
 /* the "Bark" toggle beside the 🎤 (speech-input.js): lit when Underdog Bark is the speech input */
-.mic-model { font-size:10px; padding:3px 6px; min-width:0; opacity:.6; flex:0 0 auto; }
-.mic-model[aria-pressed="true"] { opacity:1; background:#2e7d4f; color:#fff; }
+/* the cog beside the mic and what it opens (speech-input.js, panel) */
+.chat-send-row > .mic-cog { flex:0 0 28px; width:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); color:#cfe3d6; }
+.mic-cog svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.mic-cog:hover, .mic-cog[aria-expanded="true"] { color:#9fe8c8; background:rgba(159,232,200,.14); }
+.mic-panel { position:fixed; z-index:10020; box-sizing:border-box; padding:12px 14px; border-radius:12px; background:#14201c; border:1px solid rgba(255,255,255,.2); color:#e6efe9; font-size:13px; line-height:1.4; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+.mic-panel[hidden] { display:none; }
+.mic-panel-h { font-weight:700; margin-bottom:6px; }
+.mic-panel p { margin:0 0 8px; }
+.mic-panel label { display:flex; gap:8px; align-items:flex-start; cursor:pointer; padding:4px 0; }
+.mic-panel input { flex:0 0 auto; width:auto; margin:3px 0 0; }
+.mic-panel small { opacity:.8; font-size:12px; }
+.mic-panel a { color:#9fe8c8; }
+#micModels { margin:2px 0 8px 22px; }
+#micModels[data-on="0"] { opacity:.6; }
+.mic-panel .mic-now { margin:0; padding-top:8px; border-top:1px solid rgba(255,255,255,.14); }
 @keyframes micPulse { 50% { box-shadow:0 0 0 6px rgba(192,57,43,.25); } }
 
 /* ---- user / dev mode (tabs.js): dev-only things hide in user mode ---- */
