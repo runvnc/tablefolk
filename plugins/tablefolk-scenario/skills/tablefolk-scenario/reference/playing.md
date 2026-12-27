@@ -82,24 +82,28 @@ rook` (skills); with animals `/milk cow`, `/shear sheep`, `/pet dog`,
 become who you talk to (the chat's "to:"), unless you picked someone
 yourself in the last few seconds. The 🎤 button is hold-to-talk: hold it down (mouse, finger, or
 Space on the focused button) while you speak and let go to send; the words
-go like typed chat (a tap under a third of a second is dropped with a hint). On a phone or tablet the
-browser's own recognition is the default (and the voice is Pocket-TTS:
-Breeze is too heavy there). Elsewhere, by default the speech is turned into
-text in the browser by Underdog Bark 3.0 (English; asked once before its
-download of 0.9-1.3 GB; nothing leaves the computer). Once approved it loads
-by itself after the characters' model on later visits; while it loads the 🎤
-is greyed out and shows its progress, so a press never waits on it. It runs on the graphics
-card when there is room beside the characters' model, else on the processor
-(about a second a sentence). The button names the recogniser it is using
-(Bark GPU, Bark CPU, Chrome on-device, Chrome cloud, Gemma, or your own
-server's model), and its tooltip how long the last one took. The Voice pane's "Speech input" can pick the
-processor, the Tablefolk server's Gemma (when its operator set one up), your
-own AI server when you use one for the characters and its model takes audio,
-or the browser's own
-recognition: Chrome's on-device one when it has it (it installs a language
-pack of about 300 MB on the first click), else its makers' servers. When the
-player declines Bark's download, Automatic takes the next of these that
-answers.
+go like typed chat (a tap under a third of a second is dropped with a hint). By default the speech is turned into text in the browser by TinyASR
+(Telegram): 36 MB once, on the processor, no graphics memory, nothing is
+asked and nothing leaves the computer. It hears the browser's language (75 of
+them). It loads by itself after the characters' model and the voice, on a
+phone or tablet at the first press; press before it is there and it records,
+and the words follow when it has loaded. Where it has no pack for the
+language or cannot load, the browser's own recognition takes over, and the
+button says so.
+
+The small **Bark** button beside the 🎤 switches to Underdog Bark 3.0
+(English, more accurate): it asks before its download of 0.9-1.3 GB, loads
+after the characters' model on later visits (the 🎤 is greyed out with its
+progress until then) and runs on the graphics card when there is room, else
+on the processor. Click it again to go back to TinyASR and free its memory.
+The 🎤 names the recogniser it is using (TinyASR, Bark GPU, Bark CPU, Chrome
+on-device, Chrome cloud, Gemma, or your own server's model), and its tooltip
+how long the last one took. The Voice pane's "Speech input" has these and
+the rest: Bark on the processor, the Tablefolk server's Gemma (when its
+operator set one up), your own AI server when you use one for the characters
+and its model takes audio, or the browser's own recognition: Chrome's
+on-device one when it has it (it installs a language pack of about 300 MB on
+the first click), else its makers' servers.
 
 **Cameras.** The follow camera is the default with an avatar (2026-11-14). The free camera orbits (drag) and
 zooms freely and stays where you put it; every wall stands at half height
@@ -163,8 +167,8 @@ and send. The "to:" picker shows only when there is more than one character
 to talk to (the box says who listens: "Talk to Oracle…"), and a slim health
 bar only while you are hurt. All the keys work as before.
 
-**Downloads on screen.** While ZONOS3-Mini or Breeze TTS 2 (the voice) or Underdog Bark
-(speech input) downloads or loads, a small card under the top bar on the
+**Downloads on screen.** While ZONOS3-Mini or Breeze TTS 2 (the voice), TinyASR or Underdog
+Bark (speech input) downloads or loads, a small card under the top bar on the
 right shows what it is doing with a progress bar; it says "ready" for a few
 seconds and goes (an error stays a little longer; click to dismiss). The
 Voice pane has the details.

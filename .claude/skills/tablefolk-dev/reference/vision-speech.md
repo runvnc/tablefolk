@@ -35,8 +35,8 @@ So on a weak laptop the practical split is a **server on a stronger machine**
 ### Built
 
 - **Speech input** (`app/speech-input.js`): the 🎤 button in the chat box
-  records; by default Underdog Bark 3.0 turns it into text in the page
-  (below, "Speech input: measured"). Other choices in the Voice pane: the
+  records; by default TinyASR turns it into text in the page (below,
+  "TinyASR"), Underdog Bark 3.0 when picked ("Speech input: measured"). Other choices in the Voice pane: the
   server's `/api/transcribe` (the page converts to 16 kHz mono WAV, the server
   asks Gemma 4 `gemma4-e2b-mm`, set with `LITERT_SPEECH_MODEL`, for an exact
   transcript), or the browser's `SpeechRecognition` (Chrome/Edge; sends the
@@ -101,9 +101,47 @@ A machine with little RAM (`navigator.deviceMemory` under 4) or few cores
 would be better off with Chrome's own on-device recognition (below); not
 built.
 
+### TinyASR, the default (2026-12-26, the owner's choice: small)
+
+Telegram's TinyASR (github.com/dkaraush/tinyasr, `TelegramMessenger/TinyASR`
+on Hugging Face): INT4 Zapformers in packs of one to seven languages, Silero
+VAD, its own Rust engine as WebAssembly. 36 MB for English (pack 33.4, VAD
+1.9, engine 0.9), on the processor, no graphics memory.
+
+- **Licence: GPL-3.0-or-later, code and models.** This repository is MIT, so
+  nothing of it is copied in, mirrored on R2 or put in the npm packages:
+  `libs/hear/tiny-worker.js` (ours, written against `include/tinyasr.h`)
+  fetches the .wasm from GitHub at a pinned commit (checked by SHA-256 before
+  it runs) and the models from Hugging Face at a pinned revision (GitHub
+  second). To update: both pins and the four sums. Ask the owner before
+  mirroring it.
+- `tiny-langs.js`: the pack and the model's own code for a browser language
+  (`zh-TW` -> `zh-Hant`, `nb` -> `no-Bokmål`). One recognition hears one
+  language: with a German browser it hears German, not English. No pack:
+  the browser's own recognition.
+- Threads: on an isolated page the `-mt` build with half the logical cores,
+  at most 4 (`tiny-thread.js`; steps handed out over shared memory), else one
+  thread. 2.5 times faster: 0.2-0.95 s a clip against 0.4-2.2 s.
+- It ends a sentence it takes for unfinished with "...": the worker makes it a
+  full stop, since the recording was let go.
+- Not used: streaming text while speaking (`tinyasr_session_*`), the names
+  of the characters as a hint (`tinyasr_file_set_context`), language
+  detection (`tinylid`, 4 MB).
+
+RTX 2060 laptop, 12 threads, headless Chrome 159, 20 LibriSpeech test-clean
+clips by 20 speakers (not the 20 of the table above), all in the page:
+
+| engine | LibriSpeech clean / laptop | voice library (22 acted) | time per clip |
+|---|---|---|---|
+| TinyASR, 4 threads | 6.4% / 7.7% | 5.6% | 0.7 s |
+| Bark 3.0 int8, processor | 2.8% / 4.4% | 1.9% | 1.4-2.0 s (partly beside another test) |
+
+TinyASR's misses are mostly names and rare words. The button itself:
+`speech-input-test.mjs`.
+
 ### Speech input: other options, ranked (2026-11-01)
 
-1. **Underdog Bark 3.0** (built, the default): Parakeet-TDT 0.6B v3
+1. **Underdog Bark 3.0** (built; the default until 2026-12, now the option): Parakeet-TDT 0.6B v3
    fine-tuned for English (Conway Research, CC-BY-4.0, ONNX in
    `ai-ecoverse/Underdog-Bark-3.0-ONNX`, October 2026). Best measured, fast
    on either device, private. English only.

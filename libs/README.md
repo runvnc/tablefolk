@@ -11,7 +11,7 @@ to npm as its own package.
 | [`@tablefolk/brain`](brain/) | a language model with one call: Gemma 4 (WebGPU), Bonsai 2 / 2.5 (WebGPU kernels, optional sight), llama.cpp models through wllama, a tiny Qwen, Chrome's built-in model, or an OpenAI-compatible server (OpenRouter sign-in included); `chat`, `stream`, `pick`, `yesno`, `json`, and a Prompt-API-shaped session | models, device |
 | [`@tablefolk/decider`](decider/) | the Strands Decider (2B): one of a list, or yes/no, with calibrated probabilities | – |
 | [`@tablefolk/voice`](voice/) | text to speech: ZONOS3-Mini (WebGPU, natural, clones a voice), Pocket-TTS (small, CPU), Breeze TTS 2 (WebGPU), or the browser's own | models, device |
-| [`@tablefolk/hear`](hear/) | speech to text: Underdog Bark 3.0 (WebGPU or CPU) or the browser's SpeechRecognition | models, device |
+| [`@tablefolk/hear`](hear/) | speech to text: TinyASR (36 MB, processor, 75 languages), Underdog Bark 3.0 (WebGPU or CPU) or the browser's SpeechRecognition | models |
 | [`@tablefolk/paint`](paint/) | pictures from a sentence: tiny-sd (512 px) or Chitra Tiny (256 px), on the graphics card or the processor, chosen for the device | models, device |
 | [`@tablefolk/script`](script/) | scripted stories: flags and facts, one condition language, actions, a workflow runner (menus as steps), triggers, a validator; no DOM, runs in Node too | – |
 | [`@tablefolk/menus`](menus/) | JRPG-style menus: click, press a number, type or say a choice; words matched by number, label, keyword, meaning or a model | – |
@@ -124,6 +124,7 @@ The code is MIT, like the rest of the repository. The models are not ours:
 | Qwen1.5 0.5B (the tiny fallback) | **Tongyi Qianwen research licence: not for commercial use** |
 | Bonsai 2 | Apache-2.0 |
 | Pocket-TTS | CC-BY-4.0 (Kyutai) |
+| TinyASR (speech input; code and models, fetched from its makers, not in this repository) | **GPL-3.0-or-later** |
 | Underdog Bark 3.0 | CC-BY-4.0 |
 | Strands Decider | Apache-2.0 |
 | **Breeze TTS 2** (in the browser; no server version since 2026-11-21) | **research and non-commercial only** (BreezeBlue) |

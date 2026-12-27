@@ -1,8 +1,9 @@
 // Speech input accuracy: the voice library's samples (assets/voices, each with
 // its transcript in voices.json; the mood samples too) through the page's
 // speech engines, with word error rates and times.
-//   node asr-test.mjs [--engines=bark,gemma] [--set=main|moods|all] [--noisy] [--limit=N] [--base=http://localhost:8001]
+//   node asr-test.mjs [--engines=tiny,bark,gemma] [--set=main|moods|all] [--noisy] [--limit=N] [--base=http://localhost:8001]
 //   node asr-test.mjs --clips=clips.json ...   other clips: [{ id, file (absolute path), text }]
+// tiny:  TinyASR in the page (tablefolkSpeech.tinyText; downloads 36 MB once)
 // bark:  Underdog Bark 3.0 in the page (tablefolkSpeech.barkText; downloads 1.3 GB once into the test profile)
 // gemma: the server's /api/transcribe (bun server/server.js 8001 --litert, gemma4-e2b-mm; 60 clips per 10 minutes)
 // chrome: the browser's SpeechRecognition on the device (processLocally; installs Chrome's language pack, about
@@ -53,7 +54,7 @@ function wer(ref, hyp) {
 const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.CDP_PORT || 9223));
 const p = b.contexts()[0].pages()[0];
 p.on('pageerror', e => console.log('  [pageerror]', e.message));
-p.on('console', m => { if (/asr|bark|onnx|webgpu/i.test(m.text())) console.log('  [page]', m.text().slice(0, 200)); });
+p.on('console', m => { if (/asr|tiny|bark|onnx|webgpu/i.test(m.text())) console.log('  [page]', m.text().slice(0, 200)); });
 await p.goto(base + '/app/?art=1' + (arg('query') ? '&' + arg('query') : ''));   // --query=asrvariant=q8
 await p.waitForFunction(() => window.tablefolkSpeech?.barkText, null, { timeout: 90000 });
 await p.evaluate(() => localStorage.setItem('tablefolk.barkOk', '1'));
@@ -71,6 +72,10 @@ if (engines.includes('chrome') && chromeLocal) {
   console.log('Chrome on-device recognition:', a);
 }
 const results = { when: new Date().toISOString(), info, load: {}, clips: [] };
+if (engines.includes('tiny')) {
+  const t0 = Date.now(); await p.evaluate(() => window.tablefolkSpeech.tinyText(new Float32Array(16000)));
+  results.load.tiny = Date.now() - t0; console.log(`tiny loaded (and one second of silence read) in ${(results.load.tiny / 1000).toFixed(1)} s`);
+}
 if (engines.includes('bark')) {
   const t0 = Date.now();
   await p.evaluate(() => window.tablefolkSpeech.barkText(new Float32Array(16000)));
@@ -84,6 +89,7 @@ for (const c of clips) for (const variant of variants) {
       const blob = new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], { type });
       const pcm = await tablefolkSpeech.toPcm16k(blob), secs = pcm.length / 16000, t0 = performance.now();
       try {
+        if (eng === 'tiny') return { text: await tablefolkSpeech.tinyText(pcm), ms: performance.now() - t0, secs };
         if (eng === 'bark') return { text: await tablefolkSpeech.barkText(pcm), ms: performance.now() - t0, secs };
         if (eng === 'chrome') return await new Promise(async res => {
           const ctx = new AudioContext(); await ctx.resume();

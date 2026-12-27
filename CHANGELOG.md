@@ -4,6 +4,14 @@ What changed, newest first. Dates are commit dates. Details of each feature
 are in the scenario skill's chapters (users and authors) and the maintainer
 skill (internals); `git log` has every commit.
 
+## 2026-12-26
+
+- **Speech input: TinyASR (Telegram) is the default**, in the browser: 36 MB once, on the processor, no graphics memory, nothing asked, 75 languages (it hears the browser's). It takes the place of the browser's own recognition, which in Chrome often sends the voice to
+  Google; that one now steps in only where TinyASR has no pack for the language or cannot load. Press the 🎤 before it has loaded and it records, the words follow. **Underdog Bark stays** as the button beside the 🎤 (English, more accurate, about 1 GB). On the same 20 LibriSpeech
+  clips: TinyASR 6.4% of words wrong, Bark 2.8%. TinyASR is GPL-3.0-or-later: it is fetched from its makers at pinned versions, not copied into this repository or the packages. `libs/hear/tiny-worker.js`, `tiny-thread.js`, `tiny-langs.js`; `tools/browser-test/speech-input-test.mjs`.
+  A made-up microphone was used; no real one, phone, Firefox or Safari was tried, and only English speech was measured (five other packs load).
+- Declining Bark's download could leave the 🎤 on Bark.
+
 ## 2026-12-22
 
 - **Characters act by quick decisions, in every world** (optional, only where the player runs the decision model on their own llama.cpp; without it nothing changes). Two speeds: the brain, a package or the scenario gives a character a *directive* now and then;

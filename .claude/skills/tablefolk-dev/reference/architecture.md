@@ -42,7 +42,7 @@ use, the rules and publishing, and each folder has its own README.
 | `brain` | the LiteRT worker and proxy, wllama 3, Bonsai 2, the OpenAI client, `sampling.js` (all were in `app/llm_js/`); `createBrain()` with chat/stream/pick/yesno/json and a Prompt-API session; `openrouter.js` (PKCE) | `agent-brain.js` keeps the picker, the character turn and the older engines (WebLLM, Transformers.js, wllama 2, LFM3) and imports the moved ones; the server imports `engines/openai.js` |
 | `decider` | the Strands Decider (was `app/llm_js/decider.js`) | not used by the game yet |
 | `voice` | the speech workers (Pocket 18M, Pocket 100M, ZONOS3-Mini (its vendored WebGPU engine in `zonos-web/`), Breeze web + its wasm, the PCM worklet; were in `app/tts/`), `createVoice()`, `chooseEngine()` | `app/tts/pocket-tts-manager.js` starts the workers from `/libs/voice/` and sends `mirror` in `load` |
-| `hear` | the Bark worker and `mel.js` (were `app/asr/`), `createListener()` | `app/speech-input.js` starts `/libs/hear/bark-worker.js` |
+| `hear` | the TinyASR worker (`tiny-worker.js`, its threads `tiny-thread.js`, its languages `tiny-langs.js`), the Bark worker and `mel.js`, `createListener()` | `app/speech-input.js` starts `/libs/hear/tiny-worker.js` or `bark-worker.js` |
 | `paint` | text to image: `paint-worker.js` (ONNX Runtime Web; Chitra Tiny with rectified-flow Euler, tiny-sd with DPM++ 2M and the TAESD decoder; WebGPU or WASM), `createPainter`/`choosePainter` | `skills/painting/skill.js` (paint(subject): paints in the background, hangs the picture as a note through the `note` command, which the skill's `allow` unlocks; steps down tiny-sd, Chitra, the processor when the card is full) |
 | `script` | conditions (a tokenizer), state, actions, the workflow runner (menu steps, choosers, pause, step-id saves), triggers, `validate`; `test.mjs` runs headless in Node | `app/story.js` (host and `tablefolkStory`/`tablefolkWorkflows`), `app/menus.js` (choices), `scenario.js` (goals `if`, load warnings), `server/worldgen-core.js` (generator checks) |
 | `menus` | `match()`, `modelChooser()`, `createMenuBox()` and its look | `app/menus.js` (now a module): scenario menus by id, say/do/menu, `window.tablefolkMenu` |
@@ -168,7 +168,7 @@ or has asked has finished (at most 10 minutes):
 4. `embed` (embed.js: EmbeddingGemma for recall; it started 1.5 s after the
    page opened, during the build, before 2026-11-22).
 5. `voice` (tts-ui.js auto-load, `tablefolkTTS.prepare`).
-6. `speech` (speech-input.js: Underdog Bark's preload, which also waits for
+6. `speech` (speech-input.js: TinyASR, not on phones; or, when picked, Underdog Bark's preload, which also waits for
    the brain's status as before).
 7. Later, on their own triggers: the capability check (agency.js, once a
    brain is ready: it uses the brain while 4-6 load), the better-voice

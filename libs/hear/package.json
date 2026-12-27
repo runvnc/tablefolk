@@ -1,7 +1,7 @@
 {
   "name": "@tablefolk/hear",
   "version": "0.1.0",
-  "description": "Speech to text in the browser: Underdog Bark 3.0 (Parakeet TDT, WebGPU or CPU) or the browser's SpeechRecognition, chosen for the device.",
+  "description": "Speech to text in the browser: TinyASR (small, 75 languages), Underdog Bark 3.0 (Parakeet TDT, WebGPU or CPU) or the browser's SpeechRecognition, chosen for the device.",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -19,6 +19,7 @@
     "tablefolk",
     "browser",
     "asr",
+    "tinyasr",
     "speech-recognition",
     "stt",
     "parakeet",
@@ -26,7 +27,6 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "@tablefolk/models": "^0.1.0",
-    "@tablefolk/device": "^0.1.0"
+    "@tablefolk/models": "^0.1.0"
   }
 }

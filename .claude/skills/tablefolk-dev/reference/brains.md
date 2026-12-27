@@ -944,10 +944,10 @@ that folder (`packages.js askTrust`, one rule for both).
   `wasmMemory`), and `bump.py` does not update a worker URL inside a JS
   string or voice-try.html's tags (bump them by hand).
 
-- Input: `app/speech-input.js`, chosen in Brain options (`tablefolk.speech`):
-  automatic (the server's `/api/transcribe`, Gemma `gemma4-e2b-mm` on
-  `litert-lm serve`, else the browser's SpeechRecognition); **in the
-  browser** with Underdog Bark 3.0 (`libs/hear/`: `worker.js` runs
+- Input: `app/speech-input.js`, chosen in the Voice pane (`tablefolk.speech`):
+  automatic (TinyASR, `libs/hear/tiny-worker.js`; vision-speech.md, "TinyASR");
+  the server's `/api/transcribe` (Gemma `gemma4-e2b-mm` on `litert-lm serve`);
+  Underdog Bark 3.0 (`libs/hear/`: `worker.js` runs
   `ai-ecoverse/Underdog-Bark-3.0-ONNX`, a Parakeet-TDT 0.6B fine-tune, CC-BY-4.0,
   on onnxruntime-web: the fp16 encoder on WebGPU where the card has
   `shader-f16`, else int8 on WASM; `mel.js` is the log-mel frontend, checked
